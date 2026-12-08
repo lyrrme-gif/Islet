@@ -76,3 +76,20 @@ Closed 200 x 36 (corner 18). Open 420 x 180 (corner 32).
 
 ### How we checked
 `npm run check` and `npm run build` pass. A headless Chrome script sent real mouse clicks and measured the pill: start closed 200x36, after click 1 open 420x180, after click 2 closed 200x36 again. A screenshot of the open state showed the rounded black card.
+
+
+## Phase 3a: smooth motion with a speed curve
+
+What we made: the pill now glides between closed and open instead of jumping. Only CSS changed, no TypeScript.
+
+### The ideas
+- **transition**: a CSS rule that says "when this value changes, do not jump, move to the new value over some time". We put it on #notch for width, height and order-radius, so the size and the corners glide together. The TypeScript code did not change at all: it still only writes data-mode, and the browser animates the difference.
+- **cubic-bezier(x1, y1, x2, y2)**: the speed curve, a graph of progress (up) over time (right). A straight line = constant speed. Ours, cubic-bezier(0.22, 1, 0.36, 1), shoots up almost at once and then flattens, so the island starts fast and lands softly.
+- **Two new variables**: --notch-time (400ms) and --notch-ease (the curve). To feel a different motion we change one line.
+
+### How we checked
+
+pm run check passes. A script clicked the pill and read the width every frame: 200 at 0 ms, 306 at 50 ms, 368 at 100 ms, 398 at 150 ms, 411 at 200 ms, 420 at 400 ms. Big steps first, tiny steps at the end = the curve works. About 63 frames per second in the headless browser (the real frame rate is measured properly in step c).
+
+### Note for later
+Animating width and height makes the browser re-layout every frame. That is fine for one small island, and step c will measure it. The spring in step b will move the same values from our own code.

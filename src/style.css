@@ -19,6 +19,10 @@
   --notch-gap: 10px;
   /* The colour of the pill: pure black. */
   --notch-bg: #000;
+  /* How long the open / close movement lasts. ms = milliseconds (400 ms is a bit less than half a second). */
+  --notch-time: 400ms;
+  /* The speed curve of the movement: cubic-bezier(x1, y1, x2, y2) is a graph of progress over time. This one starts very fast and then slows down gently, so the island "lands" softly. */
+  --notch-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Style the whole page. */
@@ -59,6 +63,11 @@ html, body {
   border-radius: var(--notch-r);
   /* Show the pointing-hand mouse cursor over the island, to tell the user it can be clicked. */
   cursor: pointer;
+  /* Whenever width, height or corner size change, do not jump: glide over the time and along the speed curve from the variables. (The comma separates the three things that glide.) */
+  transition:
+    width var(--notch-time) var(--notch-ease),
+    height var(--notch-time) var(--notch-ease),
+    border-radius var(--notch-time) var(--notch-ease);
 }
 
 /* The same box, but only while main code has written data-mode="open" on it (see applyMode in src/notch.ts). */
