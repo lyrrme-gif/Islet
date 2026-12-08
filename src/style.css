@@ -79,3 +79,9 @@ html, body {
   /* Use the open corner size. */
   border-radius: var(--notch-open-r);
 }
+
+/* Spring engine on: our TypeScript moves the size by itself on every frame, so the CSS glide must be OFF (two things moving the same size would fight each other). */
+#notch[data-motion="spring"] {
+  /* No CSS transition at all. */
+  transition: none;
+}

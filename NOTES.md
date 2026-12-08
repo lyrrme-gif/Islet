@@ -93,3 +93,30 @@ pm run check passes. A script clicked the pill and read the width every frame: 2
 
 ### Note for later
 Animating width and height makes the browser re-layout every frame. That is fine for one small island, and step c will measure it. The spring in step b will move the same values from our own code.
+
+
+## Phase 3b: our own spring
+
+What we made: a second way to move the island, a spring we wrote ourselves. The CSS curve from 3a is still there and is still the default. Press the **M** key on the page to switch between them (the browser console, F12, says which one is on).
+
+### What a spring is
+Imagine the island tied to its target (the open or closed size) with a spring. Far from the target, the spring pulls hard. Close to it, it pulls gently. Friction slows the movement. Because the island is moving fast when it arrives, it slides a little past the target and gets pulled back: that small bounce is what makes it feel alive. A speed curve (3a) can never overshoot, a spring can.
+
+### The ideas
+- **Two numbers describe the feel.** stiffness (how hard it pulls) and damping (friction). Ours: 300 and 26. More damping = less bounce, more stiffness = faster. They live at the top of src/notch.ts (SPRING).
+- **Physics in three lines** (src/spring.ts): acceleration = pull toward target minus friction; acceleration changes the speed; speed changes the position. Repeated in tiny slices of at most 1/240 s so it stays accurate.
+- **requestAnimationFrame**: the browser calls our function once before every screen redraw (60 times per second on a 60 Hz screen, 144 on a 144 Hz screen). That is how we follow the refresh rate automatically.
+- **One number moves, the size follows.** The spring only moves a progress number: 0 = closed, 1 = open (it may go a bit past 1 or below 0: the bounce). paint turns that number into width, height and corner size, with lerp (a point between the closed and the open value). The sizes are still read from the CSS variables, so style.css stays the one place with the numbers.
+- **It can be interrupted.** A click in the middle of a movement only changes the target. Position and speed are kept, so the island turns around smoothly instead of jumping.
+- **Two engines, never together.** data-motion="spring" switches the CSS 	ransition off (style.css), otherwise the CSS glide and our spring would fight over the same size. Switching engines does not make the island jump.
+- **The rest is the same as Phase 2:** state.ts remembers mode (closed / open) and now motion (curve / spring); pplyMode is still the one function that makes the screen match.
+
+### The files now
+- **src/spring.ts** (new): createSpring, the spring helper.
+- **src/state.ts**: new Motion type and state.motion.
+- **src/notch.ts**: spring, paint, pplyMotion, the M key.
+- **src/style.css**: one new rule, #notch[data-motion="spring"] with no transition.
+
+### How we checked
+
+pm run check passes. A script pressed M, clicked, and read the width every frame: 204 at 11 ms, 274 at 60 ms, 350 at 110 ms, 398 at 160 ms, 419 at 210 ms, a peak of 425 at 277 ms (the bounce), 421 at 410 ms, 420 at 610 ms (settled). Closing dipped to 195 and settled at 200. A click 120 ms into the opening turned it around and it ended closed at 200. Pressing M again gave back the CSS curve, with no leftover inline sizes, and it opened to exactly 420 with no overshoot.
