@@ -1,0 +1,12 @@
+/* Make every box count its border and padding inside its width and height, so sizes are easy to predict. */
+* { box-sizing: border-box; }
+
+/* Style the whole page. */
+html, body {
+  /* Remove the browser's default outer space around the page. */
+  margin: 0;
+  /* Make the page fill the whole window height. */
+  height: 100%;
+  /* A light blue-grey background for now, so a black island is easy to see. In Phase 7 it becomes transparent. */
+  background: #9fb6cc;
+}

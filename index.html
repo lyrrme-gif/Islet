@@ -1,0 +1,26 @@
+<!-- Tells the browser this is a modern HTML5 page. -->
+<!doctype html>
+<!-- The root of the page; lang="en" says the text is English. -->
+<html lang="en">
+  <!-- The head holds information ABOUT the page (not shown on screen). -->
+  <head>
+    <!-- The text encoding, so every character is read correctly. -->
+    <meta charset="UTF-8" />
+    <!-- Makes the page fit the window width and not zoom, important for a small window. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The name shown on the browser tab. -->
+    <title>Lyrr's-Notch</title>
+    <!-- Loads our style file (src/style.css) so the page gets its look. -->
+    <link rel="stylesheet" href="/src/style.css" />
+  <!-- End of the head. -->
+  </head>
+  <!-- The body holds everything that is shown on screen. -->
+  <body>
+    <!-- An empty box with the name "app": the island will be built inside it in the next phases. -->
+    <div id="app"></div>
+    <!-- Loads and runs our TypeScript code; type="module" allows "import". Vite turns the .ts into JavaScript for us. -->
+    <script type="module" src="/src/main.ts"></script>
+  <!-- End of the body. -->
+  </body>
+<!-- End of the page. -->
+</html>
