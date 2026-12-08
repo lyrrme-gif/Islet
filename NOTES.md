@@ -120,3 +120,29 @@ Imagine the island tied to its target (the open or closed size) with a spring. F
 ### How we checked
 
 pm run check passes. A script pressed M, clicked, and read the width every frame: 204 at 11 ms, 274 at 60 ms, 350 at 110 ms, 398 at 160 ms, 419 at 210 ms, a peak of 425 at 277 ms (the bounce), 421 at 410 ms, 420 at 610 ms (settled). Closing dipped to 195 and settled at 200. A click 120 ms into the opening turned it around and it ended closed at 200. Pressing M again gave back the CSS curve, with no leftover inline sizes, and it opened to exactly 420 with no overshoot.
+
+
+## Phase 3c (first half): both engines side by side
+
+What we made: the page now shows TWO islands next to each other, each with its name under it: **Curve (CSS cubic-bezier)** and **Spring (our own)**. One click on either island opens or closes both at the same moment, so you can compare how they move. The M key is gone (not needed any more).
+
+### The ideas
+- **id becomes class.** An id must be unique on a page, so two islands cannot both be #notch. A **class** can be used on many boxes. In CSS an id is written #notch and a class .notch. That is the only reason the selectors in style.css changed.
+- **data-motion in the HTML.** Each island says in index.html how it moves: data-motion="curve" or data-motion="spring". notch.ts reads it (eadMotion) and only builds a spring for the spring island. The CSS rule .notch[data-motion="spring"] still switches the CSS glide off for that island.
+- **One mode for all.** The memory is still ONE variable (state.mode). setMode updates it and then applies it to every island in the islands list. So the two can never disagree, and a click on either one flips both. This is the same idea as Phase 2, just with a list.
+- **querySelectorAll** (main.ts) finds every box with the class and gives a list; initNotch gets that list.
+- **A slot** = an island plus its name (.slot). The slot has a fixed height (the open height plus 50px), and the name is pushed to the bottom with margin-top: auto. So the name stays still while the island grows and shrinks. lex-wrap lets the second slot drop under the first one in a narrow window.
+
+### The files now
+- **index.html**: two .slot boxes, each with a .notch and a .label.
+- **src/style.css**: .notch instead of #notch, new .slot and .label rules, gap and lex-wrap on #app.
+- **src/state.ts**: back to only mode (the engine is now per island, not global).
+- **src/notch.ts**: the islands list, pplyMode for one island, setMode for all.
+- **src/main.ts**: finds all the islands.
+
+### How we checked
+
+pm run check passes. A script clicked the spring island and read both widths on every frame. At 100 ms the curve island was at 380 and the spring island at 347; the curve stays below or at 420, the spring peaks at 424.8 (the bounce) and both settle at 420. The names stayed at the same height all the time. Clicking the curve island closed both (the spring dips to 195 and settles at 200). In the same test the browser drew frames at most 19 ms apart, but that was a headless browser, not your screen: the real frame-rate measurement is still to do.
+
+### Still to do in step c
+You pick the engine you like. Then we measure the real frame rate on your screen with the browser's Performance panel, and remove the engine you did not pick.

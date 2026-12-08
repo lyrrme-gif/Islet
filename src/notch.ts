@@ -1,13 +1,19 @@
-// Bring in the state (the remembered mode and motion) and their types from state.ts.
-import { state, type Mode, type Motion } from "./state";
+// Bring in the state (the remembered mode) and the Mode type from state.ts.
+import { state, type Mode } from "./state";
 // Bring in the spring builder and its type from spring.ts.
 import { createSpring, type Spring } from "./spring";
+
+// The two ways an island can move between its states: "curve" = the CSS speed curve (Phase 3a), "spring" = our own spring (Phase 3b).
+type Motion = "curve" | "spring";
+
+// One island on the screen: its box, the way it moves, and (only for the spring kind) its spring.
+type Island = { el: HTMLElement; motion: Motion; spring: Spring | null };
 
 // How the spring feels. Stiffness 300 + damping 26 = fast, with a small bounce past the target (about 3 percent) before it settles. Change these two numbers to tune it.
 const SPRING = { stiffness: 300, damping: 26 };
 
-// The spring that moves our progress number (0 = closed, 1 = open). It is created in initNotch.
-let spring: Spring | null = null;
+// The list of all islands on the page. It is filled in initNotch. They all share the ONE mode in state.ts, so they always open and close together.
+const islands: Island[] = [];
 
 // Read a size variable from style.css (for example "--notch-w") and turn its text ("200px") into a number (200).
 function cssPx(name: string): number {
@@ -21,7 +27,7 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-// Draw the island at a given progress p (0 = fully closed, 1 = fully open) by writing its size straight onto the box.
+// Draw an island at a given progress p (0 = fully closed, 1 = fully open) by writing its size straight onto its box.
 function paint(el: HTMLElement, p: number): void {
   // Width: between the closed width and the open width (both read from style.css).
   el.style.width = `${lerp(cssPx("--notch-w"), cssPx("--notch-open-w"), p)}px`;
@@ -31,77 +37,61 @@ function paint(el: HTMLElement, p: number): void {
   el.style.borderRadius = `${lerp(cssPx("--notch-r"), cssPx("--notch-open-r"), p)}px`;
 }
 
-// Remove the sizes that paint wrote, so the CSS rules (and the CSS curve) are in charge again.
-function clearPaint(el: HTMLElement): void {
-  // An empty text removes the inline value.
-  el.style.width = "";
-  // Same for the height.
-  el.style.height = "";
-  // Same for the corners.
-  el.style.borderRadius = "";
-}
-
 // Turn a mode into a progress number: open = 1, closed = 0.
 function progressOf(mode: Mode): number {
   // "a ? b : c" means: if a is true use b, else use c.
   return mode === "open" ? 1 : 0;
 }
 
-// The ONE function that makes the screen match a mode. Nothing else is allowed to change how the island looks.
-function applyMode(el: HTMLElement, mode: Mode): void {
-  // Write the mode into the box's "data-mode" attribute. With the CSS engine, style.css reads it and glides to the right size.
-  el.dataset.mode = mode;
-  // With the spring engine, point the spring at the new target and it moves the size by itself, frame by frame.
-  if (state.motion === "spring" && spring) spring.setTarget(progressOf(mode));
+// Make ONE island match a mode. Nothing else is allowed to change how an island looks.
+function applyMode(island: Island, mode: Mode): void {
+  // Write the mode into the box's "data-mode" attribute. For the curve island, style.css reads it and glides to the right size.
+  island.el.dataset.mode = mode;
+  // For the spring island, point the spring at the new target and it moves the size by itself, frame by frame.
+  if (island.spring) island.spring.setTarget(progressOf(mode));
 }
 
-// Switch between the two engines (curve / spring) without any visible jump.
-function applyMotion(el: HTMLElement, motion: Motion): void {
-  // Write the engine into "data-motion". style.css switches its transition off when it says "spring".
-  el.dataset.motion = motion;
-  // Put the spring exactly where the island is now, and stop it. (This also paints once.)
-  spring?.jumpTo(progressOf(state.mode));
-  // Going back to the curve: remove the written sizes so the CSS rules take over. They give the same size, so nothing jumps.
-  if (motion === "curve") clearPaint(el);
-}
-
-// Change the remembered mode AND update the screen, always together, so the two can never disagree.
-function setMode(el: HTMLElement, mode: Mode): void {
+// Change the remembered mode AND update every island, always together, so the memory and the screen can never disagree.
+function setMode(mode: Mode): void {
   // First update the memory.
   state.mode = mode;
-  // Then update the screen from the memory.
-  applyMode(el, state.mode);
+  // Then update every island from the memory.
+  for (const island of islands) applyMode(island, state.mode);
 }
 
-// Flip the island: if it is closed make it open, otherwise make it closed.
-function toggle(el: HTMLElement): void {
+// Flip all the islands: if they are closed make them open, otherwise make them closed.
+function toggle(): void {
   // Choose the opposite mode and set it.
-  setMode(el, state.mode === "closed" ? "open" : "closed");
+  setMode(state.mode === "closed" ? "open" : "closed");
 }
 
-// Flip the engine: curve -> spring, spring -> curve.
-function toggleMotion(el: HTMLElement): void {
-  // First update the memory.
-  state.motion = state.motion === "curve" ? "spring" : "curve";
-  // Then update the screen from the memory.
-  applyMotion(el, state.motion);
-  // Say in the browser console (F12) which engine is on, so we always know what we are looking at.
-  console.log("motion:", state.motion);
+// Read which way an island moves from its data-motion attribute in index.html, and stop with a clear message if it is something else.
+function readMotion(el: HTMLElement): Motion {
+  // The attribute's text (or undefined if the attribute is missing).
+  const value = el.dataset.motion;
+  // Only "curve" and "spring" are allowed.
+  if (value !== "curve" && value !== "spring") throw new Error(`data-motion must be "curve" or "spring", found: ${value}`);
+  // Now TypeScript knows the value is one of the two.
+  return value;
 }
 
-// Get the island ready. main.ts calls this once, with the pill's box.
-export function initNotch(el: HTMLElement): void {
-  // Build the spring: every new number it makes is painted onto the island. It starts at the progress of the current mode.
-  spring = createSpring(SPRING, (p) => paint(el, p), progressOf(state.mode));
-  // Show the starting engine on the screen right away.
-  el.dataset.motion = state.motion;
-  // Show the starting mode (closed) on the screen right away.
-  applyMode(el, state.mode);
-  // Every click on the island flips it between closed and open.
-  el.addEventListener("click", () => toggle(el));
-  // Pressing the M key anywhere on the page switches between the curve and the spring.
-  document.addEventListener("keydown", (e) => {
-    // Only react to the letter m (small or capital).
-    if (e.key.toLowerCase() === "m") toggleMotion(el);
-  });
+// Get the islands ready. main.ts calls this once, with every island box on the page.
+export function initNotch(els: HTMLElement[]): void {
+  // Do the same setup for each box in the list.
+  for (const el of els) {
+    // Find out how this island moves.
+    const motion = readMotion(el);
+    // Build the island record. Only the spring kind gets a spring: every new number it makes is painted onto this island, starting at the current mode.
+    const island: Island = {
+      el,
+      motion,
+      spring: motion === "spring" ? createSpring(SPRING, (p) => paint(el, p), progressOf(state.mode)) : null,
+    };
+    // Add it to the list, so setMode can reach it.
+    islands.push(island);
+    // Show the starting mode (closed) on the screen right away.
+    applyMode(island, state.mode);
+    // A click on ANY island flips ALL of them, so both start moving at the same moment and we can compare them.
+    el.addEventListener("click", toggle);
+  }
 }
