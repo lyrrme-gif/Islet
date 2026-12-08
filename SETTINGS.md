@@ -1,0 +1,79 @@
+# SETTINGS.md: the running list of settings
+
+The settings menu is built together with the features, not at the end. Every time a feature adds a choice, the setting is added HERE first, then built in the same step as the feature.
+
+## Principles (proposed, to confirm)
+1. A feature and its settings are built in the same step.
+2. A setting is written ONCE in a list (a "registry"): id, label, type (number / on-off / choice), default, min and max, and what to do when it changes. The menu is drawn from that list, so a new setting is one new entry, not new menu code.
+3. Changes apply live (you see the island change while you move a slider). They are saved and restored on the next start. Every setting has "reset to default".
+
+Status: NOW = already exists in the code as a fixed number, so it can become a setting at once. PLANNED = comes with a planned feature. IDEA = might be nice, not decided.
+
+## Look and size
+| Setting | Type | Default | Status |
+|---|---|---|---|
+| Open size (width, height) | two numbers | 420 x 180 | NOW (setSize already does it) |
+| Closed size (width, height) | two numbers | 200 x 36 | NOW |
+| Open corner roundness | number | 32 | NOW (--notch-open-r) |
+| Gap from the top edge (floating look) | number | 10 | NOW (--notch-gap) |
+| Look: attached notch / floating pill | choice | floating | PLANNED (Phase 6) |
+| Island colour | colour | black | IDEA (--notch-bg) |
+
+## Motion
+| Setting | Type | Default | Status |
+|---|---|---|---|
+| Bounce amount (damping) | number | 26 | NOW |
+| Speed (stiffness) | number | 300 | NOW |
+| Reduce motion (no bounce, instant) | on / off | off | IDEA (accessibility) |
+
+## Behaviour
+| Setting | Type | Default | Status |
+|---|---|---|---|
+| Open with: click / hover | choice | click | IDEA |
+| Close when clicking outside | on / off | off | IDEA |
+| Close by itself after N seconds | number | never | IDEA |
+| Keyboard shortcut to open / close | key | none | IDEA |
+
+## Tabs
+| Setting | Type | Default | Status |
+|---|---|---|---|
+| Which tabs are on | on / off each | all | PLANNED |
+| Tab order | order | Clock, Timer | IDEA |
+| Start on: first tab / last used tab | choice | last used | PLANNED |
+| What the closed pill shows (nothing / time / active tab icon) | choice | to decide | PLANNED |
+
+## Clock tab
+| Setting | Type | Default | Status |
+|---|---|---|---|
+| 12-hour / 24-hour | choice | 24 | PLANNED |
+| Show seconds | on / off | on | PLANNED |
+| Show the date | on / off | on | PLANNED |
+| Time zone | choice | this PC | IDEA |
+
+## Timer tab
+| Setting | Type | Default | Status |
+|---|---|---|---|
+| Default duration | number | 5 min | PLANNED |
+| Sound when it ends (on / off, which sound) | choice | on | PLANNED |
+| Show a Windows notification when it ends | on / off | on | IDEA |
+| Show the countdown on the closed pill while it runs | on / off | on | PLANNED |
+
+## Window (from Phase 7)
+| Setting | Type | Default | Status |
+|---|---|---|---|
+| Which monitor | choice | main | IDEA |
+| Move left / right from the centre | number | 0 | IDEA |
+| Always on top | on / off | on | IDEA |
+| Start with Windows | on / off | off | IDEA |
+
+## General and developer
+| Setting | Type | Default | Status |
+|---|---|---|---|
+| Show the frame-rate readout (fps) | on / off | on in dev | NOW (the #fps box) |
+| Reset one setting / reset all | button | | PLANNED |
+| Export / import settings | button | | IDEA |
+| Language | choice | English | IDEA |
+
+## Open questions for the settings
+- Where does the menu live: a tab inside the island, a panel under it, or its own window? (see PLAN.md, Open questions)
+- Saved where: the browser's storage now, a file on disk later with Tauri.
