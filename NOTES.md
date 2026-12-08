@@ -146,3 +146,33 @@ pm run check passes. A script clicked the spring island and read both widths on 
 
 ### Still to do in step c
 You pick the engine you like. Then we measure the real frame rate on your screen with the browser's Performance panel, and remove the engine you did not pick.
+
+
+## Phase 3 finished: the spring wins, custom sizes, frame rate
+
+You compared the two ways of moving and chose the **spring** (you liked the small bounce). So the CSS curve, the second island and the names under them are removed again (they stay in git, commit 01c2e44). The page is back to ONE island, `#notch`. Phase 3 is now done.
+
+### Custom sizes: the island can be any size
+- **The spring now moves real pixels, not a 0-to-1 number.** There are three springs, one each for width, height and corner roundness, all with the same two settings so they move together. Each spring only needs a target: "go to 700". That is why ANY size works, and why you can change the target in the middle of a movement: the island keeps its position and speed and turns smoothly to the new target. (A speed curve cannot do this: it always plays the same path from A to B.)
+- **sizeOf(mode)** (notch.ts) is the one place that turns "closed" or "open" into a size, by reading the CSS variables. Closed corners are half of the smaller side (a pill). Open corners come from `--notch-open-r` but never more than half of the width or height.
+- **setSize(mode, width, height)** changes a size while the page runs: `"open"` changes the big size, `"closed"` the small one. It writes the CSS variables and the springs move to the new size. It refuses nonsense (negative, not a number, smaller than 10 px) with a clear error. Try it: open the page, press F12, click Console and type `notch.setSize("open", 700, 260)` then click the island. Style.css keeps the START sizes.
+- **The bounce grows with the distance.** It is about 2 to 3 percent of how far the island travels: 5 px for a 220 px change, about 6 px for 260 px more, bigger for a huge change. A tiny change bounces by a fraction of a pixel. If a very big island bounces too much, raise `damping` a little.
+- **Rest limits in pixels.** The spring stops when it is closer than 0.01 px and slower than 0.1 px per second (spring.ts), then it writes the exact target. So at rest the island is exactly 420 px, never 419.99.
+
+### The frame-rate readout
+- **src/fps.ts**: after every click it counts the frames the browser draws for 800 ms and prints, bottom-left, for example `144 fps, longest gap 7.0 ms`. The frame rate should match your screen (60, 120, 144...). The **longest gap** is the important number: if one gap is much longer than the others (say 40 ms on a 60 Hz screen), the movement stuttered there.
+- **requestAnimationFrame** gives us the time of each frame, so we measure the real screen, not a guess.
+- It is a developer tool. We delete it in Phase 7.
+
+### The files now
+- **index.html**: one `#notch` and the `#fps` readout.
+- **src/style.css**: only the START look (no transition, no open rule, no labels). `--notch-r` is gone (closed corners are calculated).
+- **src/spring.ts**: pixel-sized rest limits.
+- **src/notch.ts**: three springs, `sizeOf`, `moveTo`, `applyMode`, `setMode`, `toggle`, `setSize`, `initNotch`.
+- **src/fps.ts** (new) and **src/main.ts** (also puts `setSize` on the page as `notch.setSize` for the console).
+
+### How we checked
+`npm run check` passes. A script (real clicks, every frame read) checked 11 things, all passed: start 200x36; open exactly 420x180 with a bounce to 425 / 183; the fps readout updates; `setSize("open", 700, 260)` while open (ends exactly 700x260, bounces to 706); a smaller open size 300x50 (corners become 25); a custom closed size changed in the MIDDLE of closing (ends 120x24); reopening uses the custom size; the open size changed in the middle of opening (ends 600x220); bad input is refused with a message and nothing changes; changing the size of the mode we are not in does not move the island; closing returns to 200x36. The test browser measured 60 fps (headless, so that is not your screen: click the island on your own screen to see your real number).
+
+### Pixel jumps (what to watch)
+During the movement the sizes have decimals (424.94 px), which is normal. At rest the sizes are exact whole numbers. The risk is a blurry edge at 125 / 150 percent Windows scaling, or when the free space left and right of the island is an odd number (the island then sits on a half pixel). We only fix it if we see it; in Phase 7 we place the real window ourselves.

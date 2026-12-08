@@ -1,13 +1,22 @@
-// Bring in initNotch, the function that makes the islands work, from notch.ts.
-import { initNotch } from "./notch";
+// Bring in initNotch (makes the island work) and setSize (gives it a custom size) from notch.ts.
+import { initNotch, setSize } from "./notch";
+// Bring in the frame-rate readout helper from fps.ts.
+import { initFpsMeter } from "./fps";
 
 // Find the container box (id "app") that index.html gave us.
 const app = document.querySelector<HTMLDivElement>("#app");
-// Find ALL the island boxes (every box with class "notch"). querySelectorAll gives a list, not just one box.
-const notches = document.querySelectorAll<HTMLDivElement>(".notch");
+// Find the pill box (id "notch") inside it.
+const notch = document.querySelector<HTMLDivElement>("#notch");
+// Find the small readout box (id "fps") where the frame rate is shown.
+const fps = document.querySelector<HTMLDivElement>("#fps");
 
-// If the container or the islands are missing, something is wrong with index.html, so stop with a clear message.
-if (!app || notches.length === 0) throw new Error("Box #app or boxes with class notch not found in index.html");
+// If any box is missing, something is wrong with index.html, so stop with a clear message.
+if (!app || !notch || !fps) throw new Error("Box #app, #notch or #fps not found in index.html");
 
-// Start the islands: from now on a click opens and closes them. Array.from turns the list into a normal array.
-initNotch(Array.from(notches));
+// Start the island: from now on a click opens and closes it.
+initNotch(notch);
+// Start the frame-rate readout: from now on a click also measures the frames.
+initFpsMeter(notch, fps);
+
+// Developer helper: put setSize on the page's "window" under the name "notch", so you can type it in the browser console (press F12). Example: notch.setSize("open", 600, 240)
+(window as unknown as { notch: { setSize: typeof setSize } }).notch = { setSize };

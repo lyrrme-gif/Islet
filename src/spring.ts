@@ -14,7 +14,13 @@ export type Spring = {
   jumpTo: (value: number) => void;
 };
 
-// Build a spring. It moves ONE number (we use 0 = closed ... 1 = open) and calls onUpdate with the new number on every screen frame.
+// When is the spring "finished"? These two limits are written for PIXELS (the island moves sizes in pixels).
+// Closer to the target than this many pixels counts as arrived: 0.01 px is far too small to see.
+const REST_DISTANCE = 0.01;
+// Slower than this many pixels per second counts as stopped.
+const REST_SPEED = 0.1;
+
+// Build a spring. It moves ONE number (for example a width in pixels) and calls onUpdate with the new number on every screen frame.
 export function createSpring(options: SpringOptions, onUpdate: (value: number) => void, initial: number): Spring {
   // Where the number is right now.
   let value = initial;
@@ -49,7 +55,7 @@ export function createSpring(options: SpringOptions, onUpdate: (value: number) =
     // Tell the island the new number so it can redraw itself.
     onUpdate(value);
     // If we are almost exactly at the target AND almost not moving, the spring is finished.
-    if (Math.abs(value - target) < 0.0005 && Math.abs(velocity) < 0.01) {
+    if (Math.abs(value - target) < REST_DISTANCE && Math.abs(velocity) < REST_SPEED) {
       // Snap exactly onto the target so no tiny error is left behind.
       value = target;
       // Stop the movement completely.

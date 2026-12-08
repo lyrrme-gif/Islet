@@ -2,27 +2,22 @@
 * { box-sizing: border-box; }
 
 /* Variables: named values we write ONCE here and reuse everywhere. ":root" means the whole page. */
+/* These are the START sizes. TypeScript can change them while the page runs with setSize (see src/notch.ts), and the island then springs to the new size. */
 :root {
   /* The width of the closed pill, in pixels (px = one screen dot at 100% scaling). */
   --notch-w: 200px;
-  /* The height of the closed pill. */
+  /* The height of the closed pill. The closed corners are always half of the smaller side, so the ends are half circles (a pill). */
   --notch-h: 36px;
-  /* How round the corners of the closed pill are: half the height, so the ends are half circles. */
-  --notch-r: 18px;
   /* The width of the OPEN island (every tab will use this same size). */
   --notch-open-w: 420px;
   /* The height of the OPEN island. */
   --notch-open-h: 180px;
-  /* How round the corners of the open island are: smaller than half the height, so it looks like a rounded card, not an oval. */
+  /* How round the corners of the open island are. notch.ts makes sure it never gets bigger than half of the open size. */
   --notch-open-r: 32px;
   /* The empty space between the top edge of the screen and the pill (this is what makes it "floating"). */
   --notch-gap: 10px;
   /* The colour of the pill: pure black. */
   --notch-bg: #000;
-  /* How long the open / close movement lasts. ms = milliseconds (400 ms is a bit less than half a second). */
-  --notch-time: 400ms;
-  /* The speed curve of the movement: cubic-bezier(x1, y1, x2, y2) is a graph of progress over time. This one starts very fast and then slows down gently, so the island "lands" softly. */
-  --notch-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Style the whole page. */
@@ -35,7 +30,7 @@ html, body {
   background: #9fb6cc;
 }
 
-/* The box that holds the islands (the div with id "app" in index.html). */
+/* The box that holds the island (the div with id "app" in index.html). */
 #app {
   /* "flex" is a layout mode: it places the children in a row and lets us centre them easily. */
   display: flex;
@@ -49,74 +44,34 @@ html, body {
   height: 100%;
   /* Push the content down by the gap, so the pill floats below the top edge. */
   padding-top: var(--notch-gap);
-  /* Leave empty space between the slots: 20px between rows, 60px between columns. */
-  gap: 20px 60px;
-  /* If the window is too narrow for two slots side by side, let the second one move to the next row. */
-  flex-wrap: wrap;
-  /* When slots wrap into rows, keep the rows packed at the top instead of stretching them over the whole height. */
-  align-content: flex-start;
 }
 
-/* Each island (every div with class "notch" in index.html). */
-.notch {
+/* The island itself (the div with id "notch" in index.html). This is only its START look (closed): once the page runs, notch.ts writes the size on every frame. */
+#notch {
   /* Take the width from the variable above. */
   width: var(--notch-w);
   /* Take the height from the variable above. */
   height: var(--notch-h);
   /* Fill it with the pill colour. */
   background: var(--notch-bg);
-  /* Round the corners using the closed corner size from the variables. */
-  border-radius: var(--notch-r);
+  /* Round the corners: half of the smaller side makes the short sides perfect half circles, which is what a pill is. min() picks the smaller of two values. */
+  border-radius: calc(min(var(--notch-w), var(--notch-h)) / 2);
   /* Show the pointing-hand mouse cursor over the island, to tell the user it can be clicked. */
   cursor: pointer;
-  /* Never let the page squeeze the island smaller than its own height. */
+  /* Never let the page squeeze the island narrower than its own width (a flex box would shrink it in a small window). */
   flex: none;
-  /* Whenever width, height or corner size change, do not jump: glide over the time and along the speed curve from the variables. (The comma separates the three things that glide.) */
-  transition:
-    width var(--notch-time) var(--notch-ease),
-    height var(--notch-time) var(--notch-ease),
-    border-radius var(--notch-time) var(--notch-ease);
 }
 
-/* The same box, but only while main code has written data-mode="open" on it (see applyMode in src/notch.ts). */
-.notch[data-mode="open"] {
-  /* Use the open width. */
-  width: var(--notch-open-w);
-  /* Use the open height. */
-  height: var(--notch-open-h);
-  /* Use the open corner size. */
-  border-radius: var(--notch-open-r);
-}
-
-/* Spring engine on: our TypeScript moves the size by itself on every frame, so the CSS glide must be OFF (two things moving the same size would fight each other). */
-.notch[data-motion="spring"] {
-  /* No CSS transition at all. */
-  transition: none;
-}
-
-
-/* A slot = one island with its name under it. */
-.slot {
-  /* Stack the island and its name in a column. */
-  display: flex;
-  /* Put both in the middle, left to right. */
-  flex-direction: column;
-  /* Centre the island and the name horizontally. */
-  align-items: center;
-  /* Same width as the open island, so the two slots sit side by side with an even look. */
-  width: var(--notch-open-w);
-  /* Tall enough for the open island plus its name, so the name never moves while the island grows and shrinks. */
-  height: calc(var(--notch-open-h) + 50px);
-}
-
-/* The name under an island. */
-.label {
-  /* Push the name to the bottom of the slot (an automatic top margin takes all the free space above it). */
-  margin-top: auto;
-  /* Semi-bold, 14px, a system font; the 1.2 is the line height. */
-  font: 600 14px/1.2 system-ui, sans-serif;
+/* The developer readout with the frame rate (the div with id "fps" in index.html). */
+#fps {
+  /* Fix it to the window (it does not move with the page), in the bottom-left corner. */
+  position: fixed;
+  /* 12 pixels from the left edge of the window. */
+  left: 12px;
+  /* 12 pixels from the bottom edge of the window. */
+  bottom: 12px;
+  /* Small text in a font where every letter has the same width (easier to read numbers). */
+  font: 12px/1.3 ui-monospace, Consolas, monospace;
   /* A dark blue-grey that reads well on the light background. */
   color: #14212e;
-  /* A little extra space between the letters. */
-  letter-spacing: 0.02em;
 }

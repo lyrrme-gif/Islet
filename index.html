@@ -16,26 +16,14 @@
   </head>
   <!-- The body holds everything that is shown on screen. -->
   <body>
-    <!-- The box named "app" holds everything. For now it holds TWO islands, side by side, so we can compare the two ways of moving. -->
+    <!-- The box named "app" holds the island. -->
     <div id="app">
-      <!-- A slot = one island with its name under it. This is the first slot: the island that moves with the CSS speed curve. -->
-      <div class="slot">
-        <!-- The island. class="notch" gives it the look; data-motion="curve" tells notch.ts it moves with the CSS curve. -->
-        <div class="notch" data-motion="curve"></div>
-        <!-- The name shown under the island. -->
-        <div class="label">Curve (CSS cubic-bezier)</div>
-      <!-- End of the first slot. -->
-      </div>
-      <!-- The second slot: the island that moves with our own spring. -->
-      <div class="slot">
-        <!-- The island; data-motion="spring" tells notch.ts it moves with our spring. -->
-        <div class="notch" data-motion="spring"></div>
-        <!-- The name shown under the island. -->
-        <div class="label">Spring (our own)</div>
-      <!-- End of the second slot. -->
-      </div>
+      <!-- The island itself. For now it is only an empty black pill; its start look comes from src/style.css and its movement from src/notch.ts. -->
+      <div id="notch"></div>
     <!-- End of the "app" box. -->
     </div>
+    <!-- A small developer readout (not part of the island): after each click it shows the measured frame rate. Written by src/fps.ts. We delete it in Phase 7. -->
+    <div id="fps">click the island to measure the frame rate</div>
     <!-- Loads and runs our TypeScript code; type="module" allows "import". Vite turns the .ts into JavaScript for us. -->
     <script type="module" src="/src/main.ts"></script>
   <!-- End of the body. -->
