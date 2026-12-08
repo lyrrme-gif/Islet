@@ -52,3 +52,27 @@ Closed pill: 200 x 36 px, 10 px below the top edge. These are only starting valu
 
 ### How we checked
 A headless Chrome screenshot of the page at 700 x 160: the pill was centred, black, fully rounded, with the gap above it.
+
+
+## Phase 2: open / closed
+
+What we made: click the pill and it opens to a bigger size; click again and it closes. The change is instant (motion comes in Phase 3).
+
+### The ideas
+- **One state variable + one apply function.** The island's mode lives in ONE place (`state.mode` in `src/state.ts`). ONE function (`applyMode` in `src/notch.ts`) turns that mode into what you see. Nothing else is allowed to change the look. Why: if ten places each changed the size with their own `if`, they would sooner or later disagree (memory says closed, screen shows open). With one variable and one function that cannot happen.
+- **`type Mode = "closed" | "open"`**: tells the TypeScript checker the only two legal values. A typo like `"opne"` is caught before the code runs.
+- **`setMode`** changes the memory and the screen together, always in that order (memory first, then screen from memory). **`toggle`** flips closed <-> open. **`initNotch`** shows the starting mode and attaches the click listener.
+- **`data-mode` attribute**: the code only writes `data-mode="open"` (or `"closed"`) on the pill's box. It does NOT touch sizes. The CSS rule `#notch[data-mode="open"]` holds the open size. So: TypeScript decides WHICH mode, CSS decides how each mode LOOKS. Changing a size later means editing only the CSS variables.
+- **Variables added in style.css**: `--notch-r` (closed corner 18px), `--notch-open-w` (420px), `--notch-open-h` (180px), `--notch-open-r` (open corner 32px). The open numbers are placeholders we will tune.
+- **`cursor: pointer`**: the hand cursor, to show the island can be clicked.
+
+### The files now
+- **src/state.ts**: the `Mode` type and the one `state` object.
+- **src/notch.ts**: `applyMode`, `setMode`, `toggle`, `initNotch`.
+- **src/main.ts**: finds `#app` and `#notch`, then calls `initNotch`.
+
+### Sizes now
+Closed 200 x 36 (corner 18). Open 420 x 180 (corner 32).
+
+### How we checked
+`npm run check` and `npm run build` pass. A headless Chrome script sent real mouse clicks and measured the pill: start closed 200x36, after click 1 open 420x180, after click 2 closed 200x36 again. A screenshot of the open state showed the rounded black card.

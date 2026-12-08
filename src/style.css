@@ -7,6 +7,14 @@
   --notch-w: 200px;
   /* The height of the closed pill. */
   --notch-h: 36px;
+  /* How round the corners of the closed pill are: half the height, so the ends are half circles. */
+  --notch-r: 18px;
+  /* The width of the OPEN island (every tab will use this same size). */
+  --notch-open-w: 420px;
+  /* The height of the OPEN island. */
+  --notch-open-h: 180px;
+  /* How round the corners of the open island are: smaller than half the height, so it looks like a rounded card, not an oval. */
+  --notch-open-r: 32px;
   /* The empty space between the top edge of the screen and the pill (this is what makes it "floating"). */
   --notch-gap: 10px;
   /* The colour of the pill: pure black. */
@@ -47,6 +55,18 @@ html, body {
   height: var(--notch-h);
   /* Fill it with the pill colour. */
   background: var(--notch-bg);
-  /* Round the corners. Half of the height makes the short sides perfect half circles, which is what a pill is. */
-  border-radius: calc(var(--notch-h) / 2);
+  /* Round the corners using the closed corner size from the variables. */
+  border-radius: var(--notch-r);
+  /* Show the pointing-hand mouse cursor over the island, to tell the user it can be clicked. */
+  cursor: pointer;
+}
+
+/* The same box, but only while main code has written data-mode="open" on it (see applyMode in src/notch.ts). */
+#notch[data-mode="open"] {
+  /* Use the open width. */
+  width: var(--notch-open-w);
+  /* Use the open height. */
+  height: var(--notch-open-h);
+  /* Use the open corner size. */
+  border-radius: var(--notch-open-r);
 }
