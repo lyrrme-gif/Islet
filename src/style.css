@@ -1,6 +1,18 @@
 /* Make every box count its border and padding inside its width and height, so sizes are easy to predict. */
 * { box-sizing: border-box; }
 
+/* Variables: named values we write ONCE here and reuse everywhere. ":root" means the whole page. */
+:root {
+  /* The width of the closed pill, in pixels (px = one screen dot at 100% scaling). */
+  --notch-w: 200px;
+  /* The height of the closed pill. */
+  --notch-h: 36px;
+  /* The empty space between the top edge of the screen and the pill (this is what makes it "floating"). */
+  --notch-gap: 10px;
+  /* The colour of the pill: pure black. */
+  --notch-bg: #000;
+}
+
 /* Style the whole page. */
 html, body {
   /* Remove the browser's default outer space around the page. */
@@ -9,4 +21,32 @@ html, body {
   height: 100%;
   /* A light blue-grey background for now, so a black island is easy to see. In Phase 7 it becomes transparent. */
   background: #9fb6cc;
+}
+
+/* The box that holds the island (the div with id "app" in index.html). */
+#app {
+  /* "flex" is a layout mode: it places the children in a row and lets us centre them easily. */
+  display: flex;
+  /* Put the children in the middle, left to right. */
+  justify-content: center;
+  /* Put the children at the top, not in the middle of the height. */
+  align-items: flex-start;
+  /* Make this box as wide as the window. */
+  width: 100%;
+  /* Make this box as tall as the window. */
+  height: 100%;
+  /* Push the content down by the gap, so the pill floats below the top edge. */
+  padding-top: var(--notch-gap);
+}
+
+/* The island itself (the div with id "notch" in index.html). */
+#notch {
+  /* Take the width from the variable above. */
+  width: var(--notch-w);
+  /* Take the height from the variable above. */
+  height: var(--notch-h);
+  /* Fill it with the pill colour. */
+  background: var(--notch-bg);
+  /* Round the corners. Half of the height makes the short sides perfect half circles, which is what a pill is. */
+  border-radius: calc(var(--notch-h) / 2);
 }

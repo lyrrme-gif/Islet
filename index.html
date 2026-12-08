@@ -16,8 +16,12 @@
   </head>
   <!-- The body holds everything that is shown on screen. -->
   <body>
-    <!-- An empty box with the name "app": the island will be built inside it in the next phases. -->
-    <div id="app"></div>
+    <!-- The box named "app" holds everything: the island is built inside it. -->
+    <div id="app">
+      <!-- The island itself. For now it is only an empty black pill; all its look comes from src/style.css. -->
+      <div id="notch"></div>
+    <!-- End of the "app" box. -->
+    </div>
     <!-- Loads and runs our TypeScript code; type="module" allows "import". Vite turns the .ts into JavaScript for us. -->
     <script type="module" src="/src/main.ts"></script>
   <!-- End of the body. -->

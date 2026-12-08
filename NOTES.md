@@ -33,3 +33,22 @@ Updated every phase. Written for someone who is learning, so nothing is skipped.
 - **PLAN.md**: the phases and the decisions.
 - **HANDOFF.md**: the rules for working across several Claude accounts, and the live task notes.
 - **NOTES.md**: this file.
+- **Start_Notch.bat**: double-click it to start the project: it opens the folder it lives in, downloads the tools if they are missing (first run only), starts the Vite server and opens the page in your browser. Close its window to stop the server. Like Start_Lyra.bat, but with no backend to wait for. In Phase 7 it will start the real window instead of the browser.
+
+## Phase 1: the floating pill
+
+What we made: a black pill, centred near the top of the page, only HTML + CSS (no TypeScript yet).
+
+### The ideas
+- **HTML is the boxes, CSS is the look.** index.html now has two boxes, one inside the other: `#app` (the container) and `#notch` (the pill). The `#` in CSS means 'the box with this id'.
+- **CSS variables** (`--notch-w` and the others, written in `:root`): a name for a value, written once and reused with `var(--name)`. To make the pill wider later we change one line, not five.
+- **Flexbox** (`display: flex` on `#app`): a layout mode for centring things. `justify-content: center` centres left to right, `align-items: flex-start` keeps it at the top. That is how the pill is centred without calculating any positions.
+- **Padding** (`padding-top` on `#app`): empty space inside the box. It pushes the pill down by the gap, which is what makes it 'floating'. In the attached notch look, this gap will be 0.
+- **border-radius**: how round the corners are. Half the height (`calc(var(--notch-h) / 2)`) turns the short sides into half circles = a pill. `calc()` lets CSS do the maths.
+- **box-sizing: border-box**: a box's width includes its padding and border, so what we write is the size we get.
+
+### Sizes now
+Closed pill: 200 x 36 px, 10 px below the top edge. These are only starting values, we will tune them when we have the open size.
+
+### How we checked
+A headless Chrome screenshot of the page at 700 x 160: the pill was centred, black, fully rounded, with the gap above it.
