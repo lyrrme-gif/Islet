@@ -24,8 +24,10 @@
   --notch-open-shoulder: 24px;
   /* The shoulder size of the MINI pill (a guess for now, small because the pill is small; change it when you see it). */
   --notch-mini-shoulder: 8px;
-  /* The empty space between the top edge of the screen and the pill (this is what makes it "floating"). */
-  --notch-gap: 10px;
+  /* The gap the FLOATING look wants between the top edge of the screen and the pill. The "Gap from the top" setting changes this one (setFloatingGap in notch.ts). */
+  --notch-float-gap: 10px;
+  /* The gap actually used (by the #app padding and the shape's top). Normally it copies the floating gap above; the attached look sets it to 0 further down. Kept as two variables so the setting can never put a gap above the attached notch. */
+  --notch-gap: var(--notch-float-gap);
   /* The colour of the pill: pure black. */
   --notch-bg: #000;
   /* How long the island takes to change size (opening, closing, shrinking to mini). */

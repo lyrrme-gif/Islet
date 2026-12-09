@@ -1,5 +1,7 @@
-// Bring in initNotch (makes the island work) and setSize (gives it a custom size) from notch.ts.
-import { initNotch, setSize, setIdleDelay, setLook } from "./notch";
+// Bring in initNotch (makes the island work) and the functions that change its size, roundness, gap, idle delay and look, from notch.ts.
+import { initNotch, setSize, setIdleDelay, setLook, setOpenRadius, setFloatingGap } from "./notch";
+// Bring in the list of every setting, so applyAllSettings can walk through all of them.
+import { SETTINGS } from "./settings";
 // Bring in the settings store: load the saved values, read one, change one, and hear about changes (also the ones made in the settings window).
 import { loadSettings, getSetting, setSetting, onSettingChange } from "./settingsStore";
 // Bring in "listen" from Tauri: it lets this page hear the messages (events) that the Rust side sends, for example from the tray menu.
@@ -22,23 +24,48 @@ if (!app || !notch) throw new Error("Box #app or #notch not found in index.html"
 
 // Read the saved settings first, so everything below starts with the values the user chose last time.
 loadSettings();
+
+// Read a number setting. The store keeps numbers and words in one place, so turn the value into a number here (settings.ts already made sure it is a sensible one).
+function num(id: string): number {
+  // Number() turns the stored value into a number.
+  return Number(getSetting(id));
+}
+
+// Make the island use ONE setting, by its id. This is the one place that knows which setting drives which part of the island.
+function applySetting(id: string): void {
+  // The look: plain text, so check it is one of the two allowed words, and only redraw when it differs from what is on screen.
+  if (id === "look") {
+    // Read the current value of the "look" setting.
+    const look = getSetting("look");
+    // Apply it only when valid and new.
+    if ((look === "attached" || look === "floating") && look !== state.look) setLook(look);
+  }
+  // Open width or height: give the open island both numbers together (setSize always takes a width AND a height).
+  else if (id === "openWidth" || id === "openHeight") setSize("open", num("openWidth"), num("openHeight"));
+  // Open corner roundness.
+  else if (id === "openRadius") setOpenRadius(num("openRadius"));
+  // Closed width or height: both together, like the open ones.
+  else if (id === "closedWidth" || id === "closedHeight") setSize("closed", num("closedWidth"), num("closedHeight"));
+  // Mini width or height: both together.
+  else if (id === "miniWidth" || id === "miniHeight") setSize("mini", num("miniWidth"), num("miniHeight"));
+  // The floating gap from the top edge.
+  else if (id === "floatingGap") setFloatingGap(num("floatingGap"));
+  // The idle delay: the setting is in minutes, setIdleDelay wants milliseconds (1 minute = 60 000 ms).
+  else if (id === "idleMinutes") setIdleDelay(num("idleMinutes") * 60 * 1000);
+}
+
+// Make the island use EVERY setting, one after another. Used once at start.
+function applyAllSettings(): void {
+  // Walk through the whole settings list and apply each one.
+  for (const setting of SETTINGS) applySetting(setting.id);
+}
+
+// Use all saved settings right now, BEFORE the island is started: the sizes are then already in place when it draws for the first time, so it does not glide from the default size at start.
+applyAllSettings();
 // Start the island: from now on a click opens and closes it.
 initNotch(notch);
-
-// Make the island use the "look" setting (attached or floating). The setting is plain text, so we check it is one of the two allowed words before using it.
-function applyLookSetting(): void {
-  // Read the current value of the "look" setting.
-  const look = getSetting("look");
-  // Only a valid look, and only when it differs from what is on screen, is applied (so nothing is redrawn for nothing).
-  if ((look === "attached" || look === "floating") && look !== state.look) setLook(look);
-}
-// Use the saved look right now, at start.
-applyLookSetting();
-// Whenever the "look" setting changes later (in the settings window, or by the tray below), redraw the island.
-onSettingChange((id) => {
-  // Other settings are connected in step 5, so only the look matters here.
-  if (id === "look") applyLookSetting();
-});
+// Whenever a setting changes later (in the settings window, by the tray, or by the L key), apply just that one.
+onSettingChange((id) => applySetting(id));
 // The tray menu (Attached look / Floating look) sends the message "look-changed" with the word attached or floating. Save it as the setting, which also updates the island and the settings window. The ".catch" keeps a plain browser tab (no Tauri) from showing an error: there is simply no tray there.
 listen<string>("look-changed", (event) => setSetting("look", event.payload)).catch(() => {});
 // Start the idle look: from now on the date, the clock hands and the battery ring show real values.

@@ -153,6 +153,26 @@ export function setSize(mode: Mode, width: number, height: number): void {
   applyMode(state.mode);
 }
 
+// Change how round the bottom corners of the OPEN island are. Example: setOpenRadius(40). sizeOf still keeps it from getting rounder than half the open size.
+export function setOpenRadius(radius: number): void {
+  // Refuse numbers that make no sense (not a number, infinite, or below 0), with a clear message.
+  if (!Number.isFinite(radius) || radius < 0) throw new Error(`setOpenRadius needs 0 or more pixels, got ${radius}`);
+  // Write the new roundness on the page root, in the variable sizeOf reads for the open island.
+  document.documentElement.style.setProperty("--notch-open-r", `${radius}px`);
+  // Write the size again: if the island is open it glides to the new roundness, otherwise nothing visible happens now.
+  applyMode(state.mode);
+}
+
+// Change the gap between the top edge of the screen and the island, used only by the FLOATING look. Example: setFloatingGap(20). The attached look keeps 0 (style.css).
+export function setFloatingGap(gap: number): void {
+  // Refuse numbers that make no sense (not a number, infinite, or below 0), with a clear message.
+  if (!Number.isFinite(gap) || gap < 0) throw new Error(`setFloatingGap needs 0 or more pixels, got ${gap}`);
+  // Write the new gap into the floating-gap variable on the page root. style.css copies it into the used gap only when the look is floating.
+  document.documentElement.style.setProperty("--notch-float-gap", `${gap}px`);
+  // The gap does not glide, so clickthrough.ts would not notice the island moved: tell it to report the new rectangle to Rust.
+  window.dispatchEvent(new Event("notch-reshaped"));
+}
+
 // Change the look (attached or floating). The shape and the gap change at once (no glide between two different shapes), and the island stays in its mode. This is the TEMPORARY switch of Phase 6 (key L in main.ts, or notch.setLook("floating") in the console).
 export function setLook(look: Look): void {
   // Remember the new look.
