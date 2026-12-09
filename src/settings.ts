@@ -87,10 +87,10 @@ export const SETTINGS: Setting[] = [
   { id: "bluetoothEnabled", section: "popups", label: "Bluetooth pop-up", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // How many seconds the Bluetooth pop-up stays on the island. A little longer than volume, because the person has to read a name.
   { id: "bluetoothSeconds", section: "popups", label: "Bluetooth pop-up stays for", kind: "number", default: 2.5, min: 0.5, max: 10, step: 0.5, unit: "s" },
-  // Whether pressing Caps Lock, Num Lock or Scroll Lock shows a pop-up on the island.
-  { id: "lockKeysEnabled", section: "popups", label: "Lock keys pop-up (Caps / Num / Scroll)", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
-  // How many seconds the lock keys pop-up stays on the island after the last key press.
-  { id: "lockKeysSeconds", section: "popups", label: "Lock keys pop-up stays for", kind: "number", default: 1.5, min: 0.5, max: 10, step: 0.5, unit: "s" },
+  // Whether pressing Caps Lock shows a pop-up on the island.
+  { id: "lockKeysEnabled", section: "popups", label: "Caps Lock pop-up", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+  // How many seconds the Caps Lock pop-up stays on the island after the last key press.
+  { id: "lockKeysSeconds", section: "popups", label: "Caps Lock pop-up stays for", kind: "number", default: 1.5, min: 0.5, max: 10, step: 0.5, unit: "s" },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.

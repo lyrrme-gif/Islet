@@ -18,7 +18,7 @@ mod volume;
 mod brightness;
 // The Bluetooth watcher lives in its own file, bluetooth.rs (Windows only).
 mod bluetooth;
-// The lock key watcher (Caps / Num / Scroll Lock) lives in its own file, lockkeys.rs (Windows only).
+// The Caps Lock watcher lives in its own file, lockkeys.rs (Windows only).
 mod lockkeys;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
@@ -102,7 +102,7 @@ fn main() {
             // BLUETOOTH: start watching paired Bluetooth devices. From now on the page gets the message "bluetooth-changed" (name + connected / disconnected) whenever one connects or disconnects.
             bluetooth::start(app.handle().clone());
 
-            // LOCK KEYS: start watching Caps / Num / Scroll Lock. From now on the page gets the message "lockkey-changed" (which key, on or off) whenever one is pressed. No other key is looked at.
+            // LOCK KEYS: start watching Caps Lock. From now on the page gets the message "lockkey-changed" (on or off) whenever it is pressed. No other key is looked at.
             lockkeys::start(app.handle().clone());
 
             // CLICK-THROUGH: a copy of the app's handle, so the thread below can reach the shared rectangle.
