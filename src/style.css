@@ -327,8 +327,8 @@ html[data-hidden="true"] #notch-shape {
 #notch > #brightness-popup {
   /* A little space between the icon, the line and the number. */
   gap: 14px;
-  /* Keep the content away from the round ends of the island. */
-  padding: 0 20px 0 18px;
+  /* Keep the content away from the round end of the island on the left. On the right there is no padding: the number box reaches the island's edge, so the number can sit exactly in the middle. */
+  padding: 0 0 0 18px;
   /* Everything in the pop-up is plain white. */
   color: #fff;
 }
@@ -431,12 +431,18 @@ html[data-hidden="true"] #notch-shape {
 /* The number (or the word mute). */
 #volume-number,
 #brightness-number {
-  /* A fixed width, so the line does not change length when the number goes from 9 to 10 or 100. */
-  min-width: 36px;
-  /* Right-aligned, like numbers in a column. */
-  text-align: right;
+  /* A fixed width, so the line does not change length when the number goes from 9 to 10 or 100. This box runs from the end of the line to the edge of the island. */
+  width: 64px;
+  /* Do not let the row squeeze it. */
+  flex: none;
+  /* Cancel the gap before it (the box starts right where the line ends). */
+  margin-left: -14px;
+  /* The number sits in the middle of that space: halfway between the end of the line and the side of the island. */
+  text-align: center;
   /* Bold and clear, in the system font (Segoe UI). */
   font: 700 14px/1 system-ui, "Segoe UI", sans-serif;
+  /* A touch bolder than the font's bold: a very thin outline in the text's own colour. */
+  -webkit-text-stroke: 0.5px currentColor;
   /* Equal-width digits, so the number does not shift. */
   font-variant-numeric: tabular-nums;
   /* The soft edge rule: a 0.5 pixel see-through edge in the text's own colour, so the letters are never pixelated. */
