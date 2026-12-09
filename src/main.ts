@@ -18,6 +18,8 @@ import { initVolume, showVolume } from "./popups/volume";
 import { initBrightness, showBrightness } from "./popups/brightness";
 // Bring in the Bluetooth pop-up: initBluetooth starts listening to Bluetooth devices connecting and disconnecting; showBluetooth is for the console tests.
 import { initBluetooth, showBluetooth } from "./popups/bluetooth";
+// Bring in the lock keys pop-up: initLockKeys starts listening to Caps / Num / Scroll Lock; showLockKey is for the console tests.
+import { initLockKeys, showLockKey } from "./popups/lockkeys";
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";
@@ -100,6 +102,9 @@ initBrightness();
 // Start the Bluetooth pop-up: from now on a paired device connecting or disconnecting shows on the island.
 initBluetooth();
 
+// Start the lock keys pop-up: from now on pressing Caps / Num / Scroll Lock shows on the island.
+initLockKeys();
+
 // TEMPORARY look switch (Phase 6): pressing the L key flips the island between the attached notch and the floating pill. It now goes through the setting (so it is saved and the settings window follows); the real switch is the tray menu and the settings window.
 window.addEventListener("keydown", (event) => {
   // Only react to the plain L key (any case), not to L together with Ctrl or Alt (those belong to the browser or Windows).
@@ -114,3 +119,5 @@ window.addEventListener("keydown", (event) => {
 (window as unknown as { notch: Record<string, unknown> }).notch.brightness = showBrightness;
 // Console test for the Bluetooth pop-up: notch.bluetooth("WH-1000XM5", true) shows "Connected", notch.bluetooth("WH-1000XM5", false) shows "Disconnected".
 (window as unknown as { notch: Record<string, unknown> }).notch.bluetooth = showBluetooth;
+// Console test for the lock keys pop-up: notch.lockkey("caps", true) shows "Caps Lock On", notch.lockkey("num", false) shows "Num Lock Off". The keys are "caps", "num" and "scroll".
+(window as unknown as { notch: Record<string, unknown> }).notch.lockkey = showLockKey;

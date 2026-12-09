@@ -98,4 +98,7 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Brightness pop-up stays for (seconds) | number | 1.5 | NOW (brightnessSeconds) |
 | Bluetooth pop-up on / off | choice | on | NOW (bluetoothEnabled, src/popups/bluetooth.ts) |
 | Bluetooth pop-up stays for (seconds) | number | 2.5 | NOW (bluetoothSeconds) |
+| Lock keys pop-up on / off (Caps / Num / Scroll) | choice | on | NOW (lockKeysEnabled, src/popups/lockkeys.ts) |
+| Lock keys pop-up stays for (seconds) | number | 1.5 | NOW (lockKeysSeconds) |
+| Lock keys: which of the three keys show a pop-up | on / off each | all on | IDEA |
 | Volume pop-up size / style | numbers | 250 x 40 | IDEA |
