@@ -45,4 +45,12 @@ windows = { version = "0.61", features = [
   "Win32_System_Ole",
   # Properties used by the audio types above.
   "Win32_UI_Shell_PropertiesSystem",
+  # Bluetooth devices (classic and low energy): we hear when one connects or disconnects.
+  "Devices_Bluetooth",
+  # The device list and the "watcher" that tells us when a paired Bluetooth device appears.
+  "Devices_Enumeration",
+  # The basic Windows Runtime types the two areas above use (events, waiting for an answer).
+  "Foundation",
+  # The lists the Windows Runtime hands back (for example the list of devices).
+  "Foundation_Collections",
 ] }

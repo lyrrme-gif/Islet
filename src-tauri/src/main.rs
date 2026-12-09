@@ -16,6 +16,8 @@ use std::time::Duration;
 mod volume;
 // The brightness watcher lives in its own file, brightness.rs (Windows only).
 mod brightness;
+// The Bluetooth watcher lives in its own file, bluetooth.rs (Windows only).
+mod bluetooth;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
@@ -94,6 +96,9 @@ fn main() {
 
             // BRIGHTNESS: start watching the screen brightness. From now on the page gets the message "brightness-changed" whenever it changes.
             brightness::start(app.handle().clone());
+
+            // BLUETOOTH: start watching paired Bluetooth devices. From now on the page gets the message "bluetooth-changed" (name + connected / disconnected) whenever one connects or disconnects.
+            bluetooth::start(app.handle().clone());
 
             // CLICK-THROUGH: a copy of the app's handle, so the thread below can reach the shared rectangle.
             let handle = app.handle().clone();
