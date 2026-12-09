@@ -2,8 +2,8 @@
 // How it works (decided in HANDOFF.md, step H1): Windows tells us the moment something changes in the Downloads folder, so we never scan the folder.
 // A browser saves into a "partial" file (name.crdownload, name.part ...) and renames it to the final name when it is done.
 
-// Lists of things that wait for a key (name -> record) and a queue of times.
-use std::collections::{HashMap, VecDeque};
+// Lists of things that wait for a key (name -> record), a set of names we already know, and a queue of times.
+use std::collections::{HashMap, HashSet, VecDeque};
 // A path to a file, in two forms: borrowed (Path) and owned (PathBuf).
 use std::path::{Path, PathBuf};
 // "mpsc" is a pipe between threads: the file watcher puts events in, our loop takes them out. "RecvTimeoutError" is why waiting stopped.
@@ -44,6 +44,8 @@ const EMIT_HEARTBEAT: Duration = Duration::from_secs(1);
 const IDLE_WAIT: Duration = Duration::from_secs(60);
 // At start, only partial files that changed within this long count as "a download in progress" (old abandoned ones are ignored).
 const ADOPT_MAX_AGE: Duration = Duration::from_secs(5);
+// While nothing is downloading we look again, this often, for new download folders (the user changed the folder in a browser, or installed another browser). It only reads a few small settings files, so it is cheap.
+const RESCAN: Duration = Duration::from_secs(300);
 
 // What we send to the page. "Serialize" lets Tauri turn it into JSON; "camelCase" keeps the names the same style as the other events.
 #[derive(Clone, Debug, serde::Serialize)]
@@ -475,10 +477,109 @@ fn downloads_dir() -> Option<PathBuf> {
     }
 }
 
-// Watch the Downloads folder for ever. It only returns (with the reason) when something goes wrong for good.
+// The download folder a browser has chosen, read from the text of its "Preferences" file (None if it has none, i.e. it uses the Windows Downloads folder).
+fn download_dir_from_prefs(text: &str) -> Option<PathBuf> {
+    // The file is JSON. If it cannot be read (half written, damaged) we just have no answer.
+    let json: serde_json::Value = serde_json::from_str(text).ok()?;
+    // The folder sits at download -> default_directory.
+    let dir = json.get("download")?.get("default_directory")?.as_str()?;
+    // An empty text means "not set".
+    if dir.is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(dir))
+    }
+}
+
+// The download folders of every browser built on Chromium that is installed here (Chrome, Brave, Edge, Vivaldi, Chromium, Opera), for every profile. Many people (this PC included) save into a folder that is NOT the Windows Downloads folder.
+fn browser_download_dirs() -> Vec<PathBuf> {
+    // Where each browser keeps its profiles. Chrome-style browsers keep one sub-folder per profile ("Default", "Profile 1" ...); Opera keeps the Preferences file directly in its folder.
+    let mut roots: Vec<PathBuf> = Vec::new();
+    // "LOCALAPPDATA" is the Windows folder for per-user program data (C:\Users\name\AppData\Local).
+    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+        for sub in ["Google\\Chrome\\User Data", "BraveSoftware\\Brave-Browser\\User Data", "Microsoft\\Edge\\User Data", "Vivaldi\\User Data", "Chromium\\User Data"] {
+            roots.push(local.join(sub));
+        }
+    }
+    // "APPDATA" is the roaming one (C:\Users\name\AppData\Roaming), where Opera lives.
+    if let Some(roaming) = std::env::var_os("APPDATA").map(PathBuf::from) {
+        for sub in ["Opera Software\\Opera Stable", "Opera Software\\Opera GX Stable"] {
+            roots.push(roaming.join(sub));
+        }
+    }
+    // The folders we found.
+    let mut found: Vec<PathBuf> = Vec::new();
+    for root in roots {
+        // The places that may hold a Preferences file: the root itself and each profile folder inside it.
+        let mut places: Vec<PathBuf> = vec![root.clone()];
+        if let Ok(entries) = std::fs::read_dir(&root) {
+            for entry in entries.flatten() {
+                if entry.path().is_dir() {
+                    places.push(entry.path());
+                }
+            }
+        }
+        for place in places {
+            // Read the settings file (it is missing in folders that are not profiles: then we skip it).
+            if let Ok(text) = std::fs::read_to_string(place.join("Preferences")) {
+                if let Some(dir) = download_dir_from_prefs(&text) {
+                    // Only folders that really exist can be watched.
+                    if dir.is_dir() {
+                        found.push(dir);
+                    }
+                }
+            }
+        }
+    }
+    found
+}
+
+// Every folder we should watch: the Windows Downloads folder first, then the browsers' own folders, with doubles removed (same folder in different letter case or with a closing slash).
+fn all_download_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(dir) = downloads_dir() {
+        dirs.push(dir);
+    }
+    dirs.extend(browser_download_dirs());
+    // Keep only the first of each folder. The key is the path in small letters without a closing slash.
+    let mut seen: HashSet<String> = HashSet::new();
+    dirs.retain(|dir| seen.insert(dir.to_string_lossy().to_lowercase().trim_end_matches(['\\', '/']).to_string()));
+    dirs
+}
+
+// Start watching every folder from the list that we do not watch yet. Fresh partial files in a new folder are followed at once (a download that was already running). Returns nothing; `watched` remembers what is done.
+fn watch_new_dirs(watcher: &mut notify::RecommendedWatcher, watched: &mut HashSet<String>, tracker: &mut Tracker, out: &mut Vec<DownloadChanged>) {
+    for dir in all_download_dirs() {
+        // The same key as in all_download_dirs.
+        let key = dir.to_string_lossy().to_lowercase().trim_end_matches(['\\', '/']).to_string();
+        // Already watching this one.
+        if watched.contains(&key) {
+            continue;
+        }
+        // Start watching the folder itself (not its sub-folders). If Windows says no, say so in the console and go on with the others.
+        if let Err(error) = watcher.watch(&dir, RecursiveMode::NonRecursive) {
+            eprintln!("downloads: cannot watch {}: {error}", dir.display());
+            continue;
+        }
+        // Remember it, so we do not watch it twice.
+        watched.insert(key);
+        // A download that was already running when we started watching: follow it, but only if its file changed in the last few seconds (old abandoned partial files stay quiet).
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                // Fresh file?
+                let fresh = entry.metadata().ok().and_then(|meta| meta.modified().ok()).and_then(|time| time.elapsed().ok()).is_some_and(|age| age < ADOPT_MAX_AGE);
+                if fresh {
+                    // start_path only follows it if its name is a partial name.
+                    tracker.start_path(&path, Instant::now(), &real_size, out);
+                }
+            }
+        }
+    }
+}
+
+// Watch the download folders for ever. It only returns (with the reason) when something goes wrong for good.
 fn run(handle: &AppHandle) -> Result<(), String> {
-    // Where the folder is.
-    let dir = downloads_dir().ok_or("the Downloads folder was not found")?;
     // The pipe: the file watcher sends every report into it, the loop below takes them out.
     let (sender, receiver) = mpsc::channel::<Event>();
     // The file watcher. Windows tells it about every change in the folder.
@@ -489,23 +590,20 @@ fn run(handle: &AppHandle) -> Result<(), String> {
         }
     })
     .map_err(|error| error.to_string())?;
-    // Start watching the folder itself (not its sub-folders).
-    watcher.watch(&dir, RecursiveMode::NonRecursive).map_err(|error| error.to_string())?;
+    // The folders we already watch (so a rescan only adds new ones).
+    let mut watched: HashSet<String> = HashSet::new();
     // The brain.
     let mut tracker = Tracker::new();
     // Messages that wait to be sent to the page.
     let mut out: Vec<DownloadChanged> = Vec::new();
-    // A download that was already running when the app started: follow it, but only if its file changed in the last few seconds (old abandoned partial files stay quiet).
-    if let Ok(entries) = std::fs::read_dir(&dir) {
-        for entry in entries.flatten() {
-            let path = entry.path();
-            // Fresh partial file?
-            let fresh = entry.metadata().ok().and_then(|meta| meta.modified().ok()).and_then(|time| time.elapsed().ok()).is_some_and(|age| age < ADOPT_MAX_AGE);
-            if fresh {
-                tracker.start_path(&path, Instant::now(), &real_size, &mut out);
-            }
-        }
+    // Watch the Windows Downloads folder and every browser's own download folder (and follow downloads that are already running).
+    watch_new_dirs(&mut watcher, &mut watched, &mut tracker, &mut out);
+    // Not even one folder could be watched: nothing to do.
+    if watched.is_empty() {
+        return Err("no download folder was found".to_string());
     }
+    // When we last looked for new folders.
+    let mut last_scan = Instant::now();
     // From now on: wait, look, report, wait ...
     loop {
         // Send what is waiting (stamp each message with the time).
@@ -523,8 +621,13 @@ fn run(handle: &AppHandle) -> Result<(), String> {
                     tracker.handle_event(&more, Instant::now(), &real_size, &mut out);
                 }
             }
-            // Nothing came: time for the size check below.
-            Err(RecvTimeoutError::Timeout) => {}
+            // Nothing came: time for the size check below. If nothing is downloading and it has been a while, also look for new download folders.
+            Err(RecvTimeoutError::Timeout) => {
+                if tracker.next_wait() == IDLE_WAIT && last_scan.elapsed() >= RESCAN {
+                    watch_new_dirs(&mut watcher, &mut watched, &mut tracker, &mut out);
+                    last_scan = Instant::now();
+                }
+            }
             // The watcher is gone: we cannot go on.
             Err(RecvTimeoutError::Disconnected) => return Err("the file watcher stopped".to_string()),
         }
@@ -765,6 +868,16 @@ mod tests {
         disk.set("D/ok.pdf", 5);
         tracker.handle_event(&created("D/ok.pdf"), t0 + Duration::from_secs(30), &size_of, &mut out);
         assert_eq!(tracker.next_wait(), TICK);
+    }
+
+    // The browser's own download folder is found in its Preferences text; a missing or empty value gives nothing.
+    #[test]
+    fn folder_from_browser_preferences() {
+        let text = r#"{"download":{"default_directory":"D:\\App\\Download","prompt_for_download":false}}"#;
+        assert_eq!(download_dir_from_prefs(text), Some(PathBuf::from("D:\\App\\Download")));
+        assert_eq!(download_dir_from_prefs(r#"{"download":{"default_directory":""}}"#), None);
+        assert_eq!(download_dir_from_prefs(r#"{"other":1}"#), None);
+        assert_eq!(download_dir_from_prefs("not json"), None);
     }
 
     // The user renaming a finished file is not a download.
