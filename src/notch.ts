@@ -1,5 +1,5 @@
-// Bring in the state (the remembered mode) and the Mode type from state.ts.
-import { state, type Mode } from "./state";
+// Bring in the state (the remembered mode and look) and the Mode and Look types from state.ts.
+import { state, type Mode, type Look } from "./state";
 
 // The smallest width or height we accept in setSize, in pixels. Smaller than this is not a useful island.
 const MIN_SIZE = 10;
@@ -51,7 +51,7 @@ function sizeOf(mode: Mode): Size {
 }
 
 // Turn a size into the drawing commands of the attached notch shape. The shape is drawn left and right of x = 0 (the middle line of the window) and starts at y = 0 (the top of the island). Every size gives the SAME list of commands with other numbers, which is what lets the browser glide from one shape to another.
-function shapePath(size: Size): string {
+function attachedPath(size: Size): string {
   // Half of the body width: how far the straight sides are from the middle line.
   const half = size.width / 2;
   // The shoulder size (called s to keep the commands short).
@@ -60,6 +60,22 @@ function shapePath(size: Size): string {
   const r = Math.min(size.radius, size.height - s);
   // The commands, in this order: M = start at the top-left tip of the left shoulder. H = straight line right along the flat top to the right tip. A = a quarter circle (the right shoulder) curving in and down to the body side. V = straight down the right side. A = the bottom-right rounded corner. H = straight left along the bottom. A = the bottom-left rounded corner. V = straight up the left side. A = the left shoulder, curving out and up back to the start. Z = close the shape.
   return `M${-half - s},0 H${half + s} A${s} ${s} 0 0 0 ${half},${s} V${size.height - r} A${r} ${r} 0 0 1 ${half - r},${size.height} H${-half + r} A${r} ${r} 0 0 1 ${-half},${size.height - r} V${s} A${s} ${s} 0 0 0 ${-half - s},0 Z`;
+}
+
+// Turn a size into the drawing commands of the FLOATING pill: a plain rounded rectangle, all four corners round, no shoulders. It is drawn left and right of x = 0 like the attached one, and every size gives the SAME list of commands with other numbers, so it glides between sizes too.
+function floatingPath(size: Size): string {
+  // Half of the width: how far the straight sides are from the middle line.
+  const half = size.width / 2;
+  // The corner radius, never bigger than half of the width or half of the height (more round than a circle is impossible).
+  const r = Math.min(size.radius, half, size.height / 2);
+  // The commands: M = start at the end of the top-left corner. H = straight right along the top. A = top-right corner (a quarter circle). V = straight down the right side. A = bottom-right corner. H = straight left along the bottom. A = bottom-left corner. V = straight up the left side. A = top-left corner back to the start. Z = close the shape.
+  return `M${-half + r},0 H${half - r} A${r} ${r} 0 0 1 ${half},${r} V${size.height - r} A${r} ${r} 0 0 1 ${half - r},${size.height} H${-half + r} A${r} ${r} 0 0 1 ${-half},${size.height - r} V${r} A${r} ${r} 0 0 1 ${-half + r},0 Z`;
+}
+
+// Pick the drawing commands for the current look: the notch with shoulders when attached, the plain rounded pill when floating.
+function shapeFor(size: Size): string {
+  // Floating = the pill, anything else (attached) = the notch with shoulders.
+  return state.look === "floating" ? floatingPath(size) : attachedPath(size);
 }
 
 // Write the size of a mode onto the island. The CSS rule "transition" in style.css makes the browser glide to it by itself, along the speed curve.
@@ -71,10 +87,12 @@ function moveTo(mode: Mode): void {
   // Write the three numbers. The browser animates from the old size to these.
   island.style.width = `${size.width}px`;
   island.style.height = `${size.height}px`;
-  // Round only the two bottom corners (top-left, top-right, bottom-right, bottom-left): the top stays flat, the shoulders come from the shape.
-  island.style.borderRadius = `0 0 ${size.radius}px ${size.radius}px`;
+  // Attached: round only the two bottom corners (the top stays flat, the shoulders come from the shape). Floating: round all four corners. Order: top-left, top-right, bottom-right, bottom-left.
+  const top = state.look === "floating" ? size.radius : 0;
+  // Write the four corners.
+  island.style.borderRadius = `${top}px ${top}px ${size.radius}px ${size.radius}px`;
   // Write the shape's drawing commands. The CSS "transition: d" in style.css makes the black shape glide to them, together with the box above.
-  shape?.style.setProperty("d", `path("${shapePath(size)}")`);
+  shape?.style.setProperty("d", `path("${shapeFor(size)}")`);
 }
 
 // The ONE function that makes the screen match a mode. Nothing else is allowed to change how the island looks.
@@ -83,6 +101,8 @@ function applyMode(mode: Mode): void {
   if (!island) return;
   // Write the mode into the box's "data-mode" attribute. The size does not use it, but it is handy for CSS later (for example to show the tab content only when open).
   island.dataset.mode = mode;
+  // Write the look on the page root as "data-look". style.css reads it to set the gap from the top (0 when attached, the normal gap when floating).
+  document.documentElement.dataset.look = state.look;
   // Start gliding to this mode's size.
   moveTo(mode);
 }
@@ -131,6 +151,28 @@ export function setSize(mode: Mode, width: number, height: number): void {
   document.documentElement.style.setProperty(heightName, `${height}px`);
   // Write the size again. If the island is in the mode that changed, it glides to the new size (even in the middle of another movement). If not, nothing visible happens now.
   applyMode(state.mode);
+}
+
+// Change the look (attached or floating). The shape and the gap change at once (no glide between two different shapes), and the island stays in its mode. This is the TEMPORARY switch of Phase 6 (key L in main.ts, or notch.setLook("floating") in the console).
+export function setLook(look: Look): void {
+  // Remember the new look.
+  state.look = look;
+  // Switch the glide OFF for a moment (style.css has a rule for this class), so the shape, the corners and the gap all change at the same instant instead of the shape flipping half way through a glide.
+  document.documentElement.classList.add("no-glide");
+  // Redraw the island in the new look, in the mode it is in now.
+  applyMode(state.mode);
+  // Force the browser to work out the new look NOW, while the glide is still off. Reading offsetHeight makes it do that.
+  void document.documentElement.offsetHeight;
+  // Switch the glide back on. The new look is already in place, so nothing glides.
+  document.documentElement.classList.remove("no-glide");
+  // Tell clickthrough.ts that the island changed place or shape (a switch does not glide, so it would not notice by itself) and it must report the new rectangle to Rust.
+  window.dispatchEvent(new Event("notch-reshaped"));
+}
+
+// Switch to the other look: attached becomes floating and floating becomes attached.
+export function toggleLook(): void {
+  // Choose the opposite look and set it.
+  setLook(state.look === "attached" ? "floating" : "attached");
 }
 
 // Change how long the island waits (closed and untouched) before it shrinks to the mini pill. Example: setIdleDelay(5000) = 5 seconds, good for testing.

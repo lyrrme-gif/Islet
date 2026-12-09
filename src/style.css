@@ -216,3 +216,15 @@ html, body {
   /* Whenever notch.ts writes a new "d" (the drawing commands), glide from the old shape to the new one with the same time and speed curve as the island box, so the black and the content move together. This works because every shape uses the same list of commands, only with other numbers. */
   transition: d var(--notch-time) var(--notch-ease);
 }
+/* The ATTACHED look sits flush against the top edge of the screen: no gap. notch.ts writes data-look on the page root. This rule is more specific than ":root" above, so it wins and sets the gap variable to 0 for everything that uses it (the #app padding and the shape's top). The FLOATING look keeps the normal gap from ":root". */
+html[data-look="attached"] {
+  /* No empty space above the island. */
+  --notch-gap: 0px;
+}
+
+/* While notch.ts switches the look it adds the class "no-glide" for a moment: nothing glides then, so the shape, corners and gap change at the same instant. */
+html.no-glide #notch,
+html.no-glide #notch-shape path {
+  /* "none" turns the gliding off for these two. */
+  transition: none;
+}

@@ -65,4 +65,6 @@ export function initClickThrough(island: HTMLElement): void {
   island.addEventListener("transitionrun", watch);
   // Also watch when the window itself changes size, in case the island is moved by the layout.
   window.addEventListener("resize", watch);
+  // Also watch when notch.ts says the look changed (attached / floating): that switch does not glide, so no "transitionrun" would tell us.
+  window.addEventListener("notch-reshaped", watch);
 }
