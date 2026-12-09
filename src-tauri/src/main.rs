@@ -20,6 +20,8 @@ mod brightness;
 mod bluetooth;
 // The Caps Lock watcher lives in its own file, lockkeys.rs (Windows only).
 mod lockkeys;
+// The notification watcher lives in its own file, notifications.rs (Windows only).
+mod notifications;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
@@ -104,6 +106,9 @@ fn main() {
 
             // LOCK KEYS: start watching Caps Lock. From now on the page gets the message "lockkey-changed" (on or off) whenever it is pressed. No other key is looked at.
             lockkeys::start(app.handle().clone());
+
+            // NOTIFICATIONS: start watching the Windows notification database. From now on the page gets the message "notification-arrived" (app, title, text, kind) whenever any app shows a toast. Toasts that were already there are never replayed.
+            notifications::start(app.handle().clone());
 
             // CLICK-THROUGH: a copy of the app's handle, so the thread below can reach the shared rectangle.
             let handle = app.handle().clone();

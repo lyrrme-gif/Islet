@@ -18,6 +18,14 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon"] }
 # serde turns our Rust structs into JSON, so the messages we send to the page (like the volume) can carry several values. The "derive" feature lets us write #[derive(serde::Serialize)] above a struct.
 serde = { version = "1", features = ["derive"] }
+# rusqlite lets Rust read SQLite database files (Windows keeps its notification history in one). The feature "bundled" builds SQLite into our program, so nothing has to be installed on the PC.
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+# notify tells us the moment a file or folder changes (a new toast makes Windows write to its notification database), so we do not have to keep asking "anything new?".
+notify = "9.0.0"
+# roxmltree reads XML. Every stored toast is a small XML text; this finds the title and the message inside it.
+roxmltree = "0.21.2"
+# winreg reads the Windows registry. We use it to turn an app's id into the name the app registered ("Discord" instead of a long id).
+winreg = "0.56.0"
 
 # Windows-only libraries (this project is Windows only, but "cfg(windows)" keeps the build honest).
 [target.'cfg(windows)'.dependencies]
