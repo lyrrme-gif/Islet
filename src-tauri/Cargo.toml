@@ -53,4 +53,10 @@ windows = { version = "0.61", features = [
   "Foundation",
   # The lists the Windows Runtime hands back (for example the list of devices).
   "Foundation_Collections",
+  # Windows' message system: the keyboard "hook" (SetWindowsHookExW) that tells us when a key is pressed, and the message loop it needs.
+  "Win32_UI_WindowsAndMessaging",
+  # Keyboard names and answers: the key codes (VK_CAPITAL ...) and GetKeyState (is the lock light on?).
+  "Win32_UI_Input_KeyboardAndMouse",
+  # GetModuleHandleW: the hook needs to know which program it belongs to.
+  "Win32_System_LibraryLoader",
 ] }
