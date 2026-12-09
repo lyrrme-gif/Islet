@@ -417,6 +417,8 @@ html[data-hidden="true"] #notch-shape {
   border-radius: 3px;
   /* Glide smoothly to the new width (quick, so it keeps up with the keys). */
   transition: width 110ms ease-out;
+  /* The soft edge rule: a 0.5 pixel see-through edge in the line's own colour, so the round end is never pixelated. */
+  filter: drop-shadow(0 0 0.5px currentColor);
 }
 
 /* When muted the line stays empty and the fill is not shown at all. */
