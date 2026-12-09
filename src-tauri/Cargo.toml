@@ -16,3 +16,27 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 # tauri itself: makes the window and draws our web page inside it (WebView2). "2" = same major version as Lyra. The feature "tray-icon" switches on the little icon next to the Windows clock (its menu opens the settings window).
 tauri = { version = "2", features = ["tray-icon"] }
+# serde turns our Rust structs into JSON, so the messages we send to the page (like the volume) can carry several values. The "derive" feature lets us write #[derive(serde::Serialize)] above a struct.
+serde = { version = "1", features = ["derive"] }
+
+# Windows-only libraries (this project is Windows only, but "cfg(windows)" keeps the build honest).
+[target.'cfg(windows)'.dependencies]
+# The "windows" crate gives Rust access to Windows' own functions. Same version (0.61) as Lyra. Each feature below switches on one area we use, so we only compile what we need.
+# windows-core: the macro "implement" (volume.rs) writes code that names this crate directly, so it must be a direct dependency, with the SAME version as "windows" (0.61), or the two would not fit together.
+windows-core = "0.61"
+windows = { version = "0.61", features = [
+  # Basic Windows types (error codes, booleans, GUIDs).
+  "Win32_Foundation",
+  # COM: the system Windows audio uses to talk to programs (CoInitializeEx, CoCreateInstance).
+  "Win32_System_Com",
+  # The audio endpoint volume interface: reads the speaker volume and tells us when it changes.
+  "Win32_Media_Audio_Endpoints",
+  # The audio devices list (which device is the default speaker).
+  "Win32_Media_Audio",
+  # Needed by the audio device's "Activate" function (it takes a property value as one of its arguments).
+  "Win32_System_Com_StructuredStorage",
+  # The value types ("variants") that the same "Activate" function also needs.
+  "Win32_System_Variant",
+  # Properties used by the audio types above.
+  "Win32_UI_Shell_PropertiesSystem",
+] }

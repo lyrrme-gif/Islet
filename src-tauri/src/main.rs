@@ -12,6 +12,9 @@ use std::sync::Mutex;
 // "Duration" is a length of time, we need it to wait between two cursor checks.
 use std::time::Duration;
 
+// The volume watcher lives in its own file, volume.rs (Windows only).
+mod volume;
+
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
 struct Rect {
@@ -83,6 +86,9 @@ fn main() {
                 // Put the window's top-left corner on the screen's top-left corner, so it covers everything.
                 window.set_position(screen_position)?;
             }
+
+            // VOLUME: start watching the speaker volume. From now on the page gets the message "volume-changed" whenever the volume or mute changes.
+            volume::start(app.handle().clone());
 
             // CLICK-THROUGH: a copy of the app's handle, so the thread below can reach the shared rectangle.
             let handle = app.handle().clone();
