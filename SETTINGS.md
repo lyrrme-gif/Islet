@@ -104,4 +104,8 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Each notification stays for (seconds) | number | 4 | NOW (notificationsSeconds) |
 | Notification queue length / drop time (5 / 60 s, fixed for now) | numbers | 5 / 60 | IDEA |
 | Which apps may show (per-app on / off) | list | all | IDEA |
+| Downloads on / off | choice | on | NOW (downloadsEnabled, src/popups/downloads.ts) |
+| Finished download stays for (seconds) | number | 2.2 | NOW (downloadsSeconds) |
+| Extra folders to watch for downloads (besides Windows Downloads) | list | none | IDEA |
+| Show the total size and percent (needs reading the browser's history) | on / off | off | IDEA (step H4) |
 | Volume pop-up size / style | numbers | 250 x 40 | IDEA |

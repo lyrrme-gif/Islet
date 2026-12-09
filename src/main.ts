@@ -1,4 +1,4 @@
-// Bring in initNotch (makes the island work) and the functions that change its size, roundness, gap, idle delay and look, from notch.ts.
+﻿// Bring in initNotch (makes the island work) and the functions that change its size, roundness, gap, idle delay and look, from notch.ts.
 import { initNotch, setSize, setIdleDelay, setLook, setOpenRadius, setFloatingGap, setIdleLook, setEdgeTouch } from "./notch";
 // Bring in the list of every setting, so applyAllSettings can walk through all of them.
 import { SETTINGS } from "./settings";
@@ -22,6 +22,8 @@ import { initBluetooth, showBluetooth } from "./popups/bluetooth";
 import { initLockKeys, showLockKey } from "./popups/lockkeys";
 // Bring in the notifications pop-up: initNotifications starts listening to Windows notifications; testNotification is for the console tests.
 import { initNotifications, testNotification } from "./popups/notifications";
+// Bring in the downloads pop-up: initDownloads starts listening to the Downloads folder watcher; testDownload is for the console tests.
+import { initDownloads, testDownload } from "./popups/downloads";
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";
@@ -110,6 +112,9 @@ initLockKeys();
 // Start the notifications pop-up: from now on a notification from any app shows on the island.
 initNotifications();
 
+// Start the downloads pop-up: from now on a browser saving a file shows on the island (name, size, speed), then a check mark when it is finished.
+initDownloads();
+
 // TEMPORARY look switch (Phase 6): pressing the L key flips the island between the attached notch and the floating pill. It now goes through the setting (so it is saved and the settings window follows); the real switch is the tray menu and the settings window.
 window.addEventListener("keydown", (event) => {
   // Only react to the plain L key (any case), not to L together with Ctrl or Alt (those belong to the browser or Windows).
@@ -128,3 +133,6 @@ window.addEventListener("keydown", (event) => {
 (window as unknown as { notch: Record<string, unknown> }).notch.lockkey = showLockKey;
 // Console test for the notifications pop-up: notch.notification("Discord", "Mira", "Are we on tonight?") shows one. Call it several times quickly to see the line grow ("+N"). Add "call" or "reminder" as the last word for the other colours.
 (window as unknown as { notch: Record<string, unknown> }).notch.notification = testNotification;
+
+// Console test for the downloads pop-up: notch.download("video.mp4") shows a running download. Add a phase ("start", "progress", "done", "canceled", "stalled"), the bytes saved and the speed to try the rest, and a last number to run two at once.
+(window as unknown as { notch: Record<string, unknown> }).notch.download = testDownload;

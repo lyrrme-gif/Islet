@@ -95,6 +95,10 @@ export const SETTINGS: Setting[] = [
   { id: "notificationsEnabled", section: "popups", label: "Notifications", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Needs the app's notifications to be allowed in Windows (Settings > System > Notifications)." },
   // How many seconds each notification stays on the island. Several waiting ones are shown one after another.
   { id: "notificationsSeconds", section: "popups", label: "Each notification stays for", kind: "number", default: 4, min: 1, max: 20, step: 0.5, unit: "s" },
+  // Whether a download shows on the island while a browser saves a file.
+  { id: "downloadsEnabled", section: "popups", label: "Downloads", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Watches the Windows Downloads folder. While a download runs the island shows it; the finished (or cancelled) chip stays for the time below." },
+  // How many seconds the "finished" or "canceled" chip stays on the island (a running download stays until it is over).
+  { id: "downloadsSeconds", section: "popups", label: "Finished download stays for", kind: "number", default: 2.2, min: 0.5, max: 10, step: 0.1, unit: "s" },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.
