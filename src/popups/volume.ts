@@ -1,40 +1,58 @@
-// volume.ts: the VOLUME POP-UP. When the speaker volume or the mute switch changes, the island grows a little and shows a smooth rounded speaker whose sound waves fade in with the level, a glowing bar with a knob, and a number that rolls to the new value. The colour warms from icy white to orange-red when it gets loud. It has its own box and tells the activity manager (activities.ts) about itself; it never touches any other pop-up.
+// volume.ts: the VOLUME POP-UP. When the speaker volume or the mute switch changes, the island grows a little and shows a smooth rounded speaker, a row of thin rounded bars that rise from short to tall and fade in as the volume goes up (like a sound meter), and a number that rolls to the new value. No glow, no bouncing, only smooth fades. It has its own box and tells the activity manager (activities.ts) about itself; it never touches any other pop-up.
 
 // Bring in listen: it lets this page hear the messages the Rust side sends (here "volume-changed" from volume.rs).
 import { listen } from "@tauri-apps/api/event";
-// Bring in the activity manager: registerActivity tells it about this pop-up, showActivity shows it.
+// Bring in the activity manager: registerActivity tells it this pop-up exists, showActivity asks it to show the pop-up.
 import { registerActivity, showActivity } from "../activities";
 // Bring in getSetting: the pop-up reads its settings (on / off, how long) each time it is needed, so a change in the settings window works at once.
 import { getSetting } from "../settingsStore";
 
-// The size of the island while the volume pop-up shows, in pixels. Wide enough for the icon, the bar and the number.
+// The size of the island while the volume pop-up shows, in pixels. Wide enough for the icon, the bars and the number.
 const POPUP_SIZE = { width: 272, height: 46 };
 
 // An event older than this (in milliseconds) is thrown away: it would show an out-of-date volume (for example after the PC woke from sleep).
 const STALE_MS = 8000;
 
-// The box of the pop-up.
+// How many bars the meter has.
+const BAR_COUNT = 22;
+
+// The box of this pop-up. It is built here once and put into the island by the manager.
 const box = document.createElement("div");
 // Give it an id, so style.css can style it.
 box.id = "volume-popup";
-// Its content, on a 24 x 24 grid: the speaker body, three sound waves (small, medium, big) and a cross for mute. Then the bar (a track with a glowing fill; the knob is drawn by style.css) and the number. pathLength="1" on the cross makes its length 1 unit, so style.css can "draw" it with a dash animation.
+// Its content, on a 24 x 24 grid: the speaker body, three sound waves (small, medium, big) and a cross for mute. Then the meter (the bars are added below) and the number. pathLength="1" on the cross makes its length 1 unit, so style.css can "draw" it with a dash animation.
 box.innerHTML = `
   <svg id="volume-icon" viewBox="0 0 24 24" aria-hidden="true">
     <path class="speaker" d="M3.4 9.6h2.9l5.1-4.1v13l-5.1-4.1H3.4z" />
     <path class="wave wave-1" d="M14.6 9.9a3 3 0 0 1 0 4.2" />
     <path class="wave wave-2" d="M17 7.6a6.2 6.2 0 0 1 0 8.8" />
     <path class="wave wave-3" d="M19.4 5.4a9.4 9.4 0 0 1 0 13.2" />
-    <path class="cross" pathLength="1" d="M14.8 9.6l5.4 4.8M20.2 9.6l-5.4 4.8" />  </svg>
-  <div id="volume-track"><div id="volume-fill"></div></div>
+    <path class="cross" pathLength="1" d="M14.8 9.6l5.4 4.8M20.2 9.6l-5.4 4.8" />
+  </svg>
+  <div class="meter" id="volume-meter"></div>
   <span id="volume-number"></span>
 `;
 
 // The speaker icon: we tell style.css how many waves to light.
 const icon = box.querySelector<SVGElement>("#volume-icon")!;
-// The coloured part of the bar (its width shows the volume).
-const fill = box.querySelector<HTMLElement>("#volume-fill")!;
-// The number next to the bar.
+// The row that holds the bars.
+const meter = box.querySelector<HTMLElement>("#volume-meter")!;
+// The number next to the bars.
 const number = box.querySelector<HTMLElement>("#volume-number")!;
+
+// Build the bars once. Each is a small rounded stick. Their heights rise from short (left) to tall (right), like the bars of a signal icon.
+const bars: HTMLElement[] = [];
+// One bar per step.
+for (let index = 0; index < BAR_COUNT; index++) {
+  // A new empty bar.
+  const bar = document.createElement("i");
+  // Its height in pixels: 8 for the first bar up to 24 for the last, in a smooth line.
+  bar.style.height = `${8 + (index / (BAR_COUNT - 1)) * 16}px`;
+  // Put it into the row.
+  meter.appendChild(bar);
+  // Remember it, so showVolume can light it later.
+  bars.push(bar);
+}
 
 // The number that is on screen right now (it moves towards the target a bit every frame, so it rolls instead of jumping).
 let shownNumber = 0;
@@ -55,41 +73,25 @@ function roll(): void {
   rollFrame = shownNumber === targetNumber ? 0 : requestAnimationFrame(roll);
 }
 
-// Pick the colour for a volume level (0 to 1): icy white up to 70 percent, then it warms through yellow to orange-red at 100 percent, so a loud volume looks "hot".
-function colorFor(level: number): string {
-  // How far into the loud zone we are: 0 at 70 percent or less, 1 at 100 percent.
-  const heat = Math.min(1, Math.max(0, (level - 0.7) / 0.3));
-  // The hue (the colour on the colour wheel): 200 is an icy blue, 25 is orange. It slides from one to the other.
-  const hue = 200 - heat * 175;
-  // The saturation (how strong the colour is): soft at first, vivid when hot.
-  const saturation = 25 + heat * 70;
-  // The lightness: a little darker when hot, so the orange stays rich.
-  const lightness = 90 - heat * 26;
-  // Give the colour as text for CSS.
-  return `hsl(${hue} ${saturation}% ${lightness}%)`;
-}
-
 // Tell the manager about this pop-up. priority 10: the user just did this with their hands, so it should show at once. waits: false = if something stronger takes the island, the volume bar is dropped (it would be out of date later). ms: the default time on screen; showVolume replaces it with the setting every time.
 registerActivity({ id: "volume", priority: 10, waits: false, ms: 1500, element: box, size: () => POPUP_SIZE });
 
-// Show the volume on the island. level = 0 to 1, muted = true when the speaker is muted. at = when it changed (ms since 1970); leave it out for "now".
+// Show the pop-up for a volume level (0 to 1). "at" is when the change happened (milliseconds since 1970); it defaults to now, which is what the console test uses.
 export function showVolume(level: number, muted: boolean, at: number = Date.now()): void {
-  // The setting "volumeEnabled" can switch the whole pop-up off.
+  // The setting "off" means: never show this pop-up.
   if (getSetting("volumeEnabled") === "off") return;
   // Drop events that are too old.
   if (Date.now() - at > STALE_MS) return;
   // The level kept between 0 and 1.
   const clean = Math.min(1, Math.max(0, level));
-  // A muted speaker shows an empty bar (Windows keeps the real volume).
+  // A muted speaker shows empty bars (Windows keeps the real volume).
   const shown = muted ? 0 : clean;
   // Was the pop-up already on screen? If not, the number should appear at once instead of rolling up from the old value.
   const alreadyOn = box.classList.contains("on");
-  // The width of the fill, as a percent of the track.
-  fill.style.width = `${shown * 100}%`;
-  // Tell style.css whether the speaker is muted (it turns the cross red and the bar grey).
+  // Light every bar: bar number i is fully lit when the level has passed it, partly lit while the level is inside it, and dim when the level is below it. So the meter fills smoothly, even between two bars.
+  bars.forEach((bar, index) => bar.style.setProperty("--lit", String(Math.min(1, Math.max(0, shown * BAR_COUNT - index)))));
+  // Tell style.css whether the speaker is muted (it turns the cross red and dims the speaker).
   box.dataset.muted = String(muted || clean === 0);
-  // The colour of everything bright in the pop-up (icon, fill, knob, glow).
-  box.style.setProperty("--vol-color", colorFor(shown));
   // How many waves to light: none when silent, 1 up to a third, 2 up to two thirds, 3 above.
   icon.dataset.waves = shown === 0 ? "0" : shown < 0.34 ? "1" : shown < 0.67 ? "2" : "3";
   // Stop a roll that is still running (a new one starts below if needed).
