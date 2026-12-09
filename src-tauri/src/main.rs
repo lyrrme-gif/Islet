@@ -14,6 +14,8 @@ use std::time::Duration;
 
 // The volume watcher lives in its own file, volume.rs (Windows only).
 mod volume;
+// The brightness watcher lives in its own file, brightness.rs (Windows only).
+mod brightness;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
@@ -89,6 +91,9 @@ fn main() {
 
             // VOLUME: start watching the speaker volume. From now on the page gets the message "volume-changed" whenever the volume or mute changes.
             volume::start(app.handle().clone());
+
+            // BRIGHTNESS: start watching the screen brightness. From now on the page gets the message "brightness-changed" whenever it changes.
+            brightness::start(app.handle().clone());
 
             // CLICK-THROUGH: a copy of the app's handle, so the thread below can reach the shared rectangle.
             let handle = app.handle().clone();

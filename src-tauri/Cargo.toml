@@ -37,6 +37,12 @@ windows = { version = "0.61", features = [
   "Win32_System_Com_StructuredStorage",
   # The value types ("variants") that the same "Activate" function also needs.
   "Win32_System_Variant",
+  # WMI (the system's "ask Windows" service): we use it to hear screen brightness events as they happen.
+  "Win32_System_Wmi",
+  # The security names (login type) the WMI connection needs.
+  "Win32_System_Rpc",
+  # The value box (VARIANT) WMI uses to hand us the brightness number.
+  "Win32_System_Ole",
   # Properties used by the audio types above.
   "Win32_UI_Shell_PropertiesSystem",
 ] }
