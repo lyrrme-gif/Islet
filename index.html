@@ -26,19 +26,19 @@
           <svg id="idle-clock" viewBox="0 0 20 20" aria-hidden="true">
             <!-- The ring: a circle in the middle (10, 10) with radius 8. It has an outline and no fill. -->
             <circle class="ring" cx="10" cy="10" r="8" />
-            <!-- The short hand (hour): a line from the middle (10, 10) up to (10, 5.5). -->
-            <line class="hand" x1="10" y1="10" x2="10" y2="5.5" />
-            <!-- The long hand (minute): a line from the middle (10, 10) to the right (14, 10). -->
-            <line class="hand" x1="10" y1="10" x2="14" y2="10" />
+            <!-- The short hand (hour): a line from the middle (10, 10) up to (10, 6.5). It starts pointing at 12 and idle.ts turns it to the real hour. -->
+            <line id="idle-hour" class="hand" x1="10" y1="10" x2="10" y2="6.5" />
+            <!-- The long hand (minute): a longer line from the middle (10, 10) up to (10, 4). It also starts pointing at 12 and idle.ts turns it to the real minute. -->
+            <line id="idle-minute" class="hand" x1="10" y1="10" x2="10" y2="4" />
           <!-- End of the clock icon. -->
           </svg>
-          <!-- MIDDLE: the date as text. For now it is a fixed example. Step 2 makes it the real date. -->
+          <!-- MIDDLE: the date as text. idle.ts replaces it with the real date. -->
           <span id="idle-date">Wed 9 Dec</span>
           <!-- RIGHT: the battery ring, also an SVG on a 20 x 20 grid. -->
           <svg id="idle-battery" viewBox="0 0 20 20" aria-hidden="true">
             <!-- The faint full ring behind (the empty part of the battery). -->
             <circle class="ring track" cx="10" cy="10" r="8" />
-            <!-- The bright arc on top (the charged part). pathLength="100" says the whole ring counts as 100, so stroke-dasharray "70 100" draws 70 percent of it. 70 is a fixed placeholder. Step 2 makes it the real level. -->
+            <!-- The bright arc on top (the charged part). pathLength="100" says the whole ring counts as 100, so stroke-dasharray "70 100" draws 70 percent of it. 70 is only the start value, idle.ts sets the real level. -->
             <circle class="ring level" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="70 100" />
           <!-- End of the battery ring. -->
           </svg>

@@ -2,6 +2,8 @@
 import { initNotch, setSize } from "./notch";
 // Bring in the frame-rate readout helper from fps.ts.
 import { initFpsMeter } from "./fps";
+// Bring in initIdle (fills the idle look with the real date, clock hands and battery level) from idle.ts.
+import { initIdle } from "./idle";
 
 // Find the container box (id "app") that index.html gave us.
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -17,6 +19,8 @@ if (!app || !notch || !fps) throw new Error("Box #app, #notch or #fps not found 
 initNotch(notch);
 // Start the frame-rate readout: from now on a click also measures the frames.
 initFpsMeter(notch, fps);
+// Start the idle look: from now on the date, the clock hands and the battery ring show real values.
+initIdle();
 
 // Developer helper: put setSize on the page's "window" under the name "notch", so you can type it in the browser console (press F12). Example: notch.setSize("open", 600, 240)
 (window as unknown as { notch: { setSize: typeof setSize } }).notch = { setSize };
