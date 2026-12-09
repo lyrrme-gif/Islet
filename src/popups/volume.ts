@@ -1,4 +1,4 @@
-// volume.ts: the VOLUME POP-UP. When the speaker volume or the mute switch changes, the island grows a little and shows a smooth rounded speaker, a clean thin line that fills smoothly from left to right, and a number that rolls to the new value. No glow, no bouncing, only smooth fades. It has its own box and tells the activity manager (activities.ts) about itself; it never touches any other pop-up.
+// volume.ts: the VOLUME POP-UP. When the speaker volume or the mute switch changes, the island grows a little and shows a simple speaker icon, a thin line that fills with the level, and the number. Nothing animates except the line. It has its own box and tells the activity manager (activities.ts) about itself; it never touches any other pop-up.
 
 // Bring in listen: it lets this page hear the messages the Rust side sends (here "volume-changed" from volume.rs).
 import { listen } from "@tauri-apps/api/event";
@@ -17,44 +17,22 @@ const STALE_MS = 8000;
 const box = document.createElement("div");
 // Give it an id, so style.css can style it.
 box.id = "volume-popup";
-// Its content, on a 24 x 24 grid: the speaker body, three sound waves (small, medium, big) and a cross for mute. Then the line (a track with a fill inside) and the number. pathLength="1" on the cross makes its length 1 unit, so style.css can "draw" it with a dash animation.
+// Its content, on a 24 x 24 grid: the speaker body, two sound waves and a cross for mute (style.css shows the waves or the cross). Then the line (a track with a fill inside) and the number.
 box.innerHTML = `
   <svg id="volume-icon" viewBox="0 0 24 24" aria-hidden="true">
     <path class="speaker" d="M3.4 9.6h2.9l5.1-4.1v13l-5.1-4.1H3.4z" />
-    <path class="wave wave-1" d="M14.6 9.9a3 3 0 0 1 0 4.2" />
-    <path class="wave wave-2" d="M17 7.6a6.2 6.2 0 0 1 0 8.8" />
-    <path class="wave wave-3" d="M19.4 5.4a9.4 9.4 0 0 1 0 13.2" />
-    <path class="cross" pathLength="1" d="M14.8 9.6l5.4 4.8M20.2 9.6l-5.4 4.8" />
+    <path class="wave" d="M15.4 9.2a4.2 4.2 0 0 1 0 5.6" />
+    <path class="wave" d="M18.4 6.4a8.2 8.2 0 0 1 0 11.2" />
+    <path class="cross" d="M15 9.6l5.4 4.8M20.4 9.6L15 14.4" />
   </svg>
   <div class="line" id="volume-line"><div class="line-fill" id="volume-fill"></div></div>
   <span id="volume-number"></span>
 `;
 
-// The speaker icon: we tell style.css how many waves to light.
-const icon = box.querySelector<SVGElement>("#volume-icon")!;
-// The bright part of the line (its width shows the level).
+// The bright part of the line (its width shows the volume).
 const fill = box.querySelector<HTMLElement>("#volume-fill")!;
 // The number next to the line.
 const number = box.querySelector<HTMLElement>("#volume-number")!;
-
-// The number that is on screen right now (it moves towards the target a bit every frame, so it rolls instead of jumping).
-let shownNumber = 0;
-// The number it is rolling towards.
-let targetNumber = 0;
-// The browser's number for the waiting animation frame, so we never run two rolls at once. 0 = none is waiting.
-let rollFrame = 0;
-
-// Make the number take one step towards its target, and ask for the next frame until it arrives.
-function roll(): void {
-  // Move 35 percent of the remaining distance: fast at first, then it lands softly.
-  shownNumber += (targetNumber - shownNumber) * 0.35;
-  // Close enough (less than half a number away): land exactly on the target.
-  if (Math.abs(targetNumber - shownNumber) < 0.5) shownNumber = targetNumber;
-  // Write the rounded number on screen.
-  number.textContent = String(Math.round(shownNumber));
-  // Not there yet: come back next frame. There yet: forget the frame number.
-  rollFrame = shownNumber === targetNumber ? 0 : requestAnimationFrame(roll);
-}
 
 // Tell the manager about this pop-up. priority 10: the user just did this with their hands, so it should show at once. waits: false = if something stronger takes the island, the volume line is dropped (it would be out of date later). ms: the default time on screen; showVolume replaces it with the setting every time.
 registerActivity({ id: "volume", priority: 10, waits: false, ms: 1500, element: box, size: () => POPUP_SIZE });
@@ -65,38 +43,14 @@ export function showVolume(level: number, muted: boolean, at: number = Date.now(
   if (getSetting("volumeEnabled") === "off") return;
   // Drop events that are too old.
   if (Date.now() - at > STALE_MS) return;
-  // The level kept between 0 and 1.
-  const clean = Math.min(1, Math.max(0, level));
   // A muted speaker shows an empty line (Windows keeps the real volume).
-  const shown = muted ? 0 : clean;
-  // Was the pop-up already on screen? If not, the number should appear at once instead of rolling up from the old value.
-  const alreadyOn = box.classList.contains("on");
-  // The width of the line's bright part, as a percent of the whole line. style.css glides it smoothly.
+  const shown = muted ? 0 : Math.min(1, Math.max(0, level));
+  // The width of the line's bright part, as a percent of the whole line.
   fill.style.width = `${shown * 100}%`;
-  // Tell style.css whether the speaker is muted (it turns the cross red and dims the speaker).
-  box.dataset.muted = String(muted || clean === 0);
-  // How many waves to light: none when silent, 1 up to a third, 2 up to two thirds, 3 above.
-  icon.dataset.waves = shown === 0 ? "0" : shown < 0.34 ? "1" : shown < 0.67 ? "2" : "3";
-  // Stop a roll that is still running (a new one starts below if needed).
-  cancelAnimationFrame(rollFrame);
-  // No roll is waiting any more.
-  rollFrame = 0;
-  // Muted: the word "mute" replaces the number. The next number starts without rolling.
-  if (muted || clean === 0) {
-    // Write the word.
-    number.textContent = muted ? "mute" : "0";
-    // Remember 0 as the number on screen, so the next volume starts fresh.
-    shownNumber = 0;
-    // And as the target.
-    targetNumber = 0;
-  } else {
-    // The number we want on screen, as a whole percent.
-    targetNumber = Math.round(clean * 100);
-    // First time on screen, or coming from mute / zero: jump straight to it. Otherwise roll from the old number.
-    if (!alreadyOn || shownNumber === 0) shownNumber = targetNumber;
-    // Start rolling (a roll that lands at once just writes the number).
-    roll();
-  }
+  // The number: rounded percent, or the word "mute".
+  number.textContent = muted ? "mute" : String(Math.round(shown * 100));
+  // Tell style.css whether the speaker is muted (it swaps the waves for a cross).
+  box.dataset.muted = String(muted);
   // How long it stays on screen: the setting is in seconds, the manager wants milliseconds.
   showActivity("volume", Number(getSetting("volumeSeconds")) * 1000);
 }

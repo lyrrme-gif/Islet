@@ -320,7 +320,7 @@ html[data-hidden="true"] #notch-shape {
   transition: opacity 180ms ease;
 }
 
-/* VOLUME + BRIGHTNESS POP-UPS (src/popups/volume.ts and brightness.ts). Calm and smooth: a rounded icon, a thin line that fills, a rolling number. No glow, no knob, no bounce. The box itself (position, fade, centring) comes from the shared ".activity" rules above. */
+/* VOLUME + BRIGHTNESS POP-UPS (src/popups/volume.ts and brightness.ts). Simple: a plain icon, a thin line that fills, the number. No glow, no knob, no bounce. The box itself (position, fade, centring) comes from the shared ".activity" rules above. */
 
 /* The pop-up boxes. Written as "#notch > #id" (two ids) so they are stronger than the shared "#notch > .activity" rules, which also set a colour and a transition. */
 #notch > #volume-popup,
@@ -342,103 +342,57 @@ html[data-hidden="true"] #notch-shape {
 /* The two icons (speaker and sun). */
 #volume-icon,
 #brightness-icon {
-  /* 28 pixels wide. */
-  width: 28px;
-  /* 28 pixels tall. */
-  height: 28px;
+  /* 24 pixels wide. */
+  width: 24px;
+  /* 24 pixels tall. */
+  height: 24px;
   /* Do not let the row squeeze it. */
   flex: none;
   /* Only the tiny 0.5 pixel soft edge (against pixelated lines), no glow. */
   filter: drop-shadow(0 0 0.5px currentColor);
 }
 
-/* Every drawn part of the icons is a bold line with round ends and round corners. */
+/* Every drawn part of the icons is a line with round ends and round corners. */
 #volume-icon path,
-#brightness-icon .rays path {
+#brightness-icon path {
   /* No fill inside. */
   fill: none;
   /* The line colour follows the colour of the pop-up. */
   stroke: currentColor;
-  /* The line is 2.2 grid units thick: bold and soft. */
-  stroke-width: 2.2;
+  /* The line is 2 grid units thick. */
+  stroke-width: 2;
   /* Round line ends look softer. */
   stroke-linecap: round;
   /* Round corners look softer. */
   stroke-linejoin: round;
 }
 
-/* The speaker body is filled with the same colour; its outline rounds the corners. */
-#volume-icon .speaker {
-  /* Fill it. */
-  fill: currentColor;
-  /* The body dims a little when muted (below). */
-  transition: opacity 200ms ease;
-}
-
-/* The three waves: invisible by default, they fade in one by one. */
-#volume-icon .wave {
-  /* Invisible until the level asks for them. */
-  opacity: 0;
-  /* Only a fade (no sliding), each wave a little later than the one before it. */
-  transition: opacity 220ms ease;
-}
-
-/* Each wave waits a little longer than the previous one, so they ripple outwards. */
-#volume-icon .wave-2 { transition-delay: 30ms; }
-/* The third wave waits the longest. */
-#volume-icon .wave-3 { transition-delay: 60ms; }
-
-/* One wave lit at low volume (the rules below add the second and third). */
-#volume-icon[data-waves="1"] .wave-1,
-/* Two waves lit at medium volume. */
-#volume-icon[data-waves="2"] .wave-1,
-#volume-icon[data-waves="2"] .wave-2,
-/* All three lit at high volume. */
-#volume-icon[data-waves="3"] .wave {
-  /* Visible. */
-  opacity: 1;
-}
-
-/* The mute cross: drawn with a dash trick. The path is 1 unit long (pathLength in volume.ts). A dash of 1 and a gap of 1 shifted by 1 shows nothing; shifting back to 0 "draws" the cross. */
-#volume-icon .cross {
-  /* One dash as long as the whole cross, then a gap as long. */
-  stroke-dasharray: 1 1;
-  /* Shifted completely: nothing is drawn. */
-  stroke-dashoffset: 1;
-  /* A soft red, so mute is easy to see. */
-  stroke: #ff6b61;
-  /* The cross is drawn quickly. */
-  transition: stroke-dashoffset 240ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* When muted, the cross is drawn... */
-#volume-popup[data-muted="true"] #volume-icon .cross {
-  /* ...by moving the dash into place. */
-  stroke-dashoffset: 0;
-}
-
-/* ...and the speaker body dims, so the red cross is what you see. */
-#volume-popup[data-muted="true"] #volume-icon .speaker {
-  /* Half see-through. */
-  opacity: 0.55;
-}
-
-/* The sun: its middle is filled with the colour. */
+/* The speaker body and the middle of the sun are filled with the colour. */
+#volume-icon .speaker,
 #brightness-icon .sun {
-  /* Fill it. */
+  /* Fill them. */
   fill: currentColor;
 }
 
-/* All sun rays together: they grow and shrink around the middle of the sun. */
-#brightness-icon .rays {
-  /* Scale around the centre of the 24 x 24 grid, not the corner. */
-  transform-origin: 12px 12px;
-  /* Shorter rays when the screen is dark (brightness.ts writes --rays from 0.6 to 1). */
-  transform: scale(var(--rays, 1));
-  /* Glide, so the rays follow the keys smoothly. */
-  transition: transform 180ms ease-out;
+/* The mute cross is hidden until the speaker is muted. */
+#volume-icon .cross {
+  /* Soft red. */
+  stroke: #ff6b61;
+  /* Not shown. */
+  display: none;
 }
 
+/* When muted: the cross appears... */
+#volume-popup[data-muted="true"] #volume-icon .cross {
+  /* Show it. */
+  display: inline;
+}
+
+/* ...and the sound waves go away. */
+#volume-popup[data-muted="true"] #volume-icon .wave {
+  /* Hide them. */
+  display: none;
+}
 /* The line: a thin rounded track between the icon and the number. */
 .line {
   /* Take all the room that is left between the icon and the number. */
@@ -477,9 +431,9 @@ html[data-hidden="true"] #notch-shape {
   min-width: 36px;
   /* Right-aligned, like numbers in a column. */
   text-align: right;
-  /* Bold and clear. */
-  font: 700 15px/1 system-ui, "Segoe UI", sans-serif;
-  /* Equal-width digits, so the number does not jitter while it rolls. */
+  /* Plain and clear, the same as the date in the idle row. */
+  font: 600 14px/1 system-ui, "Segoe UI", sans-serif;
+  /* Equal-width digits, so the number does not shift. */
   font-variant-numeric: tabular-nums;
 }
 
