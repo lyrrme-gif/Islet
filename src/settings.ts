@@ -83,6 +83,10 @@ export const SETTINGS: Setting[] = [
   { id: "brightnessEnabled", section: "popups", label: "Brightness pop-up", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // How many seconds the brightness pop-up stays on the island after the last change.
   { id: "brightnessSeconds", section: "popups", label: "Brightness pop-up stays for", kind: "number", default: 1.5, min: 0.5, max: 10, step: 0.5, unit: "s" },
+  // Whether a Bluetooth device connecting or disconnecting shows a pop-up on the island.
+  { id: "bluetoothEnabled", section: "popups", label: "Bluetooth pop-up", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+  // How many seconds the Bluetooth pop-up stays on the island. A little longer than volume, because the person has to read a name.
+  { id: "bluetoothSeconds", section: "popups", label: "Bluetooth pop-up stays for", kind: "number", default: 2.5, min: 0.5, max: 10, step: 0.5, unit: "s" },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.

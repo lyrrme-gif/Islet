@@ -96,4 +96,6 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Volume pop-up stays for (seconds) | number | 1.5 | NOW (volumeSeconds) |
 | Brightness pop-up on / off | choice | on | NOW (brightnessEnabled, src/popups/brightness.ts) |
 | Brightness pop-up stays for (seconds) | number | 1.5 | NOW (brightnessSeconds) |
+| Bluetooth pop-up on / off | choice | on | NOW (bluetoothEnabled, src/popups/bluetooth.ts) |
+| Bluetooth pop-up stays for (seconds) | number | 2.5 | NOW (bluetoothSeconds) |
 | Volume pop-up size / style | numbers | 250 x 40 | IDEA |
