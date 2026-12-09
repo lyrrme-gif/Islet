@@ -14,10 +14,18 @@
   --notch-open-h: 180px;
   /* How round the corners of the open island are. notch.ts makes sure it never gets bigger than half of the open size. */
   --notch-open-r: 32px;
+  /* The width of the MINI pill (the tiny empty pill after some idle minutes). */
+  --notch-mini-w: 70px;
+  /* The height of the MINI pill. */
+  --notch-mini-h: 30px;
   /* The empty space between the top edge of the screen and the pill (this is what makes it "floating"). */
   --notch-gap: 10px;
   /* The colour of the pill: pure black. */
   --notch-bg: #000;
+  /* How long the island takes to change size (opening, closing, shrinking to mini). */
+  --notch-time: 400ms;
+  /* The speed curve of the movement: cubic-bezier(x1, y1, x2, y2) is a graph of progress over time. This one starts very fast and then slows down gently, so the island "lands" softly. */
+  --notch-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Style the whole page. */
@@ -60,6 +68,11 @@ html, body {
   cursor: pointer;
   /* Never let the page squeeze the island narrower than its own width (a flex box would shrink it in a small window). */
   flex: none;
+  /* Whenever notch.ts writes a new width, height or corner size, do not jump: glide over the time and along the speed curve from the variables. (The commas separate the three things that glide.) */
+  transition:
+    width var(--notch-time) var(--notch-ease),
+    height var(--notch-time) var(--notch-ease),
+    border-radius var(--notch-time) var(--notch-ease);
 }
 
 /* The developer readout with the frame rate (the div with id "fps" in index.html). */
@@ -150,4 +163,10 @@ html, body {
   transform: rotate(-90deg);
   /* Turn around the middle of the circle, not the corner of the picture. */
   transform-origin: 10px 10px;
+}
+
+/* When the island is MINI it is an empty pill: the idle row is not shown (data-mode is written by notch.ts). */
+#notch[data-mode="mini"] #idle {
+  /* "none" removes the row completely, so nothing is inside the mini pill. */
+  display: none;
 }

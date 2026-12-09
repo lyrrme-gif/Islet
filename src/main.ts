@@ -1,5 +1,5 @@
 // Bring in initNotch (makes the island work) and setSize (gives it a custom size) from notch.ts.
-import { initNotch, setSize } from "./notch";
+import { initNotch, setSize, setIdleDelay } from "./notch";
 // Bring in the frame-rate readout helper from fps.ts.
 import { initFpsMeter } from "./fps";
 // Bring in initIdle (fills the idle look with the real date, clock hands and battery level) from idle.ts.
@@ -22,5 +22,5 @@ initFpsMeter(notch, fps);
 // Start the idle look: from now on the date, the clock hands and the battery ring show real values.
 initIdle();
 
-// Developer helper: put setSize on the page's "window" under the name "notch", so you can type it in the browser console (press F12). Example: notch.setSize("open", 600, 240)
-(window as unknown as { notch: { setSize: typeof setSize } }).notch = { setSize };
+// Developer helper: put setSize and setIdleDelay on the page's "window" under the name "notch", so you can type them in the browser console (press F12). Examples: notch.setSize("open", 600, 240) and notch.setIdleDelay(5000)
+(window as unknown as { notch: { setSize: typeof setSize; setIdleDelay: typeof setIdleDelay } }).notch = { setSize, setIdleDelay };
