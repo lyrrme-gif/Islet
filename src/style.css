@@ -636,3 +636,21 @@ html[data-hidden="true"] #notch-shape {
   /* Gone from the layout. */
   display: none;
 }
+
+/* When the app has a real icon, the round sign shows the picture itself: no grey circle, and a call or reminder colour is not needed (the icon already says which app it is). */
+#notification-badge[data-icon="true"] {
+  /* No circle behind the picture (the icon has its own see-through shape). */
+  background: transparent;
+}
+
+/* The icon picture inside the sign. */
+#notification-badge img {
+  /* Fill the sign. */
+  width: 100%;
+  /* Fill the sign. */
+  height: 100%;
+  /* Keep the picture's shape. */
+  object-fit: contain;
+  /* A tiny soft edge, like the other small icons, so nothing looks pixelated. */
+  filter: drop-shadow(0 0 0.5px rgba(255, 255, 255, 0.4));
+}

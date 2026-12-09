@@ -1,4 +1,4 @@
-// notifications.rs: tells the page when ANY app on this PC shows a Windows notification (a "toast"): Discord, WhatsApp, mail, the browser, reminders, calls ... Windows stores every toast it shows in a small database file; we read that file. It is EVENT DRIVEN: we watch the folder, and the moment Windows writes to the database we look for new toasts (a slow "heartbeat" check every 2 seconds is only a safety net). Nothing is ever written back, and old toasts are never replayed. Windows only.
+﻿// notifications.rs: tells the page when ANY app on this PC shows a Windows notification (a "toast"): Discord, WhatsApp, mail, the browser, reminders, calls ... Windows stores every toast it shows in a small database file; we read that file. It is EVENT DRIVEN: we watch the folder, and the moment Windows writes to the database we look for new toasts (a slow "heartbeat" check every 2 seconds is only a safety net). Nothing is ever written back, and old toasts are never replayed. Windows only.
 
 // "HashMap" is a lookup table (key -> value). We use it to remember app names and to spot the same toast twice.
 use std::collections::HashMap;
@@ -52,6 +52,8 @@ struct NotificationArrived {
     body: String,
     // "message", "call" or "reminder".
     kind: &'static str,
+    // The app's own icon as a PNG data URL (see icon.rs), or nothing when Windows has none. The page then shows the app's first letter instead.
+    icon: Option<String>,
     // When we saw it, in milliseconds since 1970. The page drops events that are too old.
     at: u64,
 }
@@ -344,6 +346,10 @@ fn run(handle: &AppHandle) -> Result<(), String> {
     let mut last_signature = signature(&dir);
     // App names we already looked up.
     let mut labels: HashMap<String, String> = HashMap::new();
+    // App icons we already looked up (None = Windows has no icon for that app). One lookup per app, then it is remembered.
+    let mut icons: HashMap<String, Option<String>> = HashMap::new();
+    // The shell's icon functions need COM on this thread, so start it once here.
+    crate::icon::init_com();
     // Toasts we showed a moment ago (to catch the same toast arriving twice).
     let mut recent: HashMap<(String, String, String), Instant> = HashMap::new();
     // From now on: wait, read, report, wait ...
@@ -395,8 +401,14 @@ fn run(handle: &AppHandle) -> Result<(), String> {
             if recent.insert((app.clone(), parsed.title.clone(), parsed.body.clone()), Instant::now()).is_some() {
                 continue;
             }
+            // Do not let the icon table grow forever (each icon is a few kilobytes of text).
+            if icons.len() > 100 {
+                icons.clear();
+            }
+            // The app's icon: looked up once per app (it can take a few milliseconds), then taken from the table. An empty app id (a Windows system toast) has none.
+            let icon = if row.app_id.is_empty() { None } else { icons.entry(row.app_id.clone()).or_insert_with(|| crate::icon::icon_data_url(&row.app_id)).clone() };
             // Tell the page. "let _ =" means: we do not care if sending fails.
-            let _ = handle.emit("notification-arrived", NotificationArrived { id: row.rowid, app, app_name, title: parsed.title, body: parsed.body, kind: parsed.kind, at: now_ms() });
+            let _ = handle.emit("notification-arrived", NotificationArrived { id: row.rowid, app, app_name, title: parsed.title, body: parsed.body, kind: parsed.kind, icon, at: now_ms() });
         }
         // Everything up to the top number is dealt with. If the top number went DOWN (a toast was dismissed or expired), this also quietly resets the baseline, so old toasts never replay.
         last_seen = top;

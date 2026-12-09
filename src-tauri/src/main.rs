@@ -1,4 +1,4 @@
-// In the finished (release) program, do not open a black console window next to our island. While developing (debug) the console stays, so we can read messages.
+﻿// In the finished (release) program, do not open a black console window next to our island. While developing (debug) the console stays, so we can read messages.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 // "Manager" lets us ask the app for its windows by name. "State" hands a command the shared box we keep for it. "Emitter" lets us send a message (an "event") to the pages. "AppHandle" is a pointer to the running app. "WebviewUrl" and "WebviewWindowBuilder" let us build a second window (the settings window) while the app runs.
@@ -22,6 +22,8 @@ mod bluetooth;
 mod lockkeys;
 // The notification watcher lives in its own file, notifications.rs (Windows only).
 mod notifications;
+// The app icon finder lives in its own file, icon.rs (Windows only). notifications.rs uses it.
+mod icon;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]

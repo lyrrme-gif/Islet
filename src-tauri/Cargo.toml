@@ -1,4 +1,4 @@
-# The package: the name and version of our Rust program.
+﻿# The package: the name and version of our Rust program.
 [package]
 # The program's name (like package.json "name"). No apostrophes allowed here either.
 name = "lyrrs-notch"
@@ -26,6 +26,9 @@ notify = "9.0.0"
 roxmltree = "0.21.2"
 # winreg reads the Windows registry. We use it to turn an app's id into the name the app registered ("Discord" instead of a long id).
 winreg = "0.56.0"
+# png writes a small PNG picture (an app's icon) and base64 turns the picture into text, so the page can show it straight from the notification message.
+png = "0.18"
+base64 = "0.23"
 
 # Windows-only libraries (this project is Windows only, but "cfg(windows)" keeps the build honest).
 [target.'cfg(windows)'.dependencies]
@@ -67,4 +70,10 @@ windows = { version = "0.61", features = [
   "Win32_UI_Input_KeyboardAndMouse",
   # GetModuleHandleW: the hook needs to know which program it belongs to.
   "Win32_System_LibraryLoader",
+  # App icons (icon.rs): the shell's icon functions (SHGetFileInfoW, SHParseDisplayName, SHGetImageList), their address type, the picture list, the drawing surface (GDI) and the file flag type the shell asks for.
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+  "Win32_UI_Controls",
+  "Win32_Graphics_Gdi",
+  "Win32_Storage_FileSystem",
 ] }

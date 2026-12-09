@@ -1,4 +1,4 @@
-// notifications.ts: the NOTIFICATIONS POP-UP. When ANY app on the PC shows a Windows notification (Discord, mail, the browser ...), the island grows a little and shows who it is from and what it says. Several notifications that arrive close together wait in a line (a "queue") and are shown one after another. Every notification that is still waiting makes the pill a little taller and adds a small "+N". It has its own box and tells the activity manager (activities.ts) about itself; it never touches any other pop-up.
+﻿// notifications.ts: the NOTIFICATIONS POP-UP. When ANY app on the PC shows a Windows notification (Discord, mail, the browser ...), the island grows a little and shows who it is from and what it says. Several notifications that arrive close together wait in a line (a "queue") and are shown one after another. Every notification that is still waiting makes the pill a little taller and adds a small "+N". It has its own box and tells the activity manager (activities.ts) about itself; it never touches any other pop-up.
 
 // Bring in listen: it lets this page hear the messages the Rust side sends (here "notification-arrived" from notifications.rs).
 import { listen } from "@tauri-apps/api/event";
@@ -32,6 +32,8 @@ type Item = {
   body: string;
   // "message", "call" or "reminder": style.css colours the round sign differently for each.
   kind: string;
+  // The app's own icon as a PNG data URL, or an empty text when Windows has none (then the app's first letter is shown).
+  icon: string;
   // The browser's number for its "drop after 60 seconds" timer, so we can cancel it.
   timer: number;
 };
@@ -74,8 +76,24 @@ function fill(): void {
   const head = queue[0];
   // Nothing in the line: nothing to write.
   if (!head) return;
-  // The sign shows the app's first letter or digit in capitals ("•" if the name has none).
-  badge.textContent = (head.appName.match(/[A-Za-z0-9]/)?.[0] ?? "•").toUpperCase();
+  // The app has an icon: show the picture (and tell style.css, so the grey circle goes away).
+  if (head.icon !== "") {
+    // A picture element with the icon (an empty alt text: the app name is already written next to it).
+    const picture = document.createElement("img");
+    // The icon, written as text.
+    picture.src = head.icon;
+    // No description needed.
+    picture.alt = "";
+    // Put it into the sign, replacing what was there.
+    badge.replaceChildren(picture);
+    // Mark the sign as holding a picture.
+    badge.dataset.icon = "true";
+  } else {
+    // No icon: the sign shows the app's first letter or digit in capitals ("•" if the name has none).
+    badge.textContent = (head.appName.match(/[A-Za-z0-9]/)?.[0] ?? "•").toUpperCase();
+    // Mark the sign as a plain letter.
+    badge.dataset.icon = "false";
+  }
   // Tell style.css what kind it is (message, call or reminder).
   box.dataset.kind = head.kind;
   // The first line. A notification without any title still shows the app's name.
@@ -129,7 +147,7 @@ function expire(item: Item): void {
 }
 
 // Add one notification to the line (and show it when it is the only one). "at" is when it happened (milliseconds since 1970); it defaults to now, which is what the console test uses.
-export function showNotification(n: { id: number; appName: string; title: string; body: string; kind: string; at?: number }): void {
+export function showNotification(n: { id: number; appName: string; title: string; body: string; kind: string; icon?: string | null; at?: number }): void {
   // The setting "off" means: never show this pop-up.
   if (getSetting("notificationsEnabled") === "off") return;
   // Drop events that are too old.
@@ -137,7 +155,7 @@ export function showNotification(n: { id: number; appName: string; title: string
   // The same notification twice (same number): ignore the second one.
   if (queue.some((item) => item.id === n.id)) return;
   // Make the line's entry. Its timer throws it away after 60 seconds if it is still there.
-  const item: Item = { id: n.id, appName: n.appName, title: n.title, body: n.body, kind: n.kind, timer: 0 };
+  const item: Item = { id: n.id, appName: n.appName, title: n.title, body: n.body, kind: n.kind, icon: n.icon ?? "", timer: 0 };
   // Start the 60 second timer.
   item.timer = window.setTimeout(() => expire(item), DROP_AFTER_MS);
   // Put it at the end of the line.
@@ -166,14 +184,14 @@ export function showNotification(n: { id: number; appName: string; title: string
 // A counter that makes every console test notification unique.
 let testCounter = 0;
 
-// Console test: notch.notification("Discord", "Mira", "Are we on tonight?") shows a notification. The last word can be "call" or "reminder" to see the other colours.
-export function testNotification(appName: string, title: string, text = "", kind = "message"): void {
+// Console test: notch.notification("Discord", "Mira", "Are we on tonight?") shows a notification. The fourth word can be "call" or "reminder" to see the other colours; a fifth value (a picture written as a data URL) shows an icon.
+export function testNotification(appName: string, title: string, text = "", kind = "message", icon = ""): void {
   // A made-up number that cannot clash with a real one (real ones are small; this one is the time plus a counter).
-  showNotification({ id: Date.now() * 1000 + ++testCounter, appName, title, body: text, kind });
+  showNotification({ id: Date.now() * 1000 + ++testCounter, appName, title, body: text, kind, icon });
 }
 
 // Start listening to the Rust side. main.ts calls this once.
 export function initNotifications(): void {
-  // Rust sends "notification-arrived" with id, appName, title, body, kind and at. The ".catch" keeps a plain browser tab (no Tauri) from showing an error: there are simply no Windows notifications there.
-  listen<{ id: number; appName: string; title: string; body: string; kind: string; at: number }>("notification-arrived", (event) => showNotification(event.payload)).catch(() => {});
+  // Rust sends "notification-arrived" with id, appName, title, body, kind, icon and at. The ".catch" keeps a plain browser tab (no Tauri) from showing an error: there are simply no Windows notifications there.
+  listen<{ id: number; appName: string; title: string; body: string; kind: string; icon: string | null; at: number }>("notification-arrived", (event) => showNotification(event.payload)).catch(() => {});
 }
