@@ -20,6 +20,8 @@ import { initBrightness, showBrightness } from "./popups/brightness";
 import { initBluetooth, showBluetooth } from "./popups/bluetooth";
 // Bring in the Caps Lock pop-up: initLockKeys starts listening to Caps Lock; showLockKey is for the console tests.
 import { initLockKeys, showLockKey } from "./popups/lockkeys";
+// Bring in the notifications pop-up: initNotifications starts listening to Windows notifications; testNotification is for the console tests.
+import { initNotifications, testNotification } from "./popups/notifications";
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";
@@ -105,6 +107,9 @@ initBluetooth();
 // Start the Caps Lock pop-up: from now on pressing Caps Lock shows on the island.
 initLockKeys();
 
+// Start the notifications pop-up: from now on a notification from any app shows on the island.
+initNotifications();
+
 // TEMPORARY look switch (Phase 6): pressing the L key flips the island between the attached notch and the floating pill. It now goes through the setting (so it is saved and the settings window follows); the real switch is the tray menu and the settings window.
 window.addEventListener("keydown", (event) => {
   // Only react to the plain L key (any case), not to L together with Ctrl or Alt (those belong to the browser or Windows).
@@ -121,3 +126,5 @@ window.addEventListener("keydown", (event) => {
 (window as unknown as { notch: Record<string, unknown> }).notch.bluetooth = showBluetooth;
 // Console test for the Caps Lock pop-up: notch.lockkey(true) shows "Caps Lock On", notch.lockkey(false) shows "Caps Lock Off".
 (window as unknown as { notch: Record<string, unknown> }).notch.lockkey = showLockKey;
+// Console test for the notifications pop-up: notch.notification("Discord", "Mira", "Are we on tonight?") shows one. Call it several times quickly to see the line grow ("+N"). Add "call" or "reminder" as the last word for the other colours.
+(window as unknown as { notch: Record<string, unknown> }).notch.notification = testNotification;

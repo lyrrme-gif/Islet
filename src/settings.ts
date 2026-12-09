@@ -91,6 +91,10 @@ export const SETTINGS: Setting[] = [
   { id: "lockKeysEnabled", section: "popups", label: "Caps Lock pop-up", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // How many seconds the Caps Lock pop-up stays on the island after the last key press.
   { id: "lockKeysSeconds", section: "popups", label: "Caps Lock pop-up stays for", kind: "number", default: 1.5, min: 0.5, max: 10, step: 0.5, unit: "s" },
+  // Whether a notification from any app shows on the island.
+  { id: "notificationsEnabled", section: "popups", label: "Notifications", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Needs the app's notifications to be allowed in Windows (Settings > System > Notifications)." },
+  // How many seconds each notification stays on the island. Several waiting ones are shown one after another.
+  { id: "notificationsSeconds", section: "popups", label: "Each notification stays for", kind: "number", default: 4, min: 1, max: 20, step: 0.5, unit: "s" },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.

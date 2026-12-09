@@ -22,6 +22,8 @@ export type ActivityDef = {
   element: HTMLElement;
   // The size the island needs for it. It is asked again every time something changes, so it may depend on the content.
   size: () => ActivitySize;
+  // Optional: called when this activity ENDS (its time ran out, or endActivity was called). An activity that keeps a queue (notifications) uses it to show its next item. It is not called when the activity is only dropped because something stronger took the island.
+  onEnd?: () => void;
 };
 
 // One activity that is alive right now (showing or waiting).
@@ -197,6 +199,8 @@ export function endActivity(id: string): void {
   if (!item) return;
   // Remove it.
   drop(item);
+  // Tell the activity it ended (a queue shows its next item here; it may call showActivity again).
+  item.def.onEnd?.();
   // Update the island: the next activity (if any) takes over, or the island is free.
   render();
 }

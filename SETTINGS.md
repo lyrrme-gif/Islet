@@ -1,4 +1,4 @@
-# SETTINGS.md: the running list of settings
+﻿# SETTINGS.md: the running list of settings
 
 The settings menu is built together with the features, not at the end. Every time a feature adds a choice, the setting is added HERE first, then built in the same step as the feature.
 
@@ -100,4 +100,8 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Bluetooth pop-up stays for (seconds) | number | 2.5 | NOW (bluetoothSeconds) |
 | Caps Lock pop-up on / off | choice | on | NOW (lockKeysEnabled, src/popups/lockkeys.ts) |
 | Caps Lock pop-up stays for (seconds) | number | 1.5 | NOW (lockKeysSeconds) |
+| Notifications on / off | choice | on | NOW (notificationsEnabled, src/popups/notifications.ts) |
+| Each notification stays for (seconds) | number | 4 | NOW (notificationsSeconds) |
+| Notification queue length / drop time (5 / 60 s, fixed for now) | numbers | 5 / 60 | IDEA |
+| Which apps may show (per-app on / off) | list | all | IDEA |
 | Volume pop-up size / style | numbers | 250 x 40 | IDEA |
