@@ -14,5 +14,5 @@ tauri-build = { version = "2", features = [] }
 
 # Libraries the finished program uses.
 [dependencies]
-# tauri itself: makes the window and draws our web page inside it (WebView2). "2" = same major version as Lyra.
-tauri = { version = "2", features = [] }
+# tauri itself: makes the window and draws our web page inside it (WebView2). "2" = same major version as Lyra. The feature "tray-icon" switches on the little icon next to the Windows clock (its menu opens the settings window).
+tauri = { version = "2", features = ["tray-icon"] }

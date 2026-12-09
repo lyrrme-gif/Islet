@@ -1,1 +1,1 @@
-{}
+{"default":{"identifier":"default","description":"Lets the island window and the settings window use Tauri's basic features (listening to events like the tray's look switch). Explained in NOTES.md.","local":true,"windows":["main","settings"],"permissions":["core:default"]}}

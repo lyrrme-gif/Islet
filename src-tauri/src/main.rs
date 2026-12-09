@@ -1,8 +1,12 @@
 // In the finished (release) program, do not open a black console window next to our island. While developing (debug) the console stays, so we can read messages.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-// "Manager" lets us ask the app for its windows by name. "State" hands a command the shared box we keep for it.
-use tauri::{Manager, State};
+// "Manager" lets us ask the app for its windows by name. "State" hands a command the shared box we keep for it. "Emitter" lets us send a message (an "event") to the pages. "AppHandle" is a pointer to the running app. "WebviewUrl" and "WebviewWindowBuilder" let us build a second window (the settings window) while the app runs.
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+// The pieces of the tray menu: the menu itself, one clickable line in it, and a thin separator line.
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+// The builder of the tray icon (the little icon next to the Windows clock).
+use tauri::tray::TrayIconBuilder;
 // "Mutex" is a lock: only one part of the program (the page's command OR the cursor thread) may touch the shared box at a time, so they never read half-written numbers.
 use std::sync::Mutex;
 // "Duration" is a length of time, we need it to wait between two cursor checks.
@@ -29,6 +33,31 @@ struct IslandRect(Mutex<Rect>);
 fn set_island_rect(rect: State<'_, IslandRect>, x: f64, y: f64, width: f64, height: f64) {
     // Lock the box (wait if the cursor thread is reading it right now), and replace the old rectangle with the new one.
     *rect.0.lock().unwrap() = Rect { x, y, width, height };
+}
+
+// Open the settings window, or bring it to the front if it is already open.
+fn open_settings(app: &AppHandle) {
+    // If a window called "settings" already exists, do not make a second one.
+    if let Some(existing) = app.get_webview_window("settings") {
+        // Show it (in case it was hidden), restore it (in case it was minimised) and give it the keyboard focus. "let _ =" means: we do not care if one of these fails.
+        let _ = existing.show();
+        let _ = existing.unminimize();
+        let _ = existing.set_focus();
+        // Done, nothing more to build.
+        return;
+    }
+    // No settings window yet: build one. It loads settings.html (our second page), has a normal frame, and is NOT always on top or see-through, so it behaves like any normal Windows window.
+    let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
+        // The text in the window's title bar.
+        .title("Lyrrs Notch settings")
+        // The size when it opens, in CSS pixels: wide enough for a sidebar on the left and a page on the right.
+        .inner_size(760.0, 520.0)
+        // The smallest size the user can drag it to.
+        .min_inner_size(560.0, 360.0)
+        // Open in the middle of the screen.
+        .center()
+        // Create it for real.
+        .build();
 }
 
 // Every Rust program starts at the function called "main".
@@ -93,6 +122,42 @@ fn main() {
                     }
                 }
             });
+
+            // TRAY ICON: build the menu lines first. Each line gets an id (to know which one was clicked), the text shown, "true" = it can be clicked, and no keyboard shortcut.
+            let settings_item = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+            // The line that switches the island to the attached look (flat on the top edge).
+            let attached_item = MenuItem::with_id(app, "look-attached", "Attached look", true, None::<&str>)?;
+            // The line that switches the island to the floating look (a small gap below the top edge).
+            let floating_item = MenuItem::with_id(app, "look-floating", "Floating look", true, None::<&str>)?;
+            // A thin separator line between the look lines and Quit.
+            let separator = PredefinedMenuItem::separator(app)?;
+            // The line that closes the whole app.
+            let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            // Put the lines together into one menu, in the order they should appear.
+            let menu = Menu::with_items(app, &[&settings_item, &attached_item, &floating_item, &separator, &quit_item])?;
+            // Build the tray icon (the little icon next to the Windows clock).
+            TrayIconBuilder::new()
+                // Use the same icon as the window (from the icons folder in tauri.conf.json).
+                .icon(app.default_window_icon().expect("no app icon found").clone())
+                // The text shown when the mouse rests on the icon.
+                .tooltip("Lyrrs Notch")
+                // Show our menu when the icon is clicked.
+                .menu(&menu)
+                // Run this code whenever a menu line is clicked. "event.id" tells which line it was.
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    // "Settings": open (or bring forward) the settings window.
+                    "settings" => open_settings(app),
+                    // "Attached look": send the message "look-changed" with the word "attached" to the pages. The island page will listen to it in a later step.
+                    "look-attached" => { let _ = app.emit("look-changed", "attached"); }
+                    // "Floating look": same message with the word "floating".
+                    "look-floating" => { let _ = app.emit("look-changed", "floating"); }
+                    // "Quit": close the whole app.
+                    "quit" => app.exit(0),
+                    // Any other id: do nothing.
+                    _ => {}
+                })
+                // Create the tray icon for real. "?" stops the setup with an error if it fails.
+                .build(app)?;
 
             // Tell Tauri the setup went fine.
             Ok(())
