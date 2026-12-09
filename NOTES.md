@@ -176,3 +176,21 @@ You compared the two ways of moving and chose the **spring** (you liked the smal
 
 ### Pixel jumps (what to watch)
 During the movement the sizes have decimals (424.94 px), which is normal. At rest the sizes are exact whole numbers. The risk is a blurry edge at 125 / 150 percent Windows scaling, or when the free space left and right of the island is an odd number (the island then sits on a half pixel). We only fix it if we see it; in Phase 7 we place the real window ourselves.
+
+
+## Phase 8: click-through, and idle step 4: hover wake-up (2026-12-09)
+
+### The problem
+The island window is 420x190 and transparent, but the empty part around the small island still caught clicks, so you could not click the apps below it. A web page cannot make "holes" in its own window: only the window itself (Rust) can say "ignore the mouse". That is why this phase needs Rust.
+
+### How it works (two sides that talk to each other)
+- **Page side, src/clickthrough.ts**: asks the browser where the island is (`getBoundingClientRect`, in CSS pixels from the top-left of the window) and sends the four numbers to Rust with `invoke("set_island_rect", ...)`. It sends at the start, and while the island glides (the `transitionrun` event) it watches every frame until the island has stayed still for 5 frames. It never sends the same rectangle twice, and it does nothing in a normal browser tab (no Rust there).
+- **Rust side, src-tauri/src/main.rs**: keeps the last rectangle, and a thread looks at where the cursor is every 16 ms. Cursor inside the rectangle: the window takes the mouse. Cursor outside: `set_ignore_cursor_events(true)`, so the click goes to the app below.
+- **npm package @tauri-apps/api**: gives the page the `invoke` function. It is the only new dependency.
+
+### Hover wake-up (idle step 4)
+- **src/notch.ts**: new function `wake()`. If the mode is "mini" it calls `setMode("closed")`, which also starts the idle timer again, so the island can shrink again later. `initNotch` calls it on `mouseenter` (the cursor touches the island, no click needed). In any other mode `wake()` does nothing.
+- A click on the mini pill still does nothing (`toggle` ignores it), only the hover wakes it.
+
+### How we checked
+`npx tsc --noEmit` and `npx vite build` pass. A headless Chrome script (idle delay 300 ms) checked 3 things, all passed: the island starts closed, it shrinks to mini after the idle delay, and moving the cursor onto the mini pill brings it back to closed. The real click-through (clicking an app next to the island) can only be seen in the real window, with Start_Notch.bat.

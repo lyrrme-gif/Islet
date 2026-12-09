@@ -125,6 +125,14 @@ export function setIdleDelay(ms: number): void {
   restartIdleTimer();
 }
 
+// Wake the island up: if it is the mini pill, go back to the closed (idle-full) island. In any other mode nothing happens.
+function wake(): void {
+  // Only the mini pill can be woken, so in any other mode stop here.
+  if (state.mode !== "mini") return;
+  // Go back to closed. setMode also restarts the idle timer, so the island can shrink again later.
+  setMode("closed");
+}
+
 // Get the island ready. main.ts calls this once, with the pill's box.
 export function initNotch(el: HTMLElement): void {
   // Remember the box so the other functions can reach it.
@@ -135,4 +143,6 @@ export function initNotch(el: HTMLElement): void {
   restartIdleTimer();
   // Every click on the island flips it between closed and open.
   el.addEventListener("click", toggle);
+  // When the cursor touches the island (hover, no click needed), a mini island wakes up.
+  el.addEventListener("mouseenter", wake);
 }
