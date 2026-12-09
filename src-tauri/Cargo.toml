@@ -1,0 +1,18 @@
+# The package: the name and version of our Rust program.
+[package]
+# The program's name (like package.json "name"). No apostrophes allowed here either.
+name = "lyrrs-notch"
+# Its version number.
+version = "0.0.0"
+# Which edition (generation) of the Rust language we write in. 2021 is the same one Lyra uses.
+edition = "2021"
+
+# Tools that only run while BUILDING (not inside the finished program).
+[build-dependencies]
+# tauri-build prepares the Windows pieces (icon, window settings) at build time. "2" = any Tauri 2.x version.
+tauri-build = { version = "2", features = [] }
+
+# Libraries the finished program uses.
+[dependencies]
+# tauri itself: makes the window and draws our web page inside it (WebView2). "2" = same major version as Lyra.
+tauri = { version = "2", features = [] }
