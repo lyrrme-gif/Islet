@@ -130,6 +130,12 @@ html, body {
   stroke-linecap: round;
 }
 
+/* The two clock hands: bolder than before (they are the whole clock now, there is no ring around them). */
+#idle .hand {
+  /* 2.4 grid units thick (before: 1.8), bold but still two clearly separate hands. This rule comes AFTER the shared rule above, so this thickness wins for the hands. */
+  stroke-width: 2.4;
+}
+
 /* The date text in the middle. */
 #idle-date {
   /* A small, clear size that fits in a 36 pixel pill. */
@@ -140,12 +146,18 @@ html, body {
 
 /* The empty (faint) part of the battery ring. */
 #idle .track {
+  /* A bit bolder ring: 2.6 grid units thick (before: 1.8). The bright arc below uses the same thickness so they line up. */
+  stroke-width: 2.6;
   /* Same white, but see-through, so it looks dim. */
   opacity: 0.25;
 }
 
 /* The charged (bright) part of the battery ring. */
 #idle .level {
+  /* Green, so the charge is easy to read at a glance. */
+  stroke: #30d158;
+  /* Same bolder thickness as the faint ring behind it. */
+  stroke-width: 2.6;
   /* Circles start drawing at 3 o'clock. Turn it a quarter back (-90 degrees) so the arc starts at 12 o'clock. */
   transform: rotate(-90deg);
   /* Turn around the middle of the circle, not the corner of the picture. */
