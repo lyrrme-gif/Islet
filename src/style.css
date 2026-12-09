@@ -320,12 +320,12 @@ html[data-hidden="true"] #notch-shape {
   transition: opacity 180ms ease;
 }
 
-/* VOLUME + BRIGHTNESS POP-UPS (src/popups/volume.ts and brightness.ts). Calm and smooth: a rounded icon, a row of thin rounded bars that fade in, a rolling number. No glow, no knob, no bounce. The box itself (position, fade, centring) comes from the shared ".activity" rules above. */
+/* VOLUME + BRIGHTNESS POP-UPS (src/popups/volume.ts and brightness.ts). Calm and smooth: a rounded icon, a thin line that fills, a rolling number. No glow, no knob, no bounce. The box itself (position, fade, centring) comes from the shared ".activity" rules above. */
 
 /* The pop-up boxes. Written as "#notch > #id" (two ids) so they are stronger than the shared "#notch > .activity" rules, which also set a colour and a transition. */
 #notch > #volume-popup,
 #notch > #brightness-popup {
-  /* A little space between the icon, the bars and the number. */
+  /* A little space between the icon, the line and the number. */
   gap: 14px;
   /* Keep the content away from the round ends of the island. */
   padding: 0 20px 0 18px;
@@ -439,40 +439,41 @@ html[data-hidden="true"] #notch-shape {
   transition: transform 180ms ease-out;
 }
 
-/* The meter: the row of bars between the icon and the number. */
-.meter {
-  /* The bars sit in a row. */
-  display: flex;
+/* The line: a thin rounded track between the icon and the number. */
+.line {
   /* Take all the room that is left between the icon and the number. */
   flex: 1;
-  /* The bars are centred on one middle line (short bars grow up and down from it). */
-  align-items: center;
-  /* Spread the bars evenly over the whole width. */
-  justify-content: space-between;
-  /* Tall enough for the tallest bar. */
-  height: 26px;
+  /* 6 pixels thick. */
+  height: 6px;
+  /* Faint white, so the empty part is easy to see on black. */
+  background: rgb(255 255 255 / 0.18);
+  /* Fully round ends. */
+  border-radius: 3px;
+  /* Keep the fill inside the round ends. */
+  overflow: hidden;
 }
 
-/* One bar. */
-.meter i {
-  /* 4 pixels thin. */
-  width: 4px;
-  /* The bar is a rounded stick. */
-  border-radius: 2px;
+/* The bright part of the line. volume.ts and brightness.ts write its width in percent. */
+.line-fill {
+  /* Fill the full height of the line. */
+  height: 100%;
   /* The colour of the pop-up. */
   background: currentColor;
-  /* How lit the bar is, 0 (off) to 1 (on). volume.ts and brightness.ts write the real value for every bar. */
-  --lit: 0;
-  /* Off bars are faint, on bars are fully bright, and every value in between is a mix, so the meter fills smoothly. */
-  opacity: calc(0.16 + 0.84 * var(--lit));
-  /* Glide between the values (quick, so it keeps up with the keys). */
-  transition: opacity 110ms linear;
+  /* Round end. */
+  border-radius: 3px;
+  /* Glide smoothly to the new width (quick, so it keeps up with the keys). */
+  transition: width 110ms ease-out;
 }
 
+/* When muted the line stays empty and the fill is not shown at all. */
+#volume-popup[data-muted="true"] .line-fill {
+  /* Nothing bright. */
+  opacity: 0;
+}
 /* The number (or the word mute). */
 #volume-number,
 #brightness-number {
-  /* A fixed width, so the bars do not change length when the number goes from 9 to 10 or 100. */
+  /* A fixed width, so the line does not change length when the number goes from 9 to 10 or 100. */
   min-width: 36px;
   /* Right-aligned, like numbers in a column. */
   text-align: right;

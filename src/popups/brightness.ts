@@ -1,4 +1,4 @@
-// brightness.ts: the BRIGHTNESS POP-UP. When the screen brightness changes, the island grows a little and shows a smooth rounded sun whose rays get longer with the level, a row of thin rounded bars that fade in from left to right, and a number that rolls to the new value. No glow, no bouncing, only smooth fades. It has its own box and tells the activity manager (activities.ts) about itself; it never touches any other pop-up.
+// brightness.ts: the BRIGHTNESS POP-UP. When the screen brightness changes, the island grows a little and shows a smooth rounded sun whose rays get longer with the level, a clean thin line that fills smoothly from left to right, and a number that rolls to the new value. No glow, no bouncing, only smooth fades. It has its own box and tells the activity manager (activities.ts) about itself; it never touches any other pop-up.
 
 // Bring in listen: it lets this page hear the messages the Rust side sends (here "brightness-changed" from brightness.rs).
 import { listen } from "@tauri-apps/api/event";
@@ -13,14 +13,11 @@ const POPUP_SIZE = { width: 272, height: 46 };
 // An event older than this (in milliseconds) is thrown away: it would show an out-of-date brightness (for example after the PC woke from sleep).
 const STALE_MS = 8000;
 
-// How many bars the meter has (the same as the volume meter).
-const BAR_COUNT = 22;
-
 // The box of this pop-up. It is built here once and put into the island by the manager.
 const box = document.createElement("div");
 // Give it an id, so style.css can style it.
 box.id = "brightness-popup";
-// Its content, on a 24 x 24 grid: a sun (a circle in the middle and 8 rays around it, grouped so style.css can grow and shrink them together), then the meter (the bars are added below) and the number.
+// Its content, on a 24 x 24 grid: a sun (a circle in the middle and 8 rays around it, grouped so style.css can grow and shrink them together), then the line (a track with a fill inside) and the number.
 box.innerHTML = `
   <svg id="brightness-icon" viewBox="0 0 24 24" aria-hidden="true">
     <circle class="sun" cx="12" cy="12" r="4.4" />
@@ -28,30 +25,16 @@ box.innerHTML = `
       <path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7" />
     </g>
   </svg>
-  <div class="meter" id="brightness-meter"></div>
+  <div class="line" id="brightness-line"><div class="line-fill" id="brightness-fill"></div></div>
   <span id="brightness-number"></span>
 `;
 
 // The sun icon: we tell style.css how long the rays are.
 const icon = box.querySelector<SVGElement>("#brightness-icon")!;
-// The row that holds the bars.
-const meter = box.querySelector<HTMLElement>("#brightness-meter")!;
-// The number next to the bars.
+// The bright part of the line (its width shows the level).
+const fill = box.querySelector<HTMLElement>("#brightness-fill")!;
+// The number next to the line.
 const number = box.querySelector<HTMLElement>("#brightness-number")!;
-
-// Build the bars once. Each is a small rounded stick of the same height (a light strip).
-const bars: HTMLElement[] = [];
-// One bar per step.
-for (let index = 0; index < BAR_COUNT; index++) {
-  // A new empty bar.
-  const bar = document.createElement("i");
-  // Every bar is 20 pixels tall.
-  bar.style.height = "20px";
-  // Put it into the row.
-  meter.appendChild(bar);
-  // Remember it, so showBrightness can light it later.
-  bars.push(bar);
-}
 
 // The number that is on screen right now (it moves towards the target a bit every frame, so it rolls instead of jumping).
 let shownNumber = 0;
@@ -72,7 +55,7 @@ function roll(): void {
   rollFrame = shownNumber === targetNumber ? 0 : requestAnimationFrame(roll);
 }
 
-// Tell the manager about this pop-up. priority 10: the user just did this with their hands, so it should show at once (same as volume). waits: false = if something stronger takes the island, the brightness bar is dropped (it would be out of date later). ms: the default time on screen; showBrightness replaces it with the setting every time.
+// Tell the manager about this pop-up. priority 10: the user just did this with their hands, so it should show at once (same as volume). waits: false = if something stronger takes the island, the brightness line is dropped (it would be out of date later). ms: the default time on screen; showBrightness replaces it with the setting every time.
 registerActivity({ id: "brightness", priority: 10, waits: false, ms: 1500, element: box, size: () => POPUP_SIZE });
 
 // Show the pop-up for a brightness level (0 to 1). "at" is when the change happened (milliseconds since 1970); it defaults to now, which is what the console test uses.
@@ -85,8 +68,8 @@ export function showBrightness(level: number, at: number = Date.now()): void {
   const clean = Math.min(1, Math.max(0, level));
   // Was the pop-up already on screen? If not, the number should appear at once instead of rolling up from the old value.
   const alreadyOn = box.classList.contains("on");
-  // Light every bar: fully lit when the level has passed it, partly lit while the level is inside it, dim when the level is below it. So the meter fills smoothly, even between two bars.
-  bars.forEach((bar, index) => bar.style.setProperty("--lit", String(Math.min(1, Math.max(0, clean * BAR_COUNT - index)))));
+  // The width of the line's bright part, as a percent of the whole line. style.css glides it smoothly.
+  fill.style.width = `${clean * 100}%`;
   // How long the rays are: 0.6 (short) at the darkest level up to 1 (full length) at the brightest. style.css scales the rays by this.
   icon.style.setProperty("--rays", String(0.6 + clean * 0.4));
   // Stop a roll that is still running (a new one starts below).
