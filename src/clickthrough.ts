@@ -1,0 +1,68 @@
+// clickthrough.ts: tells the Rust side where the island is, so Rust can let clicks pass through every other part of the transparent window (Phase 8).
+
+// "invoke" calls a command (a Rust function) by its name. It comes from the Tauri package we installed with npm.
+import { invoke } from "@tauri-apps/api/core";
+
+// How many frames in a row the island must stay the same before we stop watching it (the island has landed).
+const STILL_FRAMES = 5;
+
+// The last rectangle we sent, as text, so we never send the same one twice. Empty = nothing sent yet.
+let lastSent = "";
+
+// Send the island's rectangle to Rust, but only if it changed. Returns true if something new was sent.
+function report(island: HTMLElement): boolean {
+  // Ask the browser where the island is right now: distances in CSS pixels from the top-left corner of the window.
+  const box = island.getBoundingClientRect();
+  // Turn the four numbers into one short text, so comparing with the last one is easy.
+  const text = `${box.left},${box.top},${box.width},${box.height}`;
+  // Same as last time: nothing to tell Rust, so stop here.
+  if (text === lastSent) return false;
+  // Remember it as the newest one.
+  lastSent = text;
+  // Call the Rust command "set_island_rect" with the four numbers. The names must match the ones in main.rs. We ignore errors (the catch) so a missing Rust side never breaks the island.
+  invoke("set_island_rect", { x: box.left, y: box.top, width: box.width, height: box.height }).catch(() => {});
+  // Tell the caller that the island has moved.
+  return true;
+}
+
+// Start reporting the island's place to Rust. main.ts calls this once, with the island's box.
+export function initClickThrough(island: HTMLElement): void {
+  // Outside the desktop window (for example in a normal browser tab) there is no Rust to talk to, so do nothing at all.
+  if (!("__TAURI_INTERNALS__" in window)) return;
+
+  // True while the watching loop below is running, so we never start two of them.
+  let watching = false;
+
+  // Watch the island frame by frame while it glides, and stop when it has stayed still for a few frames.
+  const watch = (): void => {
+    // Already watching: do not start a second loop.
+    if (watching) return;
+    // Mark that the loop is running.
+    watching = true;
+    // How many frames in a row the island has not moved.
+    let still = 0;
+    // One step of the loop: runs once per screen frame.
+    const step = (): void => {
+      // If the island moved, start counting again from 0, otherwise count one more still frame.
+      still = report(island) ? 0 : still + 1;
+      // Enough still frames: the island has landed, so stop the loop (no work while nothing moves).
+      if (still >= STILL_FRAMES) {
+        // Mark that the loop is not running any more.
+        watching = false;
+        // Leave the function without asking for another frame.
+        return;
+      }
+      // Not landed yet: run this step again on the next frame.
+      requestAnimationFrame(step);
+    };
+    // Run the first step on the next frame.
+    requestAnimationFrame(step);
+  };
+
+  // Send the starting rectangle right away, so the island takes clicks from the first moment.
+  report(island);
+  // Whenever a size change (a glide) starts, watch the island until it lands.
+  island.addEventListener("transitionrun", watch);
+  // Also watch when the window itself changes size, in case the island is moved by the layout.
+  window.addEventListener("resize", watch);
+}
