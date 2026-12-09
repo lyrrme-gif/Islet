@@ -110,3 +110,20 @@ export function onSettingChange(listener: (id: string, value: SettingValue) => v
     if (index >= 0) listeners.splice(index, 1);
   };
 }
+
+// The island and the settings window are two separate pages, so the listeners above only reach the page they live in. When ANOTHER page saves a setting, the browser sends this page a "storage" event. We use it to read the new values and tell our own listeners, so a change in the settings window reaches the island live (and the other way round).
+window.addEventListener("storage", (event) => {
+  // Only react to our own saved settings, not to anything else in the storage (the key is null when everything was cleared, which we ignore).
+  if (event.key !== STORAGE_KEY) return;
+  // Remember the values we had, to see which ones changed.
+  const before = values;
+  // Read the saved values again (this makes them the current ones, checked for safety).
+  loadSettings();
+  // Go through every setting we know about.
+  for (const setting of SETTINGS) {
+    // Same value as before: nothing to announce.
+    if (before[setting.id] === values[setting.id]) continue;
+    // Changed by the other page: tell every listener in this page, as setSetting would.
+    for (const listener of listeners) listener(setting.id, values[setting.id]);
+  }
+});
