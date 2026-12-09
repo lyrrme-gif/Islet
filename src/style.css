@@ -34,8 +34,8 @@ html, body {
   margin: 0;
   /* Make the page fill the whole window height. */
   height: 100%;
-  /* A light blue-grey background for now, so a black island is easy to see. In Phase 7 it becomes transparent. */
-  background: #9fb6cc;
+  /* Fully see-through page: in the desktop window only the black island shows, nothing else. */
+  background: transparent;
 }
 
 /* The box that holds the island (the div with id "app" in index.html). */
@@ -75,19 +75,6 @@ html, body {
     border-radius var(--notch-time) var(--notch-ease);
 }
 
-/* The developer readout with the frame rate (the div with id "fps" in index.html). */
-#fps {
-  /* Fix it to the window (it does not move with the page), in the bottom-left corner. */
-  position: fixed;
-  /* 12 pixels from the left edge of the window. */
-  left: 12px;
-  /* 12 pixels from the bottom edge of the window. */
-  bottom: 12px;
-  /* Small text in a font where every letter has the same width (easier to read numbers). */
-  font: 12px/1.3 ui-monospace, Consolas, monospace;
-  /* A dark blue-grey that reads well on the light background. */
-  color: #14212e;
-}
 
 /* The island must cut off anything that sticks out of its rounded shape (the idle content, while the island is small). */
 #notch {
