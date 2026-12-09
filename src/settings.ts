@@ -1,0 +1,111 @@
+// THE SETTINGS LIST (the "registry"). Every setting of the island is written ONCE here. The settings window will draw its pages from this list, so a new setting later = one new entry here and no new window code.
+// This file only DESCRIBES the settings. It does not change the island and it does not save anything yet (saving is step 2).
+
+// The kinds of value a setting can hold: "number" = a number you can type or slide, "choice" = pick one from a short list.
+export type SettingKind = "number" | "choice";
+
+// What a setting's value can be: a number (for "number") or a piece of text (for "choice", for example "attached").
+export type SettingValue = number | string;
+
+// One section of the settings window = one entry in the left sidebar. "id" is the short name used in the code, "label" is what the user reads.
+export type Section = { id: string; label: string };
+
+// One setting = one row on a page on the right side of the settings window.
+export type Setting = {
+  // The short unique name used in the code and in the saved file (for example "openWidth"). Never change it later, or saved values get lost.
+  id: string;
+  // Which section (sidebar entry) this setting belongs to. Must be an id from SECTIONS below.
+  section: string;
+  // The text the user reads next to the control (for example "Open width").
+  label: string;
+  // "number" or "choice" (see above).
+  kind: SettingKind;
+  // The value used when nothing is saved yet, and the value "reset to default" goes back to.
+  default: SettingValue;
+  // For numbers: the smallest value allowed (optional).
+  min?: number;
+  // For numbers: the biggest value allowed (optional).
+  max?: number;
+  // For numbers: how much one click on the arrows changes the value (optional).
+  step?: number;
+  // For numbers: the unit written after the number, for example "px" (optional).
+  unit?: string;
+  // For choices: the allowed values with the text to show for each one (optional, only choices have it).
+  options?: { value: string; label: string }[];
+  // A short plain explanation shown under the control (optional).
+  help?: string;
+};
+
+// The sidebar entries, in the order they appear from top to bottom. Island comes first, as the user asked.
+export const SECTIONS: Section[] = [
+  // The size, shape and look of the island.
+  { id: "island", label: "Island" },
+  // What the island does when you leave it alone.
+  { id: "idle", label: "Idle" },
+];
+
+// Every setting, in the order they appear on their page (top to bottom). The defaults are the same numbers as the start values in style.css.
+export const SETTINGS: Setting[] = [
+  // ---- Island section ----
+  // Which look the island has: stuck to the top edge (notch) or free with a gap (pill). The tray menu will have the same choice.
+  { id: "look", section: "island", label: "Look", kind: "choice", default: "attached", options: [{ value: "attached", label: "Attached (notch)" }, { value: "floating", label: "Floating (pill)" }], help: "Attached sticks to the top edge. Floating hangs a little below it." },
+  // How wide the open island is.
+  { id: "openWidth", section: "island", label: "Open width", kind: "number", default: 420, min: 100, max: 1200, step: 10, unit: "px" },
+  // How tall the open island is.
+  { id: "openHeight", section: "island", label: "Open height", kind: "number", default: 180, min: 60, max: 600, step: 10, unit: "px" },
+  // How round the bottom corners of the open island are.
+  { id: "openRadius", section: "island", label: "Open corner roundness", kind: "number", default: 32, min: 0, max: 100, step: 1, unit: "px" },
+  // How wide the closed pill is.
+  { id: "closedWidth", section: "island", label: "Closed width", kind: "number", default: 200, min: 60, max: 600, step: 10, unit: "px" },
+  // How tall the closed pill is.
+  { id: "closedHeight", section: "island", label: "Closed height", kind: "number", default: 36, min: 20, max: 120, step: 2, unit: "px" },
+  // How wide the tiny empty pill is (the one after some idle minutes).
+  { id: "miniWidth", section: "island", label: "Mini width", kind: "number", default: 70, min: 30, max: 300, step: 5, unit: "px" },
+  // How tall the tiny empty pill is.
+  { id: "miniHeight", section: "island", label: "Mini height", kind: "number", default: 30, min: 16, max: 100, step: 2, unit: "px" },
+  // The gap between the top edge of the screen and the island, only used by the floating look.
+  { id: "floatingGap", section: "island", label: "Gap from the top (floating)", kind: "number", default: 10, min: 0, max: 100, step: 1, unit: "px", help: "Only used when the look is Floating." },
+
+  // ---- Idle section ----
+  // How many minutes the closed island waits, untouched, before it shrinks to the mini pill.
+  { id: "idleMinutes", section: "idle", label: "Shrink to the mini pill after", kind: "number", default: 3, min: 0.1, max: 60, step: 0.1, unit: "min", help: "The cursor touching the mini pill wakes it up again." },
+];
+
+// Look up one setting by its id. Returns undefined if there is no setting with that id.
+export function findSetting(id: string): Setting | undefined {
+  // Walk through the list and give back the first entry whose id matches.
+  return SETTINGS.find((setting) => setting.id === id);
+}
+
+// All the settings of one section, in page order. The settings window uses this to fill the right side when you click a sidebar entry.
+export function settingsOf(sectionId: string): Setting[] {
+  // Keep only the entries that belong to this section.
+  return SETTINGS.filter((setting) => setting.section === sectionId);
+}
+
+// A fresh object with every setting set to its default, for example { openWidth: 420, look: "attached", ... }. Used when nothing is saved yet and for "reset all".
+export function defaultValues(): Record<string, SettingValue> {
+  // Start with an empty object.
+  const values: Record<string, SettingValue> = {};
+  // Put every setting's default into it, under the setting's id.
+  for (const setting of SETTINGS) values[setting.id] = setting.default;
+  // Give the finished object back.
+  return values;
+}
+
+// Check one value for one setting and return a safe value: numbers are kept inside min and max, choices must be one of the allowed options. Anything that makes no sense (wrong kind, not a number) becomes the default. Saved files and typed input go through this, so a broken value can never reach the island.
+export function cleanValue(setting: Setting, value: unknown): SettingValue {
+  // A number setting.
+  if (setting.kind === "number") {
+    // If it is not a real finite number, use the default.
+    if (typeof value !== "number" || !Number.isFinite(value)) return setting.default;
+    // Never below the minimum (when there is one).
+    const atLeast = setting.min === undefined ? value : Math.max(setting.min, value);
+    // Never above the maximum (when there is one).
+    return setting.max === undefined ? atLeast : Math.min(setting.max, atLeast);
+  }
+  // A choice setting: the value must be text that matches one of the allowed options, otherwise use the default.
+  const allowed = setting.options?.some((option) => option.value === value);
+  // Give the value back when it is allowed, the default when it is not.
+  return allowed ? (value as string) : setting.default;
+}
