@@ -286,9 +286,11 @@ html[data-hidden="true"] #notch-shape {
   top: 0;
   /* Start at the horizontal middle of the island and move back by half of the box's own width, so the box stays centred while the island glides to a new size (the island cuts off what sticks out). */
   left: 50%;
+  /* Move the box back to the left by half of its own width, which centres it. */
   transform: translateX(-50%);
-  /* Lay the content out in a row, centred up and down. */
+  /* Lay the content out in a row. */
   display: flex;
+  /* Centre the content up and down. */
   align-items: center;
   /* White content, because the island is black. */
   color: #fff;
