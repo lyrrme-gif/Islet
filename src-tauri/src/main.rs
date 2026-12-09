@@ -24,6 +24,8 @@ mod lockkeys;
 mod notifications;
 // The app icon finder lives in its own file, icon.rs (Windows only). notifications.rs uses it.
 mod icon;
+// The Downloads watcher lives in its own file, downloads.rs (Windows only).
+mod downloads;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
@@ -111,6 +113,9 @@ fn main() {
 
             // NOTIFICATIONS: start watching the Windows notification database. From now on the page gets the message "notification-arrived" (app, title, text, kind) whenever any app shows a toast. Toasts that were already there are never replayed.
             notifications::start(app.handle().clone());
+
+            // DOWNLOADS: start watching the Downloads folder. From now on the page gets the message "download-changed" (start, progress, done, canceled, stalled) while a browser saves a file. Nothing is scanned: Windows tells us when the folder changes.
+            downloads::start(app.handle().clone());
 
             // CLICK-THROUGH: a copy of the app's handle, so the thread below can reach the shared rectangle.
             let handle = app.handle().clone();
