@@ -156,6 +156,18 @@ html, body {
   stroke-width: 2.4;
 }
 
+/* Soft edge for the clock hands: a tiny see-through white shadow (no sideways or downward shift, 0.5 pixel blur) that hides the pixel steps. */
+#idle #idle-clock {
+  /* 55 percent white. */
+  filter: drop-shadow(0 0 0.5px rgb(255 255 255 / 0.55));
+}
+
+/* The same soft edge for the battery ring, in its own green. */
+#idle #idle-battery {
+  /* 55 percent of the ring's green. */
+  filter: drop-shadow(0 0 0.5px rgb(48 209 88 / 0.55));
+}
+
 /* The date text in the middle. */
 #idle-date {
   /* A small, clear size that fits in a 36 pixel pill. */
