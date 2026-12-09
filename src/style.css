@@ -405,6 +405,8 @@ html[data-hidden="true"] #notch-shape {
   border-radius: 3px;
   /* Keep the fill inside the round ends. */
   overflow: hidden;
+  /* The soft edge rule for the empty part of the line: a 0.5 pixel see-through edge in the same faint white. */
+  filter: drop-shadow(0 0 0.5px rgb(255 255 255 / 0.18));
 }
 
 /* The bright part of the line. volume.ts and brightness.ts write its width in percent. */
@@ -433,10 +435,12 @@ html[data-hidden="true"] #notch-shape {
   min-width: 36px;
   /* Right-aligned, like numbers in a column. */
   text-align: right;
-  /* Plain and clear, the same as the date in the idle row. */
-  font: 600 14px/1 system-ui, "Segoe UI", sans-serif;
+  /* Bold and clear, in the system font (Segoe UI). */
+  font: 700 14px/1 system-ui, "Segoe UI", sans-serif;
   /* Equal-width digits, so the number does not shift. */
   font-variant-numeric: tabular-nums;
+  /* The soft edge rule: a 0.5 pixel see-through edge in the text's own colour, so the letters are never pixelated. */
+  text-shadow: 0 0 0.5px currentColor;
 }
 
 /* The word "mute" is soft red like the cross. */
