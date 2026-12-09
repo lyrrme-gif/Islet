@@ -1,0 +1,223 @@
+/* THE LOOK OF THE SETTINGS WINDOW. A normal dark app window: sidebar on the left, page on the right. */
+
+/* Colours used everywhere in this file, written once so we can change them in one place. */
+:root {
+  /* The background of the whole window. */
+  --bg: #1b1b1b;
+  /* The background of the sidebar (a little darker). */
+  --side-bg: #141414;
+  /* The normal text colour. */
+  --text: #eeeeee;
+  /* Quiet text (units, help lines). */
+  --muted: #9a9a9a;
+  /* The colour of the chosen sidebar entry and of focused inputs. */
+  --accent: #4c8dff;
+  /* The colour of thin lines and input borders. */
+  --line: #333333;
+  /* Tell the browser this page is dark, so scrollbars and inputs match. */
+  color-scheme: dark;
+}
+
+/* The page fills the whole window and has no outer gap. */
+html, body {
+  /* No gap around the page. */
+  margin: 0;
+  /* Use the full window height. */
+  height: 100%;
+}
+
+/* Basic text and background of the window. */
+body {
+  /* The same font as normal Windows apps. */
+  font-family: "Segoe UI", sans-serif;
+  /* The window background. */
+  background: var(--bg);
+  /* The text colour. */
+  color: var(--text);
+  /* A comfortable text size. */
+  font-size: 14px;
+}
+
+/* The window is two columns side by side. */
+#layout {
+  /* Put the sidebar and the page next to each other. */
+  display: flex;
+  /* As tall as the window. */
+  height: 100%;
+}
+
+/* The left column with the section names. */
+#sidebar {
+  /* A fixed width that never shrinks. */
+  flex: 0 0 180px;
+  /* Its own darker background. */
+  background: var(--side-bg);
+  /* A thin line between sidebar and page. */
+  border-right: 1px solid var(--line);
+  /* Space inside the sidebar. */
+  padding: 16px 8px;
+  /* Make padding and border part of the width. */
+  box-sizing: border-box;
+}
+
+/* One section button in the sidebar. */
+#sidebar button {
+  /* Fill the sidebar width, one button per line. */
+  display: block;
+  width: 100%;
+  /* Text starts at the left. */
+  text-align: left;
+  /* Space inside the button. */
+  padding: 8px 12px;
+  /* A small gap between two buttons. */
+  margin-bottom: 4px;
+  /* No frame, transparent background until chosen. */
+  border: 0;
+  background: transparent;
+  /* Same text colour and font as the rest. */
+  color: inherit;
+  font: inherit;
+  /* Soft rounded corners. */
+  border-radius: 6px;
+  /* Show the hand cursor so it feels clickable. */
+  cursor: pointer;
+}
+
+/* A sidebar button under the mouse. */
+#sidebar button:hover {
+  /* A faint lighter background. */
+  background: #242424;
+}
+
+/* The sidebar button of the section that is open now. */
+#sidebar button.active {
+  /* A stronger background so you see where you are. */
+  background: #2c2c2c;
+  /* A thin accent bar on its left edge. */
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* The right column with the title and rows. */
+#page {
+  /* Take all the space that is left. */
+  flex: 1;
+  /* Space inside the page. */
+  padding: 24px 32px;
+  /* Scroll when there are more rows than fit. */
+  overflow-y: auto;
+}
+
+/* The big section title. */
+#page-title {
+  /* Space around it. */
+  margin: 0 0 20px;
+  /* Size and weight. */
+  font-size: 22px;
+  font-weight: 600;
+}
+
+/* One setting row: label (and help) on the left, control on the right. */
+.row {
+  /* Two parts side by side. */
+  display: flex;
+  /* Label on the left, control on the right. */
+  justify-content: space-between;
+  /* Centre them vertically. */
+  align-items: center;
+  /* Gap between the two parts. */
+  gap: 16px;
+  /* Space above and below inside the row. */
+  padding: 12px 0;
+  /* A thin line between rows. */
+  border-bottom: 1px solid var(--line);
+}
+
+/* The help text under a label. */
+.help {
+  /* Quiet colour. */
+  color: var(--muted);
+  /* Smaller text. */
+  font-size: 12px;
+  /* A little gap above it. */
+  margin-top: 2px;
+}
+
+/* The group on the right of a row: the input, its unit and the reset button. */
+.control {
+  /* Put them in one line. */
+  display: flex;
+  /* Centre them vertically. */
+  align-items: center;
+  /* Small gaps between them. */
+  gap: 8px;
+  /* Never wrap onto a second line. */
+  flex-shrink: 0;
+}
+
+/* Number boxes and choice lists. */
+.control input, .control select {
+  /* Dark input background. */
+  background: #262626;
+  /* Text colour and font. */
+  color: inherit;
+  font: inherit;
+  /* A thin frame with soft corners. */
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  /* Space inside. */
+  padding: 5px 8px;
+}
+
+/* A number box is narrow. */
+.control input {
+  /* Enough for four digits and the arrows. */
+  width: 84px;
+}
+
+/* An input the user is typing in. */
+.control input:focus, .control select:focus {
+  /* Accent coloured frame, no extra outline. */
+  border-color: var(--accent);
+  outline: none;
+}
+
+/* The unit written after a number (px, min). */
+.unit {
+  /* Quiet colour. */
+  color: var(--muted);
+  /* A fixed width so the reset buttons line up. */
+  min-width: 26px;
+}
+
+/* The small "reset" button of one row, and the big "reset all" button. */
+.reset, #reset-all {
+  /* Dark button with a thin frame. */
+  background: #262626;
+  color: inherit;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  /* Hand cursor. */
+  cursor: pointer;
+}
+
+/* The small reset button of a row. */
+.reset {
+  /* Small padding. */
+  padding: 4px 8px;
+  /* Smaller text. */
+  font-size: 12px;
+}
+
+/* The reset-all button under the rows. */
+#reset-all {
+  /* Space above it and inside it. */
+  margin-top: 24px;
+  padding: 7px 14px;
+}
+
+/* Any reset button under the mouse. */
+.reset:hover, #reset-all:hover {
+  /* Lighter background. */
+  background: #303030;
+}

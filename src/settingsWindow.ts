@@ -1,0 +1,166 @@
+// THE SETTINGS WINDOW PAGE. It draws the sidebar (from SECTIONS) and the rows of the chosen section (from settingsOf), and writes every change with setSetting. It knows nothing about the island: the island will listen to the same store later (step 4).
+
+// Bring in the sections and the helper that gives the settings of one section.
+import { SECTIONS, settingsOf, type Setting } from "./settings";
+// Bring in the store: read the current value, change one, reset one, reset all, and hear about changes.
+import { loadSettings, getSetting, setSetting, resetSetting, resetAllSettings, onSettingChange } from "./settingsStore";
+
+// Find an element on the page by its id. If it is missing the page is broken, so we stop with a clear message instead of failing later.
+function byId<T extends HTMLElement>(id: string): T {
+  // Ask the page for the element.
+  const element = document.getElementById(id);
+  // Not found: stop and say which one.
+  if (!element) throw new Error("settings.html has no element with id " + id);
+  // Found: hand it back (we trust the caller that it is the right kind of element).
+  return element as T;
+}
+
+// The three boxes we fill, and the big reset button.
+const sidebar = byId<HTMLElement>("sidebar");
+// The big title of the chosen section.
+const pageTitle = byId<HTMLElement>("page-title");
+// The box that holds the rows.
+const rows = byId<HTMLElement>("rows");
+// The "Reset all settings" button.
+const resetAllButton = byId<HTMLButtonElement>("reset-all");
+
+// Which section is open now. It starts with the first one (Island).
+let currentSection: string = SECTIONS[0].id;
+
+// Make a small element with a CSS class and some text. A helper so the code below stays short.
+function make<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
+  // Create the element.
+  const element = document.createElement(tag);
+  // Give it the class (when there is one).
+  if (className) element.className = className;
+  // Give it the text (when there is one). textContent is safe: it never reads text as HTML.
+  if (text !== undefined) element.textContent = text;
+  // Hand it back.
+  return element;
+}
+
+// Build the control (number box or choice list) for one setting.
+function makeControl(setting: Setting): HTMLElement {
+  // A number setting: a number box.
+  if (setting.kind === "number") {
+    // Create the box.
+    const input = make("input");
+    // It is a number box (with arrows).
+    input.type = "number";
+    // Copy the limits and the step from the setting (when it has them), so the arrows respect them.
+    if (setting.min !== undefined) input.min = String(setting.min);
+    // The biggest value.
+    if (setting.max !== undefined) input.max = String(setting.max);
+    // How much one arrow click changes the value.
+    if (setting.step !== undefined) input.step = String(setting.step);
+    // Show the current value.
+    input.value = String(getSetting(setting.id));
+    // "change" fires when the user finishes typing or clicks an arrow (not after every key), so a half-typed number is never rejected.
+    input.addEventListener("change", () => {
+      // Turn the typed text into a number and let the store make it safe (limits) and save it.
+      setSetting(setting.id, Number(input.value));
+      // Show the value the store really kept (for example the limit when the user typed too much).
+      input.value = String(getSetting(setting.id));
+    });
+    // Done: the number box.
+    return input;
+  }
+  // A choice setting: a drop-down list.
+  const select = make("select");
+  // Add one entry per allowed option.
+  for (const option of setting.options ?? []) {
+    // The entry shows the label and carries the value.
+    const entry = make("option", undefined, option.label);
+    // The value the store will receive.
+    entry.value = option.value;
+    // Put it into the list.
+    select.append(entry);
+  }
+  // Select the current value.
+  select.value = String(getSetting(setting.id));
+  // When the user picks another entry, send it to the store.
+  select.addEventListener("change", () => setSetting(setting.id, select.value));
+  // Done: the drop-down.
+  return select;
+}
+
+// Build one row: label (and help) on the left, control + unit + reset button on the right.
+function makeRow(setting: Setting): HTMLElement {
+  // The row box.
+  const row = make("div", "row");
+  // The left part.
+  const left = make("div");
+  // The label text.
+  left.append(make("div", undefined, setting.label));
+  // The help text, only when the setting has one.
+  if (setting.help) left.append(make("div", "help", setting.help));
+  // The right part.
+  const control = make("div", "control");
+  // The number box or the drop-down.
+  control.append(makeControl(setting));
+  // The unit (for example px), or an empty space so the reset buttons line up.
+  control.append(make("span", "unit", setting.unit ?? ""));
+  // The small reset button of this row.
+  const reset = make("button", "reset", "Reset");
+  // A button inside no form: say so, so it never tries to submit anything.
+  reset.type = "button";
+  // Put this one setting back to its default (the store announces the change, which redraws the rows).
+  reset.addEventListener("click", () => resetSetting(setting.id));
+  // Put the reset button into the right part.
+  control.append(reset);
+  // Put both parts into the row.
+  row.append(left, control);
+  // Done.
+  return row;
+}
+
+// Draw the sidebar: one button per section, the open one marked.
+function renderSidebar(): void {
+  // Remove the old buttons.
+  sidebar.replaceChildren();
+  // One button per section, in order.
+  for (const section of SECTIONS) {
+    // The button shows the section's label.
+    const button = make("button", section.id === currentSection ? "active" : "", section.label);
+    // A plain button, no form.
+    button.type = "button";
+    // Clicking it opens that section.
+    button.addEventListener("click", () => {
+      // Remember which section is open.
+      currentSection = section.id;
+      // Redraw the sidebar (to move the mark) and the page.
+      render();
+    });
+    // Put it into the sidebar.
+    sidebar.append(button);
+  }
+}
+
+// Draw the right side: the title and the rows of the open section.
+function renderPage(): void {
+  // Find the open section's entry to read its label.
+  const section = SECTIONS.find((entry) => entry.id === currentSection);
+  // Show the label as the title.
+  pageTitle.textContent = section ? section.label : "";
+  // Remove the old rows.
+  rows.replaceChildren();
+  // One row per setting of this section.
+  for (const setting of settingsOf(currentSection)) rows.append(makeRow(setting));
+}
+
+// Draw everything.
+function render(): void {
+  // The left side.
+  renderSidebar();
+  // The right side.
+  renderPage();
+}
+
+// Load the saved values first, so the rows show what was really saved.
+loadSettings();
+// Draw the window for the first time.
+render();
+// Whenever a setting changes (a reset, or later another window), redraw so every box shows the true value.
+onSettingChange(() => renderPage());
+// "Reset all settings": put every setting back to its default.
+resetAllButton.addEventListener("click", () => resetAllSettings());

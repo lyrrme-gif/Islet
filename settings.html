@@ -10,12 +10,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- The page title (the settings window sets its own title in Rust, this is only a fallback). -->
     <title>Lyrrs Notch settings</title>
+    <!-- Load the look of this page (colours, sidebar, rows) from the CSS file. -->
+    <link rel="stylesheet" href="/src/settingsWindow.css" />
   <!-- End of the head. -->
   </head>
-  <!-- The body holds everything you see. The real settings page (left sidebar + right page) comes in step 3b. -->
-  <body style="margin:0; font-family: 'Segoe UI', sans-serif; background:#1b1b1b; color:#eee;">
-    <!-- Placeholder text so we can see the window opened. Step 3b replaces it. -->
-    <p style="padding:24px;">Settings window (empty for now).</p>
+  <!-- The body holds everything you see. -->
+  <body>
+    <!-- The whole window: sidebar on the left, page on the right. -->
+    <div id="layout">
+      <!-- The LEFT side: the list of sections. The code fills it from SECTIONS. -->
+      <nav id="sidebar"></nav>
+      <!-- The RIGHT side: the settings of the chosen section. -->
+      <main id="page">
+        <!-- The big title of the chosen section (for example "Island"). -->
+        <h1 id="page-title"></h1>
+        <!-- The rows of that section. The code fills it from settingsOf(). -->
+        <div id="rows"></div>
+        <!-- A button that puts every setting back to its default value. -->
+        <button id="reset-all" type="button">Reset all settings</button>
+      <!-- End of the right side. -->
+      </main>
+    <!-- End of the window layout. -->
+    </div>
+    <!-- Start the code that draws the sidebar and the rows. "module" lets the file use import. -->
+    <script type="module" src="/src/settingsWindow.ts"></script>
   <!-- End of the body. -->
   </body>
 <!-- End of the page. -->
