@@ -77,3 +77,11 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 ## Open questions for the settings
 - Where does the menu live: a tab inside the island, a panel under it, or its own window? (see PLAN.md, Open questions)
 - Saved where: the browser's storage now, a file on disk later with Tauri.
+## Idle looks (added 2026-12-09)
+| Setting | Type | Default | Status |
+|---|---|---|---|
+| Minutes of idle before the island shrinks to the mini pill | number | to decide | PLANNED |
+| Mini pill size (width, height) | two numbers | about 70 x 30 | PLANNED |
+| Idle-full: show clock icon / date / battery ring (each on-off) | on / off each | all on | PLANNED |
+| Date format | choice | to decide | IDEA |
+| Shrink to the mini pill at all | on / off | on | IDEA |
