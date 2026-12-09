@@ -14,6 +14,8 @@ import { initIdle } from "./idle";
 import { initActivities, registerActivity, showActivity, endActivity, updateActivity } from "./activities";
 // Bring in the volume pop-up: importing the file registers it with the manager; initVolume starts listening to the speaker; showVolume is for the console tests.
 import { initVolume, showVolume } from "./popups/volume";
+// Bring in the brightness pop-up: initBrightness starts listening to the screen brightness; showBrightness is for the console tests.
+import { initBrightness, showBrightness } from "./popups/brightness";
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";
@@ -90,6 +92,9 @@ initActivities();
 // Start the volume pop-up: from now on a change of the speaker volume or mute shows on the island.
 initVolume();
 
+// Start the brightness pop-up: from now on a change of the screen brightness shows on the island.
+initBrightness();
+
 // TEMPORARY look switch (Phase 6): pressing the L key flips the island between the attached notch and the floating pill. It now goes through the setting (so it is saved and the settings window follows); the real switch is the tray menu and the settings window.
 window.addEventListener("keydown", (event) => {
   // Only react to the plain L key (any case), not to L together with Ctrl or Alt (those belong to the browser or Windows).
@@ -100,3 +105,5 @@ window.addEventListener("keydown", (event) => {
 (window as unknown as { notch: { setSize: typeof setSize; setIdleDelay: typeof setIdleDelay; setLook: typeof setLook; setIdleLook: typeof setIdleLook; setEdgeTouch: typeof setEdgeTouch; activities: { register: typeof registerActivity; show: typeof showActivity; end: typeof endActivity; update: typeof updateActivity } } }).notch = { setSize, setIdleDelay, setLook, setIdleLook, setEdgeTouch, activities: { register: registerActivity, show: showActivity, end: endActivity, update: updateActivity } };
 // Console test for the volume pop-up: notch.volume(0.4, false) shows 40 percent, notch.volume(0, true) shows mute. It is the same function the speaker event calls.
 (window as unknown as { notch: Record<string, unknown> }).notch.volume = showVolume;
+// Console test for the brightness pop-up: notch.brightness(0.6) shows 60 percent.
+(window as unknown as { notch: Record<string, unknown> }).notch.brightness = showBrightness;

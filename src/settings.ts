@@ -79,6 +79,10 @@ export const SETTINGS: Setting[] = [
   { id: "volumeEnabled", section: "popups", label: "Volume pop-up", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // How many seconds the volume pop-up stays on the island after the last change.
   { id: "volumeSeconds", section: "popups", label: "Volume pop-up stays for", kind: "number", default: 1.5, min: 0.5, max: 10, step: 0.5, unit: "s" },
+  // Whether changing the screen brightness shows a pop-up on the island.
+  { id: "brightnessEnabled", section: "popups", label: "Brightness pop-up", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+  // How many seconds the brightness pop-up stays on the island after the last change.
+  { id: "brightnessSeconds", section: "popups", label: "Brightness pop-up stays for", kind: "number", default: 1.5, min: 0.5, max: 10, step: 0.5, unit: "s" },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.
