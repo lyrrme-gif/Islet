@@ -10,6 +10,15 @@ let idleDelayMs = 3 * 60 * 1000;
 // The browser's number for the waiting idle timer, so we can cancel it. undefined = no timer is waiting.
 let idleTimer: number | undefined;
 
+// What the island becomes when the idle time is over: "mini" (the tiny pill) or "hidden" (slid away). Set by the "Idle look" setting (setIdleLook below).
+let idleLook: "mini" | "hidden" = "mini";
+
+// How long the cursor must rest on the top edge of the screen (in the middle) to bring a hidden island back, in milliseconds.
+const WAKE_DWELL_MS = 350;
+
+// The browser's number for the waiting wake timer, so we can cancel it. undefined = no timer is waiting.
+let wakeTimer: number | undefined;
+
 // A size in pixels: how wide, how tall, how round the bottom corners are, and how big the shoulders are (how far the flat top flares out on each side).
 type Size = { width: number; height: number; radius: number; shoulder: number };
 
@@ -35,8 +44,8 @@ function sizeOf(mode: Mode): Size {
     // The corner from the variable, but never bigger than half of the width or half of the height (that would be more round than a circle can be).
     return { width, height, radius: Math.min(cssPx("--notch-open-r"), width / 2, height / 2), shoulder: cssPx("--notch-open-shoulder") };
   }
-  // The mini pill: its own width and height variables.
-  if (mode === "mini") {
+  // The mini pill: its own width and height variables. A hidden island keeps this same small size while it is away.
+  if (mode === "mini" || mode === "hidden") {
     // The mini width and height.
     const miniWidth = cssPx("--notch-mini-w");
     const miniHeight = cssPx("--notch-mini-h");
@@ -103,6 +112,8 @@ function applyMode(mode: Mode): void {
   island.dataset.mode = mode;
   // Write the look on the page root as "data-look". style.css reads it to set the gap from the top (0 when attached, the normal gap when floating).
   document.documentElement.dataset.look = state.look;
+  // Write whether the island is hidden on the page root as "data-hidden". style.css reads it to slide the island up out of the screen.
+  document.documentElement.dataset.hidden = String(mode === "hidden");
   // Start gliding to this mode's size.
   moveTo(mode);
 }
@@ -115,8 +126,8 @@ function restartIdleTimer(): void {
   idleTimer = undefined;
   // Only a closed island can become idle, so in any other mode stop here.
   if (state.mode !== "closed") return;
-  // After the delay, shrink to the mini pill.
-  idleTimer = window.setTimeout(() => setMode("mini"), idleDelayMs);
+  // After the delay, shrink to the mini pill or slide away, depending on the Idle look setting.
+  idleTimer = window.setTimeout(() => setMode(idleLook), idleDelayMs);
 }
 
 // Change the remembered mode AND update the screen, always together, so the two can never disagree.
@@ -131,8 +142,8 @@ function setMode(mode: Mode): void {
 
 // Flip the island: if it is closed make it open, otherwise make it closed.
 function toggle(): void {
-  // A mini island does not react to clicks (only the hover wake-up brings it back), so do nothing.
-  if (state.mode === "mini") return;
+  // A mini or hidden island does not react to clicks (only the hover / top edge wake-up brings it back), so do nothing.
+  if (state.mode === "mini" || state.mode === "hidden") return;
   // Choose the opposite mode and set it.
   setMode(state.mode === "closed" ? "open" : "closed");
 }
@@ -205,12 +216,32 @@ export function setIdleDelay(ms: number): void {
   restartIdleTimer();
 }
 
-// Wake the island up: if it is the mini pill, go back to the closed (idle-full) island. In any other mode nothing happens.
+// Wake the island up: if it is the mini pill or hidden, go back to the closed (idle-full) island. In any other mode nothing happens.
 function wake(): void {
-  // Only the mini pill can be woken, so in any other mode stop here.
-  if (state.mode !== "mini") return;
+  // Only the mini pill or a hidden island can be woken, so in any other mode stop here.
+  if (state.mode !== "mini" && state.mode !== "hidden") return;
   // Go back to closed. setMode also restarts the idle timer, so the island can shrink again later.
   setMode("closed");
+}
+
+// Choose what the island becomes after the idle time: "mini" or "hidden". If it is already idle (mini or hidden) it switches to the other one at once.
+export function setIdleLook(look: "mini" | "hidden"): void {
+  // Remember the choice for the next idle time.
+  idleLook = look;
+  // If the island is idle right now, show the new choice at once (a closed or open island just uses it later).
+  if (state.mode === "mini" || state.mode === "hidden") setMode(look);
+}
+
+// Called by main.ts with true when the cursor touches the middle of the top edge of the screen and false when it leaves. A cursor that RESTS there for WAKE_DWELL_MS brings a hidden island back.
+export function setEdgeTouch(touching: boolean): void {
+  // Cancel any wake timer that is waiting (a new touch or a leave starts the count again).
+  window.clearTimeout(wakeTimer);
+  // Forget the old timer number.
+  wakeTimer = undefined;
+  // Only a touch on a hidden island starts the count (a cursor already resting there before the island hid does not count, it has to come back to the edge).
+  if (!touching || state.mode !== "hidden") return;
+  // After the rest time, wake the island (wake itself checks it is still hidden).
+  wakeTimer = window.setTimeout(wake, WAKE_DWELL_MS);
 }
 
 // Get the island ready. main.ts calls this once, with the pill's box.

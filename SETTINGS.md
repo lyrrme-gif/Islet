@@ -83,7 +83,7 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Minutes of idle before the island shrinks to the mini pill | number | 3 minutes | NOW (idleDelayMs in notch.ts, setIdleDelay) |
 | Mini pill size (width, height) | two numbers | about 70 x 30 | NOW (--notch-mini-w / --notch-mini-h, setSize("mini", w, h)) |
 | Wake the mini pill by: hover (fixed for now) | choice | hover | NOW (wake() in notch.ts) |
-| Idle look: small pill (mini) or hidden (hold the cursor on the top edge to bring it back) | choice | mini | IN PROGRESS (task 10: setting is in settings.ts, behaviour not built yet) |
+| Idle look: small pill (mini) or hidden (hold the cursor on the top edge to bring it back) | choice | mini | NOW (idleLook in settings.ts, setIdleLook / setEdgeTouch in notch.ts, "edge-touch" event from main.rs) |
 | Click-through on the empty part of the window | on / off | on | IDEA (Phase 8 built it always on) |
 | Idle-full: show clock icon / date / battery ring (each on-off) | on / off each | all on | PLANNED |
 | Date format | choice | to decide | IDEA |

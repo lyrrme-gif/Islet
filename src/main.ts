@@ -1,5 +1,5 @@
 // Bring in initNotch (makes the island work) and the functions that change its size, roundness, gap, idle delay and look, from notch.ts.
-import { initNotch, setSize, setIdleDelay, setLook, setOpenRadius, setFloatingGap } from "./notch";
+import { initNotch, setSize, setIdleDelay, setLook, setOpenRadius, setFloatingGap, setIdleLook, setEdgeTouch } from "./notch";
 // Bring in the list of every setting, so applyAllSettings can walk through all of them.
 import { SETTINGS } from "./settings";
 // Bring in the settings store: load the saved values, read one, change one, and hear about changes (also the ones made in the settings window).
@@ -52,6 +52,13 @@ function applySetting(id: string): void {
   else if (id === "floatingGap") setFloatingGap(num("floatingGap"));
   // The idle delay: the setting is in minutes, setIdleDelay wants milliseconds (1 minute = 60 000 ms).
   else if (id === "idleMinutes") setIdleDelay(num("idleMinutes") * 60 * 1000);
+  // The idle look: plain text, so check it is one of the two allowed words before using it.
+  else if (id === "idleLook") {
+    // Read the current value of the "idleLook" setting.
+    const idleLook = getSetting("idleLook");
+    // Apply it only when valid.
+    if (idleLook === "mini" || idleLook === "hidden") setIdleLook(idleLook);
+  }
 }
 
 // Make the island use EVERY setting, one after another. Used once at start.
@@ -68,6 +75,8 @@ initNotch(notch);
 onSettingChange((id) => applySetting(id));
 // The tray menu (Attached look / Floating look) sends the message "look-changed" with the word attached or floating. Save it as the setting, which also updates the island and the settings window. The ".catch" keeps a plain browser tab (no Tauri) from showing an error: there is simply no tray there.
 listen<string>("look-changed", (event) => setSetting("look", event.payload)).catch(() => {});
+// Rust sends "edge-touch" (true / false) when the cursor touches or leaves the middle of the top edge of the screen. A hidden island uses it: resting there brings it back. The ".catch" keeps a plain browser tab (no Tauri) from showing an error.
+listen<boolean>("edge-touch", (event) => setEdgeTouch(event.payload)).catch(() => {});
 // Start the idle look: from now on the date, the clock hands and the battery ring show real values.
 initIdle();
 // Start click-through: from now on Rust knows where the island is, and clicks next to it reach the apps below the window.
@@ -80,4 +89,4 @@ window.addEventListener("keydown", (event) => {
 });
 
 // Developer helper: put setSize, setIdleDelay and setLook on the page's "window" under the name "notch", so you can type them in the browser console (press F12). Examples: notch.setSize("open", 600, 240), notch.setIdleDelay(5000) and notch.setLook("floating")
-(window as unknown as { notch: { setSize: typeof setSize; setIdleDelay: typeof setIdleDelay; setLook: typeof setLook } }).notch = { setSize, setIdleDelay, setLook };
+(window as unknown as { notch: { setSize: typeof setSize; setIdleDelay: typeof setIdleDelay; setLook: typeof setLook; setIdleLook: typeof setIdleLook; setEdgeTouch: typeof setEdgeTouch } }).notch = { setSize, setIdleDelay, setLook, setIdleLook, setEdgeTouch };

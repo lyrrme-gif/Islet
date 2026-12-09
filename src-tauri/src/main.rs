@@ -92,6 +92,8 @@ fn main() {
             std::thread::spawn(move || {
                 // The last answer we gave the window ("ignore clicks" or "take clicks"). None = we have not told it anything yet.
                 let mut ignoring: Option<bool> = None;
+                // The last thing we told the page about the top edge: true = the cursor touches the middle of the top edge of the screen. We only send a message when this changes.
+                let mut edge_touching = false;
                 // Repeat forever, as long as the app lives.
                 loop {
                     // Wait a little (about 60 checks per second) so we do not burn the processor.
@@ -108,6 +110,17 @@ fn main() {
                     let cursor_x = (cursor.x - origin.x as f64) / scale;
                     // Same for the vertical position.
                     let cursor_y = (cursor.y - origin.y as f64) / scale;
+                    // How wide the page area is in CSS pixels (real dots divided by the scale). We need it to find the middle of the top edge.
+                    let page_width = click_window.inner_size().map(|size| size.width as f64).unwrap_or(0.0) / scale;
+                    // Is the cursor touching the top edge? It must be in the top 3 pixels and within 160 pixels left or right of the middle, so tabs and window buttons in the corners never count.
+                    let touching = (0.0..=3.0).contains(&cursor_y) && (cursor_x - page_width / 2.0).abs() <= 160.0;
+                    // Only tell the page when the answer changed (so we do not send the same message 60 times a second).
+                    if touching != edge_touching {
+                        // Remember the new answer.
+                        edge_touching = touching;
+                        // Send the message "edge-touch" with true or false to the pages. The island page times how long the cursor rests there.
+                        let _ = handle.emit("edge-touch", touching);
+                    }
                     // Is the cursor inside the island rectangle? All four sides must agree.
                     let inside = cursor_x >= rect.x && cursor_x <= rect.x + rect.width && cursor_y >= rect.y && cursor_y <= rect.y + rect.height;
                     // We want clicks to pass through when the cursor is NOT on the island.

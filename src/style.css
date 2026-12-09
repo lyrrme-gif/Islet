@@ -246,3 +246,34 @@ html.no-glide #notch-shape path {
   /* "none" turns the gliding off for these two. */
   transition: none;
 }
+/* HIDDEN (Idle look = hidden): the island and its black shape slide up out of the screen and fade away. notch.ts writes data-hidden on the page root. 300 pixels is more than the tallest closed or mini island plus its gap and shoulders, so nothing stays visible. */
+html[data-hidden="true"] #notch,
+html[data-hidden="true"] #notch-shape {
+  /* Move straight up, out of the screen. */
+  transform: translateY(-300px);
+  /* Fully see-through, so no soft edge is left on the top row. */
+  opacity: 0;
+}
+
+/* The shape picture glides up and fades with the same time and curve as the island box. (The island box gets the same two properties added to its own transition list below.) */
+#notch-shape {
+  /* Glide the slide and the fade. */
+  transition: transform var(--notch-time) var(--notch-ease), opacity var(--notch-time) var(--notch-ease);
+}
+
+/* The island box already glides its size; add the slide and the fade to its list. */
+#notch {
+  /* The three size glides from above, plus the slide and the fade. */
+  transition:
+    width var(--notch-time) var(--notch-ease),
+    height var(--notch-time) var(--notch-ease),
+    border-radius var(--notch-time) var(--notch-ease),
+    transform var(--notch-time) var(--notch-ease),
+    opacity var(--notch-time) var(--notch-ease);
+}
+
+/* A hidden island shows no idle row (it is away anyway). */
+#notch[data-mode="hidden"] #idle {
+  /* Remove the row completely. */
+  display: none;
+}
