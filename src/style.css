@@ -325,10 +325,10 @@ html[data-hidden="true"] #notch-shape {
 /* The pop-up boxes. Written as "#notch > #id" (two ids) so they are stronger than the shared "#notch > .activity" rules, which also set a colour and a transition. */
 #notch > #volume-popup,
 #notch > #brightness-popup {
-  /* A little space between the icon, the line and the number. */
-  gap: 14px;
-  /* Keep the content away from the round end of the island on the left. On the right there is no padding: the number box reaches the island's edge, so the number can sit exactly in the middle. */
-  padding: 0 0 0 18px;
+  /* The space between the icon and the line. The icon's drawing leaves about 2.6 pixels empty on its right, so 15 + 2.6 = about 18 pixels of visible space, the same as on the other side of the line (see the number box below). */
+  gap: 15px;
+  /* Keep the content away from the round end of the island on the left (the icon's drawing also leaves about 2.4 pixels empty on its left, so the visible space is about 18). On the right there is no padding: the number box reaches the island's edge, so the number can sit exactly in the middle. */
+  padding: 0 0 0 16px;
   /* Everything in the pop-up is plain white. */
   color: #fff;
 }
@@ -359,8 +359,8 @@ html[data-hidden="true"] #notch-shape {
   fill: none;
   /* The line colour follows the colour of the pop-up. */
   stroke: currentColor;
-  /* The line is 2 grid units thick. */
-  stroke-width: 2;
+  /* The icon's lines are 1.8 grid units thick (was 2): a little lighter, so the icon and the thicker line feel like one family. */
+  stroke-width: 1.8;
   /* Round line ends look softer. */
   stroke-linecap: round;
   /* Round corners look softer. */
@@ -397,12 +397,12 @@ html[data-hidden="true"] #notch-shape {
 .line {
   /* Take all the room that is left between the icon and the number. */
   flex: 1;
-  /* 6 pixels thick. */
-  height: 6px;
+  /* 8 pixels thick (was 6): a thicker line matches the weight of the speaker icon better. */
+  height: 8px;
   /* Faint white, so the empty part is easy to see on black. */
   background: rgb(255 255 255 / 0.18);
-  /* Fully round ends. */
-  border-radius: 3px;
+  /* Fully round ends (half of the height). */
+  border-radius: 4px;
   /* Keep the fill inside the round ends. */
   overflow: hidden;
   /* The soft edge rule for the empty part of the line: a 0.5 pixel see-through edge in the same faint white. */
@@ -415,8 +415,8 @@ html[data-hidden="true"] #notch-shape {
   height: 100%;
   /* The colour of the pop-up. */
   background: currentColor;
-  /* Round end. */
-  border-radius: 3px;
+  /* Round end (same as the track). */
+  border-radius: 4px;
   /* Glide smoothly to the new width (quick, so it keeps up with the keys). */
   transition: width 110ms ease-out;
   /* The soft edge rule: a 0.5 pixel see-through edge in the line's own colour, so the round end is never pixelated. */
@@ -431,16 +431,16 @@ html[data-hidden="true"] #notch-shape {
 /* The number (or the word mute). */
 #volume-number,
 #brightness-number {
-  /* A fixed width, so the line does not change length when the number goes from 9 to 10 or 100. This box runs from the end of the line to the edge of the island. */
-  width: 64px;
+  /* A fixed width, so the line does not change length when the number goes from 9 to 10 or 100. This box runs from the end of the line to the edge of the island. A two-digit number is about 20 pixels wide, so 56 leaves about 18 pixels on each side of it: the same visible space as between the icon and the line. */
+  width: 56px;
   /* Do not let the row squeeze it. */
   flex: none;
-  /* Cancel the gap before it (the box starts right where the line ends). */
-  margin-left: -14px;
+  /* Cancel the gap before it (the box starts right where the line ends). It must equal the "gap" of the pop-up above (15 pixels). */
+  margin-left: -15px;
   /* The number sits in the middle of that space: halfway between the end of the line and the side of the island. */
   text-align: center;
-  /* Exactly the same text style as the date on the idle pill (#idle-date): semi-bold, 13 pixels, system font (Segoe UI). No extra outline and no shadow, so the number looks identical to the date. */
-  font: 600 13px/1 system-ui, "Segoe UI", sans-serif;
+  /* Same style as the date on the idle pill (#idle-date): semi-bold, system font (Segoe UI), but bigger (18 pixels instead of 13) so the number is easy to read. No extra outline and no shadow. */
+  font: 600 18px/1 system-ui, "Segoe UI", sans-serif;
   /* Equal-width digits, so the number does not shift. */
   font-variant-numeric: tabular-nums;
 }
