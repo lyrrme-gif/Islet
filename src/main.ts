@@ -12,6 +12,8 @@ import { state } from "./state";
 import { initIdle } from "./idle";
 // Bring in the activity manager: initActivities starts it, showActivity / endActivity / updateActivity are used by the pop-ups and by the console tests.
 import { initActivities, registerActivity, showActivity, endActivity, updateActivity } from "./activities";
+// Bring in the volume pop-up: importing the file registers it with the manager; initVolume starts listening to the speaker; showVolume is for the console tests.
+import { initVolume, showVolume } from "./popups/volume";
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";
@@ -85,6 +87,8 @@ initIdle();
 initClickThrough(notch);
 // Start the activity manager: from now on pop-ups can take the island (each pop-up file registers itself with it).
 initActivities();
+// Start the volume pop-up: from now on a change of the speaker volume or mute shows on the island.
+initVolume();
 
 // TEMPORARY look switch (Phase 6): pressing the L key flips the island between the attached notch and the floating pill. It now goes through the setting (so it is saved and the settings window follows); the real switch is the tray menu and the settings window.
 window.addEventListener("keydown", (event) => {
@@ -94,3 +98,5 @@ window.addEventListener("keydown", (event) => {
 
 // Developer helper: put setSize, setIdleDelay and setLook on the page's "window" under the name "notch", so you can type them in the browser console (press F12). Examples: notch.setSize("open", 600, 240), notch.setIdleDelay(5000) and notch.setLook("floating"). notch.activities holds the pop-up manager: register (add a kind of pop-up), show, end, update. Example: notch.activities.show("volume").
 (window as unknown as { notch: { setSize: typeof setSize; setIdleDelay: typeof setIdleDelay; setLook: typeof setLook; setIdleLook: typeof setIdleLook; setEdgeTouch: typeof setEdgeTouch; activities: { register: typeof registerActivity; show: typeof showActivity; end: typeof endActivity; update: typeof updateActivity } } }).notch = { setSize, setIdleDelay, setLook, setIdleLook, setEdgeTouch, activities: { register: registerActivity, show: showActivity, end: endActivity, update: updateActivity } };
+// Console test for the volume pop-up: notch.volume(0.4, false) shows 40 percent, notch.volume(0, true) shows mute. It is the same function the speaker event calls.
+(window as unknown as { notch: Record<string, unknown> }).notch.volume = showVolume;

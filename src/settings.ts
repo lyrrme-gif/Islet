@@ -42,6 +42,8 @@ export const SECTIONS: Section[] = [
   { id: "island", label: "Island" },
   // What the island does when you leave it alone.
   { id: "idle", label: "Idle" },
+  // The small pop-ups that take the island for a moment (volume first, more later).
+  { id: "popups", label: "Pop-ups" },
 ];
 
 // Every setting, in the order they appear on their page (top to bottom). The defaults are the same numbers as the start values in style.css.
@@ -71,6 +73,12 @@ export const SETTINGS: Setting[] = [
   { id: "idleMinutes", section: "idle", label: "Shrink to the mini pill after", kind: "number", default: 3, min: 0.1, max: 60, step: 0.1, unit: "min", help: "The cursor touching the mini pill wakes it up again." },
   // What the island becomes when the idle time is over: the tiny empty pill, or nothing at all (hidden). A hidden island comes back when the cursor rests on the top edge of the screen.
   { id: "idleLook", section: "idle", label: "Idle look", kind: "choice", default: "mini", options: [{ value: "mini", label: "Small pill (mini)" }, { value: "hidden", label: "Hidden" }], help: "Hidden: hold the cursor on the top edge of the screen (middle) to bring the island back." },
+
+  // ---- Pop-ups section ----
+  // Whether changing the speaker volume (or mute) shows a pop-up on the island.
+  { id: "volumeEnabled", section: "popups", label: "Volume pop-up", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+  // How many seconds the volume pop-up stays on the island after the last change.
+  { id: "volumeSeconds", section: "popups", label: "Volume pop-up stays for", kind: "number", default: 1.5, min: 0.5, max: 10, step: 0.5, unit: "s" },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.

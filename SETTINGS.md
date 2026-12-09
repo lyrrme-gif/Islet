@@ -88,3 +88,10 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Idle-full: show clock icon / date / battery ring (each on-off) | on / off each | all on | PLANNED |
 | Date format | choice | to decide | IDEA |
 | Shrink to the mini pill at all | on / off | on | IDEA |
+
+## Pop-ups (added 2026-12-09)
+| Setting | Type | Default | Status |
+|---|---|---|---|
+| Volume pop-up on / off | choice | on | NOW (volumeEnabled, src/popups/volume.ts) |
+| Volume pop-up stays for (seconds) | number | 1.5 | NOW (volumeSeconds) |
+| Volume pop-up size / style | numbers | 250 x 40 | IDEA |
