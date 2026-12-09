@@ -69,6 +69,8 @@ export const SETTINGS: Setting[] = [
   // ---- Idle section ----
   // How many minutes the closed island waits, untouched, before it shrinks to the mini pill.
   { id: "idleMinutes", section: "idle", label: "Shrink to the mini pill after", kind: "number", default: 3, min: 0.1, max: 60, step: 0.1, unit: "min", help: "The cursor touching the mini pill wakes it up again." },
+  // What the island becomes when the idle time is over: the tiny empty pill, or nothing at all (hidden). A hidden island comes back when the cursor rests on the top edge of the screen.
+  { id: "idleLook", section: "idle", label: "Idle look", kind: "choice", default: "mini", options: [{ value: "mini", label: "Small pill (mini)" }, { value: "hidden", label: "Hidden" }], help: "Hidden: hold the cursor on the top edge of the screen (middle) to bring the island back." },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.
