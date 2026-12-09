@@ -1,8 +1,8 @@
 // In the finished (release) program, do not open a black console window next to our island. While developing (debug) the console stays, so we can read messages.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-// "Manager" lets us ask the app for its windows by name. "PhysicalPosition" is a point in real screen dots. "State" hands a command the shared box we keep for it.
-use tauri::{Manager, PhysicalPosition, State};
+// "Manager" lets us ask the app for its windows by name. "State" hands a command the shared box we keep for it.
+use tauri::{Manager, State};
 // "Mutex" is a lock: only one part of the program (the page's command OR the cursor thread) may touch the shared box at a time, so they never read half-written numbers.
 use std::sync::Mutex;
 // "Duration" is a length of time, we need it to wait between two cursor checks.
@@ -45,18 +45,14 @@ fn main() {
             let window = app.get_webview_window("main").expect("window main not found");
             // Find the screen the window is on. "if let" means: only do the next lines if a screen was found.
             if let Some(monitor) = window.current_monitor()? {
-                // How many screen dots wide the whole screen is (physical = real dots, no scaling).
-                let screen_width = monitor.size().width as i32;
-                // The screen's own top-left corner (matters on a second screen, whose start is not 0).
-                let screen_left = monitor.position().x;
-                // The top edge of the screen.
-                let screen_top = monitor.position().y;
-                // How many screen dots wide our window is.
-                let window_width = window.outer_size()?.width as i32;
-                // Left edge = screen start + half of the free space, so the window sits in the middle. Top = the very top of the screen.
-                let x = screen_left + (screen_width - window_width) / 2;
-                // Move the window there.
-                window.set_position(PhysicalPosition::new(x, screen_top))?;
+                // The screen's own top-left corner in real dots (matters on a second screen, whose start is not 0). The star copies the value out of the reference.
+                let screen_position = *monitor.position();
+                // The whole screen's size in real dots (width and height together).
+                let screen_size = *monitor.size();
+                // Make the window exactly as big as the whole screen, so the island can grow later and we never have to change the window size again.
+                window.set_size(screen_size)?;
+                // Put the window's top-left corner on the screen's top-left corner, so it covers everything.
+                window.set_position(screen_position)?;
             }
 
             // CLICK-THROUGH: a copy of the app's handle, so the thread below can reach the shared rectangle.

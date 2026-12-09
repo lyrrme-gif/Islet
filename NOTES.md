@@ -194,3 +194,6 @@ The island window is 420x190 and transparent, but the empty part around the smal
 
 ### How we checked
 `npx tsc --noEmit` and `npx vite build` pass. A headless Chrome script (idle delay 300 ms) checked 3 things, all passed: the island starts closed, it shrinks to mini after the idle delay, and moving the cursor onto the mini pill brings it back to closed. The real click-through (clicking an app next to the island) can only be seen in the real window, with Start_Notch.bat.
+
+### The window is the whole screen (2026-12-09)
+The window used to be a fixed 480x190 (width and height in tauri.conf.json). Now main.rs (setup) makes it exactly as big as the screen it starts on (`set_size` with the monitor size) and puts its top-left corner on the screen corner (`set_position`). The numbers 480 and 190 in tauri.conf.json are only the starting size for a split second. The island is still centred at the top by the CSS (flex), and click-through lets every click outside the island fall through, so the big empty window blocks nothing. Result: a bigger island later needs no window change. If the Windows taskbar ever hides itself while the island runs, make the height one dot smaller than the screen.
