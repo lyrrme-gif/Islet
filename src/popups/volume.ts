@@ -1,4 +1,4 @@
-// volume.ts: the VOLUME POP-UP. When the speaker volume or the mute switch changes, the island grows a little and shows a speaker whose sound waves light up with the level, a glowing bar with a knob, and a number that rolls to the new value. The colour warms from icy white to orange-red when it gets loud. It has its own box and tells the activity manager (activities.ts) about itself; it never touches any other pop-up.
+// volume.ts: the VOLUME POP-UP. When the speaker volume or the mute switch changes, the island grows a little and shows a smooth rounded speaker whose sound waves fade in with the level, a glowing bar with a knob, and a number that rolls to the new value. The colour warms from icy white to orange-red when it gets loud. It has its own box and tells the activity manager (activities.ts) about itself; it never touches any other pop-up.
 
 // Bring in listen: it lets this page hear the messages the Rust side sends (here "volume-changed" from volume.rs).
 import { listen } from "@tauri-apps/api/event";
@@ -20,17 +20,16 @@ box.id = "volume-popup";
 // Its content, on a 24 x 24 grid: the speaker body, three sound waves (small, medium, big) and a cross for mute. Then the bar (a track with a glowing fill; the knob is drawn by style.css) and the number. pathLength="1" on the cross makes its length 1 unit, so style.css can "draw" it with a dash animation.
 box.innerHTML = `
   <svg id="volume-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <path class="speaker" d="M4 9.6h3.4L12.8 5v14l-5.4-4.6H4z" />
-    <path class="wave wave-1" d="M15.6 9.7a3.4 3.4 0 0 1 0 4.6" />
-    <path class="wave wave-2" d="M17.9 7.5a6.5 6.5 0 0 1 0 9" />
-    <path class="wave wave-3" d="M20.2 5.3a9.6 9.6 0 0 1 0 13.4" />
-    <path class="cross" pathLength="1" d="M15.8 9.4l5.2 5.2M21 9.4l-5.2 5.2" />
-  </svg>
+    <path class="speaker" d="M3.4 9.6h2.9l5.1-4.1v13l-5.1-4.1H3.4z" />
+    <path class="wave wave-1" d="M14.6 9.9a3 3 0 0 1 0 4.2" />
+    <path class="wave wave-2" d="M17 7.6a6.2 6.2 0 0 1 0 8.8" />
+    <path class="wave wave-3" d="M19.4 5.4a9.4 9.4 0 0 1 0 13.2" />
+    <path class="cross" pathLength="1" d="M14.8 9.6l5.4 4.8M20.2 9.6l-5.4 4.8" />  </svg>
   <div id="volume-track"><div id="volume-fill"></div></div>
   <span id="volume-number"></span>
 `;
 
-// The speaker icon: we tell style.css how many waves to light and when to bump it.
+// The speaker icon: we tell style.css how many waves to light.
 const icon = box.querySelector<SVGElement>("#volume-icon")!;
 // The coloured part of the bar (its width shows the volume).
 const fill = box.querySelector<HTMLElement>("#volume-fill")!;
@@ -93,12 +92,6 @@ export function showVolume(level: number, muted: boolean, at: number = Date.now(
   box.style.setProperty("--vol-color", colorFor(shown));
   // How many waves to light: none when silent, 1 up to a third, 2 up to two thirds, 3 above.
   icon.dataset.waves = shown === 0 ? "0" : shown < 0.34 ? "1" : shown < 0.67 ? "2" : "3";
-  // Restart the little "bump" of the icon: take the class away, force the browser to notice, then put it back, so the animation plays again on every key press.
-  icon.classList.remove("bump");
-  // Reading the size makes the browser apply the removal NOW.
-  void icon.getBoundingClientRect();
-  // Play the bump.
-  icon.classList.add("bump");
   // Stop a roll that is still running (a new one starts below if needed).
   cancelAnimationFrame(rollFrame);
   // No roll is waiting any more.

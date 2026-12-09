@@ -346,10 +346,10 @@ html[data-hidden="true"] #notch-shape {
 
 /* The speaker icon. */
 #volume-icon {
-  /* 24 pixels wide. */
-  width: 24px;
-  /* 24 pixels tall. */
-  height: 24px;
+  /* 28 pixels wide (bigger and clearer). */
+  width: 28px;
+  /* 28 pixels tall. */
+  height: 28px;
   /* Do not let the row squeeze it. */
   flex: none;
   /* Soft edge plus a faint glow in the icon's own colour. The glow is what makes it feel lit. */
@@ -362,8 +362,8 @@ html[data-hidden="true"] #notch-shape {
   fill: none;
   /* The outline colour follows the colour of the pop-up. */
   stroke: currentColor;
-  /* The line is 1.9 grid units thick. */
-  stroke-width: 1.9;
+  /* The line is 2.2 grid units thick: bold and soft, like the icons you like. */
+  stroke-width: 2.2;
   /* Round line ends look softer. */
   stroke-linecap: round;
   /* Round corners look softer. */
@@ -374,6 +374,8 @@ html[data-hidden="true"] #notch-shape {
 #volume-icon .speaker {
   /* Fill it. */
   fill: currentColor;
+  /* The outline is as thick as the one on the waves, which also rounds the corners of the body (round joins), so the body looks soft like the waves. */
+  stroke-width: 2.2;
   /* The body fades a little when muted (below). */
   transition: opacity 200ms ease;
 }
@@ -382,10 +384,8 @@ html[data-hidden="true"] #notch-shape {
 #volume-icon .wave {
   /* Invisible until the level asks for them. */
   opacity: 0;
-  /* Start a little closer to the speaker, so they "travel" outwards when they appear. */
-  transform: translateX(-2.5px);
-  /* Fade and slide, each wave a little later than the one before it (see the delays below). */
-  transition: opacity 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* They only fade (no sliding, no bouncing), each wave a little later than the one before it (see the delays below). */
+  transition: opacity 220ms ease;
 }
 
 /* Each wave waits a little longer than the previous one, so they ripple outwards. */
@@ -402,8 +402,6 @@ html[data-hidden="true"] #notch-shape {
 #volume-icon[data-waves="3"] .wave {
   /* Visible. */
   opacity: 1;
-  /* In their final place. */
-  transform: none;
 }
 
 /* The mute cross: drawn with a dash trick. The path is 1 unit long (pathLength in volume.ts). A dash of 1 and a gap of 1 shifted by 1 shows nothing; shifting back to 0 "draws" the cross. */
@@ -428,22 +426,6 @@ html[data-hidden="true"] #notch-shape {
 #volume-popup[data-muted="true"] #volume-icon .speaker {
   /* Half see-through. */
   opacity: 0.55;
-}
-
-/* The little "bump" of the icon on every key press: it grows a bit and settles back. volume.ts adds the class "bump" again each time. */
-#volume-icon.bump {
-  /* Play the keyframes below once. */
-  animation: volume-bump 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* The keyframes of the bump: normal size, 18 percent bigger, normal size. */
-@keyframes volume-bump {
-  /* Start at the normal size. */
-  0% { transform: scale(1); }
-  /* A quick growth. */
-  35% { transform: scale(1.18); }
-  /* Settle back. */
-  100% { transform: scale(1); }
 }
 
 /* The bar behind the fill (the empty part). */
@@ -556,10 +538,10 @@ html[data-hidden="true"] #notch-shape {
 
 /* The sun icon. */
 #brightness-icon {
-  /* 24 pixels wide. */
-  width: 24px;
-  /* 24 pixels tall. */
-  height: 24px;
+  /* 28 pixels wide (bigger and clearer). */
+  width: 28px;
+  /* 28 pixels tall. */
+  height: 28px;
   /* Do not let the row squeeze it. */
   flex: none;
   /* The rays start at full size until brightness.ts writes a value. */
@@ -582,8 +564,8 @@ html[data-hidden="true"] #notch-shape {
   fill: none;
   /* The line colour follows the colour of the pop-up. */
   stroke: currentColor;
-  /* The line is 1.9 grid units thick. */
-  stroke-width: 1.9;
+  /* The line is 2.2 grid units thick: bold and soft, like the icons you like. */
+  stroke-width: 2.2;
   /* Round line ends look softer. */
   stroke-linecap: round;
 }
