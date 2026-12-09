@@ -117,6 +117,14 @@ html, body {
   flex: none;
 }
 
+/* The clock icon (only the hands) is bigger than the battery ring, because bare hands look small at 20 pixels. */
+#idle #idle-clock {
+  /* 28 pixels wide (before: 20). The hands grow with the picture. */
+  width: 28px;
+  /* 28 pixels tall. It still fits in the 36 pixel pill. */
+  height: 28px;
+}
+
 /* Every ring and hand is an outline, not a filled shape. */
 #idle .ring,
 #idle .hand {
