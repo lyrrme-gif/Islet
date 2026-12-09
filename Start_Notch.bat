@@ -1,6 +1,5 @@
 @echo off
-rem Starts Lyrr's-Notch: runs the dev server and opens the page in your browser.
-rem Close this window (or press Ctrl+C in it) to stop the server.
+rem Starts Lyrrs-Notch as a desktop window (Tauri). Close the window to stop it.
 
 rem Go to the folder this file is in (%~dp0 = the folder of this .bat); /d also switches the drive if needed.
 cd /d "%~dp0"
@@ -15,22 +14,12 @@ if not exist node_modules (
   if errorlevel 1 goto fail
 )
 
-rem Tell the user the server is starting.
-echo Starting Lyrr's-Notch at http://localhost:5173 ...
+rem Tell the user the window is starting.
+echo Starting Lyrrs-Notch as a desktop window...
 
-rem If the first argument is "noopen" (used for testing), start the server without opening the browser.
-if /i "%~1"=="noopen" goto noopen
-
-rem Start the Vite server; --open makes it open the page in the default browser by itself.
-call npm run dev -- --open
-rem The server only returns here when it stops; leave the script.
-goto end
-
-rem Label for the "noopen" case.
-:noopen
-rem Same as above, but without --open.
-call npm run dev
-rem Leave the script.
+rem Start Tauri: it starts the Vite server (beforeDevCommand in tauri.conf.json) and then opens the window.
+call npm run tauri dev
+rem The app only returns here when it closes; leave the script.
 goto end
 
 rem Label for the error case.

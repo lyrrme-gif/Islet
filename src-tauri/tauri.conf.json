@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "identifier": "com.lyrrs.notch",
   "build": {
+    "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5173",
     "frontendDist": "../dist",
     "beforeBuildCommand": "npm run build"
