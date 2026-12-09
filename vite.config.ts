@@ -19,10 +19,10 @@ export default defineConfig({
     rollupOptions: {
       // Our two pages: the island (index.html) and the settings window (settings.html). Without this list the build would only pack the island.
       input: {
-        // The island page. "__dirname" is the folder this config file lives in.
-        main: resolve(__dirname, "index.html"),
+        // The island page. "import.meta.dirname" is the folder this config file lives in.
+        main: resolve(import.meta.dirname, "index.html"),
         // The settings window page.
-        settings: resolve(__dirname, "settings.html"),
+        settings: resolve(import.meta.dirname, "settings.html"),
       },
     },
   },

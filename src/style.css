@@ -320,97 +320,212 @@ html[data-hidden="true"] #notch-shape {
   transition: opacity 180ms ease;
 }
 
-/* VOLUME POP-UP (src/popups/volume.ts): speaker icon, bar, number. The box itself (position, fade, centring) comes from the shared ".activity" rules above. */
-#volume-popup {
+/* VOLUME POP-UP (src/popups/volume.ts): a speaker whose waves light up with the level, a glowing bar with a knob, a rolling number. The box itself (position, fade, centring) comes from the shared ".activity" rules above. */
+
+/* Register "--vol-color" as a real colour, so the browser can glide between two colours (icy white to orange) instead of jumping. */
+@property --vol-color {
+  /* It holds a colour. */
+  syntax: "<color>";
+  /* Children (icon, bar, number) inherit it from the pop-up box. */
+  inherits: true;
+  /* The colour before volume.ts has written one: icy white. */
+  initial-value: hsl(200 25% 90%);
+}
+
+/* The pop-up box. It is written as "#notch > #volume-popup" (two ids) so it is stronger than the shared "#notch > .activity" rules, which also set a colour and a transition. */
+#notch > #volume-popup {
   /* A little space between the icon, the bar and the number. */
-  gap: 10px;
+  gap: 12px;
   /* Keep the content away from the round ends of the island. */
-  padding: 0 16px;
+  padding: 0 20px 0 18px;
+  /* The bright colour of everything in the pop-up follows --vol-color, and it glides when the colour changes. */
+  color: var(--vol-color);
+  /* Glide the colour over 160 ms. */
+  transition: opacity 180ms ease, --vol-color 160ms ease-out;
 }
 
 /* The speaker icon. */
 #volume-icon {
-  /* 20 pixels wide. */
-  width: 20px;
-  /* 20 pixels tall. */
-  height: 20px;
+  /* 24 pixels wide. */
+  width: 24px;
+  /* 24 pixels tall. */
+  height: 24px;
   /* Do not let the row squeeze it. */
   flex: none;
-  /* Soft edge: a tiny see-through white shadow, like the idle icons, against pixel steps. */
-  filter: drop-shadow(0 0 0.5px rgb(255 255 255 / 0.55));
+  /* Soft edge plus a faint glow in the icon's own colour. The glow is what makes it feel lit. */
+  filter: drop-shadow(0 0 0.5px currentColor) drop-shadow(0 0 5px color-mix(in srgb, currentColor 45%, transparent));
 }
 
-/* Every drawn part of the icon is an outline, not a filled shape (except the speaker body below). */
+/* Every drawn part of the icon is an outline, not a filled shape (the speaker body gets its fill below). */
 #volume-icon path {
   /* No fill inside. */
   fill: none;
-  /* The outline colour follows the text colour (white). */
+  /* The outline colour follows the colour of the pop-up. */
   stroke: currentColor;
-  /* The line is 1.8 grid units thick. */
-  stroke-width: 1.8;
+  /* The line is 1.9 grid units thick. */
+  stroke-width: 1.9;
   /* Round line ends look softer. */
   stroke-linecap: round;
   /* Round corners look softer. */
   stroke-linejoin: round;
 }
 
-/* The speaker body is filled white. */
+/* The speaker body is filled with the same colour. */
 #volume-icon .speaker {
-  /* Fill it with the text colour. */
+  /* Fill it. */
   fill: currentColor;
+  /* The body fades a little when muted (below). */
+  transition: opacity 200ms ease;
 }
 
-/* The waves and the cross are hidden until the state asks for them (volume.ts writes data-state). */
-#volume-icon .wave,
+/* The three waves: dark by default, they light up one by one. They slide in from the speaker. */
+#volume-icon .wave {
+  /* Invisible until the level asks for them. */
+  opacity: 0;
+  /* Start a little closer to the speaker, so they "travel" outwards when they appear. */
+  transform: translateX(-2.5px);
+  /* Fade and slide, each wave a little later than the one before it (see the delays below). */
+  transition: opacity 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Each wave waits a little longer than the previous one, so they ripple outwards. */
+#volume-icon .wave-2 { transition-delay: 30ms; }
+/* The third wave waits the longest. */
+#volume-icon .wave-3 { transition-delay: 60ms; }
+
+/* One wave lit at low volume (the other rules below add the second and third). */
+#volume-icon[data-waves="1"] .wave-1,
+/* Two waves lit at medium volume. */
+#volume-icon[data-waves="2"] .wave-1,
+#volume-icon[data-waves="2"] .wave-2,
+/* All three lit at high volume. */
+#volume-icon[data-waves="3"] .wave {
+  /* Visible. */
+  opacity: 1;
+  /* In their final place. */
+  transform: none;
+}
+
+/* The mute cross: drawn with a dash trick. The path is 1 unit long (pathLength in volume.ts). A dash of 1 and a gap of 1 shifted by 1 shows nothing; shifting back to 0 "draws" the cross. */
 #volume-icon .cross {
-  /* Not drawn. */
-  display: none;
+  /* One dash as long as the whole cross, then a gap as long. */
+  stroke-dasharray: 1 1;
+  /* Shifted completely: nothing is drawn. */
+  stroke-dashoffset: 1;
+  /* A soft red, so mute is easy to see. */
+  stroke: #ff6b61;
+  /* The cross is drawn quickly. */
+  transition: stroke-dashoffset 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Low volume: one wave. */
-#volume-icon[data-state="low"] .wave-1,
-/* High volume: both waves. */
-#volume-icon[data-state="high"] .wave,
-/* Muted: the cross. */
-#volume-icon[data-state="mute"] .cross {
-  /* Draw it. */
-  display: inline;
+/* When muted, the cross is drawn... */
+#volume-popup[data-muted="true"] #volume-icon .cross {
+  /* ...by moving the dash into place. */
+  stroke-dashoffset: 0;
+}
+
+/* ...and the speaker body dims, so the red cross is what you see. */
+#volume-popup[data-muted="true"] #volume-icon .speaker {
+  /* Half see-through. */
+  opacity: 0.55;
+}
+
+/* The little "bump" of the icon on every key press: it grows a bit and settles back. volume.ts adds the class "bump" again each time. */
+#volume-icon.bump {
+  /* Play the keyframes below once. */
+  animation: volume-bump 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The keyframes of the bump: normal size, 18 percent bigger, normal size. */
+@keyframes volume-bump {
+  /* Start at the normal size. */
+  0% { transform: scale(1); }
+  /* A quick growth. */
+  35% { transform: scale(1.18); }
+  /* Settle back. */
+  100% { transform: scale(1); }
 }
 
 /* The bar behind the fill (the empty part). */
 #volume-track {
+  /* Needed so the knob can be placed from the track's corner. */
+  position: relative;
   /* Take all the room that is left between the icon and the number. */
   flex: 1;
-  /* 6 pixels thick. */
-  height: 6px;
+  /* 8 pixels thick. */
+  height: 8px;
+  /* Keep the knob (7 pixels radius) from touching the icon or the number at the two ends. */
+  margin: 0 7px;
   /* Faint white, so the empty part is easy to see on black. */
-  background: rgb(255 255 255 / 0.25);
+  background: rgb(255 255 255 / 0.16);
   /* Fully round ends. */
-  border-radius: 3px;
-  /* Cut the fill at the round ends. */
-  overflow: hidden;
+  border-radius: 4px;
 }
 
 /* The bright part of the bar. volume.ts writes its width in percent. */
 #volume-fill {
+  /* Needed so the knob can be placed from the fill's right end. */
+  position: relative;
   /* Fill the full height of the track. */
   height: 100%;
-  /* White. */
-  background: #fff;
+  /* A fade from half see-through white at the start to the full colour at the knob, so the bar looks like it is charging up. */
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.35), var(--vol-color));
   /* Round end. */
-  border-radius: 3px;
+  border-radius: 4px;
+  /* A glow around the fill in the same colour. */
+  box-shadow: 0 0 10px color-mix(in srgb, var(--vol-color) 55%, transparent);
   /* The bar moves smoothly when the volume changes (quick, so it keeps up with the keys). */
   transition: width 90ms ease-out;
+}
+
+/* The knob at the end of the fill: a glowing dot. */
+#volume-fill::after {
+  /* A made-up box that exists only for drawing. */
+  content: "";
+  /* Placed from the fill's right end, in the middle of its height. */
+  position: absolute;
+  /* The right end of the fill. */
+  right: 0;
+  /* The middle of the height. */
+  top: 50%;
+  /* 14 pixels wide. */
+  width: 14px;
+  /* 14 pixels tall. */
+  height: 14px;
+  /* Centre the dot on the end of the fill: half of its own size to the right and up. */
+  transform: translate(50%, -50%);
+  /* A perfect circle. */
+  border-radius: 50%;
+  /* The colour of the pop-up. */
+  background: var(--vol-color);
+  /* A thin black ring that separates the knob from the bar behind it, then a soft glow. */
+  box-shadow: 0 0 0 2.5px #000, 0 0 12px color-mix(in srgb, var(--vol-color) 70%, transparent);
+}
+
+/* When muted the bar and the knob go grey and quiet. */
+#volume-popup[data-muted="true"] #volume-fill::after {
+  /* A soft red-grey dot resting at the start of the bar. */
+  background: #ff6b61;
+  /* A smaller glow. */
+  box-shadow: 0 0 0 2.5px #000, 0 0 8px rgb(255 107 97 / 0.5);
 }
 
 /* The number (or the word mute). */
 #volume-number {
   /* A fixed width, so the bar does not change length when the number goes from 9 to 10 or 100. */
-  min-width: 34px;
+  min-width: 36px;
   /* Right-aligned, like numbers in a column. */
   text-align: right;
-  /* The same size as the date in the idle row. */
-  font: 600 13px/1 system-ui, "Segoe UI", sans-serif;
-  /* Equal-width digits, so the number does not jitter. */
+  /* A little bigger and bolder than the date in the idle row. */
+  font: 700 15px/1 system-ui, "Segoe UI", sans-serif;
+  /* Equal-width digits, so the number does not jitter while it rolls. */
   font-variant-numeric: tabular-nums;
+  /* Tiny glow, like the icon. */
+  text-shadow: 0 0 8px color-mix(in srgb, currentColor 40%, transparent);
+}
+
+/* The word "mute" is red like the cross. */
+#volume-popup[data-muted="true"] #volume-number {
+  /* Soft red. */
+  color: #ff6b61;
 }
