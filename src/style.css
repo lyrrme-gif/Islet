@@ -213,6 +213,10 @@ html, body {
 #notch-shape path {
   /* Fill it with the island's black. */
   fill: var(--notch-bg);
+  /* A thin line around the shape, black but half see-through: it adds a faint in-between shade along the curves, so the pixel steps are harder to see. */
+  stroke: rgb(0 0 0 / 0.45);
+  /* The line is 0.8 pixels thick; half of it sticks out past the shape, which is the soft edge. */
+  stroke-width: 0.8px;
   /* Whenever notch.ts writes a new "d" (the drawing commands), glide from the old shape to the new one with the same time and speed curve as the island box, so the black and the content move together. This works because every shape uses the same list of commands, only with other numbers. */
   transition: d var(--notch-time) var(--notch-ease);
 }
