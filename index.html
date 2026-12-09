@@ -18,6 +18,12 @@
   <body>
     <!-- The box named "app" holds the island. -->
     <div id="app">
+      <!-- The black SHAPE of the attached notch (flat top, flared shoulders, rounded bottom), drawn as an SVG picture. It sits behind the island and has no size of its own: its path is a list of drawing commands in real pixels, written by src/notch.ts, and the CSS makes the path glide when it changes. -->
+      <svg id="notch-shape" aria-hidden="true">
+        <!-- The one path of the shape. Its "d" (the drawing commands) is written by notch.ts, so nothing is written here. -->
+        <path />
+      <!-- End of the shape picture. -->
+      </svg>
       <!-- The island itself. Its size and movement come from src/notch.ts, its look from src/style.css. Inside it sits the IDLE-FULL content (clock icon, date, battery ring). For now it is a fixed look with no real data. -->
       <div id="notch">
         <!-- The idle-full row: holds the three parts side by side. It is hidden by CSS when the island is open. -->

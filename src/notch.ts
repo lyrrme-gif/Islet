@@ -10,11 +10,14 @@ let idleDelayMs = 3 * 60 * 1000;
 // The browser's number for the waiting idle timer, so we can cancel it. undefined = no timer is waiting.
 let idleTimer: number | undefined;
 
-// A size in pixels: how wide, how tall, and how round the corners are.
-type Size = { width: number; height: number; radius: number };
+// A size in pixels: how wide, how tall, how round the bottom corners are, and how big the shoulders are (how far the flat top flares out on each side).
+type Size = { width: number; height: number; radius: number; shoulder: number };
 
 // The island's box. It is filled in initNotch. Before that it is null (= not ready yet).
 let island: HTMLElement | null = null;
+
+// The path of the black shape picture (see index.html). It is filled in initNotch. Before that it is null.
+let shape: SVGPathElement | null = null;
 
 // Read a size variable from style.css (for example "--notch-w") and turn its text ("200px") into a number (200).
 function cssPx(name: string): number {
@@ -30,7 +33,7 @@ function sizeOf(mode: Mode): Size {
     const width = cssPx("--notch-open-w");
     const height = cssPx("--notch-open-h");
     // The corner from the variable, but never bigger than half of the width or half of the height (that would be more round than a circle can be).
-    return { width, height, radius: Math.min(cssPx("--notch-open-r"), width / 2, height / 2) };
+    return { width, height, radius: Math.min(cssPx("--notch-open-r"), width / 2, height / 2), shoulder: cssPx("--notch-open-shoulder") };
   }
   // The mini pill: its own width and height variables.
   if (mode === "mini") {
@@ -38,13 +41,25 @@ function sizeOf(mode: Mode): Size {
     const miniWidth = cssPx("--notch-mini-w");
     const miniHeight = cssPx("--notch-mini-h");
     // The corner is half of the smaller side, so the ends are half circles (a small pill).
-    return { width: miniWidth, height: miniHeight, radius: Math.min(miniWidth, miniHeight) / 2 };
+    return { width: miniWidth, height: miniHeight, radius: Math.min(miniWidth, miniHeight) / 2, shoulder: cssPx("--notch-mini-shoulder") };
   }
   // The closed pill: its width and height.
   const width = cssPx("--notch-w");
   const height = cssPx("--notch-h");
   // The closed corner is half of the smaller side, so the short ends are half circles (a pill).
-  return { width, height, radius: Math.min(width, height) / 2 };
+  return { width, height, radius: Math.min(width, height) / 2, shoulder: cssPx("--notch-shoulder") };
+}
+
+// Turn a size into the drawing commands of the attached notch shape. The shape is drawn left and right of x = 0 (the middle line of the window) and starts at y = 0 (the top of the island). Every size gives the SAME list of commands with other numbers, which is what lets the browser glide from one shape to another.
+function shapePath(size: Size): string {
+  // Half of the body width: how far the straight sides are from the middle line.
+  const half = size.width / 2;
+  // The shoulder size (called s to keep the commands short).
+  const s = size.shoulder;
+  // The bottom corner radius, but never so big that the straight side would have to run upwards (it must fit under the shoulder).
+  const r = Math.min(size.radius, size.height - s);
+  // The commands, in this order: M = start at the top-left tip of the left shoulder. H = straight line right along the flat top to the right tip. A = a quarter circle (the right shoulder) curving in and down to the body side. V = straight down the right side. A = the bottom-right rounded corner. H = straight left along the bottom. A = the bottom-left rounded corner. V = straight up the left side. A = the left shoulder, curving out and up back to the start. Z = close the shape.
+  return `M${-half - s},0 H${half + s} A${s} ${s} 0 0 0 ${half},${s} V${size.height - r} A${r} ${r} 0 0 1 ${half - r},${size.height} H${-half + r} A${r} ${r} 0 0 1 ${-half},${size.height - r} V${s} A${s} ${s} 0 0 0 ${-half - s},0 Z`;
 }
 
 // Write the size of a mode onto the island. The CSS rule "transition" in style.css makes the browser glide to it by itself, along the speed curve.
@@ -56,7 +71,10 @@ function moveTo(mode: Mode): void {
   // Write the three numbers. The browser animates from the old size to these.
   island.style.width = `${size.width}px`;
   island.style.height = `${size.height}px`;
-  island.style.borderRadius = `${size.radius}px`;
+  // Round only the two bottom corners (top-left, top-right, bottom-right, bottom-left): the top stays flat, the shoulders come from the shape.
+  island.style.borderRadius = `0 0 ${size.radius}px ${size.radius}px`;
+  // Write the shape's drawing commands. The CSS "transition: d" in style.css makes the black shape glide to them, together with the box above.
+  shape?.style.setProperty("d", `path("${shapePath(size)}")`);
 }
 
 // The ONE function that makes the screen match a mode. Nothing else is allowed to change how the island looks.
@@ -137,6 +155,8 @@ function wake(): void {
 export function initNotch(el: HTMLElement): void {
   // Remember the box so the other functions can reach it.
   island = el;
+  // Find and remember the path of the black shape picture, so moveTo can write its drawing commands.
+  shape = document.querySelector<SVGPathElement>("#notch-shape path");
   // Show the starting mode (closed) on the screen right away.
   applyMode(state.mode);
   // The island starts closed, so start counting towards idle.

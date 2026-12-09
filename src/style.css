@@ -18,6 +18,12 @@
   --notch-mini-w: 70px;
   /* The height of the MINI pill. */
   --notch-mini-h: 30px;
+  /* The shoulder size of the CLOSED notch: how far the flat top flares out on each side, and how big the curve is (radius 10). */
+  --notch-shoulder: 10px;
+  /* The shoulder size of the OPEN island (bigger, the user asked for it). */
+  --notch-open-shoulder: 24px;
+  /* The shoulder size of the MINI pill (a guess for now, small because the pill is small; change it when you see it). */
+  --notch-mini-shoulder: 8px;
   /* The empty space between the top edge of the screen and the pill (this is what makes it "floating"). */
   --notch-gap: 10px;
   /* The colour of the pill: pure black. */
@@ -52,6 +58,8 @@ html, body {
   height: 100%;
   /* Push the content down by the gap, so the pill floats below the top edge. */
   padding-top: var(--notch-gap);
+  /* Make this box the reference for the shape picture: the shape is placed "absolutely" inside it, measured from this box's corners. */
+  position: relative;
 }
 
 /* The island itself (the div with id "notch" in index.html). This is only its START look (closed): once the page runs, notch.ts writes the size on every frame. */
@@ -60,10 +68,14 @@ html, body {
   width: var(--notch-w);
   /* Take the height from the variable above. */
   height: var(--notch-h);
-  /* Fill it with the pill colour. */
-  background: var(--notch-bg);
-  /* Round the corners: half of the smaller side makes the short sides perfect half circles, which is what a pill is. min() picks the smaller of two values. */
-  border-radius: calc(min(var(--notch-w), var(--notch-h)) / 2);
+  /* No fill of its own any more: the black now comes from the SHAPE picture behind it (#notch-shape below). This box only holds the content, takes the clicks and cuts off what sticks out. */
+  background: transparent;
+  /* Round only the two BOTTOM corners (the flat top stays square, the shoulders are drawn by the shape). Order: top-left, top-right, bottom-right, bottom-left. The start value is half the closed height (18px) so the first frame already matches; notch.ts writes the real value. */
+  border-radius: 0 0 calc(var(--notch-h) / 2) calc(var(--notch-h) / 2);
+  /* Put this box above the shape picture, so the content and the clicks are on top. "position: relative" is needed for z-index to work. */
+  position: relative;
+  /* A higher number means closer to the viewer: 1 is above the shape (which has 0). */
+  z-index: 1;
   /* Show the pointing-hand mouse cursor over the island, to tell the user it can be clicked. */
   cursor: pointer;
   /* Never let the page squeeze the island narrower than its own width (a flex box would shrink it in a small window). */
@@ -176,4 +188,31 @@ html, body {
 #notch[data-mode="mini"] #idle {
   /* "none" removes the row completely, so nothing is inside the mini pill. */
   display: none;
+}
+
+/* The SHAPE picture (the svg with id "notch-shape" in index.html): the black attached notch with flared shoulders, behind the island. */
+#notch-shape {
+  /* Place it freely inside #app (which is the reference box), not in the normal row of the layout. */
+  position: absolute;
+  /* Start at the same height as the island's top: below the gap. */
+  top: var(--notch-gap);
+  /* Start at the horizontal middle of the window. notch.ts draws the path left and right of this middle line (negative x = left, positive x = right), so the shape stays centred whatever its width is. */
+  left: 50%;
+  /* The picture itself is only 1 pixel big (a width or height of 0 would switch the drawing off completely). Only its path matters, and what lies outside this tiny box is still shown because of "overflow: visible" below. */
+  width: 1px;
+  height: 1px;
+  /* Show the path even though it is bigger than the (tiny) picture box. */
+  overflow: visible;
+  /* Below the island box (which has 1), so the content is drawn on top of the black. */
+  z-index: 0;
+  /* Mouse clicks go through the picture to what is behind it, the island box takes them. */
+  pointer-events: none;
+}
+
+/* The path inside the shape picture. */
+#notch-shape path {
+  /* Fill it with the island's black. */
+  fill: var(--notch-bg);
+  /* Whenever notch.ts writes a new "d" (the drawing commands), glide from the old shape to the new one with the same time and speed curve as the island box, so the black and the content move together. This works because every shape uses the same list of commands, only with other numbers. */
+  transition: d var(--notch-time) var(--notch-ease);
 }
