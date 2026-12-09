@@ -10,6 +10,8 @@ import { listen } from "@tauri-apps/api/event";
 import { state } from "./state";
 // Bring in initIdle (fills the idle look with the real date, clock hands and battery level) from idle.ts.
 import { initIdle } from "./idle";
+// Bring in the activity manager: initActivities starts it, showActivity / endActivity / updateActivity are used by the pop-ups and by the console tests.
+import { initActivities, registerActivity, showActivity, endActivity, updateActivity } from "./activities";
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";
@@ -81,6 +83,8 @@ listen<boolean>("edge-touch", (event) => setEdgeTouch(event.payload)).catch(() =
 initIdle();
 // Start click-through: from now on Rust knows where the island is, and clicks next to it reach the apps below the window.
 initClickThrough(notch);
+// Start the activity manager: from now on pop-ups can take the island (each pop-up file registers itself with it).
+initActivities();
 
 // TEMPORARY look switch (Phase 6): pressing the L key flips the island between the attached notch and the floating pill. It now goes through the setting (so it is saved and the settings window follows); the real switch is the tray menu and the settings window.
 window.addEventListener("keydown", (event) => {
@@ -88,5 +92,5 @@ window.addEventListener("keydown", (event) => {
   if (event.key.toLowerCase() === "l" && !event.ctrlKey && !event.altKey && !event.metaKey) setSetting("look", state.look === "attached" ? "floating" : "attached");
 });
 
-// Developer helper: put setSize, setIdleDelay and setLook on the page's "window" under the name "notch", so you can type them in the browser console (press F12). Examples: notch.setSize("open", 600, 240), notch.setIdleDelay(5000) and notch.setLook("floating")
-(window as unknown as { notch: { setSize: typeof setSize; setIdleDelay: typeof setIdleDelay; setLook: typeof setLook; setIdleLook: typeof setIdleLook; setEdgeTouch: typeof setEdgeTouch } }).notch = { setSize, setIdleDelay, setLook, setIdleLook, setEdgeTouch };
+// Developer helper: put setSize, setIdleDelay and setLook on the page's "window" under the name "notch", so you can type them in the browser console (press F12). Examples: notch.setSize("open", 600, 240), notch.setIdleDelay(5000) and notch.setLook("floating"). notch.activities holds the pop-up manager: register (add a kind of pop-up), show, end, update. Example: notch.activities.show("volume").
+(window as unknown as { notch: { setSize: typeof setSize; setIdleDelay: typeof setIdleDelay; setLook: typeof setLook; setIdleLook: typeof setIdleLook; setEdgeTouch: typeof setEdgeTouch; activities: { register: typeof registerActivity; show: typeof showActivity; end: typeof endActivity; update: typeof updateActivity } } }).notch = { setSize, setIdleDelay, setLook, setIdleLook, setEdgeTouch, activities: { register: registerActivity, show: showActivity, end: endActivity, update: updateActivity } };

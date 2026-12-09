@@ -277,3 +277,43 @@ html[data-hidden="true"] #notch-shape {
   /* Remove the row completely. */
   display: none;
 }
+
+/* ACTIVITIES (pop-ups on the island: volume, notifications ...). Every activity has its own box inside the island; activities.ts adds the class "activity" to it, and the class "on" while it owns the island. */
+#notch > .activity {
+  /* Place the box freely inside the island, not in the normal row of the layout. */
+  position: absolute;
+  /* Start at the top edge of the island. */
+  top: 0;
+  /* Start at the horizontal middle of the island and move back by half of the box's own width, so the box stays centred while the island glides to a new size (the island cuts off what sticks out). */
+  left: 50%;
+  transform: translateX(-50%);
+  /* Lay the content out in a row, centred up and down. */
+  display: flex;
+  align-items: center;
+  /* White content, because the island is black. */
+  color: #fff;
+  /* Invisible until it owns the island. */
+  opacity: 0;
+  /* Let clicks go through to the island itself. */
+  pointer-events: none;
+  /* Fade in and out quickly. */
+  transition: opacity 180ms ease;
+}
+
+/* The activity that owns the island is visible. */
+#notch > .activity.on {
+  /* Fully visible. */
+  opacity: 1;
+}
+
+/* While an activity owns the island the idle row (clock, date, battery) fades out. activities.ts writes data-activity on the island. */
+#notch[data-activity] #idle {
+  /* See-through, but it keeps its place so nothing jumps. */
+  opacity: 0;
+}
+
+/* The idle row fades back in when the activity is over. */
+#idle {
+  /* Fade the same speed as the activities. */
+  transition: opacity 180ms ease;
+}

@@ -25,6 +25,9 @@ type Size = { width: number; height: number; radius: number; shoulder: number };
 // The island's box. It is filled in initNotch. Before that it is null (= not ready yet).
 let island: HTMLElement | null = null;
 
+// The size of the pop-up that is on the island right now (a volume bar, a notification ...), or null when there is none. activities.ts writes it with setActivitySize. While it is not null, a closed, mini or hidden island takes this size instead of its own.
+let activitySize: { width: number; height: number } | null = null;
+
 // The path of the black shape picture (see index.html). It is filled in initNotch. Before that it is null.
 let shape: SVGPathElement | null = null;
 
@@ -36,6 +39,13 @@ function cssPx(name: string): number {
 
 // Work out the size the island must have in a mode, from the CSS variables. This is the ONE place that knows how a mode becomes a size, so any size from setSize works.
 function sizeOf(mode: Mode): Size {
+  // A pop-up is showing and the island is not open: the island takes the pop-up's size, whatever small mode it is in (closed, mini or hidden). The corners are half of the smaller side (a pill) and the shoulders are the closed ones.
+  if (activitySize && mode !== "open") {
+    // The pop-up's width and height.
+    const { width, height } = activitySize;
+    // Give back the pop-up's size with pill corners.
+    return { width, height, radius: Math.min(width, height) / 2, shoulder: cssPx("--notch-shoulder") };
+  }
   // The open island: its own width, height and corner variables.
   if (mode === "open") {
     // The open width and height.
@@ -112,8 +122,8 @@ function applyMode(mode: Mode): void {
   island.dataset.mode = mode;
   // Write the look on the page root as "data-look". style.css reads it to set the gap from the top (0 when attached, the normal gap when floating).
   document.documentElement.dataset.look = state.look;
-  // Write whether the island is hidden on the page root as "data-hidden". style.css reads it to slide the island up out of the screen.
-  document.documentElement.dataset.hidden = String(mode === "hidden");
+  // Write whether the island is hidden on the page root as "data-hidden". style.css reads it to slide the island up out of the screen. A pop-up brings a hidden island back for as long as it shows, so it counts as not hidden then.
+  document.documentElement.dataset.hidden = String(mode === "hidden" && !activitySize);
   // Start gliding to this mode's size.
   moveTo(mode);
 }
@@ -138,6 +148,21 @@ function setMode(mode: Mode): void {
   applyMode(state.mode);
   // Every mode change restarts the idle timer (it only really runs while closed).
   restartIdleTimer();
+  // Tell activities.ts that the mode changed: an open island has no room for pop-ups, so it hides them, and shows them again when the island closes.
+  window.dispatchEvent(new Event("notch-mode-changed"));
+}
+
+// Give the island the size of a pop-up (width and height in pixels), or null when no pop-up is showing any more. Only activities.ts calls this. A closed, mini or hidden island glides to the pop-up's size, and a hidden island slides back in while the pop-up is up.
+export function setActivitySize(size: { width: number; height: number } | null): void {
+  // Refuse sizes that make no sense (not a number, infinite, or too small), with a clear message.
+  if (size && (!Number.isFinite(size.width) || !Number.isFinite(size.height) || size.width < MIN_SIZE || size.height < MIN_SIZE)) {
+    // Stop with an error that tells exactly what was wrong.
+    throw new Error(`setActivitySize needs a width and a height of at least ${MIN_SIZE}px, got ${size.width} x ${size.height}`);
+  }
+  // Remember the pop-up's size (or null = none).
+  activitySize = size;
+  // Write the island again: it glides to the pop-up's size (or back to its mode's own size).
+  applyMode(state.mode);
 }
 
 // Flip the island: if it is closed make it open, otherwise make it closed.
