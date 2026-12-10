@@ -105,13 +105,13 @@ enum FetchError {
 }
 
 // Takes a lock even when another thread crashed while holding it (the data inside is still usable for us).
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     // "into_inner" = take the data out of the "a thread crashed" warning and keep going.
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 // The one web client we reuse for every call (it keeps connections open, so the next call is faster).
-fn agent() -> &'static ureq::Agent {
+pub(crate) fn agent() -> &'static ureq::Agent {
     // Made the first time it is needed, then kept for the whole run.
     static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
     // Build it: a time limit per call, and our name.
@@ -414,7 +414,7 @@ pub fn lrclib_lookup(title: &str, artist: &str, album: &str, duration_s: Option<
 // ── NetEase Cloud Music (step M5c): the second source for synced lines. Public addresses, no account, no key. ──
 
 // How NetEase's addresses want to be called: like a normal browser coming from NetEase's own site.
-const NE_BROWSER: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+pub(crate) const NE_BROWSER: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 // The three search addresses, tried in this order, only while the one before had no songs ("/web" sometimes answers empty for every song).
 const NE_SEARCH: [&str; 3] = [
     // The web player's search.
@@ -455,13 +455,13 @@ pub fn fold(text: &str) -> String {
 }
 
 // Do two names mean the same thing? One may contain the other ("Song" and "Song Remastered"). An empty side counts as "yes" (nothing to compare).
-fn loosely_same(want: &str, got: &str) -> bool {
+pub(crate) fn loosely_same(want: &str, got: &str) -> bool {
     // Empty on either side: no reason to say no.
     want.is_empty() || got.is_empty() || want.contains(got) || got.contains(want)
 }
 
 // The first artist of "A, B & C" -> "A" (services list featured artists in different ways).
-fn first_artist(artist: &str) -> &str {
+pub(crate) fn first_artist(artist: &str) -> &str {
     // Cut at the first "," and then at the first "&".
     artist.split(',').next().unwrap_or("").split('&').next().unwrap_or("").trim()
 }
@@ -511,7 +511,7 @@ fn ne_json(url: &str, form: Option<&[(&str, &str)]>, classic: bool) -> Result<Va
 }
 
 // Searches NetEase for "title artist". Ok(songs) as soon as one address has songs (an empty list when they all answered with none); Err only when NO address answered at all.
-fn ne_search(term: &str) -> Result<Vec<Value>, String> {
+pub(crate) fn ne_search(term: &str) -> Result<Vec<Value>, String> {
     // The first error, in case every address fails.
     let mut first_error: Option<String> = None;
     // Did any address answer?
@@ -551,7 +551,7 @@ fn ne_search(term: &str) -> Result<Vec<Value>, String> {
 }
 
 // Is this NetEase search result our song? Some(its id) when the artist, title and length fit; None otherwise.
-fn ne_pick(song: &Value, title: &str, artist: &str, duration_s: Option<i64>) -> Option<i64> {
+pub(crate) fn ne_pick(song: &Value, title: &str, artist: &str, duration_s: Option<i64>) -> Option<i64> {
     // The artist we want, folded.
     let want_artist = fold(first_artist(artist));
     // The title we want, cleaned and folded.

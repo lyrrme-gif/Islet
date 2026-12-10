@@ -8,8 +8,8 @@
 
 // Read = lets us read all the bytes out of the zlib unpacker.
 use std::io::Read;
-// The AES lock: Aes128 = AES with a 16-byte key; BlockEncrypt / BlockDecrypt = lock / unlock one 16-byte block; KeyInit = make it from a key; GenericArray = the fixed-size byte box AES works on.
-use aes::cipher::{generic_array::GenericArray, BlockDecrypt, BlockEncrypt, KeyInit};
+// The AES lock: Aes128 = AES with a 16-byte key; BlockEncrypt = lock one 16-byte block; KeyInit = make it from a key; GenericArray = the fixed-size byte box AES works on.
+use aes::cipher::{generic_array::GenericArray, BlockEncrypt, KeyInit};
 // The AES type itself.
 use aes::Aes128;
 // Engine = gives the base64 coder its .decode() / .encode().
@@ -18,6 +18,8 @@ use base64::Engine;
 use serde_json::Value;
 // Our lyrics types and the credit-line check, from lyrics.rs.
 use crate::lyrics::{is_credit, Line, Lyrics, Word};
+// The shared web client and the name-comparing helpers from the line search.
+use crate::lyrics::{agent, clean_title, first_artist, fold, loosely_same, NE_BROWSER};
 
 // Kugou's fixed 16-byte key: every byte of its lyrics is XOR-ed with these, in turn (copied from Lyra's lyrics_sources.py).
 const KRC_KEY: [u8; 16] = [0x40, 0x47, 0x61, 0x77, 0x5E, 0x32, 0x74, 0x47, 0x51, 0x36, 0x31, 0x2D, 0xCE, 0xD2, 0x6E, 0x69];
@@ -474,10 +476,113 @@ pub fn accept(base: &Lyrics, cand: &Lyrics) -> bool {
 }
 
 // Tests: run with "cargo test lyrics_words". No internet needed.
+// ── Kugou (step M5d-2a): word-by-word lyrics in three calls (find the song, find its lyric files, download one). ──
+
+// One call to Kugou: the address plus its "?name=value" parts -> the answer read as JSON. Err = the service could not be reached or sent rubbish.
+fn kugou_json(url: &str, params: &[(&str, &str)]) -> Result<Value, String> {
+    // The address, built by hand: Kugou reads "+" as a real plus sign, and ureq's own "query" writes spaces as "+" (the search then finds only covers).
+    let mut address = url.to_string();
+    // Add every "?name=value" part: "?" before the first, "&" before the others.
+    for (i, (name, value)) in params.iter().enumerate() {
+        // The separator, the name and "=".
+        address.push_str(&format!("{}{name}=", if i == 0 { '?' } else { '&' }));
+        // The value, byte by byte.
+        for byte in value.bytes() {
+            // Plain letters, digits and - . _ ~ stay as they are.
+            if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
+                // Keep it.
+                address.push(byte as char);
+            } else {
+                // Everything else becomes %XX (a space = %20).
+                address.push_str(&format!("%{byte:02X}"));
+            }
+        }
+    }
+    // Start a request that looks like a normal browser.
+    let request = agent().get(&address).set("User-Agent", NE_BROWSER);
+    // Send it and read the answer as text; "?" stops here with the error.
+    let text = request.call().map_err(|e| e.to_string())?.into_string().map_err(|e| e.to_string())?;
+    // Text -> JSON.
+    serde_json::from_str(&text).map_err(|e| e.to_string())
+}
+
+// Is this Kugou search result our song? Title, first artist and length (12 s of slack) must fit.
+fn kugou_fits(song: &Value, title: &str, artist: &str, duration_s: Option<i64>) -> bool {
+    // What we want, cleaned and folded (lower case, no accents or punctuation).
+    let (want_title, want_artist) = (fold(&clean_title(title)), fold(first_artist(artist)));
+    // What Kugou calls it.
+    let got_title = fold(song["songname"].as_str().unwrap_or(""));
+    // Who Kugou says sings it.
+    let got_artist = fold(song["singername"].as_str().unwrap_or(""));
+    // Kugou often puts "Artist - Title" in the title, so the artist may be found there instead.
+    let artist_ok = loosely_same(&want_artist, &got_artist) || got_title.contains(&want_artist);
+    // Too far from our length? Only judged when both lengths are known.
+    let length_ok = match (duration_s, song["duration"].as_i64()) {
+        // Both known: at most 12 seconds apart.
+        (Some(want), Some(got)) if got > 0 => (want - got).abs() <= 12,
+        // Otherwise there is nothing to compare.
+        _ => true,
+    };
+    // All three must agree.
+    loosely_same(&want_title, &got_title) && artist_ok && length_ok
+}
+
+// Kugou's word-by-word lyrics. Ok(Some) = found; Ok(None) = Kugou does not have them; Err = a call failed.
+pub fn kugou_words(title: &str, artist: &str, duration_s: Option<i64>) -> Result<Option<Lyrics>, String> {
+    // The search words: cleaned title + first artist.
+    let keyword = format!("{} {}", clean_title(title), first_artist(artist));
+    // Call 1: search for the song.
+    let found = kugou_json("https://mobileservice.kugou.com/api/v3/search/song", &[("format", "json"), ("keyword", &keyword), ("page", "1"), ("pagesize", "8"), ("showtype", "1")])?;
+    // The list of songs (empty when the answer has none).
+    let songs = found["data"]["info"].as_array().cloned().unwrap_or_default();
+    // Try at most 3 songs that fit.
+    for song in songs.iter().filter(|song| kugou_fits(song, title, artist, duration_s)).take(3) {
+        // The song's fingerprint; without one it cannot be asked about.
+        let Some(hash) = song["hash"].as_str() else { continue };
+        // Its length in milliseconds, as text.
+        let length = (song["duration"].as_i64().or(duration_s).unwrap_or(0) * 1000).to_string();
+        // Call 2: which lyric files exist for it?
+        let list = kugou_json("https://lyrics.kugou.com/search", &[("ver", "1"), ("man", "yes"), ("client", "pc"), ("keyword", &keyword), ("duration", &length), ("hash", hash)])?;
+        // Look at the first 2 files.
+        for file in list["candidates"].as_array().into_iter().flatten().take(2) {
+            // The id may arrive as text or as a number.
+            let id = file["id"].as_str().map(str::to_string).or_else(|| file["id"].as_i64().map(|n| n.to_string()));
+            // Both the id and the access key are needed.
+            let (Some(id), Some(key)) = (id, file["accesskey"].as_str()) else { continue };
+            // Call 3: download it in the word format.
+            let download = kugou_json("https://lyrics.kugou.com/download", &[("ver", "1"), ("client", "pc"), ("id", &id), ("accesskey", key), ("fmt", "krc"), ("charset", "utf8")])?;
+            // Unlock and unpack the text; skip a file that cannot be read.
+            let Some(text) = download["content"].as_str().and_then(decode_krc) else { continue };
+            // Text -> timed lines.
+            let lines = parse_krc(&text);
+            // At least 3 lines with real word times, or it is not worth using.
+            if lines.iter().filter(|line| line.words.is_some()).count() >= 3 {
+                // Found.
+                return Ok(Some(Lyrics { found: true, instrumental: false, lines, plain: String::new(), word_timed: true, source: "kugou".to_string() }));
+            }
+        }
+    }
+    // Every call worked, but nothing usable.
+    Ok(None)
+}
+
+// A test that really goes online (run by hand: cargo test live_kugou -- --ignored --nocapture).
+#[cfg(test)]
+#[test]
+#[ignore]
+fn live_kugou() {
+    // A well-known song.
+    let answer = kugou_words("Blinding Lights", "The Weeknd", Some(200));
+    // Print how many lines came back, or why not.
+    println!("{:?}", answer.map(|found| found.map(|lyrics| lyrics.lines.len())));
+}
+
 #[cfg(test)]
 mod tests {
     // Everything from the file above.
     use super::*;
+    // BlockDecrypt = unlock one AES block (only the eapi test needs it).
+    use aes::cipher::BlockDecrypt;
 
     // A line with only a time and text, for the comparisons.
     fn line(t: i64, text: &str) -> Line {
