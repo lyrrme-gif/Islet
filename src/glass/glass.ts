@@ -58,9 +58,9 @@ float sdShape(vec2 p) {
   if (shape.z > 0.5 && s > 0.5) {
     // Mirror so only the right shoulder has to be described; y counted from the top of the island.
     vec2 a = vec2(abs(p.x - box.x), p.y - box.y);
-    // The little square next to the body.
-    vec2 bc = vec2(box.z * 0.5 + s * 0.5, s * 0.5);
-    vec2 bd = abs(a - bc) - vec2(s * 0.5);
+    // The little square next to the body. It reaches one shoulder INTO the body, so no false edge appears where the two meet.
+    vec2 bc = vec2(box.z * 0.5, s * 0.5);
+    vec2 bd = abs(a - bc) - vec2(s, s * 0.5);
     float sb = length(max(bd, 0.0)) + min(max(bd.x, bd.y), 0.0);
     // The quarter circle that is cut out of it (positive outside the circle ... we keep what is outside it).
     float disc = s - length(a - vec2(box.z * 0.5 + s, s));
@@ -117,10 +117,10 @@ void main() {
     n += 2.0;
   }
   vec3 col = sum / n;
-  // A slight milky tint and a little darkening so white text stays readable.
-  col = mix(col, vec3(1.0), 0.05 + 0.06 * f) * 0.8;
-  // A faint light rim along the very edge.
-  col += smoothstep(-3.0, 0.0, d) * 0.16;
+  // The colour is the desktop's own colour: no tint and no darkening (user, 2026-12-10).
+  // A faint light rim along the edge, but NOT along the flat top of the attached island (that edge is the screen edge).
+  float rimOn = (shape.z > 0.5) ? smoothstep(box.y + 1.0, box.y + 5.0, p.y) : 1.0;
+  col += smoothstep(-3.0, 0.0, d) * 0.12 * rimOn;
   // Frost: the top part is plain black, only the bottom shows glass.
   col = mix(vec3(0.0), col, zone);
   // Premultiplied colour (the canvas has see-through parts).
