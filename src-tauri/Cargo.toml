@@ -82,4 +82,7 @@ windows = { version = "0.61", features = [
   "Win32_UI_Accessibility",
   # Game mode + lock keys: open a running program, read its name, wait until it closes (OpenProcess, WaitForSingleObject), and our own thread number (GetCurrentThreadId).
   "Win32_System_Threading",
+  # Game stats (gamestats.rs): the performance counters (PDH) that give the GPU percent, and the memory status (GlobalMemoryStatusEx).
+  "Win32_System_Performance",
+  "Win32_System_SystemInformation",
 ] }

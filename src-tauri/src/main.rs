@@ -1,4 +1,4 @@
-﻿// In the finished (release) program, do not open a black console window next to our island. While developing (debug) the console stays, so we can read messages.
+// In the finished (release) program, do not open a black console window next to our island. While developing (debug) the console stays, so we can read messages.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 // "Manager" lets us ask the app for its windows by name. "State" hands a command the shared box we keep for it. "Emitter" lets us send a message (an "event") to the pages. "AppHandle" is a pointer to the running app. "WebviewUrl" and "WebviewWindowBuilder" let us build a second window (the settings window) while the app runs.
@@ -30,6 +30,8 @@ mod downloads;
 mod gamescan;
 // Game mode lives in its own file, gamemode.rs: it notices when one of the games is in front or closes (Windows only).
 mod gamemode;
+// The game pill numbers (CPU, RAM, GPU, temperature) live in gamestats.rs: measured once a second, only while a game is in front.
+mod gamestats;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
@@ -124,6 +126,9 @@ fn main() {
 
             // GAME MODE: start watching which window is in front. From now on the page gets the message "game-changed" (on, in front, game) when one of the games starts, goes behind, comes back or closes. Nothing is checked on a timer: Windows tells us.
             gamemode::start(app.handle().clone());
+
+            // GAME STATS: start the sleeping measuring thread. It wakes only while a game is running AND in front, then sends "game-stats" once a second.
+            gamestats::start(app.handle().clone());
 
             // CLICK-THROUGH: a copy of the app's handle, so the thread below can reach the shared rectangle.
             let handle = app.handle().clone();

@@ -187,6 +187,8 @@ fn act(step: Step) {
             message
         }
     };
+    // Measure the PC only while a game runs AND is in front (gamestats.rs sleeps otherwise).
+    crate::gamestats::set_active(message.on && message.front);
     // In the console while developing: what changed.
     eprintln!("game mode: on {} front {} {}", message.on, message.front, message.exe);
     // Send "game-changed" to the pages.
