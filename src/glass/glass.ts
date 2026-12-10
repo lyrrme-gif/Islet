@@ -72,7 +72,9 @@ float sdShape(vec2 p) {
 // The outline with the cursor bend: the edge swells OUT toward the cursor, like a drop pulled by it (up to 16 px, spread about 40 px).
 float sdBent(vec2 p) {
   vec2 dd = p - bul.xy;
-  return sdShape(p) - bul.z * 16.0 * exp(-dot(dd, dd) / (2.0 * 40.0 * 40.0));
+  // Attached: the bend fades out toward the top, so the two flared shoulders (a thin curved sliver) are never pushed out of shape. It only starts below them.
+  float below = (shape.z > 0.5) ? smoothstep(box.y + shape.y * 1.5, box.y + shape.y * 1.5 + 28.0, p.y) : 1.0;
+  return sdShape(p) - bul.z * below * 16.0 * exp(-dot(dd, dd) / (2.0 * 40.0 * 40.0));
 }
 
 // One look at the desktop picture, with blue / red fixed.
