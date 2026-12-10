@@ -61,7 +61,7 @@ const GAP = 10;
 // The most width the text may take; longer titles get "..." at the end.
 const TEXT_MAX = 170;
 // Lyric lines are longer than song names, so they get more room.
-const LYRIC_MAX = 320;
+const LYRIC_MAX = 520;
 // A hidden drawing surface, used only to measure how wide a text really is (it is never shown).
 const measurer = document.createElement("canvas").getContext("2d");
 // The same font the song text uses in style.css, so the measured width is the real width.
@@ -214,6 +214,37 @@ function lightWords(): void {
   if (!words) return;
   const at = positionNow(shown) + WORD_LEAD_MS;
   Array.from(text.children).forEach((span, i) => span.classList.toggle("sung", i < words.length && words[i].t <= at));
+  // A too-long line follows the singing: keep the newest sung word about two thirds along.
+  const newest = Array.from(text.querySelectorAll("span.sung")).pop();
+  if (!newest) return;
+  const end = newest.getBoundingClientRect().right - text.getBoundingClientRect().left + text.scrollLeft;
+  text.scrollTo({ left: Math.max(0, end - text.clientWidth * 0.66), behavior: "smooth" });
+}
+
+// The running slide of a too-long line (0 = none).
+let slideFrame = 0;
+
+// A too-long line with no word timing on show: slide it at a steady pace from its start to its end.
+function slideLine(): void {
+  cancelAnimationFrame(slideFrame);
+  // Only for a lyric line that is shown whole; timed words are followed in lightWords instead.
+  if (!shown || !currentLine(shown) || currentWords(shown)) return;
+  const session = shown;
+  const at = positionNow(session) + LEAD_MS;
+  const line = lyricLines.filter((l) => l.t <= at).pop();
+  if (!line) return;
+  const next = lyricLines.find((l) => l.t > line.t);
+  // How long the line is on show (capped, so a long break does not make the slide crawl).
+  const total = Math.min(6500, next ? next.t - line.t : 4000);
+  const step = () => {
+    // How far the text sticks out.
+    const extra = text.scrollWidth - text.clientWidth;
+    // Wait a moment at the start, arrive a little before the end.
+    const done = Math.min(1, Math.max(0, (positionNow(session) + LEAD_MS - line.t - 600) / Math.max(500, total - 1200)));
+    text.scrollLeft = Math.max(0, extra) * done;
+    if (done < 1 && session.status === "playing") slideFrame = requestAnimationFrame(step);
+  };
+  slideFrame = requestAnimationFrame(step);
 }
 
 // Sets one timer for the next line or word (no constant checking).
@@ -312,7 +343,11 @@ function paint(): void {
       text.textContent = words;
     }
     text.title = words;
+    // A new line starts at its beginning.
+    text.scrollLeft = 0;
   }
+  // Lyrics slide instead of ending in three dots (song names keep the dots).
+  text.classList.toggle("lyric", currentLine(shown) !== "");
   lightWords();
   // The look of the album picture and of the wave: style.css reads these two words (data-art = rounded / circle / sharp / vinyl, data-wave = bars / equalizer / dots). Written only when different, so nothing restarts.
   const artStyle = String(getSetting("musicArtStyle"));
@@ -355,6 +390,7 @@ function refresh(): void {
     lastKey = "";
     // End it.
     window.clearTimeout(lyricTimer);
+    cancelAnimationFrame(slideFrame);
     endActivity("music");
     // Done.
     return;
@@ -368,14 +404,16 @@ function refresh(): void {
   const key = [label(shown), visibleText(shown), getSetting("musicLyricStyle"), shown.app, shown.title, shown.artist, shown.status, art && art.key === shown.art_key ? art.data.length : 0, ...parts.map(([, id]) => getSetting(id)), getSetting("musicArtStyle"), getSetting("musicWaveStyle")].join("|");
   // Nothing new to draw: leave the pill (and its running wave) alone.
   if (key === lastKey) {
-    // Same line: only light the next word.
+    // Same line: only light the next word (and keep a sliding line in step).
     lightWords();
+    slideLine();
     return;
   }
   // Remember it for next time.
   lastKey = key;
   // Draw the song.
   paint();
+  slideLine();
   // Show it (or keep it shown). This also makes the island glide to the width the new text needs.
   showActivity("music");
 }

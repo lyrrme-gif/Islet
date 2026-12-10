@@ -1566,3 +1566,6 @@ html[data-hidden="true"] #gamemode-light {
 #music-popup .mu-text[data-lyric="grow"] span:not(.sung):not(:first-child) { display: none; }
 #music-popup .mu-text[data-lyric="grow"] span { animation: mu-word 0.18s ease-out; }
 @keyframes mu-word { from { opacity: 0; } }
+
+/* A long lyric line is cut cleanly (no three dots), because it slides. */
+#music-popup .mu-text.lyric { text-overflow: clip; }
