@@ -58,10 +58,10 @@ const WAVE = 18;
 const GAP = 10;
 // The most width the text may take; longer titles get "..." at the end.
 const TEXT_MAX = 170;
-// The least width of the text, so a very short title still gives a calm pill.
-const TEXT_MIN = 60;
-// The rough width of one letter, used to size the island before the text is measured (8 = the 12 px font with some room).
-const LETTER = 7.5;
+// A hidden drawing surface, used only to measure how wide a text really is (it is never shown).
+const measurer = document.createElement("canvas").getContext("2d");
+// The same font the song text uses in style.css, so the measured width is the real width.
+const TEXT_FONT = "500 12px system-ui, sans-serif";
 
 // The three places a part can be put, from left to right.
 const PLACES = ["left", "middle", "right"] as const;
@@ -137,12 +137,15 @@ function label(session: Session): string {
   return session.artist.trim() ? `${session.title} · ${session.artist}` : session.title;
 }
 
-// The width of the text: a rough guess from its letters, between TEXT_MIN and TEXT_MAX.
+// The width of the text: its real measured width (cut at TEXT_MAX; long titles get "..." at the end).
 function textWidth(): number {
-  // No song: the smallest width.
-  return Math.round(Math.max(TEXT_MIN, Math.min(TEXT_MAX, (shown ? label(shown) : "").length * LETTER)));
+  // No song or no drawing surface: no width.
+  if (!shown || !measurer) return 0;
+  // Use the same font as the text on screen.
+  measurer.font = TEXT_FONT;
+  // The real width, rounded up, plus 2 px so the last letter is never clipped.
+  return Math.min(TEXT_MAX, Math.ceil(measurer.measureText(label(shown)).width) + 2);
 }
-
 // The width one place needs: its parts side by side with a gap between them.
 function slotWidth(place: string): number {
   // The widths of the parts put in this place.
@@ -153,14 +156,13 @@ function slotWidth(place: string): number {
 
 // The size the island needs for the pill with the song shown now.
 function size(): { width: number; height: number } {
-  // The three places.
-  const [left, middle, right] = PLACES.map(slotWidth);
-  // With a middle, both sides get the same room so the middle is really centred. Without one, the sides just sit at the two ends.
-  const inner = middle > 0 ? middle + 2 * Math.max(left, right) + (left || right ? 2 * GAP : 0) : left + right + (left && right ? GAP : 0);
+  // The widths of the three places; an empty place (0) takes no room at all.
+  const filled = PLACES.map(slotWidth).filter((w) => w > 0);
+  // The filled places side by side with a gap between them (no empty gaps, nothing is kept centred).
+  const inner = filled.reduce((sum, w) => sum + w, 0) + Math.max(0, filled.length - 1) * GAP;
   // Never narrower than a small pill.
   return { width: Math.max(70, SIDE * 2 + inner), height: HEIGHT };
 }
-
 // Move every part into the place chosen in the settings.
 function arrange(): void {
   // Part by part, always in the order art, text, wave.
@@ -172,8 +174,6 @@ function arrange(): void {
     // Else put it at the end of its place.
     else slots[index].append(element);
   }
-  // With nothing in the middle the sides only take the room they need (style.css reads this class).
-  box.classList.toggle("no-middle", slotWidth("middle") === 0);
   // The text gets the same width the island was sized with.
   text.style.width = `${textWidth()}px`;
 }
