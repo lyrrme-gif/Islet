@@ -31,6 +31,11 @@ use base64::Engine;
 // Windows counts time in 100-nanosecond steps since the year 1601. The page counts milliseconds since 1970. This is the gap between the two, in milliseconds.
 const WINDOWS_TO_UNIX_MS: i64 = 11_644_473_600_000;
 
+// How many times we look for the picture of one song before we give up (a song that really has no picture must not keep us busy forever).
+const MAX_ART_TRIES: u32 = 10;
+// How long we wait between two looks for a missing picture, in milliseconds.
+const ART_RETRY_MS: u64 = 700;
+
 // One media session, as the page sees it. "Serialize" lets Tauri turn it into JSON, "Clone" and "PartialEq" let us copy it and compare two of them.
 #[derive(Clone, PartialEq, serde::Serialize)]
 struct MediaSession {
@@ -90,6 +95,10 @@ struct Shared {
     last: Mutex<Vec<MediaSession>>,
     // The album pictures we found: app id -> (art key, data URL).
     arts: Mutex<HashMap<String, (String, String)>>,
+    // How often we already tried to load the picture of the current song, per app: app id -> (art key, tries). A picture that is missing (the player sends the title first and the picture a moment later) is tried again a few times.
+    art_tries: Mutex<HashMap<String, (String, u32)>>,
+    // true = a picture is still missing or not sure, so the worker must look again soon (even without news from Windows).
+    art_retry: Mutex<bool>,
 }
 
 // The one shared box, so the command below (called by the page) can reach it.
@@ -190,16 +199,44 @@ fn read_session(shared: &Shared, session: &Session, current_id: &str) -> Option<
         // No timeline: unknown position.
         Err(_) => (0, 0, 0),
     };
-    // A short text that changes with the song. If it is new for this app, load the picture and tell the page.
+    // A short text that changes with the song. The picture is "done" only when we really HAVE one for this song: players often send the title first and the picture a moment later, so an empty answer must be tried again (it used to be stored as final, which is why the picture was sometimes missing until the app restarted).
     let art_key = format!("{}|{}|{}", title, artist, album);
-    let known = shared.arts.lock().unwrap().get(&app).map(|(key, _)| key == &art_key).unwrap_or(false);
-    if !known {
-        // Load the picture (this can take a moment, which is fine on the worker thread).
-        let data = read_art(props.Thumbnail().ok());
-        // Remember it.
-        shared.arts.lock().unwrap().insert(app.clone(), (art_key.clone(), data.clone()));
-        // Tell the page.
-        let _ = shared.handle.emit("media-art", MediaArt { app: app.clone(), key: art_key.clone(), data });
+    // The picture we stored for this app: (song key, picture).
+    let stored = shared.arts.lock().unwrap().get(&app).cloned();
+    // Do we already have a real picture for THIS song?
+    let have = stored.as_ref().map(|(key, data)| key == &art_key && !data.is_empty()).unwrap_or(false);
+    // Is there anything to look at? A session with no title yet has no song, so no picture either.
+    if !have && !title.is_empty() {
+        // How many times did we already look for this song's picture? (A new song starts again at 0.)
+        let tries = {
+            let mut all = shared.art_tries.lock().unwrap();
+            let entry = all.entry(app.clone()).or_insert((art_key.clone(), 0));
+            if entry.0 != art_key {
+                *entry = (art_key.clone(), 0);
+            }
+            entry.1
+        };
+        // Give up after MAX_ART_TRIES looks (a song that really has no picture must not keep us busy forever).
+        if tries < MAX_ART_TRIES {
+            // Count this look.
+            shared.art_tries.lock().unwrap().insert(app.clone(), (art_key.clone(), tries + 1));
+            // Load the picture (this can take a moment, which is fine on the worker thread).
+            let data = read_art(props.Thumbnail().ok());
+            // The picture of the song before (if the key changed): a player that has not yet swapped the picture still shows the OLD one.
+            let old_data = stored.as_ref().filter(|(key, _)| key != &art_key).map(|(_, data)| data.clone()).unwrap_or_default();
+            // Not sure yet: no picture at all, or exactly the old song's picture (maybe the same album, maybe a late update). Look again soon; the tries cap stops it.
+            if data.is_empty() || (!old_data.is_empty() && data == old_data) {
+                *shared.art_retry.lock().unwrap() = true;
+            }
+            // Tell the page only when something is new for this song (a different song, or a different picture than we told before).
+            let changed = stored.as_ref().map(|(key, old)| key != &art_key || old != &data).unwrap_or(true);
+            // Remember it.
+            shared.arts.lock().unwrap().insert(app.clone(), (art_key.clone(), data.clone()));
+            // Tell the page.
+            if changed {
+                let _ = shared.handle.emit("media-art", MediaArt { app: app.clone(), key: art_key.clone(), data });
+            }
+        }
     }
     // Put it all in one box.
     Some(MediaSession { current: app == current_id, app, title, artist, album, status: status.to_string(), kind: kind.to_string(), position_ms, duration_ms, updated_at, rate, art_key })
@@ -232,6 +269,8 @@ fn hook_session(session: &Session, nudge: &Sender<()>) -> Result<()> {
 
 // Build the list of all sessions now, start listening to new ones, send the list to the page if it changed.
 fn refresh(shared: &Shared, manager: &Manager, nudge: &Sender<()>) {
+    // Start with "no picture is missing"; read_session sets it to true again if one still is.
+    *shared.art_retry.lock().unwrap() = false;
     // All sessions Windows knows about right now.
     let Ok(sessions) = manager.GetSessions() else { return };
     // The id of the "current" session (the one Windows shows in its volume pop-up).
@@ -281,7 +320,7 @@ fn run(handle: AppHandle) -> Result<()> {
     // The channel the handlers use to wake the worker: "nudge" sends, "wake" receives.
     let (nudge, wake): (Sender<()>, Receiver<()>) = channel();
     // The shared box.
-    let shared = Arc::new(Shared { handle, hooked: Mutex::new(HashMap::new()), last: Mutex::new(Vec::new()), arts: Mutex::new(HashMap::new()) });
+    let shared = Arc::new(Shared { handle, hooked: Mutex::new(HashMap::new()), last: Mutex::new(Vec::new()), arts: Mutex::new(HashMap::new()), art_tries: Mutex::new(HashMap::new()), art_retry: Mutex::new(false) });
     // Let the command reach it.
     let _ = SHARED.set(shared.clone());
     // Ask Windows for the manager of all media sessions and wait for it.
@@ -302,8 +341,14 @@ fn run(handle: AppHandle) -> Result<()> {
     refresh(&shared, &manager, &nudge);
     // Work forever.
     loop {
-        // Sleep until something happens. If every sender is gone, stop.
-        if wake.recv().is_err() {
+        // Sleep until something happens. While a picture is missing, also wake up by ourselves after a short time to look again. If every sender is gone, stop.
+        let missing = *shared.art_retry.lock().unwrap();
+        if missing {
+            // A timeout is fine (it means "look again"); only a closed channel stops us.
+            if let Err(std::sync::mpsc::RecvTimeoutError::Disconnected) = wake.recv_timeout(Duration::from_millis(ART_RETRY_MS)) {
+                return Ok(());
+            }
+        } else if wake.recv().is_err() {
             return Ok(());
         }
         // Wait a moment, so a burst of news (song change = title + picture + position) becomes ONE update.
