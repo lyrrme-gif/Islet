@@ -103,6 +103,11 @@ fn wake() {
     WAKE.1.notify_all();
 }
 
+// Is a glass theme on right now? (main.rs only sends the cursor position to the page while this is true.)
+pub fn is_enabled() -> bool {
+    ENABLED.load(Ordering::SeqCst)
+}
+
 // Switch the live capture on or off. The page calls this when the theme changes or the island hides.
 pub fn set_enabled(app: &AppHandle, enabled: bool) {
     // Find the island window by its name and remember its raw handle, so the thread can use it.

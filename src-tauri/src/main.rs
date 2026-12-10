@@ -161,6 +161,8 @@ fn main() {
                 let mut ignoring: Option<bool> = None;
                 // The last thing we told the page about the top edge: true = the cursor touches the middle of the top edge of the screen. We only send a message when this changes.
                 let mut edge_touching = false;
+                // The last cursor position we sent for the glass swell (so we only send when it moved).
+                let mut last_glass_cursor = (f64::MIN, f64::MIN);
                 // Repeat forever, as long as the app lives.
                 loop {
                     // Wait a little (about 60 checks per second) so we do not burn the processor.
@@ -177,6 +179,11 @@ fn main() {
                     let cursor_x = (cursor.x - origin.x as f64) / scale;
                     // Same for the vertical position.
                     let cursor_y = (cursor.y - origin.y as f64) / scale;
+                    // GLASS: while a glass theme is on, tell the page where the cursor is (window CSS pixels), so the glass can swell toward it. Only sent when the cursor moved.
+                    if glassdxgi::is_enabled() && last_glass_cursor != (cursor_x, cursor_y) {
+                        last_glass_cursor = (cursor_x, cursor_y);
+                        let _ = handle.emit("cursor-pos", (cursor_x, cursor_y));
+                    }
                     // How wide the page area is in CSS pixels (real dots divided by the scale). We need it to find the middle of the top edge.
                     let page_width = click_window.inner_size().map(|size| size.width as f64).unwrap_or(0.0) / scale;
                     // Is the cursor touching the top edge? It must be in the top 3 pixels and within 160 pixels left or right of the middle, so tabs and window buttons in the corners never count.

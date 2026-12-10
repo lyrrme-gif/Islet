@@ -1596,9 +1596,9 @@ html[data-hidden="true"] #gamemode-light {
   top: calc(-1 * var(--notch-gap));
   display: block;
 }
-/* In a glass theme the black shape becomes a very faint light tint, so the picture behind shows through. */
+/* In a glass theme the black shape is not drawn: the canvas draws the whole island itself (glass.ts), including its bent edge. */
 html[data-theme="glass"] #notch-shape path,
 html[data-theme="frost"] #notch-shape path {
-  fill: rgb(255 255 255 / 0.04);
-  stroke: rgb(255 255 255 / 0.18);
+  fill: transparent;
+  stroke: none;
 }

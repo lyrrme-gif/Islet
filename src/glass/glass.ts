@@ -33,18 +33,46 @@ uniform sampler2D tex;
 uniform vec2 size;
 // The island box: its centre x, its top y, its width, its height (CSS pixels).
 uniform vec4 box;
-// The bottom corner roundness.
-uniform float radius;
-// 0 = glass, 1 = frost.
+// x = bottom corner roundness, y = shoulder size (attached look only), z = 1 when attached (flat top with shoulders), 0 when floating (all corners round).
+uniform vec3 shape;
+// The smoothed cursor: x, y in canvas CSS pixels, z = how strongly the glass swells toward it (0 to 1).
+uniform vec3 bul;
+// 0 = glass, 1 = frost (black island, only the bottom part is glass).
 uniform float frost;
 
-// Distance from a point to the island's rounded box: negative inside, positive outside.
-float sdf(vec2 p) {
+// Distance from a point to the island's body (a box with round corners): negative inside, positive outside.
+float sdBody(vec2 p) {
   // Position relative to the box centre.
   vec2 c = vec2(box.x, box.y + box.w * 0.5);
-  vec2 q = abs(p - c) - vec2(box.z * 0.5 - radius, box.w * 0.5 - radius);
-  // The standard rounded-box distance.
-  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+  vec2 q = p - c;
+  // Corner roundness: the top corners are round only when floating.
+  float rr = (q.y < 0.0) ? shape.x * (1.0 - shape.z) : shape.x;
+  vec2 d = abs(q) - vec2(box.z * 0.5 - rr, box.w * 0.5 - rr);
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - rr;
+}
+
+// The whole island outline: the body plus, when attached, the two flared shoulders at the top corners (a little square with a quarter circle cut out of it).
+float sdShape(vec2 p) {
+  float m = sdBody(p);
+  float s = shape.y;
+  if (shape.z > 0.5 && s > 0.5) {
+    // Mirror so only the right shoulder has to be described; y counted from the top of the island.
+    vec2 a = vec2(abs(p.x - box.x), p.y - box.y);
+    // The little square next to the body.
+    vec2 bc = vec2(box.z * 0.5 + s * 0.5, s * 0.5);
+    vec2 bd = abs(a - bc) - vec2(s * 0.5);
+    float sb = length(max(bd, 0.0)) + min(max(bd.x, bd.y), 0.0);
+    // The quarter circle that is cut out of it (positive outside the circle ... we keep what is outside it).
+    float disc = s - length(a - vec2(box.z * 0.5 + s, s));
+    m = min(m, max(sb, disc));
+  }
+  return m;
+}
+
+// The outline with the cursor bend: the edge swells OUT toward the cursor, like a drop pulled by it (up to 16 px, spread about 40 px).
+float sdBent(vec2 p) {
+  vec2 dd = p - bul.xy;
+  return sdShape(p) - bul.z * 16.0 * exp(-dot(dd, dd) / (2.0 * 40.0 * 40.0));
 }
 
 // One look at the desktop picture, with blue / red fixed.
@@ -55,21 +83,31 @@ vec3 look(vec2 at) {
 void main() {
   // This dot in CSS pixels.
   vec2 p = uv * size;
-  // How far this dot is from the island's edge (negative = inside).
-  float d = sdf(p);
-  // The direction pointing OUT of the island at this dot (the distance a tiny step to the right and down).
-  vec2 g = normalize(vec2(sdf(p + vec2(1.0, 0.0)) - d, sdf(p + vec2(0.0, 1.0)) - d) + 1e-5);
-  // How wide the bent border is.
-  float edge = 24.0;
-  float bend = smoothstep(-edge, 0.0, d);
-  // Frost: only the bottom part of the island bends. 0 at the top, 1 near the bottom.
-  float bottom = smoothstep(box.y + box.w * 0.55, box.y + box.w * 0.95, p.y);
-  float lens = bend * mix(1.0, bottom, frost);
-  // The picture is looked up from a spot pulled INWARD near the edge, so the border shows the desktop stretched like thick glass.
-  vec2 shift = -g * lens * lens * 18.0;
-  vec2 at = (p + shift) / size;
-  // Blur: rings of looks around the spot. Frost blurs much more than glass.
-  float radiusPx = mix(2.5, 9.0, frost);
+  // How far this dot is from the (bent) island edge: negative inside.
+  float d = sdBent(p);
+  // The island itself: fully there inside, a soft one-pixel edge, nothing outside.
+  float alpha = 1.0 - smoothstep(-0.6, 0.6, d);
+  if (alpha <= 0.0) {
+    gl_FragColor = vec4(0.0);
+    return;
+  }
+  // The direction pointing OUT of the island at this dot.
+  vec2 g = normalize(vec2(sdBent(p + vec2(1.0, 0.0)) - d, sdBent(p + vec2(0.0, 1.0)) - d) + 1e-5);
+  // How much the glass swells here: strongest at the cursor, fading over about 60 px.
+  vec2 cd = p - bul.xy;
+  float f = bul.z * exp(-dot(cd, cd) / (2.0 * 60.0 * 60.0));
+  // Frost: 0 at the top part (black), 1 at the bottom part (glass). Glass: 1 everywhere.
+  float bottom = smoothstep(box.y + box.w * 0.55, box.y + box.w * 0.9, p.y);
+  float zone = mix(1.0, bottom, frost);
+  // The curved border: it bends the picture inward near the edge, wider where the glass swells.
+  float edge = 24.0 * (1.0 + 0.7 * f);
+  float rimF = smoothstep(-edge, 0.0, d);
+  float lens = pow(rimF, 1.5);
+  vec2 shift = -g * lens * 18.0 * (1.0 + 0.7 * f);
+  // The swell magnifies the picture around the cursor.
+  vec2 at = (p + shift - cd * 0.22 * f) / size;
+  // A little blur: rings of looks around the spot.
+  float radiusPx = 3.0;
   vec3 sum = look(at);
   float n = 1.0;
   for (int i = 0; i < 8; i++) {
@@ -79,14 +117,14 @@ void main() {
     n += 2.0;
   }
   vec3 col = sum / n;
-  // A slight milky tint: a little for glass, clearly more for frost.
-  col = mix(col, vec3(1.0), mix(0.05, 0.16, frost));
-  // A little darker so the white text stays readable on a bright desktop.
-  col *= mix(0.78, 0.7, frost);
+  // A slight milky tint and a little darkening so white text stays readable.
+  col = mix(col, vec3(1.0), 0.05 + 0.06 * f) * 0.8;
   // A faint light rim along the very edge.
-  float rim = smoothstep(-3.0, 0.0, d) * (1.0 - smoothstep(0.0, 1.0, d));
-  col += rim * 0.18;
-  gl_FragColor = vec4(col, 1.0);
+  col += smoothstep(-3.0, 0.0, d) * 0.16;
+  // Frost: the top part is plain black, only the bottom shows glass.
+  col = mix(vec3(0.0), col, zone);
+  // Premultiplied colour (the canvas has see-through parts).
+  gl_FragColor = vec4(col * alpha, alpha);
 }`;
 
 // The things we keep between frames.
@@ -112,8 +150,19 @@ let regionH = 0;
 // The island's shape outline and box, read each frame.
 let shapePath: SVGPathElement | null = null;
 let islandEl: HTMLElement | null = null;
-// Stops the "listen" when the theme leaves glass.
+// Stops the "listen" calls when the theme leaves glass.
 let unlisten: (() => void) | null = null;
+let unlistenCursor: (() => void) | null = null;
+// The real cursor in window CSS pixels (Rust sends it as "cursor-pos", because the island window is click-through and gets no mouse events itself).
+let mouseX = -9999;
+let mouseY = -9999;
+// The smoothed swell toward the cursor: position and strength (0 to 1), and the time of the last frame.
+let bulgeX = 0;
+let bulgeY = 0;
+let bulgeK = 0;
+let lastFrame = 0;
+// How far outside the island (CSS pixels) the cursor still makes the glass swell.
+const BULGE_REACH = 56;
 
 // Make one shader (a program part) from its text, or null when it fails to compile.
 function compile(type: number, source: string): WebGLShader | null {
@@ -141,7 +190,7 @@ function build(): boolean {
   shapePath = document.querySelector<SVGPathElement>("#notch-shape path");
   islandEl = document.getElementById("notch");
   // Ask for a graphics context.
-  gl = canvas.getContext("webgl", { alpha: false, antialias: false });
+  gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false });
   if (!gl) return false;
   const vs = compile(gl.VERTEX_SHADER, VERTEX);
   const fs = compile(gl.FRAGMENT_SHADER, FRAGMENT);
@@ -165,7 +214,7 @@ function build(): boolean {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  for (const name of ["tex", "size", "box", "radius", "frost"]) slot[name] = gl.getUniformLocation(program, name);
+  for (const name of ["tex", "size", "box", "shape", "bul", "frost"]) slot[name] = gl.getUniformLocation(program, name);
   gl.uniform1i(slot.tex, 0);
   return true;
 }
@@ -215,24 +264,45 @@ async function loadPicture(): Promise<void> {
   if (wantPicture) void loadPicture();
 }
 
-// One animation frame: cut the glass to the island's shape and draw.
-function frame(): void {
+// One animation frame: ease the cursor swell, then draw the island (shape, swell, bend) on the canvas.
+function frame(now: number): void {
   loopId = requestAnimationFrame(frame);
   if (!gl || !wrapper || !active || !shapePath || !islandEl) return;
-  // Copy the shape's CURRENT (gliding) outline, so the glass has exactly the island's shape.
-  const d = getComputedStyle(shapePath).getPropertyValue("d");
-  if (d && d !== "none") wrapper.style.clipPath = d;
-  // Hide the glass until the first picture arrived (the see-through tint of the shape shows meanwhile).
+  // Hide the glass until the first picture arrived.
   wrapper.style.visibility = hasPicture ? "visible" : "hidden";
   if (!hasPicture) return;
-  // The island's box in CSS pixels, relative to the canvas.
+  // The island's box in CSS pixels, relative to the canvas (the canvas starts at the top of the window, centred).
   const rect = islandEl.getBoundingClientRect();
-  const centerX = rect.left + rect.width / 2 - (window.innerWidth - regionW) / 2;
+  const offsetX = (window.innerWidth - regionW) / 2;
+  const centerX = rect.left + rect.width / 2 - offsetX;
   const radius = Math.min(parseFloat(getComputedStyle(islandEl).borderBottomLeftRadius) || 0, rect.height / 2, rect.width / 2);
+  // The shoulder size now (it glides too): the outline is wider than the body by one shoulder on each side.
+  const attached = document.documentElement.dataset.look !== "floating";
+  const shoulder = attached ? Math.max(0, (shapePath.getBBox().width - rect.width) / 2) : 0;
+  // The swell: strength 1 with the cursor inside the island, fading to 0 at 56 px away. The strength and the position follow the cursor with a little delay, like Lyra's.
+  const dt = lastFrame ? Math.min(0.05, (now - lastFrame) / 1000) : 0.016;
+  lastFrame = now;
+  const mx = mouseX - offsetX;
+  const outX = Math.max(rect.left - offsetX - mx, 0, mx - (rect.right - offsetX));
+  const outY = Math.max(rect.top - mouseY, 0, mouseY - rect.bottom);
+  const out = Math.hypot(outX, outY);
+  const target = out >= BULGE_REACH ? 0 : 1 - out / BULGE_REACH;
+  // Swelling in from nothing: start right under the cursor.
+  if (bulgeK < 0.01 && target > 0) {
+    bulgeX = mx;
+    bulgeY = mouseY;
+  }
+  bulgeK += (target - bulgeK) * (1 - Math.exp(-dt / 0.09));
+  if (bulgeK < 0.003 && target === 0) bulgeK = 0;
+  if (bulgeK > 0) {
+    bulgeX += (mx - bulgeX) * (1 - Math.exp(-dt / 0.06));
+    bulgeY += (mouseY - bulgeY) * (1 - Math.exp(-dt / 0.06));
+  }
   gl.viewport(0, 0, canvas!.width, canvas!.height);
   gl.uniform2f(slot.size, regionW, regionH);
   gl.uniform4f(slot.box, centerX, rect.top, rect.width, rect.height);
-  gl.uniform1f(slot.radius, radius);
+  gl.uniform3f(slot.shape, radius, shoulder, attached ? 1 : 0);
+  gl.uniform3f(slot.bul, bulgeX, bulgeY, bulgeK);
   gl.uniform1f(slot.frost, active === "frost" ? 1 : 0);
   gl.drawArrays(gl.TRIANGLES, 0, 6);
 }
@@ -246,6 +316,9 @@ export function setGlassTheme(theme: "default" | GlassTheme): void {
     loopId = 0;
     unlisten?.();
     unlisten = null;
+    unlistenCursor?.();
+    unlistenCursor = null;
+    bulgeK = 0;
     hasPicture = false;
     window.removeEventListener("resize", placeRegion);
     if (wrapper) wrapper.style.visibility = "hidden";
@@ -269,6 +342,15 @@ export function setGlassTheme(theme: "default" | GlassTheme): void {
     .then((stop) => {
       // If the theme was switched off while we were waiting, stop at once.
       if (active) unlisten = stop;
+      else stop();
+    })
+    .catch(() => {});
+  listen<[number, number]>("cursor-pos", (event) => {
+    mouseX = event.payload[0];
+    mouseY = event.payload[1];
+  })
+    .then((stop) => {
+      if (active) unlistenCursor = stop;
       else stop();
     })
     .catch(() => {});
