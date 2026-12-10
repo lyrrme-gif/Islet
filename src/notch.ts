@@ -112,7 +112,7 @@ function moveTo(mode: Mode): void {
   island.style.borderRadius = `${top}px ${top}px ${size.radius}px ${size.radius}px`;
   // Write the shape's drawing commands. The CSS "transition: d" in style.css makes the black shape glide to them, together with the box above.
   // Tell the CSS how tall the island is now, so a hidden island knows how far to slide up (it leaves a thin line showing).
-  document.documentElement.style.setProperty("--notch-cur-h", `px`);
+  document.documentElement.style.setProperty("--notch-cur-h", size.height + "px");
   shape?.style.setProperty("d", `path("${shapeFor(size)}")`);
 }
 
