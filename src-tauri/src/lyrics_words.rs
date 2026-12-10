@@ -1,0 +1,598 @@
+// lyrics_words.rs: word-by-word lyrics (every word has its own time), the part Lyra got from Apple, NetEase and Kugou.
+// lyrics.rs finds the line-by-line lyrics; this file reads the three word-by-word formats and checks that a word-timed answer is
+// really the SAME song on the SAME clock as the lines, before it may replace them (a remix or a live version would light the words at the wrong moment).
+// Step M5d-1: the readers (decoders) and the "same lyrics?" check. Steps M5d-2 / M5d-3 add the web calls and the race.
+
+// Until step M5d-3 connects these to the lyrics command, some are only used by the tests below; this line stops the "never used" warnings meanwhile. (Remove it in M5d-3.)
+#![allow(dead_code)]
+
+// Read = lets us read all the bytes out of the zlib unpacker.
+use std::io::Read;
+// The AES lock: Aes128 = AES with a 16-byte key; BlockEncrypt / BlockDecrypt = lock / unlock one 16-byte block; KeyInit = make it from a key; GenericArray = the fixed-size byte box AES works on.
+use aes::cipher::{generic_array::GenericArray, BlockDecrypt, BlockEncrypt, KeyInit};
+// The AES type itself.
+use aes::Aes128;
+// Engine = gives the base64 coder its .decode() / .encode().
+use base64::Engine;
+// Value = any JSON (Apple's answer).
+use serde_json::Value;
+// Our lyrics types and the credit-line check, from lyrics.rs.
+use crate::lyrics::{is_credit, Line, Lyrics, Word};
+
+// Kugou's fixed 16-byte key: every byte of its lyrics is XOR-ed with these, in turn (copied from Lyra's lyrics_sources.py).
+const KRC_KEY: [u8; 16] = [0x40, 0x47, 0x61, 0x77, 0x5E, 0x32, 0x74, 0x47, 0x51, 0x36, 0x31, 0x2D, 0xCE, 0xD2, 0x6E, 0x69];
+// NetEase's fixed AES key for its desktop-app requests ("eapi").
+const EAPI_KEY: &[u8; 16] = b"e82ckenh8dichen8";
+// Signs that never get a space in front of them when Apple's word pieces are joined ("word," not "word ,").
+const NO_SPACE_BEFORE: [char; 11] = [',', '.', '?', '!', ':', ';', ')', ']', '}', '\'', '\u{2019}'];
+
+// Two lines "read the same" when at least this share of their letters agree (Lyra measured: the same line written a little differently scores 0.71-0.95, two different lines 0.19-0.50).
+const SAME_LINE: f64 = 0.72;
+// At least this share of the word-timed lines must read like one of our lines.
+const SAME_MIN_MATCH: f64 = 0.6;
+// And the matching lines may be at most this far apart in time (the middle value), in milliseconds.
+const SAME_MAX_SHIFT_MS: i64 = 2500;
+
+// ── Reading the word-by-word formats ──
+
+// A credit line (not sung): the Chinese ones from lyrics.rs, plus English "Lyrics: ...", "Music: ...", "Composer: ..." that Kugou adds.
+fn credit(text: &str) -> bool {
+    // The English credit words.
+    const WORDS: [&str; 8] = ["lyrics", "lyric", "music", "composer", "producer", "arranger", "written", "lyricist"];
+    // The line in lower case, without spaces at the front.
+    let lower = text.trim_start().to_lowercase();
+    // Chinese credit, or an English credit word followed by ":" or "：".
+    is_credit(text) || WORDS.iter().any(|word| {
+        // Does it start with the word, then maybe spaces, then a colon?
+        lower.strip_prefix(word).map(|rest| rest.trim_start().starts_with([':', '：'])).unwrap_or(false)
+    })
+}
+
+// One time mark at the very start of `text`: "(a,b,c)" for NetEase or "<a,b,c>" for Kugou. Gives (a, b, how many bytes the mark takes). None = not a mark (for example a sung "(oh)").
+fn read_mark(text: &str, open: char, close: char) -> Option<(i64, i64, usize)> {
+    // Must start with the opening sign.
+    let rest = text.strip_prefix(open)?;
+    // Where it closes.
+    let end = rest.find(close)?;
+    // The numbers inside, split at the commas.
+    let mut parts = rest[..end].split(',');
+    // First number: when the word starts.
+    let a = parts.next()?.trim().parse::<i64>().ok()?;
+    // Second number: how long it lasts.
+    let b = parts.next()?.trim().parse::<i64>().ok()?;
+    // A third number may follow (always 0 or -1, unused), but it must be a number.
+    if let Some(third) = parts.next() {
+        // Not a number: this is sung text, not a mark.
+        third.trim().parse::<i64>().ok()?;
+    }
+    // A fourth part: not a mark.
+    if parts.next().is_some() {
+        // Not a mark.
+        return None;
+    }
+    // The two numbers and the mark's length (opening sign + inside + closing sign).
+    Some((a, b, open.len_utf8() + end + close.len_utf8()))
+}
+
+// The body of a word-timed line -> its words. Each mark starts a new word; the text up to the next mark is the word. `base` is added to every start (Kugou counts from the line's start, NetEase from the song's start).
+fn read_words(body: &str, open: char, close: char, base: i64) -> Vec<Word> {
+    // The finished words.
+    let mut words = Vec::new();
+    // The word being read: (start, length, text so far).
+    let mut current: Option<(i64, i64, String)> = None;
+    // Where we are in the body (in bytes).
+    let mut i = 0;
+    // Until the end of the body.
+    while i < body.len() {
+        // What is left.
+        let rest = &body[i..];
+        // A mark here?
+        if let Some((start, length, size)) = read_mark(rest, open, close) {
+            // Finish the word before it (skip it if it had no text).
+            if let Some((t, d, text)) = current.take() {
+                // Only words with text.
+                if !text.is_empty() {
+                    // Keep it.
+                    words.push(Word { t, d, text });
+                }
+            }
+            // Begin the new word (a length of at least 1 ms).
+            current = Some((base + start, length.max(1), String::new()));
+            // Jump over the mark.
+            i += size;
+        } else {
+            // A normal letter: the next one in the body.
+            let ch = rest.chars().next().unwrap_or(' ');
+            // Add it to the current word (letters before the first mark are dropped).
+            if let Some((_, _, text)) = current.as_mut() {
+                // Add.
+                text.push(ch);
+            }
+            // Move past it.
+            i += ch.len_utf8();
+        }
+    }
+    // Finish the last word.
+    if let Some((t, d, text)) = current {
+        // Only if it has text.
+        if !text.is_empty() {
+            // Keep it.
+            words.push(Word { t, d, text });
+        }
+    }
+    // Done.
+    words
+}
+
+// One "word" that holds several words = the whole line has ONE time, not word timing: such a line is sent without words (the page would light it all at once).
+fn one_blob(words: &[Word]) -> bool {
+    // Exactly one entry with more than one word in it.
+    words.len() == 1 && words[0].text.split_whitespace().count() > 1
+}
+
+// Words -> one Line (its text = the words joined). None = no text, or a credit line.
+fn word_line(words: Vec<Word>) -> Option<Line> {
+    // The first word's start is the line's start.
+    let t = words.first()?.t;
+    // The words joined (each keeps its own space), trimmed.
+    let text = words.iter().map(|w| w.text.as_str()).collect::<String>().trim().to_string();
+    // Empty or a credit: no line.
+    if text.is_empty() || credit(&text) {
+        // Nothing.
+        return None;
+    }
+    // Without words when it is really one blob.
+    let words = if one_blob(&words) { None } else { Some(words) };
+    // The line.
+    Some(Line { t, text, words })
+}
+
+// "[start,length]rest" at the start of a line -> (start, rest). None = not a timed line (NetEase also sends JSON credit lines).
+fn line_head(raw: &str) -> Option<(i64, &str)> {
+    // Must start with "[".
+    let rest = raw.trim().strip_prefix('[')?;
+    // Where it closes.
+    let end = rest.find(']')?;
+    // The two numbers inside.
+    let (start, length) = rest[..end].split_once(',')?;
+    // The length must be a number too (it is not used: each word has its own).
+    length.trim().parse::<i64>().ok()?;
+    // The start and what follows the "]".
+    Some((start.trim().parse().ok()?, &rest[end + 1..]))
+}
+
+// Sort lines by time (stable: equal times keep their order).
+fn sorted(mut lines: Vec<Line>) -> Vec<Line> {
+    // Sort.
+    lines.sort_by_key(|line| line.t);
+    // Hand back.
+    lines
+}
+
+// NetEase's word format "YRC": [lineStart,lineLength](wordStart,wordLength,0)word(...)next ... Word starts count from the start of the song.
+pub fn parse_yrc(text: &str) -> Vec<Line> {
+    // Every timed line -> a Line (lines that are not timed, or credits, are skipped).
+    sorted(text.lines().filter_map(|raw| line_head(raw).and_then(|(_, body)| word_line(read_words(body, '(', ')', 0)))).collect())
+}
+
+// Kugou's word format "KRC": [lineStart,lineLength]<offset,length,0>word<...>next ... Word offsets count from the start of the LINE.
+pub fn parse_krc(text: &str) -> Vec<Line> {
+    // Every timed line -> a Line, adding the line's start to each word.
+    sorted(text.lines().filter_map(|raw| line_head(raw).and_then(|(start, body)| word_line(read_words(body, '<', '>', start)))).collect())
+}
+
+// Kugou's download answer ("content") -> KRC text. Base64 text -> bytes; drop the "krc1" label; XOR with the key; unpack (zlib). None = not readable.
+pub fn decode_krc(content: &str) -> Option<String> {
+    // Base64 -> bytes.
+    let raw = base64::engine::general_purpose::STANDARD.decode(content.trim()).ok()?;
+    // Without the 4-byte label "krc1" in front.
+    let raw = raw.strip_prefix(b"krc1").unwrap_or(&raw);
+    // Undo the XOR with the 16-byte key (byte 0 with key byte 0, ... byte 16 with key byte 0 again).
+    let packed: Vec<u8> = raw.iter().enumerate().map(|(i, byte)| byte ^ KRC_KEY[i % 16]).collect();
+    // The unpacked bytes.
+    let mut plain = Vec::new();
+    // Unpack (zlib).
+    flate2::read::ZlibDecoder::new(&packed[..]).read_to_end(&mut plain).ok()?;
+    // Bytes -> text (a broken letter becomes "?" instead of failing).
+    Some(String::from_utf8_lossy(&plain).into_owned())
+}
+
+// The other way round (only for the tests: proves decode_krc undoes what Kugou does).
+#[cfg(test)]
+fn encode_krc(text: &str) -> String {
+    // Write is needed to push bytes into the packer.
+    use std::io::Write;
+    // The zlib packer.
+    let mut packer = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+    // Pack the text.
+    packer.write_all(text.as_bytes()).unwrap();
+    // The packed bytes.
+    let packed = packer.finish().unwrap();
+    // "krc1" + the XOR-ed bytes.
+    let mut out = b"krc1".to_vec();
+    // XOR each byte with the key.
+    out.extend(packed.iter().enumerate().map(|(i, byte)| byte ^ KRC_KEY[i % 16]));
+    // As base64.
+    base64::engine::general_purpose::STANDARD.encode(out)
+}
+
+// A whole number from the first of these JSON values that is a number (Apple uses "timestamp" or "start", "endtime" or "end").
+fn number(values: &[Option<&Value>]) -> Option<i64> {
+    // The first one that is a number (whole or with decimals; true / false do not count).
+    values.iter().flatten().find_map(|value| value.as_i64().or_else(|| value.as_f64().map(|f| f as i64)))
+}
+
+// Apple Music's lyrics (from the lyrics.paxsenix.org proxy) -> lines. Each row is a line, its "text" a list of word pieces with their own times; "part": true = the piece continues into the next one (a syllable, no space). Never fails.
+pub fn parse_apple(answer: &Value) -> Vec<Line> {
+    // The rows: the "content" list, or the answer itself when it is the list.
+    let rows = answer.get("content").unwrap_or(answer).as_array().cloned().unwrap_or_default();
+    // The lines we make.
+    let mut out = Vec::new();
+    // Each row.
+    for row in &rows {
+        // The row's start.
+        let Some(row_t) = number(&[row.get("timestamp"), row.get("start")]) else { continue };
+        // The row's end (used for the last word's length).
+        let row_end = number(&[row.get("endtime"), row.get("end")]);
+        // The word pieces that have text.
+        let parts: Vec<&Value> = row.get("text").and_then(Value::as_array).map(|list| {
+            // Only pieces with real text.
+            list.iter().filter(|p| p.get("text").and_then(Value::as_str).is_some_and(|s| !s.trim().is_empty())).collect()
+        }).unwrap_or_default();
+        // A row without text: skip (an empty backing-vocal row).
+        if parts.is_empty() {
+            // Skip.
+            continue;
+        }
+        // A piece's text.
+        let text_of = |p: &Value| p.get("text").and_then(Value::as_str).unwrap_or("").to_string();
+        // Does a piece glue onto the next one?
+        let glued = |p: &Value| p.get("part").and_then(Value::as_bool).unwrap_or(false);
+        // The words with their times (emptied if one piece has no time).
+        let mut words: Vec<Word> = Vec::new();
+        // Each piece.
+        for (i, part) in parts.iter().enumerate() {
+            // Its start; none = this row has no word timing at all.
+            let Some(t) = number(&[part.get("timestamp"), part.get("start")]) else {
+                // Forget the words of this row.
+                words.clear();
+                // Stop.
+                break;
+            };
+            // The next piece, if any.
+            let next = parts.get(i + 1);
+            // Its end: its own, else the next piece's start, else the row's end.
+            let end = number(&[part.get("endtime"), part.get("end")]).or_else(|| next.and_then(|n| number(&[n.get("timestamp"), n.get("start")]))).or(row_end);
+            // Its text.
+            let mut body = text_of(part);
+            // A space after it, unless it glues onto the next piece or the next starts with a sign like "," or ".".
+            if let Some(n) = next {
+                // Not glued, and the next does not start with a no-space sign.
+                if !glued(part) && !text_of(n).starts_with(NO_SPACE_BEFORE) {
+                    // Add the space.
+                    body.push(' ');
+                }
+            }
+            // The word (length 300 ms when Apple gave no end at all).
+            words.push(Word { t, d: end.map(|e| (e - t).max(1)).unwrap_or(300), text: body });
+        }
+        // The line's text: the joined words, or (without timing) the pieces joined with spaces.
+        let text = if words.is_empty() {
+            // Pieces joined: glued ones without a space.
+            parts.iter().enumerate().map(|(i, p)| if glued(p) && i + 1 < parts.len() { text_of(p) } else { text_of(p) + " " }).collect::<String>()
+        } else {
+            // The words joined.
+            words.iter().map(|w| w.text.as_str()).collect::<String>()
+        };
+        // Trimmed.
+        let text = text.trim().to_string();
+        // The line's start: its first word, else the row's start.
+        let t = words.first().map(|w| w.t).unwrap_or(row_t);
+        // Words only when there are some and they are not one blob.
+        let words = if words.is_empty() || one_blob(&words) { None } else { Some(words) };
+        // Keep the line.
+        out.push(Line { t, text, words });
+    }
+    // Sorted by time.
+    sorted(out)
+}
+
+// ── NetEase's locked ("eapi") request ──
+
+// Locks bytes with AES-128 in ECB mode (each 16-byte block on its own), after padding them to a multiple of 16 the standard way (PKCS7: N bytes of value N).
+fn aes_lock(data: &[u8]) -> Vec<u8> {
+    // The AES machine with NetEase's key.
+    let cipher = Aes128::new(GenericArray::from_slice(EAPI_KEY));
+    // How many padding bytes (1 to 16).
+    let pad = 16 - data.len() % 16;
+    // The data plus the padding.
+    let mut buffer = data.to_vec();
+    // Add `pad` bytes of value `pad`.
+    buffer.extend(std::iter::repeat_n(pad as u8, pad));
+    // Lock each block in place.
+    for block in buffer.chunks_mut(16) {
+        // Lock it.
+        cipher.encrypt_block(GenericArray::from_mut_slice(block));
+    }
+    // The locked bytes.
+    buffer
+}
+
+// The "params" value of a NetEase eapi request: "path-36cd479b6b5-json-36cd479b6b5-md5", locked with AES, written as upper-case hex. (The recipe of NetEase's own desktop app, copied from Lyra.)
+pub fn eapi_params(path: &str, payload: &str) -> String {
+    // The check code: md5 of "nobody<path>use<json>md5forencrypt", as hex.
+    let digest = format!("{:x}", md5::compute(format!("nobody{path}use{payload}md5forencrypt")));
+    // The text that gets locked.
+    let text = format!("{path}-36cd479b6b5-{payload}-36cd479b6b5-{digest}");
+    // Lock it and write each byte as two upper-case hex digits.
+    aes_lock(text.as_bytes()).iter().map(|byte| format!("{byte:02X}")).collect()
+}
+
+// ── Is a word-timed answer the same lyrics as our lines? ──
+
+// A line reduced to its letters and digits (any script), lower case: "Ain't In LA!" -> "aintinla".
+fn norm_line(text: &str) -> Vec<char> {
+    // Lower case, letters and digits only.
+    text.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
+// How alike two lines are, from 0 (nothing in common) to 1 (the same): twice the longest common run of letters (in order, gaps allowed) divided by both lengths.
+fn likeness(a: &[char], b: &[char]) -> f64 {
+    // Two empty lines: nothing to compare.
+    if a.is_empty() || b.is_empty() {
+        // Not alike.
+        return 0.0;
+    }
+    // One row of the classic "longest common subsequence" table (we only need the previous row).
+    let mut row = vec![0usize; b.len() + 1];
+    // Each letter of a.
+    for &x in a {
+        // The value up-left of the cell we are filling.
+        let mut diagonal = 0;
+        // Each letter of b.
+        for (j, &y) in b.iter().enumerate() {
+            // Remember the old value of this cell (it becomes the next diagonal).
+            let above = row[j + 1];
+            // Same letter: one more than up-left; otherwise the best of left and above.
+            row[j + 1] = if x == y { diagonal + 1 } else { row[j].max(above) };
+            // Move on.
+            diagonal = above;
+        }
+    }
+    // 2 * common / total.
+    2.0 * row[b.len()] as f64 / (a.len() + b.len()) as f64
+}
+
+// Do two (normalised) lines read the same? Equal, or one contains most of the other (an "(oh)" on one side only), or at least SAME_LINE alike (an ad-lib, a spelling, a clean / explicit word).
+fn same_line(a: &[char], b: &[char]) -> bool {
+    // Empty: no.
+    if a.is_empty() || b.is_empty() {
+        // No.
+        return false;
+    }
+    // Equal: yes.
+    if a == b {
+        // Yes.
+        return true;
+    }
+    // The shorter and the longer one.
+    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+    // Very short lines prove nothing ("oh", "yeah").
+    if short.len() < 6 {
+        // No.
+        return false;
+    }
+    // The short one sits inside the long one and is most of it.
+    if short.len() as f64 >= 0.7 * long.len() as f64 && long.windows(short.len()).any(|w| w == short) {
+        // Yes.
+        return true;
+    }
+    // Alike enough.
+    likeness(a, b) >= SAME_LINE
+}
+
+// For each word-timed line that reads like one of ours: how far apart the two are in time (theirs minus ours, the nearest match for a repeated chorus).
+// None when the two lyrics do not read the same (too different a number of lines, or too few lines that match).
+fn shifts(have: &[Line], cand: &[Line]) -> Option<Vec<i64>> {
+    // Nothing to compare, or a very different number of lines (another edit of the song).
+    if have.is_empty() || cand.is_empty() || have.len().abs_diff(cand.len()) > 2.max(have.len() / 4) {
+        // Not the same.
+        return None;
+    }
+    // Our lines, normalised, with their times (empty lines left out).
+    let ours: Vec<(Vec<char>, i64)> = have.iter().map(|l| (norm_line(&l.text), l.t)).filter(|(n, _)| !n.is_empty()).collect();
+    // The distances found.
+    let mut found = Vec::new();
+    // How many of their lines had text.
+    let mut wanted = 0;
+    // Each of their lines.
+    for line in cand {
+        // Normalised.
+        let norm = norm_line(&line.text);
+        // Empty: skip.
+        if norm.is_empty() {
+            // Skip.
+            continue;
+        }
+        // One more line to match.
+        wanted += 1;
+        // The nearest of our lines that reads the same.
+        if let Some(shift) = ours.iter().filter(|(n, _)| same_line(&norm, n)).map(|(_, t)| line.t - t).min_by_key(|s| s.abs()) {
+            // Keep the distance.
+            found.push(shift);
+        }
+    }
+    // Too few lines matched.
+    if wanted == 0 || (found.len() as f64) < SAME_MIN_MATCH * wanted as f64 {
+        // Not the same.
+        return None;
+    }
+    // The distances.
+    Some(found)
+}
+
+// The middle value of a list (sorted first).
+fn median(mut values: Vec<i64>) -> i64 {
+    // Sort.
+    values.sort_unstable();
+    // The middle one (0 for an empty list).
+    values.get(values.len() / 2).copied().unwrap_or(0)
+}
+
+// Same lyrics AND the same clock: most lines read the same and the middle time distance is at most SAME_MAX_SHIFT_MS.
+pub fn same_lyrics(have: &[Line], cand: &[Line]) -> bool {
+    // The distances, as sizes (ignoring early / late).
+    shifts(have, cand).is_some_and(|found| median(found.into_iter().map(i64::abs).collect()) <= SAME_MAX_SHIFT_MS)
+}
+
+// Same text, whatever the clock: Some(middle time distance in ms, theirs minus ours). Used for Apple, whose clock is the streaming master's (the one Spotify plays).
+pub fn text_shift(have: &[Line], cand: &[Line]) -> Option<i64> {
+    // The middle distance, when the text matches.
+    shifts(have, cand).map(median)
+}
+
+// May the word-timed answer `cand` replace the line lyrics `base`? An instrumental never; Apple when the text is the same (its clock wins);
+// the others when the text AND the clock agree; anything when we have no lines at all.
+pub fn accept(base: &Lyrics, cand: &Lyrics) -> bool {
+    // A song without singing gets no words.
+    if base.instrumental {
+        // No.
+        return false;
+    }
+    // No lines of our own: nothing to check against.
+    if base.lines.is_empty() {
+        // Yes.
+        return true;
+    }
+    // Apple: the same text is enough.
+    if cand.source == "apple" {
+        // Same text?
+        return text_shift(&base.lines, &cand.lines).is_some();
+    }
+    // Others: same text and same clock.
+    same_lyrics(&base.lines, &cand.lines)
+}
+
+// Tests: run with "cargo test lyrics_words". No internet needed.
+#[cfg(test)]
+mod tests {
+    // Everything from the file above.
+    use super::*;
+
+    // A line with only a time and text, for the comparisons.
+    fn line(t: i64, text: &str) -> Line {
+        // No words.
+        Line { t, text: text.into(), words: None }
+    }
+
+    // NetEase YRC: absolute word times, JSON credit line skipped, a one-blob line sent without words.
+    #[test]
+    fn yrc() {
+        // The text.
+        let text = "{\"t\":0,\"c\":[{\"tx\":\"作词: \"}]}\n[1000,900](1000,400,0)Hel(1400,500,0)lo \n[2000,800](2000,800,0)whole line here";
+        // Read it.
+        let lines = parse_yrc(text);
+        // Two lines.
+        assert_eq!(lines.len(), 2);
+        // The first has 2 word pieces at 1000 and 1400.
+        assert_eq!(lines[0].words.as_ref().unwrap().iter().map(|w| w.t).collect::<Vec<_>>(), vec![1000, 1400]);
+        // Its text.
+        assert_eq!(lines[0].text, "Hello");
+        // The second is one blob: no words.
+        assert!(lines[1].words.is_none());
+    }
+
+    // Kugou KRC: word offsets from the line start; locked and unlocked again gives the same text; credits skipped.
+    #[test]
+    fn krc() {
+        // The text.
+        let text = "[id:1]\n[0,500]<0,100,0>Lyrics: <100,100,0>Someone\n[5000,1000]<0,300,0>Hi <300,400,0>there";
+        // Through Kugou's packing and back.
+        let unpacked = decode_krc(&encode_krc(text)).unwrap();
+        // The same text.
+        assert_eq!(unpacked, text);
+        // Read it.
+        let lines = parse_krc(&unpacked);
+        // Only the sung line.
+        assert_eq!(lines.len(), 1);
+        // Word times = line start + offset.
+        assert_eq!(lines[0].words.as_ref().unwrap().iter().map(|w| w.t).collect::<Vec<_>>(), vec![5000, 5300]);
+    }
+
+    // Apple: syllables glued, spaces between words, none before a comma.
+    #[test]
+    fn apple() {
+        // One row: "Run" + "ning" (glued), "away", ",".
+        let answer = serde_json::json!({"content": [{"timestamp": 1000, "endtime": 3000, "text": [
+            {"text": "Run", "part": true, "timestamp": 1000, "endtime": 1200},
+            {"text": "ning", "part": false, "timestamp": 1200, "endtime": 1500},
+            {"text": "away", "part": false, "timestamp": 1600, "endtime": 2500},
+            {"text": ",", "part": false, "timestamp": 2500, "endtime": 2600}]}]});
+        // Read it.
+        let lines = parse_apple(&answer);
+        // The text.
+        assert_eq!(lines[0].text, "Running away,");
+        // Four timed pieces.
+        assert_eq!(lines[0].words.as_ref().unwrap().len(), 4);
+    }
+
+    // The eapi lock: unlocking it gives back the exact text, with valid padding.
+    #[test]
+    fn eapi() {
+        // Lock.
+        let hex = eapi_params("/api/x", "{\"id\":1}");
+        // Hex -> bytes.
+        let mut bytes: Vec<u8> = (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect();
+        // The unlocking machine.
+        let cipher = Aes128::new(GenericArray::from_slice(EAPI_KEY));
+        // Unlock every block.
+        for block in bytes.chunks_mut(16) {
+            // Unlock.
+            cipher.decrypt_block(GenericArray::from_mut_slice(block));
+        }
+        // Remove the padding.
+        let pad = *bytes.last().unwrap() as usize;
+        // Cut it off.
+        bytes.truncate(bytes.len() - pad);
+        // The unlocked text starts with the path and the json.
+        assert!(String::from_utf8(bytes).unwrap().starts_with("/api/x-36cd479b6b5-{\"id\":1}-36cd479b6b5-"));
+    }
+
+    // Same lyrics on the same clock: yes; same lyrics 5 s off: no (but Apple yes); other lyrics: no.
+    #[test]
+    fn same() {
+        // Our lines.
+        let have = vec![line(1000, "I been tryna call"), line(4000, "I been on my own for long enough"), line(8000, "Maybe you can show me how to love, maybe")];
+        // Theirs: the same, 200 ms later, one ad-lib.
+        let close = vec![line(1200, "I been trying to call"), line(4200, "I been on my own for long enough"), line(8200, "Maybe you can show me how to love maybe")];
+        // Accepted.
+        assert!(same_lyrics(&have, &close));
+        // Theirs: the same text, 5 s later.
+        let late: Vec<Line> = have.iter().map(|l| line(l.t + 5000, &l.text)).collect();
+        // Not on the same clock.
+        assert!(!same_lyrics(&have, &late));
+        // But the text is the same, 5 s later.
+        assert_eq!(text_shift(&have, &late), Some(5000));
+        // Other lyrics.
+        let other = vec![line(1000, "Never gonna give you up"), line(4000, "Never gonna let you down"), line(8000, "Never gonna run around")];
+        // Not the same.
+        assert!(!same_lyrics(&have, &other));
+    }
+
+    // accept(): Apple's clock wins, an instrumental takes nothing.
+    #[test]
+    fn accepting() {
+        // Our lyrics.
+        let base = Lyrics { found: true, lines: vec![line(1000, "I been tryna call"), line(4000, "I been on my own for long enough")], ..Default::default() };
+        // Apple's, 5 s later.
+        let apple = Lyrics { found: true, source: "apple".into(), lines: base.lines.iter().map(|l| line(l.t + 5000, &l.text)).collect(), ..Default::default() };
+        // Accepted.
+        assert!(accept(&base, &apple));
+        // The same from Kugou: not accepted (another clock).
+        let kugou = Lyrics { source: "kugou".into(), ..apple.clone() };
+        // Refused.
+        assert!(!accept(&base, &kugou));
+        // An instrumental refuses everything.
+        assert!(!accept(&Lyrics { instrumental: true, ..base.clone() }, &apple));
+    }
+}

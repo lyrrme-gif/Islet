@@ -42,6 +42,8 @@ mod discord;
 mod media;
 // The lyrics finder (asks LRCLIB and, later, NetEase, Apple and Kugou; saves every answer on disk) lives in lyrics.rs. The page asks it with the command lyrics_get.
 mod lyrics;
+// Word-by-word lyrics (Apple, NetEase, Kugou): their formats, and the check that a word-timed answer is the same song on the same clock. lyrics.rs uses it.
+mod lyrics_words;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
