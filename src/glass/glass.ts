@@ -51,30 +51,42 @@ float sdBody(vec2 p) {
   return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - rr;
 }
 
-// The whole island outline: the body plus, when attached, the two flared shoulders at the top corners (a little square with a quarter circle cut out of it).
+// The flared shoulder piece at the top corner (a little square with a quarter circle cut out of it). It is drawn for the right side; the left side is its mirror. Positive outside, negative inside.
+float sdShoulder(vec2 p) {
+  float s = shape.y;
+  // Mirror so only the right shoulder has to be described; y counted from the top of the island.
+  vec2 a = vec2(abs(p.x - box.x), p.y - box.y);
+  // The little square next to the body. It reaches one shoulder INTO the body, so no false edge appears where the two meet.
+  vec2 bc = vec2(box.z * 0.5, s * 0.5);
+  vec2 bd = abs(a - bc) - vec2(s, s * 0.5);
+  float sb = length(max(bd, 0.0)) + min(max(bd.x, bd.y), 0.0);
+  // The quarter circle that is cut out of it: we keep what is outside the circle.
+  float disc = s - length(a - vec2(box.z * 0.5 + s, s));
+  return max(sb, disc);
+}
+
+// The whole island outline: the body plus, when attached, the two flared shoulders.
 float sdShape(vec2 p) {
   float m = sdBody(p);
-  float s = shape.y;
-  if (shape.z > 0.5 && s > 0.5) {
-    // Mirror so only the right shoulder has to be described; y counted from the top of the island.
-    vec2 a = vec2(abs(p.x - box.x), p.y - box.y);
-    // The little square next to the body. It reaches one shoulder INTO the body, so no false edge appears where the two meet.
-    vec2 bc = vec2(box.z * 0.5, s * 0.5);
-    vec2 bd = abs(a - bc) - vec2(s, s * 0.5);
-    float sb = length(max(bd, 0.0)) + min(max(bd.x, bd.y), 0.0);
-    // The quarter circle that is cut out of it (positive outside the circle ... we keep what is outside it).
-    float disc = s - length(a - vec2(box.z * 0.5 + s, s));
-    m = min(m, max(sb, disc));
-  }
+  if (shape.z > 0.5 && shape.y > 0.5) m = min(m, sdShoulder(p));
   return m;
 }
 
-// The outline with the cursor bend: the edge swells OUT toward the cursor, like a drop pulled by it (up to 16 px, spread about 40 px).
+// The outline with the cursor pull. The body's edge swells OUT toward the cursor like a drop (up to 16 px, spread about 40 px). Each shoulder is NOT bent: it is moved sideways as one fixed piece by the pull measured at its own middle, so it keeps its exact shape and follows the pull.
 float sdBent(vec2 p) {
   vec2 dd = p - bul.xy;
-  // Attached: the bend fades out toward the top, so the two flared shoulders (a thin curved sliver) are never pushed out of shape. It only starts below them.
-  float below = (shape.z > 0.5) ? smoothstep(box.y + shape.y * 1.5, box.y + shape.y * 1.5 + 28.0, p.y) : 1.0;
-  return sdShape(p) - bul.z * below * 16.0 * exp(-dot(dd, dd) / (2.0 * 40.0 * 40.0));
+  float d = sdBody(p) - bul.z * 16.0 * exp(-dot(dd, dd) / (2.0 * 40.0 * 40.0));
+  if (shape.z > 0.5 && shape.y > 0.5) {
+    // Which side this dot is on (-1 = left shoulder, 1 = right shoulder).
+    float side = (p.x < box.x) ? -1.0 : 1.0;
+    // The middle of that shoulder, and how strong the pull is there.
+    vec2 anchor = vec2(box.x + side * (box.z * 0.5 + shape.y * 0.5), box.y + shape.y * 0.5);
+    vec2 ad = anchor - bul.xy;
+    float pull = bul.z * 16.0 * exp(-dot(ad, ad) / (2.0 * 40.0 * 40.0));
+    // Slide the whole shoulder outward by that pull (the same for every dot of it).
+    d = min(d, sdShoulder(p - vec2(side * pull, 0.0)));
+  }
+  return d;
 }
 
 // One look at the desktop picture, with blue / red fixed.
