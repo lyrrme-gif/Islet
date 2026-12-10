@@ -63,10 +63,20 @@ struct Rect {
 // The shared box that holds the newest island rectangle. The page writes it, the cursor thread reads it.
 struct IslandRect(Mutex<Rect>);
 
+// The second shared box: where the DOCK is (the bar of tab buttons under the open island). Its width and height are 0 while the dock is hidden, so it takes no clicks then.
+struct DockRect(Mutex<Rect>);
+
 // A "command" is a Rust function the page can call by name. The page calls this one every time the island moves or changes size.
 #[tauri::command]
 fn set_island_rect(rect: State<'_, IslandRect>, x: f64, y: f64, width: f64, height: f64) {
     // Lock the box (wait if the cursor thread is reading it right now), and replace the old rectangle with the new one.
+    *rect.0.lock().unwrap() = Rect { x, y, width, height };
+}
+
+// A command like the one above, for the dock. The page calls it when the dock appears, disappears or moves (it reports 0 x 0 when the dock is hidden).
+#[tauri::command]
+fn set_dock_rect(rect: State<'_, DockRect>, x: f64, y: f64, width: f64, height: f64) {
+    // Replace the old dock rectangle with the new one.
     *rect.0.lock().unwrap() = Rect { x, y, width, height };
 }
 
@@ -101,9 +111,11 @@ fn main() {
     tauri::Builder::default()
         // Create the shared box BEFORE anything runs. It starts with an empty rectangle (0 x 0), so until the page reports the island, every click passes through.
         .manage(IslandRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
+        // The dock box starts empty too (0 x 0), so the dock takes no clicks until the page reports it.
+        .manage(DockRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
         // Tell Tauri which commands the page is allowed to call.
         // set_island_rect: the island page reports where the island is. gamescan::scan_games: the settings page asks for the list of installed games. gamemode::set_games: the page hands game mode the list of games to react to.
-        .invoke_handler(tauri::generate_handler![set_island_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, media::media_snapshot, lyrics::lyrics_get, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status])
+        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, media::media_snapshot, lyrics::lyrics_get, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status])
         // The address http://glass.localhost/capture answers with the newest desktop picture (raw bytes), so the page can read it fast without going through JSON.
         .register_uri_scheme_protocol("glass", |_ctx, _request| glassdxgi::capture_response())
         // "setup" runs ONE time, right when the app starts and the window exists.
@@ -169,6 +181,8 @@ fn main() {
                     std::thread::sleep(Duration::from_millis(16));
                     // Take a copy of the newest island rectangle out of the lock.
                     let rect = *handle.state::<IslandRect>().0.lock().unwrap();
+                    // Take a copy of the newest dock rectangle too.
+                    let dock = *handle.state::<DockRect>().0.lock().unwrap();
                     // Ask where the mouse cursor is on the whole screen (real dots). If we cannot find out, skip this round.
                     let Ok(cursor) = click_window.cursor_position() else { continue };
                     // Ask where the page area starts on the screen (real dots). If we cannot find out, skip this round.
@@ -198,7 +212,11 @@ fn main() {
                         let _ = handle.emit("edge-touch", touching);
                     }
                     // Is the cursor inside the island rectangle? All four sides must agree.
-                    let inside = cursor_x >= rect.x && cursor_x <= rect.x + rect.width && cursor_y >= rect.y && cursor_y <= rect.y + rect.height;
+                    let on_island = cursor_x >= rect.x && cursor_x <= rect.x + rect.width && cursor_y >= rect.y && cursor_y <= rect.y + rect.height;
+                    // Is the cursor inside the dock rectangle? (A hidden dock is 0 x 0, so the cursor is never inside it then.)
+                    let on_dock = dock.width > 0.0 && cursor_x >= dock.x && cursor_x <= dock.x + dock.width && cursor_y >= dock.y && cursor_y <= dock.y + dock.height;
+                    // The window must take clicks on the island OR on the dock.
+                    let inside = on_island || on_dock;
                     // We want clicks to pass through when the cursor is NOT on the island.
                     let want_ignore = !inside;
                     // Only talk to the window when the answer changed (so we do not repeat the same order 60 times a second).
