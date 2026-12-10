@@ -84,8 +84,8 @@ function applySetting(id: string): void {
   else if (id === "miniWidth" || id === "miniHeight") setSize("mini", num("miniWidth"), num("miniHeight"));
   // The floating gap from the top edge.
   else if (id === "floatingGap") setFloatingGap(num("floatingGap"));
-  // The idle delay: the setting is in minutes, setIdleDelay wants milliseconds (1 minute = 60 000 ms).
-  else if (id === "idleMinutes") setIdleDelay(num("idleMinutes") * 60 * 1000);
+  // The idle delay: the setting is in seconds, setIdleDelay wants milliseconds (1 second = 1000 ms).
+  else if (id === "idleSeconds") setIdleDelay(num("idleSeconds") * 1000);
   // The idle look: plain text, so check it is one of the two allowed words before using it.
   else if (id === "idleLook") {
     // Read the current value of the "idleLook" setting.
