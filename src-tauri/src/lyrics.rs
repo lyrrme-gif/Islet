@@ -1,10 +1,14 @@
 // lyrics.rs: finds the words of the song that is playing (the lyrics) on the internet and sends them to the page.
-// Step M5b: only LRCLIB (lrclib.net: free, no account, no key). NetEase, Apple and Kugou are added in the next steps.
+// Step M5b: LRCLIB (lrclib.net: free, no account, no key). Step M5c: NetEase as the second source for synced lines. Apple and Kugou (word by word) come next.
 // The page calls the command lyrics_get when the song it shows changes; the answer comes back a moment later as the event "lyrics".
 // Every answer is also saved on disk, so a song is only searched for once (even after a restart).
 
 // Mutex = a lock so two threads never change the same thing at once; MutexGuard = the "I hold the lock" ticket; OnceLock = a value made the first time it is needed.
 use std::sync::{Mutex, MutexGuard, OnceLock};
+// mpsc = a mailbox between threads: the searches drop their answers in it, the waiting thread picks them up.
+use std::sync::mpsc;
+// nfkd() splits an accented letter into the letter and its accent (used by fold()).
+use unicode_normalization::UnicodeNormalization;
 // HashMap = a lookup table (key -> value); HashSet = a list without doubles.
 use std::collections::{HashMap, HashSet};
 // PathBuf = a file path we can build piece by piece.
@@ -407,6 +411,294 @@ pub fn lrclib_lookup(title: &str, artist: &str, album: &str, duration_s: Option<
     Ok(result)
 }
 
+// ── NetEase Cloud Music (step M5c): the second source for synced lines. Public addresses, no account, no key. ──
+
+// How NetEase's addresses want to be called: like a normal browser coming from NetEase's own site.
+const NE_BROWSER: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+// The three search addresses, tried in this order, only while the one before had no songs ("/web" sometimes answers empty for every song).
+const NE_SEARCH: [&str; 3] = [
+    // The web player's search.
+    "https://music.163.com/api/search/get/web?csrf_token=",
+    // The desktop app's classic search.
+    "https://music.163.com/api/search/pc",
+    // The oldest search.
+    "https://music.163.com/api/search/get",
+];
+// LRCLIB gets this head start; if it has not answered by then, NetEase joins in (Lyra used the same 2 seconds).
+const HEAD_START: Duration = Duration::from_secs(2);
+
+// A name reduced for comparing two song names: lower case, Latin accents removed (é -> e), every sign that is not a letter or digit dropped. Letters of other scripts (Hangul, kana, Cyrillic, Arabic) stay as they are.
+pub fn fold(text: &str) -> String {
+    // The result.
+    let mut out = String::new();
+    // Look at each letter (already in lower case).
+    for ch in text.to_lowercase().chars() {
+        // Not a letter or digit (space, dot, dash, emoji ...): drop it.
+        if !ch.is_alphanumeric() {
+            // Drop.
+            continue;
+        }
+        // A plain English letter or digit: keep it.
+        if ch.is_ascii() {
+            // Keep.
+            out.push(ch);
+            // Next.
+            continue;
+        }
+        // Split it into the base letter and its accent marks, and keep only plain English letters from that (é -> "e").
+        let base: String = ch.nfkd().filter(|c| c.is_ascii_alphanumeric()).collect();
+        // A Latin letter with an accent: keep its base; any other script: keep the letter itself.
+        if base.is_empty() { out.push(ch) } else { out.push_str(&base) }
+    }
+    // Done.
+    out
+}
+
+// Do two names mean the same thing? One may contain the other ("Song" and "Song Remastered"). An empty side counts as "yes" (nothing to compare).
+fn loosely_same(want: &str, got: &str) -> bool {
+    // Empty on either side: no reason to say no.
+    want.is_empty() || got.is_empty() || want.contains(got) || got.contains(want)
+}
+
+// The first artist of "A, B & C" -> "A" (services list featured artists in different ways).
+fn first_artist(artist: &str) -> &str {
+    // Cut at the first "," and then at the first "&".
+    artist.split(',').next().unwrap_or("").split('&').next().unwrap_or("").trim()
+}
+
+// A credit line that Chinese services put at the top of the lyrics ("作词 : someone" = lyrics by, "作曲" = music by ...). These are not sung.
+pub fn is_credit(text: &str) -> bool {
+    // The credit words NetEase uses.
+    const WORDS: [&str; 10] = ["作词", "作曲", "编曲", "制作人", "混音", "母带", "监制", "录音", "词", "曲"];
+    // The line without spaces at the front.
+    let line = text.trim_start();
+    // A credit word, then maybe spaces, then ":" or the wide Chinese "：".
+    WORDS.iter().any(|word| {
+        // Does the line start with this word?
+        line.strip_prefix(word).map(|rest| {
+            // What follows, without spaces.
+            let rest = rest.trim_start();
+            // A colon right after it.
+            rest.starts_with(':') || rest.starts_with('：')
+        }).unwrap_or(false)
+    })
+}
+
+// One NetEase call that answers JSON. form = Some(values) sends them as a form (POST), None = a plain GET. classic = the old search addresses, which expect the desktop app's cookie.
+fn ne_json(url: &str, form: Option<&[(&str, &str)]>, classic: bool) -> Result<Value, String> {
+    // A POST with a form, or a plain GET.
+    let request = if form.is_some() { agent().post(url) } else { agent().get(url) };
+    // Look like the browser on NetEase's site.
+    let mut request = request.set("User-Agent", NE_BROWSER).set("Referer", "https://music.163.com/");
+    // The old search addresses want the desktop app's cookie.
+    if classic {
+        // Add it.
+        request = request.set("Cookie", "os=pc; appver=1.5.0.75771");
+    }
+    // Send it.
+    let response = match form {
+        // With the form values.
+        Some(values) => request.send_form(values),
+        // Without.
+        None => request.call(),
+    }
+    // Any error (no internet, error code) becomes a short text.
+    .map_err(|e| e.to_string())?;
+    // The whole answer as text.
+    let text = response.into_string().map_err(|e| e.to_string())?;
+    // Text -> JSON (a "blocked" HTML page is not JSON: an error too).
+    serde_json::from_str(&text).map_err(|e| e.to_string())
+}
+
+// Searches NetEase for "title artist". Ok(songs) as soon as one address has songs (an empty list when they all answered with none); Err only when NO address answered at all.
+fn ne_search(term: &str) -> Result<Vec<Value>, String> {
+    // The first error, in case every address fails.
+    let mut first_error: Option<String> = None;
+    // Did any address answer?
+    let mut answered = false;
+    // Try the addresses in order.
+    for url in NE_SEARCH {
+        // The old ones want the desktop cookie.
+        let classic = url.contains("/api/search/pc") || url.ends_with("/api/search/get");
+        // Ask: type 1 = songs, the first 8 results.
+        match ne_json(url, Some(&[("s", term), ("type", "1"), ("offset", "0"), ("limit", "8")]), classic) {
+            // An answer.
+            Ok(answer) => {
+                // This address works.
+                answered = true;
+                // The songs in it (result.songs), if any.
+                let songs = answer.pointer("/result/songs").and_then(Value::as_array).cloned().unwrap_or_default();
+                // Songs: done.
+                if !songs.is_empty() {
+                    // Hand them out.
+                    return Ok(songs);
+                }
+            }
+            // No answer: remember the first reason and try the next address.
+            Err(why) => {
+                // Keep only the first one.
+                first_error.get_or_insert(why);
+            }
+        }
+    }
+    // Nobody answered: a failure. Somebody answered: simply no songs.
+    match (answered, first_error) {
+        // Not one answer.
+        (false, Some(why)) => Err(why),
+        // At least one answer, no songs.
+        _ => Ok(Vec::new()),
+    }
+}
+
+// Is this NetEase search result our song? Some(its id) when the artist, title and length fit; None otherwise.
+fn ne_pick(song: &Value, title: &str, artist: &str, duration_s: Option<i64>) -> Option<i64> {
+    // The artist we want, folded.
+    let want_artist = fold(first_artist(artist));
+    // The title we want, cleaned and folded.
+    let want_title = fold(&clean_title(title));
+    // NetEase's list of artists ("artists" in the old search, "ar" in the new one).
+    let artists = song.get("artists").or_else(|| song.get("ar")).and_then(Value::as_array).cloned().unwrap_or_default();
+    // Their names, folded.
+    let names: Vec<String> = artists.iter().map(|a| fold(a.get("name").and_then(Value::as_str).unwrap_or(""))).collect();
+    // We know the artist: one of theirs must match.
+    if !want_artist.is_empty() && !names.iter().any(|name| !name.is_empty() && loosely_same(&want_artist, name)) {
+        // Another artist.
+        return None;
+    }
+    // The title must match.
+    if !loosely_same(&want_title, &fold(song.get("name").and_then(Value::as_str).unwrap_or(""))) {
+        // Another song.
+        return None;
+    }
+    // Their length in milliseconds ("duration" or "dt").
+    let their_ms = song.get("duration").or_else(|| song.get("dt")).and_then(Value::as_f64);
+    // Both lengths known and more than 8 s apart: another version.
+    if let (Some(want), Some(ms)) = (duration_s, their_ms) {
+        // Too far apart.
+        if (ms / 1000.0 - want as f64).abs() > 8.0 {
+            // Skip.
+            return None;
+        }
+    }
+    // The song's id.
+    song.get("id").and_then(Value::as_i64)
+}
+
+// Asks NetEase for a song's synced lines. Ok = an answer (found or not); Err = NetEase could not be reached.
+pub fn netease_lookup(title: &str, artist: &str, duration_s: Option<i64>) -> Result<Lyrics, String> {
+    // Search for "title artist".
+    let songs = ne_search(&format!("{} {}", clean_title(title), artist))?;
+    // Look at each result that is really our song.
+    for id in songs.iter().filter_map(|song| ne_pick(song, title, artist, duration_s)) {
+        // The line-by-line lyrics of that song (lv=1 = the normal LRC text).
+        let answer = ne_json(&format!("https://music.163.com/api/song/lyric?id={id}&lv=1&kv=1&tv=-1"), None, false)?;
+        // The LRC text inside (lrc.lyric).
+        let lrc = answer.pointer("/lrc/lyric").and_then(Value::as_str).unwrap_or("");
+        // Read it, without the credit lines.
+        let lines: Vec<Line> = parse_lrc(lrc).into_iter().filter(|line| !is_credit(&line.text)).collect();
+        // Synced lines: done.
+        if !lines.is_empty() {
+            // Found.
+            return Ok(Lyrics { found: true, lines, source: "netease".into(), ..Default::default() });
+        }
+    }
+    // None of the results had synced lines.
+    Ok(Lyrics::default())
+}
+
+// Synced lines as fast as possible: LRCLIB starts first; NetEase joins after HEAD_START seconds, or at once when LRCLIB answers without synced lines.
+// Whichever has synced lines first wins. Ok = an answer (found or not); Err = nothing found AND a service could not be reached (so the "not found" is not saved).
+fn line_search(title: &str, artist: &str, album: &str, duration_s: Option<i64>) -> Result<Lyrics, String> {
+    // The mailbox the two searches drop their answers in: (source name, its answer).
+    let (sender, mailbox) = mpsc::channel::<(&'static str, Result<Lyrics, String>)>();
+    // Copies for LRCLIB's thread (a thread needs its own copies of the texts).
+    let (t, a, al, s) = (title.to_string(), artist.to_string(), album.to_string(), sender.clone());
+    // LRCLIB starts now, on its own thread.
+    std::thread::spawn(move || { let _ = s.send(("lrclib", lrclib_lookup(&t, &a, &al, duration_s))); });
+    // Starts NetEase on its own thread (called at most once).
+    let start_netease = || {
+        // Copies for NetEase's thread.
+        let (t, a, s) = (title.to_string(), artist.to_string(), sender.clone());
+        // Start it.
+        std::thread::spawn(move || { let _ = s.send(("netease", netease_lookup(&t, &a, duration_s))); });
+    };
+    // Has NetEase been started?
+    let mut netease_on = false;
+    // The answers so far.
+    let mut answers: Vec<(&'static str, Result<Lyrics, String>)> = Vec::new();
+    // When we started (for the head start).
+    let started = Instant::now();
+    // Wait for answers.
+    loop {
+        // Before NetEase is on, wait only until the head start is over; after that, wait as long as it takes (each call has its own time limit).
+        let message = if netease_on {
+            // Wait for the next answer.
+            mailbox.recv().ok()
+        } else {
+            // Wait, but not past the head start.
+            match mailbox.recv_timeout(HEAD_START.saturating_sub(started.elapsed())) {
+                // An answer in time.
+                Ok(message) => Some(message),
+                // LRCLIB is slow: NetEase joins in.
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    // Start it.
+                    start_netease();
+                    // Remember.
+                    netease_on = true;
+                    // Wait again.
+                    continue;
+                }
+                // Cannot happen (we still hold a sender), but stop if it does.
+                Err(mpsc::RecvTimeoutError::Disconnected) => None,
+            }
+        };
+        // No more answers can come.
+        let Some((name, answer)) = message else { break };
+        // Synced lines, or a known instrumental: that is the winner.
+        if let Ok(lyrics) = &answer {
+            // Good enough?
+            if lyrics.found && (!lyrics.lines.is_empty() || lyrics.instrumental) {
+                // Done (the other search still finishes on its own; its answer is dropped).
+                return Ok(lyrics.clone());
+            }
+        }
+        // A failure: write it to the console.
+        if let Err(why) = &answer {
+            // Seen when the app runs from a terminal.
+            eprintln!("lyrics: {name} failed for {artist} - {title}: {why}");
+        }
+        // Keep the answer.
+        answers.push((name, answer));
+        // LRCLIB answered without synced lines: NetEase joins at once.
+        if !netease_on {
+            // Start it.
+            start_netease();
+            // Remember.
+            netease_on = true;
+        }
+        // Both have answered: stop waiting.
+        if answers.len() >= 2 {
+            // Stop.
+            break;
+        }
+    }
+    // Nobody had synced lines: plain text if anybody has it (NetEase first, like Lyra).
+    for want in ["netease", "lrclib"] {
+        // That source's answer, if it found something.
+        if let Some((_, Ok(lyrics))) = answers.iter().find(|(name, answer)| *name == want && matches!(answer, Ok(l) if l.found)) {
+            // Use it.
+            return Ok(lyrics.clone());
+        }
+    }
+    // Nothing found: if a source failed, say so (not saved, searched again next time); otherwise a real "not found".
+    match answers.into_iter().find_map(|(_, answer)| answer.err()) {
+        // A failure.
+        Some(why) => Err(why),
+        // Every source said no.
+        None => Ok(Lyrics::default()),
+    }
+}
+
 // A short fixed name for a song, used as its file name on disk: FNV-1a hash of "title|artist" in lower case, as 16 hex digits.
 // Written by hand on purpose: Rust's own hasher may give other numbers in a future version, and the saved files must keep their names.
 pub fn song_id(title: &str, artist: &str) -> String {
@@ -498,12 +790,12 @@ pub fn lyrics_get(app: AppHandle, key: String, title: String, artist: String, al
     }
     // Search on a thread of its own, so the island never waits for the internet.
     std::thread::spawn(move || {
-        // Saved on disk from before? Otherwise ask LRCLIB (and save what it says).
+        // Saved on disk from before? Otherwise search LRCLIB and NetEase (and save what they say).
         let answer = match load_saved(&id) {
             // Saved: use it, no internet needed.
             Some(saved) => Ok(saved),
             // Not saved: ask.
-            None => lrclib_lookup(&title, &artist, &album, duration_s).inspect(|found| save(&id, found)),
+            None => line_search(&title, &artist, &album, duration_s).inspect(|found| save(&id, found)),
         };
         // No longer being searched.
         lock(in_flight()).remove(&id);
@@ -516,10 +808,10 @@ pub fn lyrics_get(app: AppHandle, key: String, title: String, artist: String, al
                 // Send.
                 send(&app, &key, lyrics, false, false);
             }
-            // LRCLIB could not be reached: not saved, not remembered (the next ask tries again); the page is told it was an error.
+            // No service could be reached: not saved, not remembered (the next ask tries again); the page is told it was an error.
             Err(why) => {
                 // Write the reason to the console (seen when the app runs from a terminal).
-                eprintln!("lyrics: LRCLIB failed for {artist} - {title}: {why}");
+                eprintln!("lyrics: search failed for {artist} - {title}: {why}");
                 // Send "not found, but because of an error".
                 send(&app, &key, Lyrics::default(), false, true);
             }
@@ -610,5 +902,70 @@ mod tests {
         println!("found={} lines={} first={:?}", found.found, found.lines.len(), found.lines.first());
         // It must have synced lines.
         assert!(found.found && found.lines.len() > 10);
+    }
+
+    // Song names folded for comparing.
+    #[test]
+    fn folding() {
+        // Accents go, signs go, capitals go.
+        assert_eq!(fold("Tití Me Preguntó!"), "titimepregunto");
+        // Other scripts stay.
+        assert_eq!(fold("사랑 해"), "사랑해");
+        // Only the first artist counts.
+        assert_eq!(first_artist("Bad Bunny, Drake & Someone"), "Bad Bunny");
+    }
+
+    // Credit lines are recognised, sung lines are not.
+    #[test]
+    fn credits() {
+        // "Lyrics by: someone".
+        assert!(is_credit("作词 : 某人"));
+        // Wide colon.
+        assert!(is_credit("作曲：某人"));
+        // A sung line that only starts with the same letter.
+        assert!(!is_credit("曲终人散"));
+        // English.
+        assert!(!is_credit("Hello there"));
+    }
+
+    // NetEase search results: the right song is picked, the wrong ones are not.
+    #[test]
+    fn netease_pick() {
+        // The right song (length in ms, 3 s off: fine).
+        let right = serde_json::json!({"id": 7, "name": "Blinding Lights", "artists": [{"name": "The Weeknd"}], "duration": 203000});
+        // Picked.
+        assert_eq!(ne_pick(&right, "Blinding Lights - Remastered", "The Weeknd", Some(200)), Some(7));
+        // Another artist.
+        let other = serde_json::json!({"id": 8, "name": "Blinding Lights", "ar": [{"name": "Someone Else"}]});
+        // Not picked.
+        assert_eq!(ne_pick(&other, "Blinding Lights", "The Weeknd", None), None);
+        // Same song, 30 s longer (another version).
+        let long = serde_json::json!({"id": 9, "name": "Blinding Lights", "artists": [{"name": "The Weeknd"}], "dt": 230000});
+        // Not picked.
+        assert_eq!(ne_pick(&long, "Blinding Lights", "The Weeknd", Some(200)), None);
+    }
+
+    // Real call to NetEase (needs the internet): cargo test live_netease -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn live_netease() {
+        // A well-known song.
+        let found = netease_lookup("Blinding Lights", "The Weeknd", Some(200)).expect("NetEase reachable");
+        // Show what came back.
+        println!("netease found={} lines={} first={:?}", found.found, found.lines.len(), found.lines.first());
+    }
+
+    // Real run of the whole line search (needs the internet): cargo test live_line_search -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn live_line_search() {
+        // When we start.
+        let started = Instant::now();
+        // A well-known song.
+        let found = line_search("Blinding Lights", "The Weeknd", "", Some(200)).expect("a service reachable");
+        // Show what came back and how long it took.
+        println!("line search: source={} lines={} in {:?}", found.source, found.lines.len(), started.elapsed());
+        // It must have synced lines.
+        assert!(found.found && !found.lines.is_empty());
     }
 }
