@@ -6,6 +6,10 @@ import { SECTIONS, settingsOf, type Setting } from "./settings";
 import { makeGamesPanel } from "./gamesPanel";
 // Bring in onGamesChange: it calls us when the game list changes, here or in the island window.
 import { onGamesChange } from "./gameList";
+// Bring in the app list panel of the Music page, and the function that tells us when that list changes.
+import { makeMusicPanel } from "./musicPanel";
+// Bring in onAppsChange.
+import { onAppsChange } from "./musicList";
 // Bring in the store: read the current value, change one, reset one, reset all, and hear about changes.
 import { loadSettings, getSetting, setSetting, resetSetting, resetAllSettings, onSettingChange } from "./settingsStore";
 
@@ -172,6 +176,8 @@ function renderPage(): void {
   for (const setting of settingsOf(currentSection)) rows.append(makeRow(setting));
   // The Game mode page also holds the list of games, under the settings (it redraws this page when it needs to show something new).
   if (currentSection === "gamemode") rows.append(makeGamesPanel(renderPage));
+  // The Music page also holds the list of apps.
+  if (currentSection === "music") rows.append(makeMusicPanel());
 }
 
 // Draw everything.
@@ -190,5 +196,7 @@ render();
 onSettingChange(() => renderPage());
 // Redraw when the game list changes (a scan finished, a game switched off or removed).
 onGamesChange(() => renderPage());
+// Redraw when the music app list changes (a new app played, or one was switched).
+onAppsChange(() => renderPage());
 // "Reset all settings": put every setting back to its default.
 resetAllButton.addEventListener("click", () => resetAllSettings());

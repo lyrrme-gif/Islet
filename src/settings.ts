@@ -128,6 +128,10 @@ export const SETTINGS: Setting[] = [
   // ---- Music section ----
   // Switch the music pill on or off.
   { id: "musicPill", section: "music", label: "Music pill", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "While an app plays something the island shows the album picture, the song and a small wave. Works with every app that shows up in the Windows media controls." },
+  // Hide sessions that Windows calls a video.
+  { id: "musicOnly", section: "music", label: "Music only", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Hides anything the app reports as a video. Some browsers report videos as music: switch browsers off below if that happens." },
+  // Allow or ignore all web browsers at once.
+  { id: "musicBrowsers", section: "music", label: "Show browsers", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Off = nothing playing in a web browser reaches the music pill." },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.

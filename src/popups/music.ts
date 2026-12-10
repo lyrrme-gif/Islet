@@ -11,6 +11,9 @@ import { registerActivity, showActivity, endActivity, updateActivity } from "../
 // Bring in the settings store: getSetting reads a setting, onSettingChange tells us when one changes.
 import { getSetting, onSettingChange } from "../settingsStore";
 
+// Bring in the app list: which apps have played, which are switched off, and which are browsers.
+import { rememberApps, isAppOff, isBrowser, onAppsChange } from "../musicList";
+
 // One media session, exactly as Rust sends it (see MediaSession in media.rs).
 type Session = {
   // The id of the app that plays (for example "Spotify.exe").
@@ -86,10 +89,20 @@ function enabled(): boolean {
   return getSetting("musicPill") === "on";
 }
 
+// May this session be shown, given the music filters?
+function allowed(s: Session): boolean {
+  // "Music only" hides what Windows calls a video.
+  if (getSetting("musicOnly") === "on" && s.kind === "video") return false;
+  // All browsers can be switched off at once.
+  if (getSetting("musicBrowsers") === "off" && isBrowser(s.app)) return false;
+  // And single apps from the list.
+  return !isAppOff(s.app);
+}
+
 // Choose the ONE session to show: the "current" one if it plays or is paused, else the first one that plays. Stopped sessions are never shown.
 function pick(): Session | null {
   // Only sessions with a title that are playing or paused can be shown.
-  const usable = sessions.filter((s) => s.title.trim() !== "" && (s.status === "playing" || s.status === "paused"));
+  const usable = sessions.filter((s) => allowed(s) && s.title.trim() !== "" && (s.status === "playing" || s.status === "paused"));
   // The one Windows calls current, if it is usable.
   const current = usable.find((s) => s.current);
   // A playing one beats a paused "current" one (you switched to another player).
@@ -186,6 +199,8 @@ export function initMusic(): void {
   listen<Session[]>("media-state", (event) => {
     // Remember it.
     sessions = event.payload;
+    // Add apps we never saw to the list in the settings.
+    rememberApps(sessions.map((s) => s.app));
     // Show, hide or repaint the pill.
     refresh();
   }).catch(() => {});
@@ -196,15 +211,19 @@ export function initMusic(): void {
     // Repaint, so the picture appears.
     refresh();
   }).catch(() => {});
-  // A setting changed: the on / off switch shows or hides the pill.
+  // An app was switched on or off in the settings window: choose again.
+  onAppsChange(refresh);
+  // A setting changed: the music switches show, hide or change the pill.
   onSettingChange((id) => {
-    // Only our own switch matters here.
-    if (id === "musicPill") refresh();
+    // Only the music settings matter here.
+    if (id.startsWith("music")) refresh();
   });
   // Ask Rust what already plays (the page may start after the first message). The ".catch" keeps a plain browser tab (no Rust there) from showing an error.
   invoke<Snapshot>("media_snapshot").then((snapshot) => {
     // The sessions.
     sessions = snapshot.sessions;
+    // Add them to the app list too.
+    rememberApps(sessions.map((s) => s.app));
     // The pictures: turn [key, data] pairs into Art records.
     for (const [app, [key, data]] of Object.entries(snapshot.arts)) arts.set(app, { app, key, data });
     // Show what plays.
