@@ -36,6 +36,8 @@ mod gamestats;
 mod gamefps;
 // The Discord voice pill talks to Discord through a local pipe. discordrpc.rs is its first part: the frame codec (bytes <-> messages).
 mod discordrpc;
+// Discord voice service: OAuth login, voice channel events, mute / deafen / leave (uses discordrpc.rs).
+mod discord;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
