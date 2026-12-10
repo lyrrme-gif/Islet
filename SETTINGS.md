@@ -129,4 +129,5 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 |---|---|---|---|
 | Application (client) ID of your Discord developer app | text | empty | NOW (discordClientId; used from step J3b OAuth) |
 | Client secret of the same app | text | empty | NOW (discordClientSecret; saved on this PC only) |
-| Show the pill, buttons, avatars count | choice / number | | IDEA (J5 / J6) |
+| Voice pill on / off | choice | on | NOW (discordPill; shows who is in your voice channel: green ring = speaking, dim = muted) |
+| Buttons (mute / deafen / leave), max avatars count | choice / number | | IDEA (J6) |

@@ -28,7 +28,7 @@ import { initDownloads, testDownload } from "./popups/downloads";
 // Bring in the game pill: initGameMode starts listening to game mode (which game runs, its FPS / CPU / GPU / RAM) and sends the list of games to Rust; testGameMode is for the console tests.
 import { initGameMode, testGameMode } from "./popups/gamemode";
 // Bring in the Discord part: initDiscord starts the Rust Discord service (voice channel watcher).
-import { initDiscord } from "./popups/discord";
+import { initDiscord, testDiscord } from "./popups/discord";
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";
@@ -150,3 +150,7 @@ window.addEventListener("keydown", (event) => {
 (window as unknown as { notch: Record<string, unknown> }).notch.gamemode = testGameMode;
 // Hide the test pill again (it tells game mode that no game runs).
 (window as unknown as { notch: Record<string, unknown> }).notch.gamemodeOff = () => window.dispatchEvent(new CustomEvent("gamemode-test-off"));
+// Console test for the Discord pill: notch.discord() shows it with 4 made-up people (the first one speaks, the second one is muted). Give a number for more or fewer: notch.discord(7) shows 5 pictures and "+2". notch.discordOff() hides it.
+(window as unknown as { notch: Record<string, unknown> }).notch.discord = testDiscord;
+// Hide the test pill again (it tells the Discord part that you left the channel).
+(window as unknown as { notch: Record<string, unknown> }).notch.discordOff = () => window.dispatchEvent(new CustomEvent("discord-test-off"));

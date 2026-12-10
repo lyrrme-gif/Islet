@@ -953,3 +953,101 @@ html[data-hidden="true"] #gamemode-light {
   /* Gone. */
   opacity: 0;
 }
+/* DISCORD VOICE PILL (src/popups/discord.ts). Round pictures of the people in your voice channel, a green ring for whoever speaks, dim for muted, "+N" for the rest, then the channel name. The box (position, fade, centring) comes from the shared ".activity" rules above. */
+
+/* The pill's box. Written as "#notch > #id" (two ids) so it is stronger than the shared "#notch > .activity" rules. */
+#notch > #discord-popup {
+  /* The space between the row of pictures and the channel name. */
+  gap: 10px;
+  /* Keep the content away from the round ends of the island (the same 18 pixels discord.ts uses to work out the width). */
+  padding: 0 18px;
+  /* Never let the content wrap onto a second line. */
+  white-space: nowrap;
+  /* Plain white text. */
+  color: #fff;
+}
+
+/* The row of overlapping pictures. */
+#discord-popup .dc-faces {
+  /* Lay the pictures out in a row. */
+  display: flex;
+  /* Centre them up and down. */
+  align-items: center;
+}
+
+/* One round picture (also the "+N" bubble). */
+#discord-popup .dc-face {
+  /* Exactly the size discord.ts uses (AVATAR = 22). */
+  width: 22px;
+  height: 22px;
+  /* Never squeezed by the row. */
+  flex: none;
+  /* Perfectly round. */
+  border-radius: 50%;
+  /* Cut the picture to the round shape. */
+  overflow: hidden;
+  /* The letter and the picture sit on top of each other. */
+  position: relative;
+  /* The grey disc shown while there is no picture (also behind the letter). */
+  background: #3a3c42;
+  /* The first letter, centred. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Small clear letters. */
+  font: 600 11px/1 system-ui, sans-serif;
+  /* A black edge so overlapping pictures stay apart, and the green ring for speaking is drawn with the same property below. It is a soft (anti-aliased) edge, never pixelated. */
+  box-shadow: 0 0 0 2px #000;
+  /* The ring and the dimming change smoothly. */
+  transition: box-shadow 150ms ease, opacity 150ms ease;
+}
+
+/* Every picture after the first one slides under its left neighbour (OVERLAP = 6 in discord.ts). */
+#discord-popup .dc-face + .dc-face {
+  /* Pull it left by the overlap. */
+  margin-left: -6px;
+}
+
+/* The profile picture covers the whole round box. */
+#discord-popup .dc-face img {
+  /* Fill the box. */
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* Cut to fit, never stretched. */
+  object-fit: cover;
+}
+
+/* Whoever speaks gets a green ring (a black gap first, then green). */
+#discord-popup .dc-face.speaking {
+  /* Black edge inside, green ring outside. */
+  box-shadow: 0 0 0 2px #000, 0 0 0 4px #3ba55d;
+}
+
+/* Whoever is muted is dim. */
+#discord-popup .dc-face.muted {
+  /* Half see-through. */
+  opacity: 0.45;
+}
+
+/* The "+N" bubble. */
+#discord-popup .dc-more {
+  /* A little lighter than the empty picture disc. */
+  background: #4b4d55;
+  /* Smaller text so "+12" fits. */
+  font-size: 10px;
+}
+
+/* The channel name. */
+#discord-popup .dc-name {
+  /* Never wider than NAME_MAX = 110 in discord.ts. */
+  max-width: 110px;
+  /* Cut a long name with "...". */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* Small, calm text. */
+  font: 500 12px/1 system-ui, sans-serif;
+  /* A touch softer than pure white. */
+  color: rgba(255, 255, 255, 0.85);
+}

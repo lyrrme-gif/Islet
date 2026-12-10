@@ -115,6 +115,8 @@ export const SETTINGS: Setting[] = [
   { id: "gameModeGpu", section: "gamemode", label: "Show GPU (with temperature)", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "The temperature needs an NVIDIA card." },
   // Show the memory use on the pill.
   { id: "gameModeRam", section: "gamemode", label: "Show RAM", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+  // Switch the Discord voice pill on or off.
+  { id: "discordPill", section: "discord", label: "Voice pill", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "While you are in a Discord voice channel the island shows who is there (green ring = speaking, dim = muted)." },
   // The Discord application id (the long number of your free developer app at discord.com/developers). Empty = the Discord pill stays off.
   { id: "discordClientId", section: "discord", label: "Application (client) ID", kind: "text", default: "", help: "From your free Discord developer app (discord.com/developers > your app > General Information). Add the redirect http://localhost under OAuth2." },
   // The secret of the same app. Saved on this PC only, in the same place as the other settings.
