@@ -134,6 +134,10 @@ export const SETTINGS: Setting[] = [
   { id: "musicTextPlace", section: "music", label: "Song name", kind: "choice", default: "middle", options: [{ value: "left", label: "Left" }, { value: "middle", label: "Middle" }, { value: "right", label: "Right" }, { value: "off", label: "Off" }], help: "Where the title and artist sit." },
   // Where the wave sits in the music pill.
   { id: "musicWavePlace", section: "music", label: "Wave", kind: "choice", default: "right", options: [{ value: "left", label: "Left" }, { value: "middle", label: "Middle" }, { value: "right", label: "Right" }, { value: "off", label: "Off" }], help: "Where the moving bars sit." },
+  // The look of the album picture in the music pill.
+  { id: "musicArtStyle", section: "music", label: "Album art style", kind: "choice", default: "rounded", options: [{ value: "rounded", label: "Rounded square" }, { value: "circle", label: "Circle" }, { value: "sharp", label: "Sharp square" }, { value: "vinyl", label: "Vinyl (spins while playing)" }], help: "How the album picture is cut. Vinyl is round, has a hole in the middle and turns while the song plays." },
+  // The look of the wave in the music pill.
+  { id: "musicWaveStyle", section: "music", label: "Wave style", kind: "choice", default: "bars", options: [{ value: "bars", label: "Bars (from the middle)" }, { value: "equalizer", label: "Equalizer (from the bottom)" }, { value: "dots", label: "Bouncing dots" }], help: "How the moving part looks. Where it sits is set by dragging it in the preview above." },
   // Hide sessions that Windows calls a video.
   { id: "musicOnly", section: "music", label: "Music only", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Hides anything the app reports as a video. Some browsers report videos as music: switch browsers off below if that happens." },
   // Allow or ignore all web browsers at once.

@@ -202,6 +202,14 @@ function paint(): void {
     // The full words as a tip, for titles cut with "...".
     text.title = words;
   }
+  // The look of the album picture and of the wave: style.css reads these two words (data-art = rounded / circle / sharp / vinyl, data-wave = bars / equalizer / dots). Written only when different, so nothing restarts.
+  const artStyle = String(getSetting("musicArtStyle"));
+  // Same word as before: skip the write.
+  if (box.dataset.art !== artStyle) box.dataset.art = artStyle;
+  // The wave look, the same way.
+  const waveStyle = String(getSetting("musicWaveStyle"));
+  // Skip the write when nothing changed.
+  if (box.dataset.wave !== waveStyle) box.dataset.wave = waveStyle;
   // The wave moves while it plays and rests while paused (style.css reads this class).
   box.classList.toggle("paused", shown.status !== "playing");
   // The picture of this app, only if it belongs to THIS song (a late picture of the old song is ignored).
@@ -241,7 +249,7 @@ function refresh(): void {
   // The picture that belongs to this song (its length is enough to tell "has / has not / another picture").
   const art = arts.get(shown.app);
   // Everything that changes what is drawn: the song, play / pause, the picture, and where the three parts are.
-  const key = [shown.app, shown.title, shown.artist, shown.status, art && art.key === shown.art_key ? art.data.length : 0, ...parts.map(([, id]) => getSetting(id))].join("|");
+  const key = [shown.app, shown.title, shown.artist, shown.status, art && art.key === shown.art_key ? art.data.length : 0, ...parts.map(([, id]) => getSetting(id)), getSetting("musicArtStyle"), getSetting("musicWaveStyle")].join("|");
   // Nothing new to draw: leave the pill (and its running wave) alone.
   if (key === lastKey) return;
   // Remember it for next time.
