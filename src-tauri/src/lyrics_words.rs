@@ -19,7 +19,7 @@ use serde_json::Value;
 // Our lyrics types and the credit-line check, from lyrics.rs.
 use crate::lyrics::{is_credit, Line, Lyrics, Word};
 // The shared web client and the name-comparing helpers from the line search.
-use crate::lyrics::{agent, clean_title, first_artist, fold, loosely_same, NE_BROWSER};
+use crate::lyrics::{agent, clean_title, first_artist, fold, loosely_same, ne_pick, ne_search, NE_BROWSER};
 
 // Kugou's fixed 16-byte key: every byte of its lyrics is XOR-ed with these, in turn (copied from Lyra's lyrics_sources.py).
 const KRC_KEY: [u8; 16] = [0x40, 0x47, 0x61, 0x77, 0x5E, 0x32, 0x74, 0x47, 0x51, 0x36, 0x31, 0x2D, 0xCE, 0xD2, 0x6E, 0x69];
@@ -564,6 +564,74 @@ pub fn kugou_words(title: &str, artist: &str, duration_s: Option<i64>) -> Result
     }
     // Every call worked, but nothing usable.
     Ok(None)
+}
+
+// ── NetEase word-by-word (step M5d-2b), the same way Lyra asks: the desktop app's own "eapi" request. ──
+
+// The lyric answer of one NetEase song (it has "yrc" when the song has word timing).
+fn netease_yrc(id: i64) -> Result<Value, String> {
+    // The time in milliseconds, used as a request number.
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0).to_string();
+    // What the desktop app sends: the song, "all versions", and who is asking.
+    let payload = serde_json::json!({
+        // The song and the version switches (all 0 = send everything).
+        "id": id, "cp": false, "tv": 0, "lv": 0, "rv": 0, "kv": 0, "yv": 0, "ytv": 0, "yrv": 0, "csrf_token": "",
+        // The app's description of itself.
+        "header": { "os": "pc", "appver": "2.10.2.200154", "osver": "Microsoft-Windows-10-Professional-build-19045-64bit", "channel": "netease", "__csrf": "", "requestId": stamp }
+    });
+    // Lock it the way the app does.
+    let params = eapi_params("/api/song/lyric/v1", &payload.to_string());
+    // Send it, looking like the NetEase desktop app.
+    let answer = agent()
+        // The app's own address.
+        .post("https://interface3.music.163.com/eapi/song/lyric/v1")
+        // The desktop app's name.
+        .set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Safari/537.36 Chrome/91.0.4472.164 NeteaseMusicDesktop/2.10.2.200154")
+        // Where the request claims to come from.
+        .set("Referer", "https://music.163.com/")
+        // The desktop app's cookie.
+        .set("Cookie", "os=pc; appver=2.10.2.200154; osver=Microsoft-Windows-10-Professional-build-19045-64bit; channel=netease; __csrf=")
+        // The locked text goes as a form field.
+        .send_form(&[("params", params.as_str())])
+        // A failed call stops here.
+        .map_err(|e| e.to_string())?
+        // The answer as text.
+        .into_string()
+        // A broken answer stops here too.
+        .map_err(|e| e.to_string())?;
+    // Text -> JSON.
+    serde_json::from_str(&answer).map_err(|e| e.to_string())
+}
+
+// NetEase's word-by-word lyrics. Ok(Some) = found; Ok(None) = not there; Err = a call failed.
+pub fn netease_words(title: &str, artist: &str, duration_s: Option<i64>) -> Result<Option<Lyrics>, String> {
+    // Search "title artist" (all artists, as Lyra does).
+    let songs = ne_search(&format!("{} {}", clean_title(title), artist))?;
+    // Every result that is really our song, until one has word timing.
+    for id in songs.iter().filter_map(|song| ne_pick(song, title, artist, duration_s)) {
+        // Its lyric answer.
+        let answer = netease_yrc(id)?;
+        // The word text is at yrc.lyric (empty when there is none).
+        let lines = parse_yrc(answer["yrc"]["lyric"].as_str().unwrap_or(""));
+        // At least one line with real word times.
+        if lines.iter().any(|line| line.words.is_some()) {
+            // Found.
+            return Ok(Some(Lyrics { found: true, instrumental: false, lines, plain: String::new(), word_timed: true, source: "netease".to_string() }));
+        }
+    }
+    // Nothing usable.
+    Ok(None)
+}
+
+// A test that really goes online (cargo test live_yrc -- --ignored --nocapture).
+#[cfg(test)]
+#[test]
+#[ignore]
+fn live_yrc() {
+    // The same well-known song.
+    let answer = netease_words("Blinding Lights", "The Weeknd", Some(200));
+    // Print the line count, or why not.
+    println!("{:?}", answer.map(|found| found.map(|lyrics| lyrics.lines.len())));
 }
 
 // A test that really goes online (run by hand: cargo test live_kugou -- --ignored --nocapture).
