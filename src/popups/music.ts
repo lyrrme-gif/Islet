@@ -6,8 +6,8 @@
 import { listen } from "@tauri-apps/api/event";
 // Bring in invoke: it calls a command written in Rust (here "media_snapshot", to get what is already playing when the page starts).
 import { invoke } from "@tauri-apps/api/core";
-// Bring in the activity manager: registerActivity tells it this pill exists, showActivity / endActivity / updateActivity show, hide and resize it.
-import { registerActivity, showActivity, endActivity, updateActivity } from "../activities";
+// Bring in the activity manager: registerActivity tells it this pill exists, showActivity / endActivity show and hide it (showActivity also resizes it).
+import { registerActivity, showActivity, endActivity } from "../activities";
 // Bring in the settings store: getSetting reads a setting, onSettingChange tells us when one changes.
 import { getSetting, onSettingChange } from "../settingsStore";
 
@@ -165,17 +165,26 @@ function size(): { width: number; height: number } {
 }
 // Move every part into the place chosen in the settings.
 function arrange(): void {
-  // Part by part, always in the order art, text, wave.
+  // Place by place. IMPORTANT: a part is only moved when its place really changed, because moving an element in the page restarts its CSS animation (the wave would jump back to the start at every music message).
+  slots.forEach((slot, index) => {
+    // The parts that belong in this place, always in the order art, text, wave.
+    const wanted = parts.filter(([, id]) => getSetting(id) === PLACES[index]).map(([element]) => element);
+    // The parts that are in this place now.
+    const present = Array.from(slot.children);
+    // Same parts in the same order: leave them alone (this keeps the wave running smoothly).
+    if (wanted.length === present.length && wanted.every((element, i) => element === present[i])) return;
+    // Something changed: put exactly the wanted parts here (a part set to "off" is in no list, so it leaves the pill).
+    slot.replaceChildren(...wanted);
+  });
+  // A part set to "off" must be in no place at all (at the very start the parts still sit directly in the box, so take them out too).
   for (const [element, id] of parts) {
-    // Which place (-1 = "off").
-    const index = PLACES.findIndex((place) => place === getSetting(id));
-    // Off: take it out of the pill.
-    if (index < 0) element.remove();
-    // Else put it at the end of its place.
-    else slots[index].append(element);
+    // Off = the setting is not one of the three places; remove() does nothing when it is already out.
+    if (!PLACES.some((place) => place === getSetting(id))) element.remove();
   }
-  // The text gets the same width the island was sized with.
-  text.style.width = `${textWidth()}px`;
+  // The text gets the same width the island was sized with (written only when it differs).
+  const width = `${textWidth()}px`;
+  // Skip the write when nothing changed.
+  if (text.style.width !== width) text.style.width = width;
 }
 
 // Put the chosen session onto the pill.
@@ -184,10 +193,15 @@ function paint(): void {
   if (!shown) return;
   // Put the parts where the user wants them.
   arrange();
-  // The words in the middle.
-  text.textContent = label(shown);
-  // The full words as a tip, for titles cut with "...".
-  text.title = label(shown);
+  // The words in the middle (written only when they really changed, so a repeated message does nothing).
+  const words = label(shown);
+  // Same words as before: skip.
+  if (text.textContent !== words) {
+    // New words.
+    text.textContent = words;
+    // The full words as a tip, for titles cut with "...".
+    text.title = words;
+  }
   // The wave moves while it plays and rests while paused (style.css reads this class).
   box.classList.toggle("paused", shown.status !== "playing");
   // The picture of this app, only if it belongs to THIS song (a late picture of the old song is ignored).
@@ -208,23 +222,34 @@ function paint(): void {
 // Tell the manager about this pill. priority 2: under the pop-ups, game mode and Discord for now (Discord as a side pill next to music comes later). waits: true = when something stronger takes the island, music comes back afterwards. ms: null = it stays while music plays.
 registerActivity({ id: "music", priority: 2, waits: true, ms: null, element: box, size });
 
+// What the pill looked like the last time it was drawn (a short text). When the next message would draw exactly the same, we do nothing at all: no redrawing, no new glide. Windows sends many messages (a position update every few seconds), and each useless redraw made the wave stutter.
+let lastKey = "";
+
 // Decide whether the pill should be on the island right now, and show or hide it.
 function refresh(): void {
   // The session to show (none while the pill is off).
   shown = enabled() && parts.some(([, id]) => getSetting(id) !== "off") ? pick() : null;
   // Nothing to show: take it off the island (does nothing when it is not there).
   if (!shown) {
+    // The next song starts from a clean slate.
+    lastKey = "";
     // End it.
     endActivity("music");
     // Done.
     return;
   }
+  // The picture that belongs to this song (its length is enough to tell "has / has not / another picture").
+  const art = arts.get(shown.app);
+  // Everything that changes what is drawn: the song, play / pause, the picture, and where the three parts are.
+  const key = [shown.app, shown.title, shown.artist, shown.status, art && art.key === shown.art_key ? art.data.length : 0, ...parts.map(([, id]) => getSetting(id))].join("|");
+  // Nothing new to draw: leave the pill (and its running wave) alone.
+  if (key === lastKey) return;
+  // Remember it for next time.
+  lastKey = key;
   // Draw the song.
   paint();
-  // Show it (or keep it shown).
+  // Show it (or keep it shown). This also makes the island glide to the width the new text needs.
   showActivity("music");
-  // A longer or shorter title may need another width.
-  updateActivity("music");
 }
 
 // Show the pill with a made-up song, for the console test (no player needed). Give "paused" to see the resting wave.

@@ -1256,8 +1256,10 @@ html[data-hidden="true"] #gamemode-light {
   border-radius: 2px;
   /* Soft white. */
   background: #e8e8ea;
-  /* Soft edge in its own colour, so a thin bar never looks pixelated (the rule from HANDOFF). */
-  filter: drop-shadow(0 0 0.5px #e8e8ea);
+  /* Soft edge in its own colour, so a thin bar never looks pixelated (the rule from HANDOFF). A box-shadow, NOT a filter: a filter on a moving bar is worked out again on every frame and made the wave lag. */
+  box-shadow: 0 0 0.5px #e8e8ea;
+  /* Tell the browser this bar only moves with transform, so it keeps it on its own layer and animates it on the graphics card. */
+  will-change: transform;
   /* It grows from the middle. */
   transform-origin: center;
   /* Up and down forever while music plays. */
