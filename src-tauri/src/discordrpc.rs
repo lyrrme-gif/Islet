@@ -67,6 +67,88 @@ pub fn decode_frame(buf: &[u8]) -> Decoded {
     Decoded::Frame { op, json, used: 8 + len }
 }
 
+// ---- Step J3 part 1: talking to the pipe (Windows only, like the whole project). ----
+
+// The file tools we need: File to hold the open pipe, OpenOptions to open it for reading and writing, Read and Write for the bytes.
+use std::fs::{File, OpenOptions};
+use std::io::{Read, Write};
+
+// Discord's pipes are called discord-ipc-0, discord-ipc-1 ... up to 9 (the number is higher when another Discord program already took the earlier one). We try them one by one and take the first that opens.
+pub fn open_pipe() -> Option<File> {
+    // Go through the ten possible numbers.
+    for n in 0..10 {
+        // The Windows address of that pipe.
+        let path = format!(r"\\.\pipe\discord-ipc-{}", n);
+        // Open it for reading AND writing. If Discord is not running, or the number is not used, this fails and we try the next number.
+        if let Ok(file) = OpenOptions::new().read(true).write(true).open(&path) {
+            // The first one that opens is ours.
+            return Some(file);
+        }
+    }
+    // None of the ten opened: Discord is not running (or not logged in).
+    None
+}
+
+// Send one frame (opcode + text) into the pipe.
+pub fn send_frame(pipe: &mut File, op: u32, json: &str) -> std::io::Result<()> {
+    // Turn it into bytes with the codec above and write all of them.
+    pipe.write_all(&encode_frame(op, json))
+}
+
+// Read ONE whole frame from the pipe. "pending" keeps bytes that arrived but are not used yet (a pipe can hand over half a frame, or two at once), so the caller must keep the same box between calls.
+pub fn read_frame(pipe: &mut File, pending: &mut Vec<u8>) -> Result<(u32, String), String> {
+    // Keep going until one whole frame is there.
+    loop {
+        // Look at what we already have.
+        match decode_frame(pending) {
+            // A whole frame: throw away the bytes it used and hand it over.
+            Decoded::Frame { op, json, used } => {
+                pending.drain(..used);
+                return Ok((op, json));
+            }
+            // A crazy length: the connection is broken.
+            Decoded::TooBig => return Err("frame too big".to_string()),
+            // Not enough yet: read more bytes from the pipe below.
+            Decoded::NeedMore => {}
+        }
+        // A small box for the next bytes (this call waits until Discord sends something).
+        let mut chunk = [0u8; 4096];
+        // Read; an error means the pipe broke.
+        let got = pipe.read(&mut chunk).map_err(|e| e.to_string())?;
+        // Zero bytes means Discord closed the pipe.
+        if got == 0 {
+            return Err("pipe closed".to_string());
+        }
+        // Add the new bytes behind the old ones and look again.
+        pending.extend_from_slice(&chunk[..got]);
+    }
+}
+
+// Is this text a usable application id? Only digits, not empty. Refusing anything else also means a typo can never break the JSON text we build for the hello.
+pub fn valid_client_id(id: &str) -> bool {
+    // Not empty, and every character is a digit.
+    !id.is_empty() && id.chars().all(|c| c.is_ascii_digit())
+}
+
+// The hello: tell Discord which application we are (the id of the free developer app) and wait for its answer text. On success Discord answers with a READY event; a wrong id gets an error or a close.
+pub fn handshake(pipe: &mut File, pending: &mut Vec<u8>, client_id: &str) -> Result<String, String> {
+    // Refuse a bad id before anything is sent.
+    if !valid_client_id(client_id) {
+        return Err("client id must be digits only".to_string());
+    }
+    // Build the hello text by hand (version 1 + our id).
+    let hello = format!(r#"{{"v":1,"client_id":"{}"}}"#, client_id);
+    // Send it as a HANDSHAKE frame.
+    send_frame(pipe, OP_HANDSHAKE, &hello).map_err(|e| e.to_string())?;
+    // Wait for the first answer frame.
+    let (op, json) = read_frame(pipe, pending)?;
+    // Discord says goodbye with a CLOSE frame: report its text as the error.
+    if op == OP_CLOSE {
+        return Err(format!("Discord closed: {}", json));
+    }
+    // Otherwise hand the answer text back.
+    Ok(json)
+}
 // The tests: run them with "cargo test" in src-tauri. They only exist while testing, not in the finished program.
 #[cfg(test)]
 mod tests {
@@ -122,5 +204,29 @@ mod tests {
     fn too_big() {
         // Opcode 1, length 0xFFFFFFFF.
         assert_eq!(decode_frame(&[1, 0, 0, 0, 255, 255, 255, 255]), Decoded::TooBig);
+    }
+
+    // A client id with letters is refused before anything is sent.
+    #[test]
+    fn bad_client_id_text() {
+        // A real-looking id passes.
+        assert!(valid_client_id("123456789012345678"));
+        // Letters, quotes and empty text are refused.
+        assert!(!valid_client_id("12a"));
+        assert!(!valid_client_id("1\",\"x"));
+        assert!(!valid_client_id(""));
+    }
+
+    // LIVE test, needs Discord running on this PC, so it is skipped unless asked: "cargo test live_pipe -- --ignored --nocapture". It opens the pipe and sends a handshake with a fake id; Discord must answer with SOMETHING (an error or a close), which proves the pipe + codec talk to the real Discord.
+    #[test]
+    #[ignore]
+    fn live_pipe() {
+        // Open the pipe (fails the test if Discord is not running).
+        let mut pipe = open_pipe().expect("Discord pipe not found: is Discord running?");
+        // A box for half-received bytes.
+        let mut pending = Vec::new();
+        // Hello with a fake id, then show what came back.
+        let answer = handshake(&mut pipe, &mut pending, "111111111111111111");
+        println!("handshake answer: {:?}", answer);
     }
 }
