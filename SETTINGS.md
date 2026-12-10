@@ -145,3 +145,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Wave style: bars (middle) / equalizer (bottom, thin, faster) / flowing sine line / pulse (breathing dot with ripples) | choice | bars | NOW (musicWaveStyle = bars / equalizer / sine / pulse; pill reads data-wave) |
 | Center text = song name / lyrics / nothing; lyrics: whole line / word by word / word by word with dim line | choices | song name | PLANNED (M5) |
 - Music > Text shows (musicText): Song name | Lyrics (built, M5e).
+- Music > Lyrics style (musicLyricStyle): Whole line | Word by word | Word by word, dim line (built, M5f).

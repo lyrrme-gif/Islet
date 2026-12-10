@@ -1556,3 +1556,8 @@ html[data-hidden="true"] #gamemode-light {
   from { transform: scale(0.3); opacity: 0.9; }
   to { transform: scale(1); opacity: 0; }
 }
+/* Word-by-word lyrics: words not sung yet are hidden ("words") or faint ("dim"), and fade in when sung. */
+#music-popup .mu-text span { transition: opacity 0.12s linear; }
+#music-popup .mu-text[data-lyric="words"] span { opacity: 0; }
+#music-popup .mu-text[data-lyric="dim"] span { opacity: 0.35; }
+#music-popup .mu-text[data-lyric] span.sung { opacity: 1; }

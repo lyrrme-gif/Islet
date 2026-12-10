@@ -138,7 +138,9 @@ function pick(): Session | null {
 // The words shown in the middle: "Title · Artist", or only the title when there is no artist.
 // ---- Lyrics ----
 // One timed line, and the answer Rust sends as the event "lyrics".
-type LyricLine = { t: number; text: string };
+type LyricLine = { t: number; text: string; words?: { t: number; text: string }[] };
+// A word lights up this many milliseconds early.
+const WORD_LEAD_MS = 40;
 type Lyrics = { key: string; lines: LyricLine[]; error: boolean };
 // The lines of the song named by lyricsKey (empty = none yet, or none exist).
 let lyricLines: LyricLine[] = [];
@@ -181,13 +183,36 @@ function currentLine(session: Session): string {
   return words.trim();
 }
 
-// Sets one timer for the next line (no constant checking).
+// The words to animate for the line on show (null = show it as a whole line: style "line", no word timing, or no line).
+function currentWords(session: Session): { t: number; text: string }[] | null {
+  if (getSetting("musicLyricStyle") === "line" || !currentLine(session)) return null;
+  const at = positionNow(session) + LEAD_MS;
+  const line = lyricLines.filter((l) => l.t <= at).pop();
+  return line?.words ?? null;
+}
+
+// Marks the words that have been sung (only class changes, so it is cheap).
+function lightWords(): void {
+  if (!shown) return;
+  const words = currentWords(shown);
+  if (!words) return;
+  const at = positionNow(shown) + WORD_LEAD_MS;
+  Array.from(text.children).forEach((span, i) => span.classList.toggle("sung", i < words.length && words[i].t <= at));
+}
+
+// Sets one timer for the next line or word (no constant checking).
 function waitForNextLine(): void {
   window.clearTimeout(lyricTimer);
   if (!shown || shown.status !== "playing" || !wantsLyrics()) return;
   const at = positionNow(shown) + LEAD_MS;
   const next = lyricLines.find((line) => line.t > at);
-  if (next) lyricTimer = window.setTimeout(refresh, Math.max(20, (next.t - at) / (shown.rate || 1)));
+  // How long until the next line, and until the next word of this line.
+  const waits = next ? [next.t - at] : [];
+  const now = positionNow(shown) + WORD_LEAD_MS;
+  const word = currentWords(shown)?.find((w) => w.t > now);
+  if (word) waits.push(word.t - now);
+  // Wake up for whichever comes first.
+  if (waits.length) lyricTimer = window.setTimeout(refresh, Math.max(20, Math.min(...waits) / (shown.rate || 1)));
 }
 
 // The text of the pill: the sung line when there is one, else the song name.
@@ -256,13 +281,23 @@ function paint(): void {
   arrange();
   // The words in the middle (written only when they really changed, so a repeated message does nothing).
   const words = label(shown);
-  // Same words as before: skip.
-  if (text.textContent !== words) {
-    // New words.
-    text.textContent = words;
-    // The full words as a tip, for titles cut with "...".
+  // The timed words of this line, if they are to be animated.
+  const timed = currentWords(shown);
+  // Rebuild the text only when the line or the style changes.
+  const textKey = `${timed ? getSetting("musicLyricStyle") : "plain"}|${words}`;
+  if (text.dataset.key !== textKey) {
+    text.dataset.key = textKey;
+    // The style decides how not-yet-sung words look (css).
+    text.dataset.lyric = timed ? String(getSetting("musicLyricStyle")) : "";
+    if (timed) {
+      // One span per word.
+      text.replaceChildren(...timed.map((w) => Object.assign(document.createElement("span"), { textContent: w.text })));
+    } else {
+      text.textContent = words;
+    }
     text.title = words;
   }
+  lightWords();
   // The look of the album picture and of the wave: style.css reads these two words (data-art = rounded / circle / sharp / vinyl, data-wave = bars / equalizer / dots). Written only when different, so nothing restarts.
   const artStyle = String(getSetting("musicArtStyle"));
   // Same word as before: skip the write.
@@ -314,9 +349,13 @@ function refresh(): void {
   // The picture that belongs to this song (its length is enough to tell "has / has not / another picture").
   const art = arts.get(shown.app);
   // Everything that changes what is drawn: the song, play / pause, the picture, and where the three parts are.
-  const key = [label(shown), shown.app, shown.title, shown.artist, shown.status, art && art.key === shown.art_key ? art.data.length : 0, ...parts.map(([, id]) => getSetting(id)), getSetting("musicArtStyle"), getSetting("musicWaveStyle")].join("|");
+  const key = [label(shown), getSetting("musicLyricStyle"), shown.app, shown.title, shown.artist, shown.status, art && art.key === shown.art_key ? art.data.length : 0, ...parts.map(([, id]) => getSetting(id)), getSetting("musicArtStyle"), getSetting("musicWaveStyle")].join("|");
   // Nothing new to draw: leave the pill (and its running wave) alone.
-  if (key === lastKey) return;
+  if (key === lastKey) {
+    // Same line: only light the next word.
+    lightWords();
+    return;
+  }
   // Remember it for next time.
   lastKey = key;
   // Draw the song.
