@@ -248,12 +248,16 @@ html.no-glide #notch-shape path {
 }
 /* HIDDEN (Idle look = hidden): the island and its black shape slide up out of the screen and fade away. notch.ts writes data-hidden on the page root. 300 pixels is more than the tallest closed or mini island plus its gap and shoulders, so nothing stays visible. */
 html[data-hidden="true"] #notch,
-html[data-hidden="true"] #glass,
 html[data-hidden="true"] #notch-shape {
-  /* Move straight up, out of the screen. */
-  transform: translateY(-300px);
-  /* Fully see-through, so no soft edge is left on the top row. */
-  opacity: 0;
+  /* Slide straight up until only a thin line (the --peek amount) of the bottom of the island is left at the top of the screen. --notch-cur-h is the island's height right now (notch.ts writes it), the gap is 0 when attached. The Glass canvas does not need this rule: it draws the island at wherever the island box is. */
+  transform: translateY(calc(-1 * (var(--notch-cur-h, 36px) + var(--notch-gap)) + var(--peek)));
+}
+/* How much of a hidden island still shows: a very thin line, and a bit more while the cursor touches the top edge (like asking "want me out?"). If the cursor stays, notch.ts brings the island all the way out. */
+html {
+  --peek: 3px;
+}
+html[data-peek="true"] {
+  --peek: 12px;
 }
 
 /* The shape picture glides up and fades with the same time and curve as the island box. (The island box gets the same two properties added to its own transition list below.) */

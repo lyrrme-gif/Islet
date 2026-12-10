@@ -14,7 +14,7 @@ let idleTimer: number | undefined;
 let idleLook: "mini" | "hidden" = "mini";
 
 // How long the cursor must rest on the top edge of the screen (in the middle) to bring a hidden island back, in milliseconds.
-const WAKE_DWELL_MS = 350;
+const WAKE_DWELL_MS = 600;
 
 // The browser's number for the waiting wake timer, so we can cancel it. undefined = no timer is waiting.
 let wakeTimer: number | undefined;
@@ -111,6 +111,8 @@ function moveTo(mode: Mode): void {
   // Write the four corners.
   island.style.borderRadius = `${top}px ${top}px ${size.radius}px ${size.radius}px`;
   // Write the shape's drawing commands. The CSS "transition: d" in style.css makes the black shape glide to them, together with the box above.
+  // Tell the CSS how tall the island is now, so a hidden island knows how far to slide up (it leaves a thin line showing).
+  document.documentElement.style.setProperty("--notch-cur-h", `px`);
   shape?.style.setProperty("d", `path("${shapeFor(size)}")`);
 }
 
@@ -124,6 +126,8 @@ function applyMode(mode: Mode): void {
   document.documentElement.dataset.look = state.look;
   // Write whether the island is hidden on the page root as "data-hidden". style.css reads it to slide the island up out of the screen. A pop-up brings a hidden island back for as long as it shows, so it counts as not hidden then.
   document.documentElement.dataset.hidden = String(mode === "hidden" && !activitySize);
+  // Leaving the hidden mode ends the peek too.
+  if (mode !== "hidden") document.documentElement.dataset.peek = "false";
   // Start gliding to this mode's size.
   moveTo(mode);
 }
@@ -259,6 +263,8 @@ export function setIdleLook(look: "mini" | "hidden"): void {
 
 // Called by main.ts with true when the cursor touches the middle of the top edge of the screen and false when it leaves. A cursor that RESTS there for WAKE_DWELL_MS brings a hidden island back.
 export function setEdgeTouch(touching: boolean): void {
+  // A hidden island shows a bit more of itself (data-peek, read by style.css) while the cursor touches the top edge, like asking "want me out?".
+  document.documentElement.dataset.peek = String(touching && state.mode === "hidden");
   // Cancel any wake timer that is waiting (a new touch or a leave starts the count again).
   window.clearTimeout(wakeTimer);
   // Forget the old timer number.
@@ -282,5 +288,8 @@ export function initNotch(el: HTMLElement): void {
   // Every click on the island flips it between closed and open.
   el.addEventListener("click", toggle);
   // When the cursor touches the island (hover, no click needed), a mini island wakes up.
-  el.addEventListener("mouseenter", wake);
+  // (Only the MINI pill wakes by touch. A hidden island has its own rule: the cursor must rest on the top edge, so its thin line does not pop out the moment the cursor passes over it.)
+  el.addEventListener("mouseenter", () => {
+    if (state.mode === "mini") wake();
+  });
 }

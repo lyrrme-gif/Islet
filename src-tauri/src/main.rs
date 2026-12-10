@@ -186,8 +186,10 @@ fn main() {
                     }
                     // How wide the page area is in CSS pixels (real dots divided by the scale). We need it to find the middle of the top edge.
                     let page_width = click_window.inner_size().map(|size| size.width as f64).unwrap_or(0.0) / scale;
+                    // (Once touching, the cursor may drift down to 16 pixels without losing the touch, because the hidden island grows a little to meet it.)
                     // Is the cursor touching the top edge? It must be in the top 3 pixels and within 160 pixels left or right of the middle, so tabs and window buttons in the corners never count.
-                    let touching = (0.0..=3.0).contains(&cursor_y) && (cursor_x - page_width / 2.0).abs() <= 160.0;
+                    let reach = if edge_touching { 16.0 } else { 3.0 };
+                    let touching = (0.0..=reach).contains(&cursor_y) && (cursor_x - page_width / 2.0).abs() <= 160.0;
                     // Only tell the page when the answer changed (so we do not send the same message 60 times a second).
                     if touching != edge_touching {
                         // Remember the new answer.
