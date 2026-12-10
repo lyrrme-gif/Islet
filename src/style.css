@@ -1303,49 +1303,132 @@ html[data-hidden="true"] #gamemode-light {
 /* The song text is exactly as wide as the words (music.ts measures it); long titles are cut with "...". */
 #music-popup .mu-text { flex: none; }
 
-/* MUSIC PILL STYLES (M4a): the album picture and the wave can look different. music.ts writes data-art and data-wave on #music-popup from the two settings musicArtStyle and musicWaveStyle. The sizes never change (picture 24x24, wave 18x14), so the pill width logic in music.ts stays the same. */
+/* MUSIC PILL STYLES (M4c). music.ts writes data-art and data-wave on #music-popup from the settings musicArtStyle and musicWaveStyle. The widths below are the same numbers as ART_WIDTH and WAVE_WIDTH in music.ts. */
 
-/* ALBUM ART: circle = fully round. */
-#music-popup[data-art="circle"] .mu-art {
-  /* 50 percent of the size on every corner = a circle (drawn smooth by the browser). */
-  border-radius: 50%;
+/* The album part: a wrapper that holds the record (.mu-disc) behind the cover (.mu-art). Plain cover = no record, 24 x 24. */
+#music-popup .mu-artwrap {
+  /* The place the cover and the record are drawn in. */
+  position: relative;
+  /* Plain cover size. */
+  width: 24px;
+  height: 24px;
+  /* Never squeezed by the row. */
+  flex: none;
 }
-/* ALBUM ART: sharp = almost square corners (a tiny 2px round keeps the corners soft, never pixelated). */
-#music-popup[data-art="sharp"] .mu-art {
-  /* Barely rounded. */
-  border-radius: 2px;
+/* The cover sits in front of the record. */
+#music-popup .mu-artwrap .mu-art {
+  /* Above the record. */
+  z-index: 1;
 }
-/* ALBUM ART: vinyl = a round disc that turns while the song plays. */
-#music-popup[data-art="vinyl"] .mu-art {
-  /* Round. */
-  border-radius: 50%;
-  /* A thin light ring on the edge, like the rim of a record (soft, drawn by the browser). */
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-  /* Tell the browser this only moves with transform, so it turns on the graphics card (no lag). */
-  will-change: transform;
-  /* One full turn every 4 seconds, forever, at an even speed. */
-  animation: mu-spin 4s linear infinite;
+/* The record is only drawn in the record styles. */
+#music-popup .mu-disc {
+  /* Hidden by default. */
+  display: none;
 }
-/* The hole in the middle of the record. */
-#music-popup[data-art="vinyl"] .mu-art::after {
-  /* A small black circle with a soft light ring around it. */
+/* The record itself (shared by both record styles): a black disc with soft grooves, a light label in the middle and a moving shine so you can see it turn. Sizes are in percent of the radius, so it fits any size. */
+#music-popup .mu-disc::before {
+  /* The record is drawn in this layer, so it can turn without moving its holder. */
   content: "";
-  /* Exactly in the middle, above the picture. */
+  position: absolute;
+  inset: 0;
+  /* Round (drawn smooth by the browser). */
+  border-radius: 50%;
+  /* Top to bottom: the label with a tiny hole, a soft shine that turns with the record, the grooves. */
+  background:
+    radial-gradient(circle closest-side, #000 0, #000 6%, #d8d8dd 12%, #d8d8dd 33%, rgba(216, 216, 221, 0) 40%),
+    conic-gradient(from 0deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.3) 8%, rgba(255, 255, 255, 0) 18%, rgba(255, 255, 255, 0) 50%, rgba(255, 255, 255, 0.22) 58%, rgba(255, 255, 255, 0) 68%),
+    radial-gradient(circle closest-side, #222227 0, #222227 42%, #44444c 66%, #2a2a30 90%, #1c1c20 100%);
+  /* A thin soft rim (a shadow, never a hard line). */
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26);
+  /* It turns only with transform, so it runs on the graphics card. */
+  will-change: transform;
+}
+
+/* ALBUM ART: SLEEVE = square cover with a record peeking out behind it on the right. */
+#music-popup[data-art="sleeve"] .mu-artwrap {
+  /* The cover (24) plus the part of the record that sticks out (10). */
+  width: 34px;
+}
+#music-popup[data-art="sleeve"] .mu-disc {
+  /* Drawn. */
+  display: block;
+  /* Same size as the cover, pushed out to the right (the cover hides its left part). */
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  /* Slid out while playing. */
+  transform: translateX(10px);
+  /* Sliding in and out is smooth. */
+  transition: transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+#music-popup[data-art="sleeve"] .mu-disc::before {
+  /* One turn every 3 seconds. */
+  animation: mu-spin 3s linear infinite;
+}
+#music-popup[data-art="sleeve"] .mu-art {
+  /* A soft shadow of the cover falls on the record (depth). */
+  box-shadow: 3px 0 6px rgba(0, 0, 0, 0.7);
+}
+/* Paused: the record slides back in a little and stops turning. */
+#music-popup.paused[data-art="sleeve"] .mu-disc {
+  /* Mostly hidden behind the cover. */
+  transform: translateX(4px);
+}
+#music-popup.paused[data-art="sleeve"] .mu-disc::before {
+  /* Stops where it is. */
+  animation-play-state: paused;
+}
+
+/* ALBUM ART: LABEL = a round record that turns, with the cover as its label. */
+#music-popup[data-art="label"] .mu-artwrap {
+  /* A bigger round box. */
+  width: 30px;
+  height: 30px;
+  /* The whole thing (record and cover) turns together, like a real record. */
+  will-change: transform;
+  animation: mu-spin 3.5s linear infinite;
+}
+#music-popup[data-art="label"] .mu-disc {
+  /* Drawn, filling the box. */
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+#music-popup[data-art="label"] .mu-art {
+  /* A small round cover in the middle. */
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 6px;
-  height: 6px;
-  margin: -3px 0 0 -3px;
-  /* Round and black (the same black as the island). */
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+}
+/* The note shown while there is no picture is smaller on the small cover. */
+#music-popup[data-art="label"] .mu-art::before {
+  font-size: 9px;
+}
+/* The hole in the middle of the record, on top of the cover. */
+#music-popup[data-art="label"] .mu-artwrap::after {
+  /* A tiny black circle with a soft light ring. */
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
   border-radius: 50%;
   background: #000;
-  /* The soft ring (a shadow, not a hard line). */
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+  /* Above the cover. */
+  z-index: 2;
 }
-/* Paused: the record stops where it is (it keeps its angle, it does not jump back). */
-#music-popup.paused[data-art="vinyl"] .mu-art {
-  /* Freeze the turning. */
+/* Paused: the record stops where it is. */
+#music-popup.paused[data-art="label"] .mu-artwrap {
+  /* Freeze the turning (it keeps its angle). */
   animation-play-state: paused;
 }
 /* The turning movement. */
@@ -1356,7 +1439,7 @@ html[data-hidden="true"] #gamemode-light {
   to { transform: rotate(360deg); }
 }
 
-/* WAVE: equalizer = thin bars that grow from the bottom line, a bit faster than the default bars. */
+/* WAVE: EQUALIZER = thin bars that grow from the bottom line, a bit faster than the default bars. */
 #music-popup[data-wave="equalizer"] .mu-wave {
   /* Bars stand on the bottom. */
   align-items: flex-end;
@@ -1370,31 +1453,106 @@ html[data-hidden="true"] #gamemode-light {
   animation-duration: 520ms;
 }
 
-/* WAVE: dots = three round dots that bounce up and down (the 4th bar is not used). */
-#music-popup[data-wave="dots"] .mu-wave i {
-  /* A round dot. */
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  /* Bounce instead of squeezing. */
-  animation-name: mu-dot;
-  /* A bit quicker than the default. */
-  animation-duration: 640ms;
+/* WAVE: SINE = a soft line that flows like a wave (28 px wide). The picture of the line is repeated and slides sideways, one wave length per round, so it never ends. */
+#music-popup[data-wave="sine"] .mu-wave {
+  /* Wider than the bars. */
+  width: 28px;
+  /* Only 28 px of the long line show. */
+  overflow: hidden;
+  /* The line starts at the left. */
+  justify-content: flex-start;
+  /* Both ends fade out softly, so the line is never cut off hard. */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%);
 }
-/* Only three dots (the 4th element stays unused, so the three spread over the whole width). */
-#music-popup[data-wave="dots"] .mu-wave i:nth-child(4) {
+#music-popup[data-wave="sine"] .mu-wave i:nth-child(1) {
+  /* A long strip: three wave lengths, so there is always line to slide in. */
+  width: 42px;
+  height: 14px;
+  flex: none;
+  border-radius: 0;
+  box-shadow: none;
+  /* One wave length (14 px) as a smooth vector picture, repeated sideways. A picture made of curves stays soft at every scale (no pixel steps). */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M0 7C3.5 0 3.5 0 7 7C10.5 14 10.5 14 14 7' fill='none' stroke='%23e8e8ea' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x 0 0 / 14px 14px;
+  /* Slides left by exactly one wave length per round, at an even speed (moved with transform = smooth, no lag). */
+  animation: mu-flow 1000ms linear infinite;
+}
+/* The other three little elements are not used by this wave. */
+#music-popup[data-wave="sine"] .mu-wave i:nth-child(n + 2) {
   /* Not drawn. */
   display: none;
 }
-/* Paused: the dots sit still in the middle (the default paused rule would squash them, so it is undone here). */
-#music-popup.paused[data-wave="dots"] .mu-wave i {
-  /* Normal size, resting in the middle. */
+/* Paused: the line stops and flattens a little (the same resting look as the bars). */
+#music-popup.paused[data-wave="sine"] .mu-wave i:nth-child(1) {
+  animation: none;
+  transform: scaleY(0.25);
+  opacity: 0.6;
+}
+/* The slide: one wave length to the left (14 px), then it starts again, which looks seamless. */
+@keyframes mu-flow {
+  from { transform: translateX(0); }
+  to { transform: translateX(-14px); }
+}
+
+/* WAVE: PULSE = a small dot that breathes, with two rings that spread out and fade away. */
+#music-popup[data-wave="pulse"] .mu-wave {
+  /* The dot and the rings sit on top of each other in the middle. */
+  position: relative;
+  display: block;
+}
+#music-popup[data-wave="pulse"] .mu-wave i {
+  /* Every element is centred in the box. */
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+#music-popup[data-wave="pulse"] .mu-wave i:nth-child(1) {
+  /* The dot in the middle. */
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  /* It breathes: a little smaller, a little bigger. */
+  animation: mu-core 900ms ease-in-out infinite alternate;
+}
+#music-popup[data-wave="pulse"] .mu-wave i:nth-child(2),
+#music-popup[data-wave="pulse"] .mu-wave i:nth-child(3) {
+  /* A ring: only a thin line, no fill. */
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  border: 1px solid rgba(232, 232, 234, 0.9);
+  /* Starts small and invisible, spreads out and fades. */
+  opacity: 0;
+  transform: scale(0.3);
+  animation: mu-ripple 1500ms ease-out infinite;
+}
+/* The second ring starts half a round later. */
+#music-popup[data-wave="pulse"] .mu-wave i:nth-child(3) {
+  animation-delay: -750ms;
+}
+/* The fourth element is not used. */
+#music-popup[data-wave="pulse"] .mu-wave i:nth-child(4) {
+  display: none;
+}
+/* Paused: only the dot stays, resting at normal size; the rings are gone. */
+#music-popup.paused[data-wave="pulse"] .mu-wave i:nth-child(1) {
   transform: none;
 }
-/* The bounce: from a little below the middle line to a little above it. */
-@keyframes mu-dot {
-  /* Low. */
-  from { transform: translateY(4px); }
-  /* High. */
-  to { transform: translateY(-4px); }
+#music-popup.paused[data-wave="pulse"] .mu-wave i:nth-child(2),
+#music-popup.paused[data-wave="pulse"] .mu-wave i:nth-child(3) {
+  opacity: 0;
+}
+/* The dot breathing. */
+@keyframes mu-core {
+  from { transform: scale(0.85); }
+  to { transform: scale(1.15); }
+}
+/* A ring spreading out. */
+@keyframes mu-ripple {
+  from { transform: scale(0.3); opacity: 0.9; }
+  to { transform: scale(1); opacity: 0; }
 }

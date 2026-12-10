@@ -37,8 +37,17 @@ function makePart(id: string, label: string): HTMLElement {
   part.dataset.part = id;
   // The tip when the mouse rests on it.
   part.title = `${label}: drag me`;
-  // The picture part: a grey square with a note.
-  if (id === "art") part.append(make("span", "mp-note", "\u266A"));
+  // The picture part: a record behind (only drawn in the record styles) and a grey cover with a note in front.
+  if (id === "art") {
+    // The record.
+    const disc = make("i", "mp-disc");
+    // The cover with the note.
+    const cover = make("span", "mp-cover");
+    // The note inside the cover.
+    cover.append(make("span", "mp-note", "\u266A"));
+    // Record first, so the cover is drawn in front of it.
+    part.append(disc, cover);
+  }
   // The text part: a sample title.
   if (id === "text") part.append(make("span", "mp-title", "Song name \u00B7 Artist"));
   // The wave part: four bars that move.

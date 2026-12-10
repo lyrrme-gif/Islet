@@ -50,10 +50,10 @@ type Snapshot = { sessions: Session[]; arts: Record<string, [string, string]> };
 const HEIGHT = 36;
 // The space on the left and right of the content, away from the round ends of the island.
 const SIDE = 14;
-// The size of the square album picture.
-const ART = 24;
-// The width of the wave (4 bars and the gaps between them).
-const WAVE = 18;
+// How wide the album part is for each art style (the cover plus the record that sticks out). style.css uses the same numbers. Unknown style = plain cover.
+const ART_WIDTH: Record<string, number> = { rounded: 24, sleeve: 34, label: 30 };
+// How wide the wave is for each wave style (style.css uses the same numbers). Unknown style = 18.
+const WAVE_WIDTH: Record<string, number> = { bars: 18, equalizer: 18, sine: 28, pulse: 18 };
 // The space between the picture, the text and the wave.
 const GAP = 10;
 // The most width the text may take; longer titles get "..." at the end.
@@ -70,9 +70,11 @@ const PLACES = ["left", "middle", "right"] as const;
 const box = document.createElement("div");
 // Give it an id, so style.css can style it.
 box.id = "music-popup";
-// Its content: the picture (a box with an image inside), the text (title on top), and the wave (4 bars). paint() fills them.
-box.innerHTML = '<div class="mu-art"><img alt=""></div><span class="mu-text"></span><div class="mu-wave"><i></i><i></i><i></i><i></i></div>';
-// The picture box (it shows a grey square with a note while there is no picture).
+// Its content: the album part (a wrapper with a record behind and the cover with its image inside), the text (title on top), and the wave (4 small elements the css draws as bars, a line or ripples). paint() fills them.
+box.innerHTML = '<div class="mu-artwrap"><i class="mu-disc"></i><div class="mu-art"><img alt=""></div></div><span class="mu-text"></span><div class="mu-wave"><i></i><i></i><i></i><i></i></div>';
+// The whole album part: record behind + cover. This is the part the user moves between the places.
+const artWrap = box.querySelector<HTMLElement>(".mu-artwrap")!;
+// The cover box (it shows a grey square with a note while there is no picture).
 const artBox = box.querySelector<HTMLElement>(".mu-art")!;
 // The picture itself.
 const artImage = box.querySelector<HTMLImageElement>(".mu-art img")!;
@@ -84,7 +86,7 @@ let sessions: Session[] = [];
 // The album pictures we know: app id -> the art key and the picture of that app's song.
 const arts = new Map<string, Art>();
 // The three parts, each with the setting that says where it goes.
-const parts: [HTMLElement, string][] = [[artBox, "musicArtPlace"], [text, "musicTextPlace"], [box.querySelector<HTMLElement>(".mu-wave")!, "musicWavePlace"]];
+const parts: [HTMLElement, string][] = [[artWrap, "musicArtPlace"], [text, "musicTextPlace"], [box.querySelector<HTMLElement>(".mu-wave")!, "musicWavePlace"]];
 // One holder per place; they stay in the box and the parts move between them.
 const slots = PLACES.map((place) => {
   // The holder.
@@ -149,7 +151,7 @@ function textWidth(): number {
 // The width one place needs: its parts side by side with a gap between them.
 function slotWidth(place: string): number {
   // The widths of the parts put in this place.
-  const widths = parts.filter(([, id]) => getSetting(id) === place).map(([element]) => (element === artBox ? ART : element === text ? textWidth() : WAVE));
+  const widths = parts.filter(([, id]) => getSetting(id) === place).map(([element]) => (element === artWrap ? ART_WIDTH[String(getSetting("musicArtStyle"))] ?? 24 : element === text ? textWidth() : WAVE_WIDTH[String(getSetting("musicWaveStyle"))] ?? 18));
   // Their sum plus the gaps (0 when the place is empty).
   return widths.reduce((sum, w) => sum + w, 0) + Math.max(0, widths.length - 1) * GAP;
 }

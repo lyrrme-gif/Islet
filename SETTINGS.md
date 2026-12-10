@@ -141,6 +141,6 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Show browsers | choice | on | NOW (musicBrowsers) |
 | Per-app list (every app that ever played, switch single apps off; browsers as a group) | list | all on | NOW (musicList.ts, musicPanel.ts) |
 | Placement of art / wave / text: PREVIEW PILL in Settings > Music, drag the parts to left / middle / right or out to remove (no drop-downs) | drag and drop | art left, text middle, wave right | NOW (musicArtPlace, musicTextPlace, musicWavePlace) |
-| Album art style: rounded square / circle / sharp square / vinyl (round, hole, spins while playing) | choice | rounded | NOW (musicArtStyle; pill reads data-art) |
-| Wave style: bars (middle) / equalizer (bottom, thin, faster) / bouncing dots | choice | bars | NOW (musicWaveStyle; pill reads data-wave) |
+| Album art style: plain cover / cover with a record sliding out behind it (spins, slides back in when paused) / round record with the cover as its label (spins) | choice | plain cover | NOW (musicArtStyle = rounded / sleeve / label; pill reads data-art) |
+| Wave style: bars (middle) / equalizer (bottom, thin, faster) / flowing sine line / pulse (breathing dot with ripples) | choice | bars | NOW (musicWaveStyle = bars / equalizer / sine / pulse; pill reads data-wave) |
 | Center text = song name / lyrics / nothing; lyrics: whole line / word by word / word by word with dim line | choices | song name | PLANNED (M5) |

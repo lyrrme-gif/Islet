@@ -445,7 +445,12 @@ body {
   padding: 4px 8px;
 }
 /* The album art: same size as in the island. */
-.mp-art { width: 24px; height: 24px; border-radius: 6px; background: #2c2d31; color: #9a9ba0; font-size: 13px; }
+/* The album part: a wrapper (24 x 24 for the plain cover) holding a record behind and the grey cover in front. The record styles are at the end of this file. */
+.mp-art { position: relative; width: 24px; height: 24px; }
+/* The grey cover with the note. */
+.mp-cover { position: relative; z-index: 1; width: 24px; height: 24px; border-radius: 6px; background: #2c2d31; color: #9a9ba0; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+/* The record is only drawn in the record styles. */
+.mp-disc { display: none; }
 /* The sample title. */
 .mp-title { font: 500 12px/16px system-ui, sans-serif; white-space: nowrap; }
 /* The wave: four bars like the island's. */
@@ -493,43 +498,52 @@ body {
 /* The name of a removed part. */
 .mp-tray-parts .mp-part::after { content: attr(data-label); font-size: 10px; color: var(--muted); }
 
-/* PREVIEW STYLES (M4b): the preview pill shows the same album art and wave styles as the real music pill. musicPreview.ts writes data-art and data-wave on the panel (.mp). */
-/* Album art: circle. */
-.mp[data-art="circle"] .mp-art { border-radius: 50%; }
-/* Album art: sharp (a tiny round keeps the corners soft). */
-.mp[data-art="sharp"] .mp-art { border-radius: 2px; }
-/* Album art: vinyl = round disc that turns, with a hole and a soft rim. */
-.mp[data-art="vinyl"] .mp-art {
-  /* Round, with a thin soft rim. */
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-  /* The hole sits in the middle of this box. */
-  position: relative;
-  /* Turns forever (the preview always plays). */
-  animation: mp-spin 4s linear infinite;
-}
-/* The hole of the record. */
-.mp[data-art="vinyl"] .mp-art::after {
-  /* A small black circle with a soft ring. */
+/* PREVIEW STYLES (M4c): the preview pill shows the same album art and wave styles as the real music pill (the same drawings as in style.css, with mp- names). musicPreview.ts writes data-art and data-wave on the panel (.mp). The preview always "plays". */
+/* The record: black disc, soft grooves, light label, a shine that turns. */
+.mp-disc::before {
   content: "";
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  margin: -3px 0 0 -3px;
+  inset: 0;
   border-radius: 50%;
-  background: #000;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
+  background:
+    radial-gradient(circle closest-side, #000 0, #000 6%, #d8d8dd 12%, #d8d8dd 33%, rgba(216, 216, 221, 0) 40%),
+    conic-gradient(from 0deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.3) 8%, rgba(255, 255, 255, 0) 18%, rgba(255, 255, 255, 0) 50%, rgba(255, 255, 255, 0.22) 58%, rgba(255, 255, 255, 0) 68%),
+    radial-gradient(circle closest-side, #222227 0, #222227 42%, #44444c 66%, #2a2a30 90%, #1c1c20 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26);
+  will-change: transform;
 }
-/* The turning movement of the preview record. */
+/* Art: SLEEVE = record peeking out behind the cover, on the right. */
+.mp[data-art="sleeve"] .mp-art { width: 34px; }
+.mp[data-art="sleeve"] .mp-disc { display: block; position: absolute; left: 0; top: 0; width: 24px; height: 24px; transform: translateX(10px); }
+.mp[data-art="sleeve"] .mp-disc::before { animation: mp-spin 3s linear infinite; }
+.mp[data-art="sleeve"] .mp-cover { box-shadow: 3px 0 6px rgba(0, 0, 0, 0.7); }
+/* Art: LABEL = round record with the cover as its label; it all turns together. */
+.mp[data-art="label"] .mp-art { width: 30px; height: 30px; will-change: transform; animation: mp-spin 3.5s linear infinite; }
+.mp[data-art="label"] .mp-disc { display: block; position: absolute; inset: 0; }
+.mp[data-art="label"] .mp-cover { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; font-size: 9px; }
+/* The hole of the record, on top of the cover. */
+.mp[data-art="label"] .mp-art::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #000; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); z-index: 2; }
+/* The turning movement. */
 @keyframes mp-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-/* Wave: equalizer = thin bars from the bottom, faster. */
+/* Wave: EQUALIZER = thin bars from the bottom, faster. */
 .mp[data-wave="equalizer"] .mp-wave { align-items: flex-end; }
 .mp[data-wave="equalizer"] .mp-wave i { width: 2px; transform-origin: bottom; animation-duration: 520ms; }
-/* Wave: dots = three round bouncing dots. */
-.mp[data-wave="dots"] .mp-wave i { width: 4px; height: 4px; border-radius: 50%; animation-name: mp-dot; animation-duration: 640ms; }
-/* Only three dots. */
-.mp[data-wave="dots"] .mp-wave i:nth-child(4) { display: none; }
-/* The dot bounce. */
-@keyframes mp-dot { from { transform: translateY(4px); } to { transform: translateY(-4px); } }
+/* Wave: SINE = a soft line that flows sideways (28 px wide). */
+.mp[data-wave="sine"] .mp-wave { width: 28px; overflow: hidden; justify-content: flex-start; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%); }
+.mp[data-wave="sine"] .mp-wave i:nth-child(1) {
+  width: 42px; height: 14px; flex: none; border-radius: 0; filter: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M0 7C3.5 0 3.5 0 7 7C10.5 14 10.5 14 14 7' fill='none' stroke='%23e8e8ea' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x 0 0 / 14px 14px;
+  animation: mp-flow 1000ms linear infinite;
+}
+.mp[data-wave="sine"] .mp-wave i:nth-child(n + 2) { display: none; }
+@keyframes mp-flow { from { transform: translateX(0); } to { transform: translateX(-14px); } }
+/* Wave: PULSE = a breathing dot with two rings spreading out. */
+.mp[data-wave="pulse"] .mp-wave { position: relative; display: block; }
+.mp[data-wave="pulse"] .mp-wave i { position: absolute; left: 50%; top: 50%; }
+.mp[data-wave="pulse"] .mp-wave i:nth-child(1) { width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; animation: mp-core 900ms ease-in-out infinite alternate; }
+.mp[data-wave="pulse"] .mp-wave i:nth-child(2),
+.mp[data-wave="pulse"] .mp-wave i:nth-child(3) { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: none; filter: none; border: 1px solid rgba(232, 232, 234, 0.9); opacity: 0; transform: scale(0.3); animation: mp-ripple 1500ms ease-out infinite; }
+.mp[data-wave="pulse"] .mp-wave i:nth-child(3) { animation-delay: -750ms; }
+.mp[data-wave="pulse"] .mp-wave i:nth-child(4) { display: none; }
+@keyframes mp-core { from { transform: scale(0.85); } to { transform: scale(1.15); } }
+@keyframes mp-ripple { from { transform: scale(0.3); opacity: 0.9; } to { transform: scale(1); opacity: 0; } }
