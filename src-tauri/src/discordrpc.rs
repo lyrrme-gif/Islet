@@ -95,6 +95,34 @@ pub fn send_frame(pipe: &mut File, op: u32, json: &str) -> std::io::Result<()> {
     pipe.write_all(&encode_frame(op, json))
 }
 
+// Windows' own "is there anything to read in this pipe?" question. Declared by hand so no extra crate is needed. Returns 0 (false) when the pipe is broken.
+extern "system" {
+    // handle = the pipe; the three pointers we do not need are passed as null; "available" receives the number of waiting bytes.
+    fn PeekNamedPipe(handle: *mut std::ffi::c_void, buffer: *mut u8, size: u32, read: *mut u32, available: *mut u32, left: *mut u32) -> i32;
+}
+
+// Sleep in short steps until the pipe holds at least one byte, then say how many. An Err means the pipe broke (Discord closed or quit).
+fn wait_for_bytes(pipe: &File) -> Result<usize, String> {
+    // Windows needs the raw handle of the open pipe.
+    use std::os::windows::io::AsRawHandle;
+    // Look again and again.
+    loop {
+        // Where Windows writes the answer.
+        let mut available: u32 = 0;
+        // Ask. Nothing is read or removed by this question.
+        let ok = unsafe { PeekNamedPipe(pipe.as_raw_handle(), std::ptr::null_mut(), 0, std::ptr::null_mut(), &mut available, std::ptr::null_mut()) };
+        // 0 = the question failed = the pipe is closed.
+        if ok == 0 {
+            return Err("pipe closed".to_string());
+        }
+        // Something is waiting: go and read it.
+        if available > 0 {
+            return Ok(available as usize);
+        }
+        // Nothing yet: rest 10 ms (writes can go through in this gap), then ask again.
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
 // Read ONE whole frame from the pipe. "pending" keeps bytes that arrived but are not used yet (a pipe can hand over half a frame, or two at once), so the caller must keep the same box between calls.
 pub fn read_frame(pipe: &mut File, pending: &mut Vec<u8>) -> Result<(u32, String), String> {
     // Keep going until one whole frame is there.
@@ -111,10 +139,12 @@ pub fn read_frame(pipe: &mut File, pending: &mut Vec<u8>) -> Result<(u32, String
             // Not enough yet: read more bytes from the pipe below.
             Decoded::NeedMore => {}
         }
-        // A small box for the next bytes (this call waits until Discord sends something).
+        // Wait until the pipe really holds bytes. We must NOT sit inside a blocking read: a normal Windows pipe handle does one call at a time, so a waiting read would hold up every write (mute / deafen / leave) until Discord happened to send something. Same fix as Lyra's PipeTransport.
+        let waiting = wait_for_bytes(pipe)?;
+        // A small box for the next bytes (never bigger than what is waiting, so the read below returns at once).
         let mut chunk = [0u8; 4096];
-        // Read; an error means the pipe broke.
-        let got = pipe.read(&mut chunk).map_err(|e| e.to_string())?;
+        // Read only what is there; an error means the pipe broke.
+        let got = pipe.read(&mut chunk[..waiting.min(4096)]).map_err(|e| e.to_string())?;
         // Zero bytes means Discord closed the pipe.
         if got == 0 {
             return Err("pipe closed".to_string());

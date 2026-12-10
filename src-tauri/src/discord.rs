@@ -452,7 +452,7 @@ fn session(app: &AppHandle, client_id: &str, secret: &str) -> String {
 }
 
 // The commands the island's buttons send. "mute" and "deafen" flip the switch, "leave" leaves the voice channel.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn discord_command(action: String) -> Result<(), String> {
     // Your current switches.
     let (mute, deaf) = *MY_SETTINGS.lock().unwrap_or_else(|e| e.into_inner());
