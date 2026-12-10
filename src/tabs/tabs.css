@@ -1,0 +1,153 @@
+/* tabs.css: the look of the tab area inside the open island and of the dock (the bar of icons under the island). */
+
+/* THE TAB AREA (the div with id "tab-area" inside #notch). It holds the pages of the tabs and is only visible while the island is open. */
+#tab-area {
+  /* Placed freely inside the island, measured from the island's corners. */
+  position: absolute;
+  /* Starts at the top of the island. */
+  top: 0;
+  /* Starts in the middle, and the translate below pulls it back by half its own width, so it stays centred while the island glides wider or narrower. */
+  left: 50%;
+  translate: -50% 0;
+  /* Always exactly the size of the OPEN island, so the pages are laid out for the open size and never squeezed while the island glides. */
+  width: var(--notch-open-w);
+  height: var(--notch-open-h);
+  /* White text, because the island is black. */
+  color: #fff;
+  /* Hidden and untouchable until the island is open. */
+  opacity: 0;
+  pointer-events: none;
+  /* Fade out quickly when the island closes. */
+  transition: opacity 0.12s ease;
+}
+
+/* While the island is open, show the tab area. It waits a moment (the delay) so the island has nearly landed before the content fades in. */
+#notch[data-mode="open"] #tab-area {
+  /* Fully visible. */
+  opacity: 1;
+  /* The buttons and fields inside can be pressed now. */
+  pointer-events: auto;
+  /* Fade in after the island has glided (0.18 s wait, then 0.25 s fade). */
+  transition: opacity 0.25s ease 0.18s;
+}
+
+/* One tab page. Only the chosen one is shown. */
+.tab-view {
+  /* The page fills the tab area. */
+  position: absolute;
+  inset: 0;
+  /* Hidden by default. */
+  display: none;
+  /* A little room around the content, so it keeps away from the rounded corners. */
+  padding: 18px 22px;
+  /* Padding counts inside the size above. */
+  box-sizing: border-box;
+}
+
+/* The chosen page. */
+.tab-view[data-active="true"] {
+  /* Shown. */
+  display: block;
+  /* It fades and rises in a little when you switch tabs. */
+  animation: tab-in 0.25s ease;
+}
+
+/* The small fade-and-rise when a tab appears. */
+@keyframes tab-in {
+  /* Start: see-through and 4 pixels lower. */
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* THE DOCK (the div with id "dock" in index.html): a small glass-looking bar under the island, with one button for every tab. It only shows while the island is open. */
+#dock {
+  /* Placed freely inside the app box, like the green game bar. */
+  position: absolute;
+  /* In the middle, and the translate below pulls it back by half its own width. */
+  left: 50%;
+  /* 10 pixels below the bottom of the OPEN island (gap + open height + 10). */
+  top: calc(var(--notch-gap) + var(--notch-open-h) + 10px);
+  /* Centre it, and start 8 pixels higher and slightly smaller (it slides down and grows when it appears). */
+  translate: -50% 0;
+  transform: translateY(-8px) scale(0.96);
+  /* Buttons in a row with a small space between. */
+  display: flex;
+  gap: 4px;
+  /* Room between the bar's edge and the buttons. */
+  padding: 5px;
+  /* Round ends (a pill). */
+  border-radius: 20px;
+  /* A dark see-through fill, a thin light edge and a faint light line on top, so it looks like glass. */
+  background: rgb(28 28 32 / 0.72);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 6px 20px rgb(0 0 0 / 0.35);
+  /* Above the island's shape and the green bar. */
+  z-index: 2;
+  /* Hidden and untouchable until the island is open. */
+  opacity: 0;
+  pointer-events: none;
+  /* Fade out quickly when the island closes (no wait). */
+  transition: opacity 0.12s ease, transform 0.2s ease;
+}
+
+/* While the island is open, the dock is shown. "~" means "a later sibling of #notch", which is what the dock is in index.html. */
+#notch[data-mode="open"] ~ #dock {
+  /* Fully visible and pressable. */
+  opacity: 1;
+  pointer-events: auto;
+  /* In its place and full size. */
+  transform: none;
+  /* Appear a moment after the island has glided open, with a small bounce. */
+  transition: opacity 0.25s ease 0.2s, transform 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) 0.2s;
+}
+
+/* One dock button. */
+.dock-btn {
+  /* Remove the browser's grey button look. */
+  appearance: none;
+  border: 0;
+  background: transparent;
+  /* A soft rounded rectangle. */
+  border-radius: 15px;
+  /* A comfortable size to hit with the mouse. */
+  width: 38px;
+  height: 30px;
+  /* The icon in the middle. */
+  display: grid;
+  place-items: center;
+  /* Dim white when it is not the chosen tab. */
+  color: rgb(255 255 255 / 0.6);
+  /* The pointing hand. */
+  cursor: pointer;
+  /* No extra space around. */
+  padding: 0;
+  /* The colour and the highlight change smoothly. */
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+/* The icon inside a dock button. */
+.dock-btn svg {
+  /* 18 pixels, like a small system icon. */
+  width: 18px;
+  height: 18px;
+  /* Soft edge: a tiny see-through shadow in its own colour (0.5 pixel blur), so no pixel steps show. */
+  filter: drop-shadow(0 0 0.5px currentColor);
+}
+
+/* A button under the mouse gets a faint light behind it. */
+.dock-btn:hover {
+  /* Brighter icon. */
+  color: #fff;
+  /* A faint light patch. */
+  background: rgb(255 255 255 / 0.08);
+}
+
+/* The chosen tab: bright icon on a clearer light patch. */
+.dock-btn[data-active="true"] {
+  /* Full white. */
+  color: #fff;
+  /* A clear light patch. */
+  background: rgb(255 255 255 / 0.18);
+}

@@ -34,16 +34,24 @@ import { initDiscord, testDiscord } from "./popups/discord";
 // Bring in the music part: initMusic listens to what every app plays (Rust media.rs) and shows the music pill.
 import { initMusic, testMusic } from "./popups/music";
 
+// Bring in the tab system (initTabs) and the tabs themselves (Clock, Timer). New tabs are added to the list in the initTabs call below.
+import { initTabs } from "./tabs/tabs";
+import { clockTab } from "./tabs/clock";
+import { timerTab } from "./tabs/timer";
+
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";
 
 // Find the container box (id "app") that index.html gave us.
 const app = document.querySelector<HTMLDivElement>("#app");
+// Find the dock box (id "dock") and the tab area (id "tab-area").
+const dock = document.querySelector<HTMLDivElement>("#dock");
+const tabArea = document.querySelector<HTMLDivElement>("#tab-area");
 // Find the pill box (id "notch") inside it.
 const notch = document.querySelector<HTMLDivElement>("#notch");
 
 // If any box is missing, something is wrong with index.html, so stop with a clear message.
-if (!app || !notch) throw new Error("Box #app or #notch not found in index.html");
+if (!app || !notch || !dock || !tabArea) throw new Error("Box #app, #notch, #dock or #tab-area not found in index.html");
 
 // Read the saved settings first, so everything below starts with the values the user chose last time.
 loadSettings();
@@ -115,6 +123,8 @@ listen<string>("look-changed", (event) => setSetting("look", event.payload)).cat
 listen<boolean>("edge-touch", (event) => setEdgeTouch(event.payload)).catch(() => {});
 // Start the idle look: from now on the date, the clock hands and the battery ring show real values.
 initIdle();
+// Start the tabs: builds the pages of the Clock and Timer tabs and the dock buttons under the island. They only show while the island is open.
+initTabs([clockTab, timerTab], tabArea, dock);
 // Start click-through: from now on Rust knows where the island is, and clicks next to it reach the apps below the window.
 initClickThrough(notch);
 // Start the activity manager: from now on pop-ups can take the island (each pop-up file registers itself with it).

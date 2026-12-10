@@ -12,6 +12,8 @@
     <title>Lyrr's-Notch</title>
     <!-- Loads our style file (src/style.css) so the page gets its look. -->
     <link rel="stylesheet" href="/src/style.css" />
+    <!-- Loads the look of the tabs and the dock (src/tabs/tabs.css). -->
+    <link rel="stylesheet" href="/src/tabs/tabs.css" />
   <!-- End of the head. -->
   </head>
   <!-- The body holds everything that is shown on screen. -->
@@ -48,10 +50,14 @@
           </svg>
         <!-- End of the idle-full row. -->
         </div>
+        <!-- The tab area: the pages of the tabs (Clock, Timer ...) go in here. src/tabs/tabs.ts fills it, src/tabs/tabs.css shows it only while the island is open. -->
+        <div id="tab-area"></div>
       <!-- End of the island. -->
       </div>
       <!-- The small green bar under the island while game mode is on and a game runs. src/popups/gamemode.ts switches it on, style.css draws it and keeps it under the island while the island glides. -->
       <div id="gamemode-light" aria-hidden="true"></div>
+      <!-- The dock: a small glass-looking bar of icon buttons under the open island, one button for every tab. src/tabs/tabs.ts fills it, tabs.css shows it only while the island is open. It must stay AFTER the island in this file (the CSS uses that). -->
+      <div id="dock"></div>
     <!-- End of the "app" box. -->
     </div>
     <!-- Loads and runs our TypeScript code; type="module" allows "import". Vite turns the .ts into JavaScript for us. -->
