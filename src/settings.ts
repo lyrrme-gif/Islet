@@ -132,6 +132,8 @@ export const SETTINGS: Setting[] = [
   { id: "musicArtPlace", section: "music", label: "Album art", kind: "choice", default: "left", options: [{ value: "left", label: "Left" }, { value: "middle", label: "Middle" }, { value: "right", label: "Right" }, { value: "off", label: "Off" }], help: "Where the album picture sits." },
   // Where the song name sits in the music pill.
   { id: "musicTextPlace", section: "music", label: "Song name", kind: "choice", default: "middle", options: [{ value: "left", label: "Left" }, { value: "middle", label: "Middle" }, { value: "right", label: "Right" }, { value: "off", label: "Off" }], help: "Where the title and artist sit." },
+  // What the text part of the music pill shows.
+  { id: "musicText", section: "music", label: "Text shows", kind: "choice", default: "song", options: [{ value: "song", label: "Song name" }, { value: "lyrics", label: "Lyrics" }], help: "Lyrics follow the song line by line. Between lines, or when none are found, the song name is shown." },
   // Where the wave sits in the music pill.
   { id: "musicWavePlace", section: "music", label: "Wave", kind: "choice", default: "right", options: [{ value: "left", label: "Left" }, { value: "middle", label: "Middle" }, { value: "right", label: "Right" }, { value: "off", label: "Off" }], help: "Where the moving bars sit." },
   // The look of the album picture in the music pill.

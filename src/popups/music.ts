@@ -58,6 +58,8 @@ const WAVE_WIDTH: Record<string, number> = { bars: 18, equalizer: 18, sine: 28, 
 const GAP = 10;
 // The most width the text may take; longer titles get "..." at the end.
 const TEXT_MAX = 170;
+// Lyric lines are longer than song names, so they get more room.
+const LYRIC_MAX = 320;
 // A hidden drawing surface, used only to measure how wide a text really is (it is never shown).
 const measurer = document.createElement("canvas").getContext("2d");
 // The same font the song text uses in style.css, so the measured width is the real width.
@@ -134,7 +136,64 @@ function pick(): Session | null {
 }
 
 // The words shown in the middle: "Title · Artist", or only the title when there is no artist.
+// ---- Lyrics ----
+// One timed line, and the answer Rust sends as the event "lyrics".
+type LyricLine = { t: number; text: string };
+type Lyrics = { key: string; lines: LyricLine[]; error: boolean };
+// The lines of the song named by lyricsKey (empty = none yet, or none exist).
+let lyricLines: LyricLine[] = [];
+// The song we last asked about.
+let lyricsKey = "";
+// The timer that wakes us when the next line starts.
+let lyricTimer = 0;
+// A line appears this many milliseconds early, so it can be read as it is sung.
+const LEAD_MS = 150;
+
+// Does the user want lyrics as the text?
+function wantsLyrics(): boolean {
+  return getSetting("musicText") === "lyrics" && getSetting("musicTextPlace") !== "off";
+}
+
+// Where the song is now: the last reported position plus the time passed since (only while playing).
+function positionNow(session: Session): number {
+  const passed = session.status === "playing" ? (Date.now() - session.updated_at) * (session.rate || 1) : 0;
+  return session.position_ms + passed;
+}
+
+// Asks Rust for the lyrics when the shown song changes.
+function askLyrics(session: Session): void {
+  const key = `${session.title}|${session.artist}`;
+  if (key === lyricsKey) return;
+  lyricsKey = key;
+  lyricLines = [];
+  invoke("lyrics_get", { key, title: session.title, artist: session.artist, album: session.album, durationMs: Math.round(session.duration_ms) }).catch(() => {});
+}
+
+// The line being sung now ("" = before the first line, a pause, or no lyrics).
+function currentLine(session: Session): string {
+  if (!wantsLyrics() || lyricsKey !== `${session.title}|${session.artist}`) return "";
+  const at = positionNow(session) + LEAD_MS;
+  let words = "";
+  for (const line of lyricLines) {
+    if (line.t > at) break;
+    words = line.text;
+  }
+  return words.trim();
+}
+
+// Sets one timer for the next line (no constant checking).
+function waitForNextLine(): void {
+  window.clearTimeout(lyricTimer);
+  if (!shown || shown.status !== "playing" || !wantsLyrics()) return;
+  const at = positionNow(shown) + LEAD_MS;
+  const next = lyricLines.find((line) => line.t > at);
+  if (next) lyricTimer = window.setTimeout(refresh, Math.max(20, (next.t - at) / (shown.rate || 1)));
+}
+
+// The text of the pill: the sung line when there is one, else the song name.
 function label(session: Session): string {
+  const sung = currentLine(session);
+  if (sung) return sung;
   // Leave out an empty artist.
   return session.artist.trim() ? `${session.title} · ${session.artist}` : session.title;
 }
@@ -146,7 +205,7 @@ function textWidth(): number {
   // Use the same font as the text on screen.
   measurer.font = TEXT_FONT;
   // The real width, rounded up, plus 2 px so the last letter is never clipped.
-  return Math.min(TEXT_MAX, Math.ceil(measurer.measureText(label(shown)).width) + 2);
+  return Math.min(wantsLyrics() ? LYRIC_MAX : TEXT_MAX, Math.ceil(measurer.measureText(label(shown)).width) + 2);
 }
 // The width one place needs: its parts side by side with a gap between them.
 function slotWidth(place: string): number {
@@ -244,14 +303,18 @@ function refresh(): void {
     // The next song starts from a clean slate.
     lastKey = "";
     // End it.
+    window.clearTimeout(lyricTimer);
     endActivity("music");
     // Done.
     return;
   }
+  // Fetch lyrics for a new song, and set the timer for the next line (also when nothing else changed: the user may have jumped in the song).
+  if (wantsLyrics()) askLyrics(shown);
+  waitForNextLine();
   // The picture that belongs to this song (its length is enough to tell "has / has not / another picture").
   const art = arts.get(shown.app);
   // Everything that changes what is drawn: the song, play / pause, the picture, and where the three parts are.
-  const key = [shown.app, shown.title, shown.artist, shown.status, art && art.key === shown.art_key ? art.data.length : 0, ...parts.map(([, id]) => getSetting(id)), getSetting("musicArtStyle"), getSetting("musicWaveStyle")].join("|");
+  const key = [label(shown), shown.app, shown.title, shown.artist, shown.status, art && art.key === shown.art_key ? art.data.length : 0, ...parts.map(([, id]) => getSetting(id)), getSetting("musicArtStyle"), getSetting("musicWaveStyle")].join("|");
   // Nothing new to draw: leave the pill (and its running wave) alone.
   if (key === lastKey) return;
   // Remember it for next time.
@@ -289,6 +352,14 @@ export function initMusic(): void {
     refresh();
   }).catch(() => {});
   // Rust sends an album picture when it is ready (a moment after the song changes).
+  // Lyrics arriving from Rust (lines first, maybe again with word timing). An answer for an older song is ignored.
+  listen<Lyrics>("lyrics", (event) => {
+    if (event.payload.key !== lyricsKey) return;
+    lyricLines = event.payload.lines;
+    // After an error, ask again next time this song is shown.
+    if (event.payload.error) lyricsKey = "";
+    else refresh();
+  }).catch(() => {});
   listen<Art>("media-art", (event) => {
     // Remember it for its app.
     arts.set(event.payload.app, event.payload);
