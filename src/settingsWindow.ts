@@ -10,6 +10,10 @@ import { onGamesChange } from "./gameList";
 import { makeMusicPanel } from "./musicPanel";
 // Bring in onAppsChange.
 import { onAppsChange } from "./musicList";
+// Bring in the preview pill of the Music page (drag the parts of the music pill to their places).
+import { makeMusicPreview } from "./musicPreview";
+// The settings that the preview pill edits, so the page shows no drop-down row for them.
+const MUSIC_PLACES = ["musicArtPlace", "musicTextPlace", "musicWavePlace"];
 // Bring in the store: read the current value, change one, reset one, reset all, and hear about changes.
 import { loadSettings, getSetting, setSetting, resetSetting, resetAllSettings, onSettingChange } from "./settingsStore";
 
@@ -173,7 +177,14 @@ function renderPage(): void {
   // Remove the old rows.
   rows.replaceChildren();
   // One row per setting of this section.
-  for (const setting of settingsOf(currentSection)) rows.append(makeRow(setting));
+  for (const setting of settingsOf(currentSection)) {
+    // The three place settings of the music pill are edited in the preview pill, not with a drop-down: no row for them.
+    if (MUSIC_PLACES.includes(setting.id)) continue;
+    // The normal row.
+    rows.append(makeRow(setting));
+    // The preview pill comes right under the on / off row of the music pill.
+    if (setting.id === "musicPill") rows.append(makeMusicPreview());
+  }
   // The Game mode page also holds the list of games, under the settings (it redraws this page when it needs to show something new).
   if (currentSection === "gamemode") rows.append(makeGamesPanel(renderPage));
   // The Music page also holds the list of apps.

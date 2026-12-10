@@ -355,3 +355,140 @@ body {
   border-color: var(--accent);
   outline: none;
 }
+
+/* MUSIC PREVIEW (M3b): the pill in Settings > Music where the parts are dragged to their places. */
+.mp {
+  /* Room above and below, a line under it like the rows. */
+  padding: 18px 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+/* The small title of the preview. */
+.mp-heading {
+  /* A bit bigger than the help text. */
+  font-size: 15px;
+  margin-bottom: 2px;
+}
+/* The black pill (the island is 36 px high; this one is a little bigger so it is easy to hit). */
+.mp-pill {
+  /* The three places side by side. */
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* Black like the island, with a thin outline so it shows on the dark window. */
+  background: #000;
+  border: 1px solid #3a3a3a;
+  /* Fully round ends (a rounded edge is drawn smooth). */
+  border-radius: 28px;
+  /* Room inside and a fixed height. */
+  padding: 0 16px;
+  height: 56px;
+  /* Not wider than a real music pill needs. */
+  max-width: 460px;
+  margin: 16px 0 12px;
+}
+/* One place of the pill: a drop target. */
+.mp-slot {
+  /* The two sides share the free room, the middle takes what it needs. */
+  flex: 1 1 0;
+  min-width: 0;
+  /* Parts side by side. */
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* Tall enough to hit easily, with a faint dashed outline so an empty place can be seen. */
+  min-height: 40px;
+  border: 1px dashed #333;
+  border-radius: 12px;
+  padding: 0 6px;
+  /* Smooth light-up. */
+  transition: border-color 120ms, background 120ms;
+}
+/* The middle place needs a minimum width even when empty. */
+.mp-slot.mp-middle { flex: 0 0 auto; min-width: 70px; justify-content: center; }
+/* The right place hugs the right end. */
+.mp-slot.mp-right { justify-content: flex-end; }
+/* The place or the tray under the dragged part lights up. */
+.mp-hot {
+  /* Accent colour border and a soft fill. */
+  border-color: var(--accent) !important;
+  background: rgba(76, 141, 255, 0.16);
+}
+/* A part (album art, song name or wave): grab-able. */
+.mp-part {
+  /* The hand cursor tells it can be moved. */
+  cursor: grab;
+  /* No text selection and no touch scrolling while dragging. */
+  user-select: none;
+  touch-action: none;
+  /* Never squeezed. */
+  flex: none;
+  /* Content centred. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+/* The part that is being carried stays behind, dim. */
+.mp-dragging { opacity: 0.3; }
+/* The copy that follows the mouse. */
+.mp-ghost {
+  /* Above everything, not catching the mouse. */
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  /* A small shadow so it looks lifted. */
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.6));
+  /* A black card behind, so the white text can be seen over the window. */
+  background: #000;
+  border: 1px solid #555;
+  border-radius: 10px;
+  padding: 4px 8px;
+}
+/* The album art: same size as in the island. */
+.mp-art { width: 24px; height: 24px; border-radius: 6px; background: #2c2d31; color: #9a9ba0; font-size: 13px; }
+/* The sample title. */
+.mp-title { font: 500 12px/16px system-ui, sans-serif; white-space: nowrap; }
+/* The wave: four bars like the island's. */
+.mp-wave { width: 18px; height: 14px; justify-content: space-between; }
+/* One bar. */
+.mp-wave i {
+  /* Thin, round, soft edge (rule: nothing pixelated). */
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: #e8e8ea;
+  filter: drop-shadow(0 0 0.5px #e8e8ea);
+  /* Moves up and down forever. */
+  animation: mp-bar 900ms ease-in-out infinite alternate;
+}
+/* The bars start at different moments. */
+.mp-wave i:nth-child(2) { animation-delay: -300ms; }
+.mp-wave i:nth-child(3) { animation-delay: -600ms; }
+.mp-wave i:nth-child(4) { animation-delay: -150ms; }
+/* The bar movement. */
+@keyframes mp-bar { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
+/* The box of removed parts. */
+.mp-tray {
+  /* Dashed box under the pill. */
+  border: 1px dashed #444;
+  border-radius: 12px;
+  padding: 8px 12px 10px;
+  max-width: 436px;
+  margin-bottom: 12px;
+  transition: border-color 120ms, background 120ms;
+}
+/* The tray title. */
+.mp-tray-title { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+/* The parts in the tray, side by side. */
+.mp-tray-parts { display: flex; gap: 14px; min-height: 32px; align-items: center; }
+/* A removed part sits on a black chip with its name below it, so the user knows what it is. */
+.mp-tray-parts .mp-part {
+  /* Vertical: the picture, then the name. */
+  flex-direction: column;
+  gap: 4px;
+  background: #000;
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+/* The name of a removed part. */
+.mp-tray-parts .mp-part::after { content: attr(data-label); font-size: 10px; color: var(--muted); }

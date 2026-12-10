@@ -140,6 +140,6 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Music only (hide videos) | choice | on | NOW (musicOnly) |
 | Show browsers | choice | on | NOW (musicBrowsers) |
 | Per-app list (every app that ever played, switch single apps off; browsers as a group) | list | all on | NOW (musicList.ts, musicPanel.ts) |
-| Placement of art / wave / text (left / middle / right / off) | choices | art left, text middle, wave right | NOW (musicArtPlace, musicTextPlace, musicWavePlace) |
+| Placement of art / wave / text: PREVIEW PILL in Settings > Music, drag the parts to left / middle / right or out to remove (no drop-downs) | drag and drop | art left, text middle, wave right | NOW (musicArtPlace, musicTextPlace, musicWavePlace) |
 | Art styles, wave styles | choices | | PLANNED (M4) |
 | Center text = song name / lyrics / nothing; lyrics: whole line / word by word / word by word with dim line | choices | song name | PLANNED (M5) |
