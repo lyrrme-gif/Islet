@@ -43,7 +43,7 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string,
   return element;
 }
 
-// Build the control (number box or choice list) for one setting.
+// Build the control (number box, text box or choice list) for one setting.
 function makeControl(setting: Setting): HTMLElement {
   // A number setting: a number box.
   if (setting.kind === "number") {
@@ -67,6 +67,26 @@ function makeControl(setting: Setting): HTMLElement {
       input.value = String(getSetting(setting.id));
     });
     // Done: the number box.
+    return input;
+  }
+  // A text setting: a one-line text box.
+  if (setting.kind === "text") {
+    // Create the box.
+    const input = make("input");
+    // It is a plain text box.
+    input.type = "text";
+    // Show the current value.
+    input.value = String(getSetting(setting.id));
+    // Do not let the browser guess or fill things in (ids and secrets are not words).
+    input.autocomplete = "off";
+    // "change" fires when the user leaves the box or presses Enter, so a half-pasted text is never saved.
+    input.addEventListener("change", () => {
+      // Send the text to the store, which cleans and saves it.
+      setSetting(setting.id, input.value);
+      // Show what the store really kept (for example without stray spaces).
+      input.value = String(getSetting(setting.id));
+    });
+    // Done: the text box.
     return input;
   }
   // A choice setting: a drop-down list.

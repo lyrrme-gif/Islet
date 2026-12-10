@@ -123,3 +123,10 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Scan for games (first start runs it by itself; the button only adds new games) | button | | NOW (scan_games in gamescan.rs) |
 | Colour steps (amber from 70, red from 90 percent; temperature 75 / 85) | numbers | 70 / 90 | IDEA (fixed for now) |
 | Which part order / compact look | choice | FPS, CPU, GPU, RAM | IDEA |
+
+## Discord (added 2026-12-10)
+| Setting | Kind | Default | Status |
+|---|---|---|---|
+| Application (client) ID of your Discord developer app | text | empty | NOW (discordClientId; used from step J3b OAuth) |
+| Client secret of the same app | text | empty | NOW (discordClientSecret; saved on this PC only) |
+| Show the pill, buttons, avatars count | choice / number | | IDEA (J5 / J6) |

@@ -1,8 +1,8 @@
 // THE SETTINGS LIST (the "registry"). Every setting of the island is written ONCE here. The settings window will draw its pages from this list, so a new setting later = one new entry here and no new window code.
 // This file only DESCRIBES the settings. It does not change the island and it does not save anything yet (saving is step 2).
 
-// The kinds of value a setting can hold: "number" = a number you can type or slide, "choice" = pick one from a short list.
-export type SettingKind = "number" | "choice";
+// The kinds of value a setting can hold: "number" = a number you can type or slide, "choice" = pick one from a short list, "text" = a short piece of text you type or paste (for example a Discord id).
+export type SettingKind = "number" | "choice" | "text";
 
 // What a setting's value can be: a number (for "number") or a piece of text (for "choice", for example "attached").
 export type SettingValue = number | string;
@@ -18,7 +18,7 @@ export type Setting = {
   section: string;
   // The text the user reads next to the control (for example "Open width").
   label: string;
-  // "number" or "choice" (see above).
+  // "number", "choice" or "text" (see above).
   kind: SettingKind;
   // The value used when nothing is saved yet, and the value "reset to default" goes back to.
   default: SettingValue;
@@ -46,6 +46,8 @@ export const SECTIONS: Section[] = [
   { id: "popups", label: "Pop-ups" },
   // The game pill (FPS, CPU, GPU, RAM) and the list of games it reacts to.
   { id: "gamemode", label: "Game mode" },
+  // The Discord voice pill (who is talking in your voice channel).
+  { id: "discord", label: "Discord" },
 ];
 
 // Every setting, in the order they appear on their page (top to bottom). The defaults are the same numbers as the start values in style.css.
@@ -113,6 +115,10 @@ export const SETTINGS: Setting[] = [
   { id: "gameModeGpu", section: "gamemode", label: "Show GPU (with temperature)", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "The temperature needs an NVIDIA card." },
   // Show the memory use on the pill.
   { id: "gameModeRam", section: "gamemode", label: "Show RAM", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+  // The Discord application id (the long number of your free developer app at discord.com/developers). Empty = the Discord pill stays off.
+  { id: "discordClientId", section: "discord", label: "Application (client) ID", kind: "text", default: "", help: "From your free Discord developer app (discord.com/developers > your app > General Information). Add the redirect http://localhost under OAuth2." },
+  // The secret of the same app. Saved on this PC only, in the same place as the other settings.
+  { id: "discordClientSecret", section: "discord", label: "Client secret", kind: "text", default: "", help: "From OAuth2 > Client secret. Keep it private: it is saved on this PC only." },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.
@@ -147,6 +153,13 @@ export function cleanValue(setting: Setting, value: unknown): SettingValue {
     const atLeast = setting.min === undefined ? value : Math.max(setting.min, value);
     // Never above the maximum (when there is one).
     return setting.max === undefined ? atLeast : Math.min(setting.max, atLeast);
+  }
+  // A text setting: any piece of text is fine, but only the text itself (not a number), cut to 200 characters, with spaces at both ends removed (a pasted id often carries a stray space).
+  if (setting.kind === "text") {
+    // Not text: use the default.
+    if (typeof value !== "string") return setting.default;
+    // Trim the spaces and cut the length so a huge paste can never reach the saved file.
+    return value.trim().slice(0, 200);
   }
   // A choice setting: the value must be text that matches one of the allowed options, otherwise use the default.
   const allowed = setting.options?.some((option) => option.value === value);
