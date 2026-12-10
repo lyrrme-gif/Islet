@@ -1152,3 +1152,137 @@ html[data-hidden="true"] #gamemode-light {
   /* White icon on it. */
   color: #fff;
 }
+/* MUSIC PILL (src/popups/music.ts), step M2a. Album picture on the left, "Title · Artist" in the middle, a 4-bar wave on the right. The box (position, fade, centring) comes from the shared ".activity" rules above. */
+
+/* The pill's box. Written as "#notch > #id" (two ids) so it is stronger than the shared "#notch > .activity" rules. */
+#notch > #music-popup {
+  /* The space between the picture, the text and the wave (GAP = 10 in music.ts). */
+  gap: 10px;
+  /* Keep the content away from the round ends of the island (SIDE = 14 in music.ts). */
+  padding: 0 14px;
+  /* Never let the content wrap onto a second line. */
+  white-space: nowrap;
+  /* Plain white text. */
+  color: #fff;
+}
+
+/* The square album picture box (ART = 24 in music.ts). */
+#music-popup .mu-art {
+  /* Its size. */
+  width: 24px;
+  height: 24px;
+  /* Never squeezed by the row. */
+  flex: none;
+  /* Softly rounded corners (a rounded corner is drawn smooth, never pixelated). */
+  border-radius: 6px;
+  /* Cut the picture to the rounded shape. */
+  overflow: hidden;
+  /* The note and the picture sit on top of each other. */
+  position: relative;
+  /* The grey square shown while there is no picture. */
+  background: #2c2d31;
+  /* Centre the note. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The music note shown while there is no picture. */
+#music-popup .mu-art::before {
+  /* A note sign. */
+  content: "\266A";
+  /* Soft grey, small. */
+  color: #9a9ba0;
+  font: 600 13px/1 system-ui, sans-serif;
+}
+
+/* With a picture, the note is hidden. */
+#music-popup .mu-art.has-art::before {
+  /* Not drawn. */
+  content: none;
+}
+
+/* The picture covers the whole box. */
+#music-popup .mu-art img {
+  /* Fill the box. */
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* Crop to a square instead of stretching. */
+  object-fit: cover;
+  /* Hidden until it has a picture (an image without src would show a broken icon). */
+  display: none;
+}
+
+/* Show the picture when there is one. */
+#music-popup .mu-art.has-art img {
+  /* Drawn. */
+  display: block;
+}
+
+/* The song text. */
+#music-popup .mu-text {
+  /* It takes the space that is left. */
+  flex: 1 1 auto;
+  /* It may shrink below its text width (needed for the "..." to work). */
+  min-width: 0;
+  /* Cut long titles with "...". */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* Small clear letters (LETTER = 7.5 in music.ts is the rough width of one of them). The 16px line leaves room for the tails of g and y, which the cut-off above would otherwise clip. */
+  font: 500 12px/16px system-ui, sans-serif;
+}
+
+/* The wave: 4 thin bars side by side (WAVE = 18 in music.ts). */
+#music-popup .mu-wave {
+  /* Its size. */
+  width: 18px;
+  height: 14px;
+  /* Never squeezed by the row. */
+  flex: none;
+  /* The bars in a row, standing on the middle line. */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* One bar of the wave. */
+#music-popup .mu-wave i {
+  /* Thin and full height; the animation squeezes it. */
+  width: 3px;
+  height: 100%;
+  /* Round ends. */
+  border-radius: 2px;
+  /* Soft white. */
+  background: #e8e8ea;
+  /* Soft edge in its own colour, so a thin bar never looks pixelated (the rule from HANDOFF). */
+  filter: drop-shadow(0 0 0.5px #e8e8ea);
+  /* It grows from the middle. */
+  transform-origin: center;
+  /* Up and down forever while music plays. */
+  animation: mu-bar 900ms ease-in-out infinite alternate;
+}
+
+/* Each bar starts at another moment, so the wave looks alive and not like one block. */
+#music-popup .mu-wave i:nth-child(2) { animation-delay: -300ms; }
+#music-popup .mu-wave i:nth-child(3) { animation-delay: -600ms; }
+#music-popup .mu-wave i:nth-child(4) { animation-delay: -150ms; }
+
+/* Paused: the bars stop as short dots and fade a little. */
+#music-popup.paused .mu-wave i {
+  /* No movement. */
+  animation: none;
+  /* Short. */
+  transform: scaleY(0.25);
+  /* A bit dim. */
+  opacity: 0.6;
+}
+
+/* The bar's movement: from short to full height. */
+@keyframes mu-bar {
+  /* Short. */
+  from { transform: scaleY(0.25); }
+  /* Full. */
+  to { transform: scaleY(1); }
+}

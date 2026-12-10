@@ -132,3 +132,13 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Voice pill on / off | choice | on | NOW (discordPill; shows who is in your voice channel: green ring = speaking, dim = muted) |
 | Hover buttons on / off | choice | on | NOW (discordButtons; with the cursor on the voice pill the channel name makes room for mute, deafen, leave) |
 | Buttons (mute / deafen / leave), max avatars count | choice / number | | IDEA (J6) |
+
+## Music (added 2026-12-10)
+| Setting | Kind | Default | Status |
+|---|---|---|---|
+| Music pill on / off | choice | on | NOW (musicPill; album picture + "Title · Artist" + wave while any app plays) |
+| Music only (hide videos) | choice | on | PLANNED (M2b) |
+| Per-app list (every app that ever played, switch single apps off; browsers as a group) | list | all on | PLANNED (M2b) |
+| Placement of art / wave / text (left / middle / right / off) | choices | art left, text middle, wave right | PLANNED (M3) |
+| Art styles, wave styles | choices | | PLANNED (M4) |
+| Center text = song name / lyrics / nothing; lyrics: whole line / word by word / word by word with dim line | choices | song name | PLANNED (M5) |

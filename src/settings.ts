@@ -48,6 +48,8 @@ export const SECTIONS: Section[] = [
   { id: "gamemode", label: "Game mode" },
   // The Discord voice pill (who is talking in your voice channel).
   { id: "discord", label: "Discord" },
+  // The music pill (what is playing: album picture, title, wave; placement and styles come later).
+  { id: "music", label: "Music" },
 ];
 
 // Every setting, in the order they appear on their page (top to bottom). The defaults are the same numbers as the start values in style.css.
@@ -123,6 +125,9 @@ export const SETTINGS: Setting[] = [
   { id: "discordClientId", section: "discord", label: "Application (client) ID", kind: "text", default: "", help: "From your free Discord developer app (discord.com/developers > your app > General Information). Add the redirect http://localhost under OAuth2." },
   // The secret of the same app. Saved on this PC only, in the same place as the other settings.
   { id: "discordClientSecret", section: "discord", label: "Client secret", kind: "text", default: "", help: "From OAuth2 > Client secret. Keep it private: it is saved on this PC only." },
+  // ---- Music section ----
+  // Switch the music pill on or off.
+  { id: "musicPill", section: "music", label: "Music pill", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "While an app plays something the island shows the album picture, the song and a small wave. Works with every app that shows up in the Windows media controls." },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.

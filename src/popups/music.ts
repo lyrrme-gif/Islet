@@ -1,0 +1,213 @@
+// music.ts: the MUSIC PILL (page side), step M2a = the basic look: album picture on the left, song title (and artist) in the middle, a small moving wave on the right.
+// The Rust side (src-tauri/src/media.rs) watches every app that has a Windows media session and sends "media-state" (the list of all sessions) and "media-art" (an album picture when it is ready). This file only picks ONE session and draws it.
+// It has its own box and tells the activity manager (activities.ts) about itself; it never touches any other pop-up. Placement (left / middle / right), styles and lyrics come in later steps (M3-M5).
+
+// Bring in listen: it lets this page hear the messages the Rust side sends.
+import { listen } from "@tauri-apps/api/event";
+// Bring in invoke: it calls a command written in Rust (here "media_snapshot", to get what is already playing when the page starts).
+import { invoke } from "@tauri-apps/api/core";
+// Bring in the activity manager: registerActivity tells it this pill exists, showActivity / endActivity / updateActivity show, hide and resize it.
+import { registerActivity, showActivity, endActivity, updateActivity } from "../activities";
+// Bring in the settings store: getSetting reads a setting, onSettingChange tells us when one changes.
+import { getSetting, onSettingChange } from "../settingsStore";
+
+// One media session, exactly as Rust sends it (see MediaSession in media.rs).
+type Session = {
+  // The id of the app that plays (for example "Spotify.exe").
+  app: string;
+  // The song title.
+  title: string;
+  // The artist.
+  artist: string;
+  // The album (often empty).
+  album: string;
+  // "playing", "paused" or "stopped".
+  status: string;
+  // "music", "video", "image" or "unknown" (used by the "Music only" filter in step M2b).
+  kind: string;
+  // Where the song is, in milliseconds, at the time "updated_at" (used by lyrics later).
+  position_ms: number;
+  // How long the song is, in milliseconds (0 = unknown).
+  duration_ms: number;
+  // When "position_ms" was measured, in milliseconds since 1970.
+  updated_at: number;
+  // How fast it plays (1.0 = normal).
+  rate: number;
+  // Changes when the song changes; tells us which album picture belongs to it.
+  art_key: string;
+  // true = the session Windows itself shows as "current".
+  current: boolean;
+};
+// An album picture message, as Rust sends it (see MediaArt in media.rs). "data" is empty when the song has no picture.
+type Art = { app: string; key: string; data: string };
+// What media_snapshot gives back: all sessions, and the pictures we have (app id -> [art key, picture]).
+type Snapshot = { sessions: Session[]; arts: Record<string, [string, string]> };
+
+// The height of the pill, the same as the closed island.
+const HEIGHT = 36;
+// The space on the left and right of the content, away from the round ends of the island.
+const SIDE = 14;
+// The size of the square album picture.
+const ART = 24;
+// The width of the wave (4 bars and the gaps between them).
+const WAVE = 18;
+// The space between the picture, the text and the wave.
+const GAP = 10;
+// The most width the text may take; longer titles get "..." at the end.
+const TEXT_MAX = 170;
+// The least width of the text, so a very short title still gives a calm pill.
+const TEXT_MIN = 60;
+// The rough width of one letter, used to size the island before the text is measured (8 = the 12 px font with some room).
+const LETTER = 7.5;
+
+// The box of this pill. It is built here once and put into the island by the manager.
+const box = document.createElement("div");
+// Give it an id, so style.css can style it.
+box.id = "music-popup";
+// Its content: the picture (a box with an image inside), the text (title on top), and the wave (4 bars). paint() fills them.
+box.innerHTML = '<div class="mu-art"><img alt=""></div><span class="mu-text"></span><div class="mu-wave"><i></i><i></i><i></i><i></i></div>';
+// The picture box (it shows a grey square with a note while there is no picture).
+const artBox = box.querySelector<HTMLElement>(".mu-art")!;
+// The picture itself.
+const artImage = box.querySelector<HTMLImageElement>(".mu-art img")!;
+// The text.
+const text = box.querySelector<HTMLElement>(".mu-text")!;
+
+// Every session Rust told us about last time.
+let sessions: Session[] = [];
+// The album pictures we know: app id -> the art key and the picture of that app's song.
+const arts = new Map<string, Art>();
+// The session shown now (null = none).
+let shown: Session | null = null;
+
+// Is the pill switched on in the settings?
+function enabled(): boolean {
+  // The setting is the word "on" or "off".
+  return getSetting("musicPill") === "on";
+}
+
+// Choose the ONE session to show: the "current" one if it plays or is paused, else the first one that plays. Stopped sessions are never shown.
+function pick(): Session | null {
+  // Only sessions with a title that are playing or paused can be shown.
+  const usable = sessions.filter((s) => s.title.trim() !== "" && (s.status === "playing" || s.status === "paused"));
+  // The one Windows calls current, if it is usable.
+  const current = usable.find((s) => s.current);
+  // A playing one beats a paused "current" one (you switched to another player).
+  const playing = usable.find((s) => s.status === "playing");
+  // Playing current first, then any playing one, then the paused current one, then nothing.
+  if (current && current.status === "playing") return current;
+  // Any session that plays.
+  if (playing) return playing;
+  // The paused current one (so pausing does not make the pill vanish at once).
+  return current ?? null;
+}
+
+// The words shown in the middle: "Title · Artist", or only the title when there is no artist.
+function label(session: Session): string {
+  // Leave out an empty artist.
+  return session.artist.trim() ? `${session.title} · ${session.artist}` : session.title;
+}
+
+// The size the island needs for the pill with the song shown now.
+function size(): { width: number; height: number } {
+  // The text: a rough width by its letters, between TEXT_MIN and TEXT_MAX.
+  const textWidth = Math.max(TEXT_MIN, Math.min(TEXT_MAX, (shown ? label(shown) : "").length * LETTER));
+  // Picture + gap + text + gap + wave, with the side space on both ends.
+  const width = SIDE * 2 + ART + GAP + textWidth + GAP + WAVE;
+  // The pill's size.
+  return { width: Math.round(width), height: HEIGHT };
+}
+
+// Put the chosen session onto the pill.
+function paint(): void {
+  // Nothing to draw without a session.
+  if (!shown) return;
+  // The words in the middle.
+  text.textContent = label(shown);
+  // The full words as a tip, for titles cut with "...".
+  text.title = label(shown);
+  // The wave moves while it plays and rests while paused (style.css reads this class).
+  box.classList.toggle("paused", shown.status !== "playing");
+  // The picture of this app, only if it belongs to THIS song (a late picture of the old song is ignored).
+  const art = arts.get(shown.app);
+  // The picture to use, or an empty text for none.
+  const data = art && art.key === shown.art_key ? art.data : "";
+  // Only change the image when it really changed (no flicker).
+  if (artImage.getAttribute("src") !== (data || null)) {
+    // A picture: show it.
+    if (data) artImage.src = data;
+    // No picture: remove it, so the grey square with the note shows.
+    else artImage.removeAttribute("src");
+  }
+  // The class "has-art" tells style.css whether to show the image or the note.
+  artBox.classList.toggle("has-art", data !== "");
+}
+
+// Tell the manager about this pill. priority 2: under the pop-ups, game mode and Discord for now (Discord as a side pill next to music comes later). waits: true = when something stronger takes the island, music comes back afterwards. ms: null = it stays while music plays.
+registerActivity({ id: "music", priority: 2, waits: true, ms: null, element: box, size });
+
+// Decide whether the pill should be on the island right now, and show or hide it.
+function refresh(): void {
+  // The session to show (none while the pill is off).
+  shown = enabled() ? pick() : null;
+  // Nothing to show: take it off the island (does nothing when it is not there).
+  if (!shown) {
+    // End it.
+    endActivity("music");
+    // Done.
+    return;
+  }
+  // Draw the song.
+  paint();
+  // Show it (or keep it shown).
+  showActivity("music");
+  // A longer or shorter title may need another width.
+  updateActivity("music");
+}
+
+// Show the pill with a made-up song, for the console test (no player needed). Give "paused" to see the resting wave.
+export function testMusic(status: "playing" | "paused" = "playing"): void {
+  // Pretend Rust sent one session.
+  sessions = [{ app: "test", title: "Blinding Lights", artist: "The Weeknd", album: "After Hours", status, kind: "music", position_ms: 0, duration_ms: 200000, updated_at: Date.now(), rate: 1, art_key: "test", current: true }];
+  // Show it.
+  refresh();
+}
+
+// Start the music part. main.ts calls this once.
+export function initMusic(): void {
+  // Console test only (notch.musicOff() in main.ts sends this message): pretend nothing plays any more.
+  window.addEventListener("music-test-off", () => {
+    // No sessions.
+    sessions = [];
+    // Take the pill off the island.
+    refresh();
+  });
+  // Rust sends the whole list whenever something changes (new song, play, pause, an app opens or closes).
+  listen<Session[]>("media-state", (event) => {
+    // Remember it.
+    sessions = event.payload;
+    // Show, hide or repaint the pill.
+    refresh();
+  }).catch(() => {});
+  // Rust sends an album picture when it is ready (a moment after the song changes).
+  listen<Art>("media-art", (event) => {
+    // Remember it for its app.
+    arts.set(event.payload.app, event.payload);
+    // Repaint, so the picture appears.
+    refresh();
+  }).catch(() => {});
+  // A setting changed: the on / off switch shows or hides the pill.
+  onSettingChange((id) => {
+    // Only our own switch matters here.
+    if (id === "musicPill") refresh();
+  });
+  // Ask Rust what already plays (the page may start after the first message). The ".catch" keeps a plain browser tab (no Rust there) from showing an error.
+  invoke<Snapshot>("media_snapshot").then((snapshot) => {
+    // The sessions.
+    sessions = snapshot.sessions;
+    // The pictures: turn [key, data] pairs into Art records.
+    for (const [app, [key, data]] of Object.entries(snapshot.arts)) arts.set(app, { app, key, data });
+    // Show what plays.
+    refresh();
+  }).catch(() => {});
+}

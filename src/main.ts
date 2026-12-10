@@ -29,6 +29,8 @@ import { initDownloads, testDownload } from "./popups/downloads";
 import { initGameMode, testGameMode } from "./popups/gamemode";
 // Bring in the Discord part: initDiscord starts the Rust Discord service (voice channel watcher).
 import { initDiscord, testDiscord } from "./popups/discord";
+// Bring in the music part: initMusic listens to what every app plays (Rust media.rs) and shows the music pill.
+import { initMusic, testMusic } from "./popups/music";
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";
@@ -124,6 +126,8 @@ initDownloads();
 initGameMode();
 // Start the Discord service (it stays off until the id and secret are set in the settings).
 initDiscord();
+// Start the music pill (it shows by itself while any app plays something).
+initMusic();
 
 // TEMPORARY look switch (Phase 6): pressing the L key flips the island between the attached notch and the floating pill. It now goes through the setting (so it is saved and the settings window follows); the real switch is the tray menu and the settings window.
 window.addEventListener("keydown", (event) => {
@@ -154,3 +158,7 @@ window.addEventListener("keydown", (event) => {
 (window as unknown as { notch: Record<string, unknown> }).notch.discord = testDiscord;
 // Hide the test pill again (it tells the Discord part that you left the channel).
 (window as unknown as { notch: Record<string, unknown> }).notch.discordOff = () => window.dispatchEvent(new CustomEvent("discord-test-off"));
+// Console test for the music pill: notch.music() shows a made-up song that plays, notch.music("paused") the same song paused (the wave rests). notch.musicOff() hides it.
+(window as unknown as { notch: Record<string, unknown> }).notch.music = testMusic;
+// Hide the test song again (it tells the music part that nothing plays).
+(window as unknown as { notch: Record<string, unknown> }).notch.musicOff = () => window.dispatchEvent(new CustomEvent("music-test-off"));
