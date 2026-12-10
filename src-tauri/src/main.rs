@@ -34,6 +34,8 @@ mod gamemode;
 mod gamestats;
 // Counting the game's frames per second (an ETW session) lives in gamefps.rs; gamestats.rs starts and stops it.
 mod gamefps;
+// The Discord voice pill talks to Discord through a local pipe. discordrpc.rs is its first part: the frame codec (bytes <-> messages).
+mod discordrpc;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
