@@ -221,3 +221,137 @@ body {
   /* Lighter background. */
   background: #303030;
 }
+
+/* THE GAME LIST (src/gamesPanel.ts), shown under the settings of the "Game mode" section. */
+
+/* The whole list box, a little away from the settings above it. */
+.games {
+  /* Space above it. */
+  margin-top: 28px;
+}
+
+/* The title line: "Games" on the left, the scan button on the right. */
+.games-head {
+  /* Title and button side by side. */
+  display: flex;
+  /* Title on the left, button on the right. */
+  justify-content: space-between;
+  /* Centre them up and down. */
+  align-items: center;
+}
+
+/* The word "Games". */
+.games-title {
+  /* A bit bigger than the setting labels. */
+  font-size: 16px;
+  /* Bold. */
+  font-weight: 600;
+}
+
+/* The "Scan for games" and "Add" buttons. */
+.games-button {
+  /* Dark button with a thin frame, like the reset buttons. */
+  background: #262626;
+  /* Same text colour and font as the rest. */
+  color: inherit;
+  font: inherit;
+  /* A thin frame with soft corners. */
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  /* Space inside. */
+  padding: 6px 14px;
+  /* Hand cursor. */
+  cursor: pointer;
+}
+
+/* A button under the mouse. */
+.games-button:hover {
+  /* Lighter background. */
+  background: #303030;
+}
+
+/* A button that cannot be pressed now (a scan is running). */
+.games-button:disabled {
+  /* Quieter, so it looks switched off. */
+  opacity: 0.5;
+  /* No hand cursor, nothing happens. */
+  cursor: default;
+}
+
+/* The hint when the list is empty. */
+.games-empty {
+  /* Quiet colour. */
+  color: var(--muted);
+  /* Space above and below. */
+  padding: 14px 0;
+}
+
+/* One game: checkbox, name with its programs, and the remove button. */
+.game-row {
+  /* Three parts side by side. */
+  display: flex;
+  /* Centre them up and down. */
+  align-items: center;
+  /* Gap between the parts. */
+  gap: 12px;
+  /* Space above and below inside the row. */
+  padding: 10px 0;
+  /* A thin line between games. */
+  border-bottom: 1px solid var(--line);
+}
+
+/* The checkbox of a game. */
+.game-row input[type="checkbox"] {
+  /* A comfortable size. */
+  width: 16px;
+  height: 16px;
+  /* Do not let the row squeeze it. */
+  flex: none;
+  /* Use the accent colour when it is checked. */
+  accent-color: var(--accent);
+}
+
+/* The name and the programs under it. */
+.game-text {
+  /* Take all the room between the checkbox and the remove button. */
+  flex: 1;
+  /* Let it get narrower than its text, so long program lists wrap instead of pushing the button away. */
+  min-width: 0;
+  /* Break very long words (long paths) instead of overflowing. */
+  overflow-wrap: anywhere;
+}
+
+/* The line to add a game by hand: name box, program box, add button. */
+.games-add {
+  /* Three controls side by side. */
+  display: flex;
+  /* Gap between them. */
+  gap: 8px;
+  /* Space above. */
+  margin-top: 14px;
+}
+
+/* The two text boxes of the add line. */
+.games-add input {
+  /* Share the width. */
+  flex: 1;
+  /* Let them get narrower than their hint text. */
+  min-width: 0;
+  /* Dark input background. */
+  background: #262626;
+  /* Text colour and font. */
+  color: inherit;
+  font: inherit;
+  /* A thin frame with soft corners. */
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  /* Space inside. */
+  padding: 6px 8px;
+}
+
+/* A box the user is typing in. */
+.games-add input:focus {
+  /* Accent coloured frame, no extra outline. */
+  border-color: var(--accent);
+  outline: none;
+}

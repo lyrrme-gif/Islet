@@ -806,3 +806,104 @@ html[data-hidden="true"] #notch-shape {
   /* Gone from the layout. */
   display: none;
 }
+
+
+/* GAME PILL (src/popups/gamemode.ts): while one of your games is in front, the island becomes a slim pill with up to four small parts in a row: FPS, CPU, GPU (with its temperature) and RAM. Each part is a number with a tiny label. The box itself (position, fade, centring) comes from the shared ".activity" rules above. */
+
+/* The box: the manager gives it the exact width and height, so the padding must be counted inside that size. Written as "#notch > #id" so it is stronger than the shared ".activity" rules. */
+#notch > #gamemode-popup {
+  /* Count the padding inside the width the manager sets, so the parts always fit. */
+  box-sizing: border-box;
+  /* 22 pixels of space on the left and right (the same number as SIDE in gamemode.ts), so the first and last part stay away from the round ends. */
+  padding: 0 22px;
+  /* Plain white text. */
+  color: #fff;
+}
+
+/* One part (for example "CPU 38%"): a fixed width, so a changing number never moves its neighbours. */
+.gm-part {
+  /* Put the number, the temperature and the label in one line. */
+  display: flex;
+  /* Centre them up and down. */
+  align-items: center;
+  /* Centre them left and right inside the fixed width. */
+  justify-content: center;
+  /* A small gap between the number and its label. */
+  gap: 3px;
+  /* The same width as PART_WIDTH in gamemode.ts. */
+  width: 62px;
+  /* Never let the row squeeze or stretch it. */
+  flex: none;
+  /* Never wrap onto a second line. */
+  white-space: nowrap;
+}
+
+/* The GPU part is wider while it also shows the temperature (the same extra width as TEMP_WIDTH in gamemode.ts: 62 + 40). */
+.gm-part[data-part="gpu"]:has(.gm-temp:not([hidden])) {
+  /* 62 + 40 pixels. */
+  width: 102px;
+}
+
+/* The big number of a part. */
+.gm-value {
+  /* A little bigger than the label. */
+  font-size: 12px;
+  /* A bit bold, so it reads at a glance. */
+  font-weight: 600;
+  /* Every digit is equally wide, so the number does not wobble while it changes. */
+  font-variant-numeric: tabular-nums;
+}
+
+/* The tiny label after the number (FPS, CPU, GPU, RAM). */
+.gm-label {
+  /* Small. */
+  font-size: 9px;
+  /* Letters a little apart, easier to read when small. */
+  letter-spacing: 0.04em;
+  /* Quiet: half-see-through white. */
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* The GPU temperature, written after the label. */
+.gm-temp {
+  /* The same size as the number. */
+  font-size: 12px;
+  /* The same weight as the number. */
+  font-weight: 600;
+  /* Equal-width digits. */
+  font-variant-numeric: tabular-nums;
+}
+
+/* A part or temperature that is hidden (by a setting, or no temperature known) takes no room at all. */
+.gm-part[hidden],
+.gm-temp[hidden] {
+  /* Remove it from the layout. */
+  display: none;
+}
+
+/* Colours by how busy something is: calm = white, warm = amber (from 70), hot = red (from 90; for the temperature from 75 and 85). Unknown numbers are quieter. */
+.gm-part[data-level="none"] .gm-value {
+  /* A number we cannot know ("--") is quiet. */
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* Calm values are plain white. */
+.gm-part[data-level="calm"] .gm-value,
+.gm-temp[data-level="calm"] {
+  /* White. */
+  color: #fff;
+}
+
+/* Warm values are a soft amber. */
+.gm-part[data-level="warm"] .gm-value,
+.gm-temp[data-level="warm"] {
+  /* Amber. */
+  color: #ffb340;
+}
+
+/* Hot values are the same soft red as the other pop-ups. */
+.gm-part[data-level="hot"] .gm-value,
+.gm-temp[data-level="hot"] {
+  /* Soft red. */
+  color: #ff6b61;
+}

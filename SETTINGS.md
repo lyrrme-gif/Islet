@@ -109,3 +109,17 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Extra folders to watch for downloads (besides Windows Downloads) | list | none | IDEA |
 | Show the total size and percent (needs reading the browser's history) | on / off | off | IDEA (step H4) |
 | Volume pop-up size / style | numbers | 250 x 40 | IDEA |
+
+
+## Game mode (added 2026-12-09)
+| Setting | Type | Default | Status |
+|---|---|---|---|
+| Game mode on / off (also pauses Caps Lock watching while a game runs) | choice | on | NOW (gameModeEnabled, src/popups/gamemode.ts) |
+| Show FPS | choice | on | NOW (gameModeFps) |
+| Show CPU | choice | on | NOW (gameModeCpu) |
+| Show GPU (with temperature, NVIDIA only) | choice | on | NOW (gameModeGpu) |
+| Show RAM | choice | on | NOW (gameModeRam) |
+| The list of games: switch one off, remove one, add a program by hand | list | filled by the scan | NOW (src/gameList.ts, src/gamesPanel.ts) |
+| Scan for games (first start runs it by itself; the button only adds new games) | button | | NOW (scan_games in gamescan.rs) |
+| Colour steps (amber from 70, red from 90 percent; temperature 75 / 85) | numbers | 70 / 90 | IDEA (fixed for now) |
+| Which part order / compact look | choice | FPS, CPU, GPU, RAM | IDEA |

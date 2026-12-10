@@ -2,6 +2,10 @@
 
 // Bring in the sections and the helper that gives the settings of one section.
 import { SECTIONS, settingsOf, type Setting } from "./settings";
+// Bring in the games panel (the list of games under the Game mode settings) and the function that tells us when the list changes.
+import { makeGamesPanel } from "./gamesPanel";
+// Bring in onGamesChange: it calls us when the game list changes, here or in the island window.
+import { onGamesChange } from "./gameList";
 // Bring in the store: read the current value, change one, reset one, reset all, and hear about changes.
 import { loadSettings, getSetting, setSetting, resetSetting, resetAllSettings, onSettingChange } from "./settingsStore";
 
@@ -146,6 +150,8 @@ function renderPage(): void {
   rows.replaceChildren();
   // One row per setting of this section.
   for (const setting of settingsOf(currentSection)) rows.append(makeRow(setting));
+  // The Game mode page also holds the list of games, under the settings (it redraws this page when it needs to show something new).
+  if (currentSection === "gamemode") rows.append(makeGamesPanel(renderPage));
 }
 
 // Draw everything.
@@ -162,5 +168,7 @@ loadSettings();
 render();
 // Whenever a setting changes (a reset, or later another window), redraw so every box shows the true value.
 onSettingChange(() => renderPage());
+// Redraw when the game list changes (a scan finished, a game switched off or removed).
+onGamesChange(() => renderPage());
 // "Reset all settings": put every setting back to its default.
 resetAllButton.addEventListener("click", () => resetAllSettings());

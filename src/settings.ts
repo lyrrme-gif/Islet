@@ -44,6 +44,8 @@ export const SECTIONS: Section[] = [
   { id: "idle", label: "Idle" },
   // The small pop-ups that take the island for a moment (volume first, more later).
   { id: "popups", label: "Pop-ups" },
+  // The game pill (FPS, CPU, GPU, RAM) and the list of games it reacts to.
+  { id: "gamemode", label: "Game mode" },
 ];
 
 // Every setting, in the order they appear on their page (top to bottom). The defaults are the same numbers as the start values in style.css.
@@ -99,6 +101,18 @@ export const SETTINGS: Setting[] = [
   { id: "downloadsEnabled", section: "popups", label: "Downloads", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Watches the Windows Downloads folder. While a download runs the island shows it; the finished (or cancelled) chip stays for the time below." },
   // How many seconds the "finished" or "canceled" chip stays on the island (a running download stays until it is over).
   { id: "downloadsSeconds", section: "popups", label: "Finished download stays for", kind: "number", default: 2.2, min: 0.5, max: 10, step: 0.1, unit: "s" },
+
+  // ---- Game mode section ----
+  // Whether game mode works at all: when one of your games is in front the island becomes a slim pill with its numbers. The list of games is under these settings.
+  { id: "gameModeEnabled", section: "gamemode", label: "Game mode", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "While a game runs, Caps Lock watching is paused (some anti-cheat programs dislike keyboard hooks). Games are never found by full screen, only from the list below." },
+  // Show the frames per second on the pill.
+  { id: "gameModeFps", section: "gamemode", label: "Show FPS", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Counted from the game's DirectX 9 / 10 / 11 / 12 pictures. Games that only use OpenGL or Vulkan show a dash." },
+  // Show the processor use on the pill.
+  { id: "gameModeCpu", section: "gamemode", label: "Show CPU", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+  // Show the graphics card use (and its temperature, with an NVIDIA card) on the pill.
+  { id: "gameModeGpu", section: "gamemode", label: "Show GPU (with temperature)", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "The temperature needs an NVIDIA card." },
+  // Show the memory use on the pill.
+  { id: "gameModeRam", section: "gamemode", label: "Show RAM", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.

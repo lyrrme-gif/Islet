@@ -1,4 +1,4 @@
-﻿// Bring in initNotch (makes the island work) and the functions that change its size, roundness, gap, idle delay and look, from notch.ts.
+// Bring in initNotch (makes the island work) and the functions that change its size, roundness, gap, idle delay and look, from notch.ts.
 import { initNotch, setSize, setIdleDelay, setLook, setOpenRadius, setFloatingGap, setIdleLook, setEdgeTouch } from "./notch";
 // Bring in the list of every setting, so applyAllSettings can walk through all of them.
 import { SETTINGS } from "./settings";
@@ -24,6 +24,9 @@ import { initLockKeys, showLockKey } from "./popups/lockkeys";
 import { initNotifications, testNotification } from "./popups/notifications";
 // Bring in the downloads pop-up: initDownloads starts listening to the Downloads folder watcher; testDownload is for the console tests.
 import { initDownloads, testDownload } from "./popups/downloads";
+
+// Bring in the game pill: initGameMode starts listening to game mode (which game runs, its FPS / CPU / GPU / RAM) and sends the list of games to Rust; testGameMode is for the console tests.
+import { initGameMode, testGameMode } from "./popups/gamemode";
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";
@@ -115,6 +118,9 @@ initNotifications();
 // Start the downloads pop-up: from now on a browser saving a file shows on the island (name, size, speed), then a check mark when it is finished.
 initDownloads();
 
+// Start game mode: from now on, when one of your games is in front, the island becomes a slim pill with FPS, CPU, GPU and RAM. The first start also scans the PC for installed games.
+initGameMode();
+
 // TEMPORARY look switch (Phase 6): pressing the L key flips the island between the attached notch and the floating pill. It now goes through the setting (so it is saved and the settings window follows); the real switch is the tray menu and the settings window.
 window.addEventListener("keydown", (event) => {
   // Only react to the plain L key (any case), not to L together with Ctrl or Alt (those belong to the browser or Windows).
@@ -136,3 +142,7 @@ window.addEventListener("keydown", (event) => {
 
 // Console test for the downloads pop-up: notch.download("video.mp4") shows a running download. Add a phase ("start", "progress", "done", "canceled", "stalled"), the bytes saved and the speed to try the rest, and a last number to run two at once.
 (window as unknown as { notch: Record<string, unknown> }).notch.download = testDownload;
+// Console test for the game pill: notch.gamemode() shows it with made-up numbers (FPS 144, CPU 38, GPU 76, RAM 54, 67 degrees). Give your own: notch.gamemode(fps, cpu, gpu, ram, gpuTemp). notch.gamemodeOff() hides it.
+(window as unknown as { notch: Record<string, unknown> }).notch.gamemode = testGameMode;
+// Hide the test pill again (it tells game mode that no game runs).
+(window as unknown as { notch: Record<string, unknown> }).notch.gamemodeOff = () => window.dispatchEvent(new CustomEvent("gamemode-test-off"));
