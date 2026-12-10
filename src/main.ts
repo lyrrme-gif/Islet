@@ -27,6 +27,8 @@ import { initDownloads, testDownload } from "./popups/downloads";
 
 // Bring in the game pill: initGameMode starts listening to game mode (which game runs, its FPS / CPU / GPU / RAM) and sends the list of games to Rust; testGameMode is for the console tests.
 import { initGameMode, testGameMode } from "./popups/gamemode";
+// Bring in the Discord part: initDiscord starts the Rust Discord service (voice channel watcher).
+import { initDiscord } from "./popups/discord";
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";
@@ -120,6 +122,8 @@ initDownloads();
 
 // Start game mode: from now on, when one of your games is in front, the island becomes a slim pill with FPS, CPU, GPU and RAM. The first start also scans the PC for installed games.
 initGameMode();
+// Start the Discord service (it stays off until the id and secret are set in the settings).
+initDiscord();
 
 // TEMPORARY look switch (Phase 6): pressing the L key flips the island between the attached notch and the floating pill. It now goes through the setting (so it is saved and the settings window follows); the real switch is the tray menu and the settings window.
 window.addEventListener("keydown", (event) => {
