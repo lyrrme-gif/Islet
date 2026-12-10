@@ -22,7 +22,7 @@ type GameState = { on: boolean; front: boolean; name: string };
 // The width of each part of the pill in pixels, fixed so the numbers never make the pill jitter.
 const PART_WIDTH = { fps: 62, cpu: 62, gpu: 62, ram: 62 } as const;
 // The extra width the GPU part needs when the temperature is shown next to it.
-const TEMP_WIDTH = 40;
+const TEMP_WIDTH = 30;
 // The space on the left and right of all the parts, so the first and last part do not touch the round ends.
 const SIDE = 22;
 // The height of the pill, the same as the closed island.
@@ -37,12 +37,14 @@ const LABEL: Record<Part, string> = { fps: "FPS", cpu: "CPU", gpu: "GPU", ram: "
 // The setting that switches each part on or off.
 const SETTING: Record<Part, string> = { fps: "gameModeFps", cpu: "gameModeCpu", gpu: "gameModeGpu", ram: "gameModeRam" };
 
+// The small green bar under the island (it is in index.html). It shines while game mode is on and a game runs, even while that game is behind another window (like Lyra's).
+const light = document.getElementById("gamemode-light");
 // The box of this pill. It is built here once and put into the island by the manager.
 const box = document.createElement("div");
 // Give it an id, so style.css can style it.
 box.id = "gamemode-popup";
 // Its content: one small box per part (the number, its label, and for the GPU also the temperature).
-box.innerHTML = PARTS.map((part) => `<div class="gm-part" data-part="${part}"><span class="gm-value">--</span><span class="gm-label">${LABEL[part]}</span>${part === "gpu" ? '<span class="gm-temp"></span>' : ""}</div>`).join("");
+box.innerHTML = PARTS.map((part) => `<div class="gm-part" data-part="${part}"><span class="gm-label">${LABEL[part]}</span><span class="gm-value">--</span>${part === "gpu" ? '<span class="gm-temp"></span>' : ""}</div>`).join("");
 
 // Find the box of one part.
 function partBox(part: Part): HTMLElement {
@@ -97,16 +99,6 @@ function levelOf(value: number | null): string {
   return "calm";
 }
 
-// Choose the colour class for the GPU temperature in degrees: calm below 75, amber from 75, red from 85.
-function tempLevel(value: number): string {
-  // Red.
-  if (value >= 85) return "hot";
-  // Amber.
-  if (value >= 75) return "warm";
-  // Calm.
-  return "calm";
-}
-
 // Write one part: its number (or "--"), and its colour.
 function setPart(part: Part, text: string, level: string): void {
   // The part's box.
@@ -135,8 +127,6 @@ function paint(): void {
   if (stats?.gpuTemp != null) {
     // Degrees with the little circle.
     temp.textContent = `${stats.gpuTemp}\u00B0`;
-    // Calm, amber or red.
-    temp.dataset.level = tempLevel(stats.gpuTemp);
   }
   // The RAM percent.
   setPart("ram", stats ? `${stats.ram}%` : "--", levelOf(stats ? stats.ram : null));
@@ -147,6 +137,8 @@ registerActivity({ id: "gamemode", priority: 5, waits: true, ms: null, element: 
 
 // Decide whether the pill should be on the island right now, and show or hide it.
 function refresh(): void {
+  // The green bar: on while game mode is on and a game runs (in front or not); the CSS fades it and hides it while the island is open.
+  light?.classList.toggle("on", enabled() && game.on);
   // The pill shows only when game mode is on, a game runs, it is in front, and at least one part is chosen.
   const wanted = enabled() && game.on && game.front && visibleParts().length > 0;
   // Not wanted: take it off the island (does nothing when it is not there).

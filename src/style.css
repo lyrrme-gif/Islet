@@ -818,6 +818,8 @@ html[data-hidden="true"] #notch-shape {
   padding: 0 22px;
   /* Plain white text. */
   color: #fff;
+  /* A small fixed-width (monospace) font, so every digit is as wide as its neighbours: the numbers never jiggle (the same look as Lyra's game pill). */
+  font: 600 12.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 
 /* One part (for example "CPU 38%"): a fixed width, so a changing number never moves its neighbours. */
@@ -829,8 +831,8 @@ html[data-hidden="true"] #notch-shape {
   /* Centre them left and right inside the fixed width. */
   justify-content: center;
   /* A small gap between the number and its label. */
-  gap: 3px;
-  /* The same width as PART_WIDTH in gamemode.ts. */
+  gap: 5px;
+  /* The fixed width of one part (the same number as PART_WIDTH in gamemode.ts). */
   width: 62px;
   /* Never let the row squeeze or stretch it. */
   flex: none;
@@ -838,38 +840,38 @@ html[data-hidden="true"] #notch-shape {
   white-space: nowrap;
 }
 
-/* The GPU part is wider while it also shows the temperature (the same extra width as TEMP_WIDTH in gamemode.ts: 62 + 40). */
+/* The GPU part is wider while it also shows the temperature (the same extra width as TEMP_WIDTH in gamemode.ts: 62 + 30). */
 .gm-part[data-part="gpu"]:has(.gm-temp:not([hidden])) {
-  /* 62 + 40 pixels. */
-  width: 102px;
+  /* 62 + 30 pixels. */
+  width: 92px;
 }
 
 /* The big number of a part. */
 .gm-value {
   /* A little bigger than the label. */
-  font-size: 12px;
-  /* A bit bold, so it reads at a glance. */
+  font-size: 12.5px;
+  /* Semi-bold, so the number stands out from its label. */
   font-weight: 600;
   /* Every digit is equally wide, so the number does not wobble while it changes. */
   font-variant-numeric: tabular-nums;
 }
 
-/* The tiny label after the number (FPS, CPU, GPU, RAM). */
+/* The tiny label before the number (FPS, CPU, GPU, RAM). */
 .gm-label {
   /* Small. */
-  font-size: 9px;
-  /* Letters a little apart, easier to read when small. */
-  letter-spacing: 0.04em;
+  font-size: 9.5px;
+  /* A little space between the letters, so the small capitals are easy to read. */
+  letter-spacing: 0.08em;
   /* Quiet: half-see-through white. */
   color: rgba(255, 255, 255, 0.55);
 }
 
-/* The GPU temperature, written after the label. */
+/* The GPU temperature, written after the number: small and quiet grey, it never changes colour. */
 .gm-temp {
-  /* The same size as the number. */
-  font-size: 12px;
-  /* The same weight as the number. */
-  font-weight: 600;
+  /* A little smaller than the number. */
+  font-size: 10px;
+  /* Quiet: half-see-through white, like the labels. */
+  color: rgba(255, 255, 255, 0.55);
   /* Equal-width digits. */
   font-variant-numeric: tabular-nums;
 }
@@ -881,29 +883,73 @@ html[data-hidden="true"] #notch-shape {
   display: none;
 }
 
-/* Colours by how busy something is: calm = white, warm = amber (from 70), hot = red (from 90; for the temperature from 75 and 85). Unknown numbers are quieter. */
+/* Colours by how busy something is: calm = white, warm = amber (from 70), hot = red (from 90); the temperature stays quiet grey. Unknown numbers are quieter. */
 .gm-part[data-level="none"] .gm-value {
   /* A number we cannot know ("--") is quiet. */
   color: rgba(255, 255, 255, 0.6);
 }
 
 /* Calm values are plain white. */
-.gm-part[data-level="calm"] .gm-value,
-.gm-temp[data-level="calm"] {
+.gm-part[data-level="calm"] .gm-value {
   /* White. */
   color: #fff;
 }
 
 /* Warm values are a soft amber. */
-.gm-part[data-level="warm"] .gm-value,
-.gm-temp[data-level="warm"] {
+.gm-part[data-level="warm"] .gm-value {
   /* Amber. */
   color: #ffb340;
 }
 
 /* Hot values are the same soft red as the other pop-ups. */
-.gm-part[data-level="hot"] .gm-value,
-.gm-temp[data-level="hot"] {
+.gm-part[data-level="hot"] .gm-value {
   /* Soft red. */
   color: #ff6b61;
+}
+
+
+/* The GREEN BAR under the island (index.html #gamemode-light): it shines while game mode is on and a game runs, as a small reminder, like Lyra's. gamemode.ts adds the class "on". */
+#gamemode-light {
+  /* Placed freely inside the app box (it is not part of the island, so the island's clipping cannot cut its glow). */
+  position: absolute;
+  /* Exactly in the middle, left to right (the translate below pulls it back by half its own width). */
+  left: 50%;
+  /* 6 pixels below the island's bottom edge. It follows the island's height, and the transition below makes it glide together with the island. */
+  top: calc(var(--notch-gap) + var(--notch-h) + 6px);
+  /* A short, thin bar. */
+  width: 40px;
+  height: 3px;
+  /* Round ends, soft not pixelated. */
+  border-radius: 3px;
+  /* Pull it back by half its width, so it is really centred. */
+  translate: -50% 0;
+  /* Closed at the start: squeezed to nothing sideways and see-through. */
+  scale: 0 1;
+  opacity: 0;
+  /* Never takes a click. */
+  pointer-events: none;
+  /* Above the island's shape. */
+  z-index: 2;
+  /* A calm green with a soft glow around it. */
+  background: #30d158;
+  box-shadow: 0 0 9px 1px rgba(48, 209, 88, 0.75);
+  /* It slides with the island (same speed and curve), and grows in with a small bounce. */
+  transition:
+    top var(--notch-time) var(--notch-ease),
+    scale 0.45s cubic-bezier(0.3, 1.5, 0.5, 1),
+    opacity 0.25s ease;
+}
+
+/* Shining. */
+#gamemode-light.on {
+  /* Full width and fully visible. */
+  scale: 1 1;
+  opacity: 1;
+}
+
+/* While the island is open (or hidden away at the top) the bar is not wanted. */
+#notch[data-mode="open"] ~ #gamemode-light,
+html[data-hidden="true"] #gamemode-light {
+  /* Gone. */
+  opacity: 0;
 }
