@@ -26,6 +26,8 @@ mod notifications;
 mod icon;
 // The Downloads watcher lives in its own file, downloads.rs (Windows only).
 mod downloads;
+// The installed-games finder lives in its own file, gamescan.rs. Game mode uses its list to know which programs are games.
+mod gamescan;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
@@ -82,7 +84,8 @@ fn main() {
         // Create the shared box BEFORE anything runs. It starts with an empty rectangle (0 x 0), so until the page reports the island, every click passes through.
         .manage(IslandRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
         // Tell Tauri which commands the page is allowed to call.
-        .invoke_handler(tauri::generate_handler![set_island_rect])
+        // set_island_rect: the island page reports where the island is. gamescan::scan_games: the settings page asks for the list of installed games.
+        .invoke_handler(tauri::generate_handler![set_island_rect, gamescan::scan_games])
         // "setup" runs ONE time, right when the app starts and the window exists.
         .setup(|app| {
             // Find our window (the one called "main" in tauri.conf.json).
