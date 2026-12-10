@@ -101,4 +101,9 @@ windows = { version = "0.61", features = [
   "Media",
   "Media_Control",
   "Storage_Streams",
+  # Glass themes (glassdxgi.rs): the graphics system (Direct3D 11), the screen lists and Desktop Duplication (DXGI), and its colour formats.
+  "Win32_Graphics_Direct3D",
+  "Win32_Graphics_Direct3D11",
+  "Win32_Graphics_Dxgi",
+  "Win32_Graphics_Dxgi_Common",
 ] }

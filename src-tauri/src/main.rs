@@ -44,6 +44,8 @@ mod media;
 mod lyrics;
 // Word-by-word lyrics (Apple, NetEase, Kugou): their formats, and the check that a word-timed answer is the same song on the same clock. lyrics.rs uses it.
 mod lyrics_words;
+// The live picture of the desktop behind the island (for the Glass and Frost themes) lives in glassdxgi.rs (Windows only). The page asks for it at http://glass.localhost/capture.
+mod glassdxgi;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
@@ -101,7 +103,9 @@ fn main() {
         .manage(IslandRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
         // Tell Tauri which commands the page is allowed to call.
         // set_island_rect: the island page reports where the island is. gamescan::scan_games: the settings page asks for the list of installed games. gamemode::set_games: the page hands game mode the list of games to react to.
-        .invoke_handler(tauri::generate_handler![set_island_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, media::media_snapshot, lyrics::lyrics_get])
+        .invoke_handler(tauri::generate_handler![set_island_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, media::media_snapshot, lyrics::lyrics_get, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status])
+        // The address http://glass.localhost/capture answers with the newest desktop picture (raw bytes), so the page can read it fast without going through JSON.
+        .register_uri_scheme_protocol("glass", |_ctx, _request| glassdxgi::capture_response())
         // "setup" runs ONE time, right when the app starts and the window exists.
         .setup(|app| {
             // Find our window (the one called "main" in tauri.conf.json).
@@ -117,6 +121,9 @@ fn main() {
                 // Put the window's top-left corner on the screen's top-left corner, so it covers everything.
                 window.set_position(screen_position)?;
             }
+
+            // GLASS: start the capture thread. It sleeps (costs nothing) until the page switches a glass theme on.
+            glassdxgi::start(app.handle().clone());
 
             // VOLUME: start watching the speaker volume. From now on the page gets the message "volume-changed" whenever the volume or mute changes.
             volume::start(app.handle().clone());
