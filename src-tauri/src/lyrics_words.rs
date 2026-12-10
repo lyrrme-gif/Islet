@@ -11,6 +11,8 @@ use std::io::Read;
 // A counter and a lock that threads can share, and clock types for waiting and pausing.
 use std::sync::{atomic::{AtomicU32, Ordering}, Mutex};
 use std::time::{Duration, Instant};
+// The channel the racing threads answer on.
+use std::sync::mpsc::{channel, Receiver};
 // The AES lock: Aes128 = AES with a 16-byte key; BlockEncrypt = lock one 16-byte block; KeyInit = make it from a key; GenericArray = the fixed-size byte box AES works on.
 use aes::cipher::{generic_array::GenericArray, BlockEncrypt, KeyInit};
 // The AES type itself.
@@ -754,6 +756,41 @@ pub fn note(source: &'static str, ok: bool) {
     if list[i].1 >= 3 {
         list[i] = (source, 0, Some(Instant::now() + Duration::from_secs(600)));
     }
+}
+
+// ── The race (step M5d-3): ask all word sources at once. ──
+
+// One word source: its name and the function that asks it.
+type Source = (&'static str, fn(&str, &str, Option<i64>) -> Result<Option<Lyrics>, String>);
+
+// Starts one thread per source that is not paused. Answers arrive on the channel as they finish (Err = that source failed).
+// The bool is true when no source had to be skipped.
+pub fn start_words(title: &str, artist: &str, duration_s: Option<i64>) -> (Receiver<Result<Option<Lyrics>, String>>, bool) {
+    // The three sources.
+    let sources: [Source; 3] = [("apple", apple_words), ("kugou", kugou_words), ("netease", netease_words)];
+    // The channel: many senders, one receiver.
+    let (sender, receiver) = channel();
+    // Stays true unless a source is resting.
+    let mut all = true;
+    for (name, ask) in sources {
+        // Resting: leave it alone.
+        if paused(name) {
+            all = false;
+            continue;
+        }
+        // Copies for the thread to own.
+        let (sender, title, artist) = (sender.clone(), title.to_string(), artist.to_string());
+        std::thread::spawn(move || {
+            // Ask.
+            let answer = ask(&title, &artist, duration_s);
+            // Remember whether the service works.
+            note(name, answer.is_ok());
+            // Hand it over (nobody listening any more is fine).
+            let _ = sender.send(answer);
+        });
+    }
+    // The channel closes by itself when the last thread has answered.
+    (receiver, all)
 }
 
 // Online test (cargo test live_apple -- --ignored --nocapture).

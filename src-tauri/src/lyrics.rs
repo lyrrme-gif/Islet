@@ -7,6 +7,10 @@
 use std::sync::{Mutex, MutexGuard, OnceLock};
 // mpsc = a mailbox between threads: the searches drop their answers in it, the waiting thread picks them up.
 use std::sync::mpsc;
+// A shared counter for how many songs are looking for words right now.
+use std::sync::atomic::{AtomicU32, Ordering};
+// The word-by-word sources.
+use crate::lyrics_words;
 // nfkd() splits an accented letter into the letter and its accent (used by fold()).
 use unicode_normalization::UnicodeNormalization;
 // HashMap = a lookup table (key -> value); HashSet = a list without doubles.
@@ -87,6 +91,9 @@ struct LyricsEvent {
     error: bool,
 }
 
+// Songs searching for word timing right now (at most 3).
+static WORD_RACES: AtomicU32 = AtomicU32::new(0);
+
 // How a song is kept on disk: the lyrics plus the moment they were saved.
 #[derive(Serialize, Deserialize)]
 struct Saved {
@@ -94,6 +101,9 @@ struct Saved {
     saved_at: u64,
     // The lyrics (or an empty "not found").
     lyrics: Lyrics,
+    // When the word sources were last all asked (0 = never; old files do not have it).
+    #[serde(default)]
+    words_checked: u64,
 }
 
 // Why a web call gave nothing.
@@ -730,7 +740,7 @@ fn store_dir() -> Option<PathBuf> {
 }
 
 // Reads a saved song. None = never saved, unreadable, or a "not found" older than MISS_RETRY_S (search again).
-fn load_saved(id: &str) -> Option<Lyrics> {
+fn load_saved(id: &str) -> Option<(Lyrics, u64)> {
     // Read the file's text.
     let text = std::fs::read_to_string(store_dir()?.join(format!("{id}.json"))).ok()?;
     // Text -> our struct.
@@ -741,15 +751,15 @@ fn load_saved(id: &str) -> Option<Lyrics> {
         return None;
     }
     // The saved lyrics.
-    Some(saved.lyrics)
+    Some((saved.lyrics, saved.words_checked))
 }
 
 // Saves a song's lyrics (or its "not found") to disk. A failure to save is ignored: it only means we search again next time.
-fn save(id: &str, lyrics: &Lyrics) {
+fn save(id: &str, lyrics: &Lyrics, words_checked: u64) {
     // The folder (or give up quietly).
     let Some(dir) = store_dir() else { return };
     // The struct with today's date -> JSON text.
-    let Ok(text) = serde_json::to_string(&Saved { saved_at: now_s(), lyrics: lyrics.clone() }) else { return };
+    let Ok(text) = serde_json::to_string(&Saved { saved_at: now_s(), lyrics: lyrics.clone(), words_checked }) else { return };
     // Write the file.
     let _ = std::fs::write(dir.join(format!("{id}.json")), text);
 }
@@ -790,32 +800,76 @@ pub fn lyrics_get(app: AppHandle, key: String, title: String, artist: String, al
     }
     // Search on a thread of its own, so the island never waits for the internet.
     std::thread::spawn(move || {
-        // Saved on disk from before? Otherwise search LRCLIB and NetEase (and save what they say).
-        let answer = match load_saved(&id) {
-            // Saved: use it, no internet needed.
-            Some(saved) => Ok(saved),
-            // Not saved: ask.
-            None => line_search(&title, &artist, &album, duration_s).inspect(|found| save(&id, found)),
+        // Saved on disk from before?
+        let saved = load_saved(&id);
+        // When the word sources were last all asked.
+        let checked = saved.as_ref().map_or(0, |(_, when)| *when);
+        // Ask them when we have no words, the song has singing, the last try is over 14 days old, and fewer than 3 songs are already racing.
+        let want_words = saved.as_ref().is_none_or(|(l, _)| !l.word_timed && !l.instrumental)
+            && now_s().saturating_sub(checked) > 14 * 24 * 3600
+            && WORD_RACES.try_update(Ordering::SeqCst, Ordering::SeqCst, |n| (n < 3).then_some(n + 1)).is_ok();
+        // Start the word sources now, next to the line search.
+        let race = want_words.then(|| lyrics_words::start_words(&title, &artist, duration_s));
+        // The lines: from disk, or from LRCLIB and NetEase (and saved).
+        let answer = match saved {
+            Some((lyrics, _)) => Ok(lyrics),
+            None => line_search(&title, &artist, &album, duration_s).inspect(|found| save(&id, found, 0)),
         };
+        // Did the line search fail?
+        let failed = answer.is_err();
+        // Why, for the console.
+        if let Err(why) = &answer {
+            eprintln!("lyrics: search failed for {artist} - {title}: {why}");
+        }
+        // What we have so far (empty after a failure).
+        let base = answer.unwrap_or_default();
+        // Send the lines at once; pending = words may still follow.
+        if !failed {
+            lock(memory()).insert(id.clone(), base.clone());
+            send(&app, &key, base.clone(), race.is_some() && !base.instrumental, false);
+        }
+        if let Some((answers, mut complete)) = race {
+            // The first word answer that passes the check.
+            let mut winner = None;
+            for result in answers {
+                match result {
+                    Ok(Some(found)) if lyrics_words::accept(&base, &found) => {
+                        winner = Some(found);
+                        break;
+                    }
+                    // A miss, or lyrics of something else.
+                    Ok(_) => {}
+                    // A source failed: do not count this song as fully checked.
+                    Err(_) => complete = false,
+                }
+            }
+            // This race is over.
+            WORD_RACES.fetch_sub(1, Ordering::SeqCst);
+            match winner {
+                // Words: keep and send them.
+                Some(words) => {
+                    save(&id, &words, now_s());
+                    lock(memory()).insert(id.clone(), words.clone());
+                    send(&app, &key, words, false, false);
+                }
+                // No words: tell the page nothing more is coming, and remember we looked.
+                None => {
+                    if !failed {
+                        if complete {
+                            save(&id, &base, now_s());
+                        }
+                        send(&app, &key, base, false, false);
+                    } else {
+                        send(&app, &key, Lyrics::default(), false, true);
+                    }
+                }
+            }
+        } else if failed {
+            // No race and no lines: report the error.
+            send(&app, &key, Lyrics::default(), false, true);
+        }
         // No longer being searched.
         lock(in_flight()).remove(&id);
-        // Tell the page.
-        match answer {
-            // An answer (found or not): remember it for this run and send it.
-            Ok(lyrics) => {
-                // Remember.
-                lock(memory()).insert(id, lyrics.clone());
-                // Send.
-                send(&app, &key, lyrics, false, false);
-            }
-            // No service could be reached: not saved, not remembered (the next ask tries again); the page is told it was an error.
-            Err(why) => {
-                // Write the reason to the console (seen when the app runs from a terminal).
-                eprintln!("lyrics: search failed for {artist} - {title}: {why}");
-                // Send "not found, but because of an error".
-                send(&app, &key, Lyrics::default(), false, true);
-            }
-        }
     });
 }
 
