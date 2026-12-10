@@ -88,4 +88,8 @@ windows = { version = "0.61", features = [
   # Game FPS (gamefps.rs): Event Tracing for Windows (the live session that tells us each time the game presents a picture), and the time types its boxes use.
   "Win32_System_Diagnostics_Etw",
   "Win32_System_Time",
+  # Music pill (media.rs): the media sessions of every app that plays something (title, artist, play state, position), the kind of media (music / video), and the stream the album picture comes in.
+  "Media",
+  "Media_Control",
+  "Storage_Streams",
 ] }

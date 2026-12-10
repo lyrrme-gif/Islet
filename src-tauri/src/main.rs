@@ -38,6 +38,8 @@ mod gamefps;
 mod discordrpc;
 // Discord voice service: OAuth login, voice channel events, mute / deafen / leave (uses discordrpc.rs).
 mod discord;
+// The music pill's data (what every app is playing: title, artist, album picture, position) lives in media.rs (Windows only).
+mod media;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
@@ -95,7 +97,7 @@ fn main() {
         .manage(IslandRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
         // Tell Tauri which commands the page is allowed to call.
         // set_island_rect: the island page reports where the island is. gamescan::scan_games: the settings page asks for the list of installed games. gamemode::set_games: the page hands game mode the list of games to react to.
-        .invoke_handler(tauri::generate_handler![set_island_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command])
+        .invoke_handler(tauri::generate_handler![set_island_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, media::media_snapshot])
         // "setup" runs ONE time, right when the app starts and the window exists.
         .setup(|app| {
             // Find our window (the one called "main" in tauri.conf.json).
@@ -120,6 +122,8 @@ fn main() {
 
             // BLUETOOTH: start watching paired Bluetooth devices. From now on the page gets the message "bluetooth-changed" (name + connected / disconnected) whenever one connects or disconnects.
             bluetooth::start(app.handle().clone());
+            // Start the media watcher (what every app is playing) on its own thread.
+            media::start(app.handle().clone());
 
             // LOCK KEYS: start watching Caps Lock. From now on the page gets the message "lockkey-changed" (on or off) whenever it is pressed. No other key is looked at.
             lockkeys::start(app.handle().clone());
