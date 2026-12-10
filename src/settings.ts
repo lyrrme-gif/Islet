@@ -117,6 +117,8 @@ export const SETTINGS: Setting[] = [
   { id: "gameModeRam", section: "gamemode", label: "Show RAM", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // Switch the Discord voice pill on or off.
   { id: "discordPill", section: "discord", label: "Voice pill", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "While you are in a Discord voice channel the island shows who is there (green ring = speaking, dim = muted)." },
+  // Show the mute / deafen / leave buttons when the cursor is on the Discord pill.
+  { id: "discordButtons", section: "discord", label: "Hover buttons", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "With the cursor on the voice pill, the channel name makes room for mute, deafen and leave buttons." },
   // The Discord application id (the long number of your free developer app at discord.com/developers). Empty = the Discord pill stays off.
   { id: "discordClientId", section: "discord", label: "Application (client) ID", kind: "text", default: "", help: "From your free Discord developer app (discord.com/developers > your app > General Information). Add the redirect http://localhost under OAuth2." },
   // The secret of the same app. Saved on this PC only, in the same place as the other settings.

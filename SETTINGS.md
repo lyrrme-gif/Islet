@@ -1,4 +1,4 @@
-﻿# SETTINGS.md: the running list of settings
+# SETTINGS.md: the running list of settings
 
 The settings menu is built together with the features, not at the end. Every time a feature adds a choice, the setting is added HERE first, then built in the same step as the feature.
 
@@ -130,4 +130,5 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Application (client) ID of your Discord developer app | text | empty | NOW (discordClientId; used from step J3b OAuth) |
 | Client secret of the same app | text | empty | NOW (discordClientSecret; saved on this PC only) |
 | Voice pill on / off | choice | on | NOW (discordPill; shows who is in your voice channel: green ring = speaking, dim = muted) |
+| Hover buttons on / off | choice | on | NOW (discordButtons; with the cursor on the voice pill the channel name makes room for mute, deafen, leave) |
 | Buttons (mute / deafen / leave), max avatars count | choice / number | | IDEA (J6) |

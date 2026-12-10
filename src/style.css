@@ -1051,3 +1051,104 @@ html[data-hidden="true"] #gamemode-light {
   /* A touch softer than pure white. */
   color: rgba(255, 255, 255, 0.85);
 }
+
+/* While the cursor is on the island (discord.ts adds "hover") the channel name steps aside for the buttons. */
+#discord-popup.hover .dc-name {
+  /* Take it out of the row completely. */
+  display: none;
+}
+
+/* The row of the three hover buttons (mute, deafen, leave). Hidden until the cursor is on the island. */
+#discord-popup .dc-buttons {
+  /* Not shown at all without hover. */
+  display: none;
+  /* The space between two buttons (BUTTON_GAP = 4 in discord.ts). */
+  gap: 4px;
+}
+
+/* With hover the buttons appear in a row. */
+#discord-popup.hover .dc-buttons {
+  /* Lay them out side by side. */
+  display: flex;
+}
+
+/* One round button. */
+#discord-popup .dc-btn {
+  /* Exactly the size discord.ts uses (BUTTON = 24). */
+  width: 24px;
+  height: 24px;
+  /* Never squeezed by the row. */
+  flex: none;
+  /* Remove the browser's own button look. */
+  border: 0;
+  padding: 0;
+  /* Perfectly round. */
+  border-radius: 50%;
+  /* A faint white disc on the black island. */
+  background: rgb(255 255 255 / 0.1);
+  /* The icon's colour (the icons draw with currentColor). */
+  color: rgba(255, 255, 255, 0.9);
+  /* Centre the icon. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Show the hand cursor, so it reads as something to click. */
+  cursor: pointer;
+  /* Hover and lit colours change smoothly. */
+  transition: background 120ms ease, color 120ms ease;
+}
+
+/* The buttons take clicks only while the pill owns the island (the shared .activity rule lets every click through otherwise). */
+#discord-popup.on .dc-btn {
+  /* Catch the click here instead of passing it to the island. */
+  pointer-events: auto;
+}
+
+/* The cursor on one button makes its disc a bit lighter. */
+#discord-popup .dc-btn:hover {
+  /* Lighter disc. */
+  background: rgb(255 255 255 / 0.2);
+}
+
+/* The icon inside a button. */
+#discord-popup .dc-btn svg {
+  /* Small icon inside the 24 px disc. */
+  width: 14px;
+  height: 14px;
+  /* Soft edge in its own colour, so the thin lines are never pixelated (rule in HANDOFF.md). */
+  filter: drop-shadow(0 0 0.5px currentColor);
+}
+
+/* The slash across the mic / headphones is only drawn while that switch is on. */
+#discord-popup .dc-btn .dc-slash {
+  /* Hidden normally. */
+  display: none;
+}
+
+/* Mute or deafen is on: red disc and white icon with the slash, like Discord. */
+#discord-popup .dc-btn.on {
+  /* Discord's red, a little see-through so it stays calm on black. */
+  background: rgb(237 66 69 / 0.85);
+  /* White icon on the red disc. */
+  color: #fff;
+}
+
+/* Show the slash while the switch is on. */
+#discord-popup .dc-btn.on .dc-slash {
+  /* Visible. */
+  display: inline;
+}
+
+/* The leave button: red icon, so it is clearly different from the two switches. */
+#discord-popup .dc-leave {
+  /* Discord's red. */
+  color: #ed4245;
+}
+
+/* The cursor on the leave button: the whole disc turns red. */
+#discord-popup .dc-leave:hover {
+  /* Red disc. */
+  background: #ed4245;
+  /* White icon on it. */
+  color: #fff;
+}

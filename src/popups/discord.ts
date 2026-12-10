@@ -32,15 +32,35 @@ const NAME_MAX = 110;
 const LETTER = 9;
 // The height of the pill, the same as the closed island.
 const HEIGHT = 36;
+// The width of one round hover button (mute, deafen, leave).
+const BUTTON = 24;
+// The space between two hover buttons.
+const BUTTON_GAP = 4;
+// The width of the whole row of three buttons: three buttons plus the two gaps between them.
+const BUTTONS_WIDTH = BUTTON * 3 + BUTTON_GAP * 2;
+
+// The three button pictures, drawn as small line icons. "currentColor" = they take the button's text colour from style.css.
+// A microphone: the round-topped body, the holder curve under it, and the little stand.
+const MIC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="dc-slash" d="M4 4l16 16"/></svg>';
+// Headphones: the band over the head and the two ear pieces.
+const HEAD_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/><path class="dc-slash" d="M4 4l16 16"/></svg>';
+// A phone lying down (the usual "hang up" picture).
+const LEAVE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.3-3.3-1.6v-2.4a11 11 0 0 0-7 0v2.4l-3.3 1.6z"/></svg>';
 
 // The box of this pill. It is built here once and put into the island by the manager.
 const box = document.createElement("div");
 // Give it an id, so style.css can style it.
 box.id = "discord-popup";
-// Its content: a row for the pictures, then the channel name. Both are filled by paint().
-box.innerHTML = '<div class="dc-faces"></div><span class="dc-name"></span>';
+// Its content: a row for the pictures, then the channel name, then the three hover buttons (hidden until the cursor is on the island; style.css swaps the name for them). The pictures and the name are filled by paint().
+box.innerHTML = '<div class="dc-faces"></div><span class="dc-name"></span>'
+  // The buttons row. data-action is the word sent to Rust's discord_command; title is the small tip text.
+  + `<div class="dc-buttons"><button class="dc-btn" data-action="mute" title="Mute">${MIC_ICON}</button><button class="dc-btn" data-action="deafen" title="Deafen">${HEAD_ICON}</button><button class="dc-btn dc-leave" data-action="leave" title="Leave">${LEAVE_ICON}</button></div>`;
 // The row that holds the pictures.
 const faces = box.querySelector<HTMLElement>(".dc-faces")!;
+// The mute button (lit red while your microphone is off).
+const muteButton = box.querySelector<HTMLElement>('[data-action="mute"]')!;
+// The deafen button (lit red while your sound is off).
+const deafButton = box.querySelector<HTMLElement>('[data-action="deafen"]')!;
 // The channel name text.
 const nameText = box.querySelector<HTMLElement>(".dc-name")!;
 
@@ -48,6 +68,8 @@ const nameText = box.querySelector<HTMLElement>(".dc-name")!;
 let voice: Voice | null = null;
 // A short text that says which people are shown in which order. While it stays the same we only change their ring and dimming, so the pictures never flicker.
 let facesKey = "";
+// Is the cursor on the island right now? Then the buttons show instead of the channel name.
+let hovering = false;
 
 // Is the pill switched on in the settings?
 function enabled(): boolean {
@@ -77,8 +99,10 @@ function size(): { width: number; height: number } {
   const facesWidth = bubbles > 0 ? AVATAR + (bubbles - 1) * (AVATAR - OVERLAP) : 0;
   // The name: a rough width by its letters, never wider than NAME_MAX.
   const nameWidth = Math.min(NAME_MAX, (voice?.channel ?? "").length * LETTER);
+  // The part right of the pictures: the name, or while hovering whichever is wider, the name or the buttons. Never narrower than the name, so the island does not shrink away from under the cursor (that would end the hover and flicker).
+  const rightWidth = hovering ? Math.max(nameWidth, BUTTONS_WIDTH) : nameWidth;
   // Add it all up; the gap only exists when both parts exist.
-  const width = SIDE * 2 + facesWidth + (facesWidth > 0 && nameWidth > 0 ? GAP : 0) + nameWidth;
+  const width = SIDE * 2 + facesWidth + (facesWidth > 0 && rightWidth > 0 ? GAP : 0) + rightWidth;
   // The pill's size.
   return { width: Math.round(width), height: HEIGHT };
 }
@@ -155,6 +179,10 @@ function paint(): void {
   }
   // The channel name.
   nameText.textContent = voice.channel ?? "";
+  // Light the mute button red while your microphone is off (Discord tells us in "mute").
+  muteButton.classList.toggle("on", !!voice.mute);
+  // Light the deafen button red while your sound is off (Discord tells us in "deaf").
+  deafButton.classList.toggle("on", !!voice.deaf);
 }
 
 // Tell the manager about this pill. priority 3: lower than the pop-ups and game mode (they must be able to cover it). waits: true = when something stronger takes the island the pill comes back afterwards. ms: null = it stays as long as you are in the voice channel.
@@ -198,8 +226,39 @@ export function testDiscord(count = 4): void {
   refresh();
 }
 
+// The cursor came onto the island (true) or left it (false): swap the channel name for the buttons, or back.
+function setHover(on: boolean): void {
+  // Buttons switched off in Settings > Discord: a hover never shows them (leaving still works, to clean up).
+  if (on && getSetting("discordButtons") !== "on") return;
+  // Nothing changed: do nothing.
+  if (hovering === on) return;
+  // Remember it, size() reads it.
+  hovering = on;
+  // The class "hover" makes style.css hide the name and show the buttons.
+  box.classList.toggle("hover", on);
+  // The buttons may need a wider island; only resize while the pill is actually shown.
+  if (wanted()) updateActivity("discord");
+}
+
 // Start the Discord part. main.ts calls this once.
 export function initDiscord(): void {
+  // The island itself: the hover area for the buttons is the whole island, not only the pill's box.
+  const island = document.getElementById("notch");
+  // The cursor touched the island: show the buttons.
+  island?.addEventListener("mouseenter", () => setHover(true));
+  // The cursor left the island: back to the channel name.
+  island?.addEventListener("mouseleave", () => setHover(false));
+  // One listener for all three buttons (a click on the icon inside a button also counts).
+  box.querySelector(".dc-buttons")!.addEventListener("click", (event) => {
+    // The button that was clicked (null when the click hit the gap between buttons).
+    const button = (event.target as HTMLElement).closest<HTMLElement>(".dc-btn");
+    // Stop the click here, so the island does not also open or close.
+    event.stopPropagation();
+    // No button hit: nothing to do.
+    if (!button) return;
+    // Send the word ("mute", "deafen" or "leave") to Rust. The lit state comes back by itself in the next "discord-voice" message, so nothing is changed here.
+    invoke("discord_command", { action: button.dataset.action }).catch((error) => console.warn("discord_command failed:", error));
+  });
   // Console test only (notch.discordOff() in main.ts sends this message): pretend you left the channel.
   window.addEventListener("discord-test-off", () => {
     // No picture any more.
@@ -220,6 +279,8 @@ export function initDiscord(): void {
     if (id === "discordClientId" || id === "discordClientSecret") start();
     // The on / off switch: show or hide the pill.
     if (id === "discordPill") refresh();
+    // The buttons switch was turned off while they show: put the channel name back.
+    if (id === "discordButtons" && getSetting("discordButtons") !== "on") setHover(false);
   });
   // Start now with the saved values.
   start();
