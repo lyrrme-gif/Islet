@@ -1,4 +1,6 @@
 // Bring in initNotch (makes the island work) and the functions that change its size, roundness, gap, idle delay and look, from notch.ts.
+// Bring in setGlassTheme (draws the Glass and Frost themes, or stops them) from glass.ts.
+import { setGlassTheme } from "./glass/glass";
 import { initNotch, setSize, setIdleDelay, setLook, setOpenRadius, setFloatingGap, setIdleLook, setEdgeTouch } from "./notch";
 // Bring in the list of every setting, so applyAllSettings can walk through all of them.
 import { SETTINGS } from "./settings";
@@ -66,7 +68,11 @@ function applySetting(id: string): void {
     // Read the current value of the "theme" setting.
     const theme = getSetting("theme");
     // Apply it only when it is one of the three.
-    if (theme === "default" || theme === "glass" || theme === "frost") document.documentElement.dataset.theme = theme;
+    if (theme === "default" || theme === "glass" || theme === "frost") {
+      document.documentElement.dataset.theme = theme;
+      // Start or stop the live glass drawing for this theme.
+      setGlassTheme(theme);
+    }
   }
   // Open width or height: give the open island both numbers together (setSize always takes a width AND a height).
   else if (id === "openWidth" || id === "openHeight") setSize("open", num("openWidth"), num("openHeight"));

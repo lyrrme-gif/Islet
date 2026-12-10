@@ -248,6 +248,7 @@ html.no-glide #notch-shape path {
 }
 /* HIDDEN (Idle look = hidden): the island and its black shape slide up out of the screen and fade away. notch.ts writes data-hidden on the page root. 300 pixels is more than the tallest closed or mini island plus its gap and shoulders, so nothing stays visible. */
 html[data-hidden="true"] #notch,
+html[data-hidden="true"] #glass,
 html[data-hidden="true"] #notch-shape {
   /* Move straight up, out of the screen. */
   transform: translateY(-300px);
@@ -1569,3 +1570,35 @@ html[data-hidden="true"] #gamemode-light {
 
 /* A long lyric line is cut cleanly (no three dots), because it slides. */
 #music-popup .mu-text.lyric { text-overflow: clip; }
+
+/* GLASS and FROST themes (glass.ts). #glass is a tiny box at the same place as the island's shape; the canvas inside is the blurred, bent desktop picture, cut to the shape by a clip-path that glass.ts updates every frame. */
+#glass {
+  /* Same corner as #notch-shape: the top middle of the island. */
+  position: absolute;
+  top: var(--notch-gap);
+  left: 50%;
+  width: 1px;
+  height: 1px;
+  /* The canvas is much bigger than this box; show it anyway. */
+  overflow: visible;
+  /* Below the shape (which carries a faint tint on top) and the content. */
+  z-index: 0;
+  /* Clicks go through. */
+  pointer-events: none;
+  /* Hidden until glass.ts has a picture. */
+  visibility: hidden;
+  /* Slide and fade together with the island when it hides. */
+  transition: transform var(--notch-time) var(--notch-ease), opacity var(--notch-time) var(--notch-ease);
+}
+#glass canvas {
+  position: absolute;
+  /* The canvas starts at the top of the WINDOW, which is above this box by the gap. */
+  top: calc(-1 * var(--notch-gap));
+  display: block;
+}
+/* In a glass theme the black shape becomes a very faint light tint, so the picture behind shows through. */
+html[data-theme="glass"] #notch-shape path,
+html[data-theme="frost"] #notch-shape path {
+  fill: rgb(255 255 255 / 0.04);
+  stroke: rgb(255 255 255 / 0.18);
+}
