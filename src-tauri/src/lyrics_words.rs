@@ -8,6 +8,9 @@
 
 // Read = lets us read all the bytes out of the zlib unpacker.
 use std::io::Read;
+// A counter and a lock that threads can share, and clock types for waiting and pausing.
+use std::sync::{atomic::{AtomicU32, Ordering}, Mutex};
+use std::time::{Duration, Instant};
 // The AES lock: Aes128 = AES with a 16-byte key; BlockEncrypt = lock one 16-byte block; KeyInit = make it from a key; GenericArray = the fixed-size byte box AES works on.
 use aes::cipher::{generic_array::GenericArray, BlockEncrypt, KeyInit};
 // The AES type itself.
@@ -19,7 +22,7 @@ use serde_json::Value;
 // Our lyrics types and the credit-line check, from lyrics.rs.
 use crate::lyrics::{is_credit, Line, Lyrics, Word};
 // The shared web client and the name-comparing helpers from the line search.
-use crate::lyrics::{agent, clean_title, first_artist, fold, loosely_same, ne_pick, ne_search, NE_BROWSER};
+use crate::lyrics::{agent, clean_title, first_artist, fold, lock, loosely_same, ne_pick, ne_search, NE_BROWSER};
 
 // Kugou's fixed 16-byte key: every byte of its lyrics is XOR-ed with these, in turn (copied from Lyra's lyrics_sources.py).
 const KRC_KEY: [u8; 16] = [0x40, 0x47, 0x61, 0x77, 0x5E, 0x32, 0x74, 0x47, 0x51, 0x36, 0x31, 0x2D, 0xCE, 0xD2, 0x6E, 0x69];
@@ -630,6 +633,136 @@ pub fn netease_words(title: &str, artist: &str, duration_s: Option<i64>) -> Resu
 fn live_yrc() {
     // The same well-known song.
     let answer = netease_words("Blinding Lights", "The Weeknd", Some(200));
+    // Print the line count, or why not.
+    println!("{:?}", answer.map(|found| found.map(|lyrics| lyrics.lines.len())));
+}
+
+// ── Apple (step M5d-2c), Lyra's way: iTunes finds the track id, the paxsenix proxy gives Apple's timed lyrics. ──
+
+// Songs in a row that ended with the proxy busy (5 of them = it is probably down, so ask only once).
+static PAX_STREAK: AtomicU32 = AtomicU32::new(0);
+
+// Searches one country's iTunes shop and gives the id of the first result that is really our song.
+fn apple_id(title: &str, artist: &str, duration_s: Option<i64>, country: &str) -> Result<Option<i64>, String> {
+    // Ask for up to 8 songs matching "title artist".
+    let text = agent().get("https://itunes.apple.com/search").set("User-Agent", NE_BROWSER)
+        // The search words and the shop.
+        .query("term", &format!("{} {}", clean_title(title), artist)).query("entity", "song").query("limit", "8").query("country", country)
+        // Send, then read as text.
+        .call().map_err(|e| e.to_string())?.into_string().map_err(|e| e.to_string())?;
+    // Text -> JSON.
+    let answer: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    // What we want, folded.
+    let (want_title, want_artist) = (fold(&clean_title(title)), fold(first_artist(artist)));
+    // The first result where artist, title and length (12 s of slack) fit.
+    Ok(answer["results"].as_array().into_iter().flatten().find(|song| {
+        // Artist and title.
+        loosely_same(&want_artist, &fold(song["artistName"].as_str().unwrap_or("")))
+            && loosely_same(&want_title, &fold(song["trackName"].as_str().unwrap_or("")))
+            // Length, only when both are known.
+            && match (duration_s, song["trackTimeMillis"].as_i64()) { (Some(want), Some(got)) => (got / 1000 - want).abs() <= 12, _ => true }
+    }).and_then(|song| song["trackId"].as_i64()))
+}
+
+// Asks the proxy for one track. The proxy is slow for songs it has not fetched yet, so "busy" is asked again after 2, 3, 4 and 6 s.
+// Ok(Some) = an answer; Ok(None) = no lyrics, or still busy (a miss, not a failure); Err = a real failure.
+fn pax_json(id: i64) -> Result<Option<Value>, String> {
+    // The waits between asks.
+    let waits: &[u64] = if PAX_STREAK.load(Ordering::Relaxed) < 5 { &[2, 3, 4, 6] } else { &[] };
+    // One first ask plus one after each wait.
+    for attempt in 0..=waits.len() {
+        // Ask, with 20 seconds of patience.
+        let result = agent().get("https://lyrics.paxsenix.org/apple-music/lyrics").set("User-Agent", NE_BROWSER)
+            .query("id", &id.to_string()).timeout(Duration::from_secs(20)).call();
+        // How long the service asks us to wait, if it says.
+        let mut asked_wait = 0;
+        // What happened?
+        match result {
+            // An answer.
+            Ok(response) => {
+                // The proxy works again.
+                PAX_STREAK.store(0, Ordering::Relaxed);
+                // Text -> JSON.
+                let text = response.into_string().map_err(|e| e.to_string())?;
+                return serde_json::from_str(&text).map(Some).map_err(|e| e.to_string());
+            }
+            // No lyrics for this id.
+            Err(ureq::Error::Status(404, _)) => return Ok(None),
+            // Busy: remember a "Retry-After" (never more than 10 s).
+            Err(ureq::Error::Status(429 | 500..=599, response)) => asked_wait = response.header("Retry-After").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0).min(10),
+            // Any other refusal is a failure.
+            Err(ureq::Error::Status(code, _)) => return Err(format!("HTTP {code}")),
+            // No answer in time counts as busy; on the last ask a dead network is a failure.
+            Err(error) => if attempt == waits.len() && !error.to_string().contains("timed out") { return Err(error.to_string()) },
+        }
+        // Wait before the next ask.
+        if let Some(wait) = waits.get(attempt) {
+            std::thread::sleep(Duration::from_secs((*wait).max(asked_wait)));
+        }
+    }
+    // Still busy: count it, and call it a miss.
+    PAX_STREAK.fetch_add(1, Ordering::Relaxed);
+    Ok(None)
+}
+
+// Apple's word-by-word lyrics: try the shops in turn, sending at most two track ids to the proxy.
+pub fn apple_words(title: &str, artist: &str, duration_s: Option<i64>) -> Result<Option<Lyrics>, String> {
+    // The ids already tried.
+    let mut asked: Vec<i64> = Vec::new();
+    // Lyra's shop order.
+    for country in ["US", "GB", "FR", "DE", "JP", "BR"] {
+        // The song in this shop; a new id only.
+        let Some(id) = apple_id(title, artist, duration_s, country)?.filter(|id| !asked.contains(id)) else { continue };
+        asked.push(id);
+        // The proxy's answer; a miss or busy ends the search.
+        let Some(answer) = pax_json(id)? else { return Ok(None) };
+        // Read the lines.
+        let lines = parse_apple(&answer);
+        // Real word times: done.
+        if lines.iter().any(|line| line.words.is_some()) {
+            return Ok(Some(Lyrics { found: true, instrumental: false, lines, plain: String::new(), word_timed: true, source: "apple".to_string() }));
+        }
+        // Two ids are enough.
+        if asked.len() >= 2 {
+            break;
+        }
+    }
+    // Nothing usable.
+    Ok(None)
+}
+
+// ── The pause: a source that failed 3 times in a row is left alone for 10 minutes. ──
+
+// For each source name: failures in a row, and until when it is paused.
+static HEALTH: Mutex<Vec<(&str, u32, Option<Instant>)>> = Mutex::new(Vec::new());
+
+// Is this source resting right now?
+pub fn paused(source: &str) -> bool {
+    // Look for a pause that has not ended yet.
+    lock(&HEALTH).iter().any(|(name, _, until)| *name == source && until.is_some_and(|u| Instant::now() < u))
+}
+
+// Note how a search went: ok = the service answered (found or not).
+pub fn note(source: &'static str, ok: bool) {
+    // The list, locked while we change it.
+    let mut list = lock(&HEALTH);
+    // This source's row, made the first time.
+    let i = list.iter().position(|row| row.0 == source).unwrap_or_else(|| { list.push((source, 0, None)); list.len() - 1 });
+    // An answer clears the count; a failure adds one.
+    list[i].1 = if ok { 0 } else { list[i].1 + 1 };
+    // Three in a row: pause for 10 minutes and start counting again.
+    if list[i].1 >= 3 {
+        list[i] = (source, 0, Some(Instant::now() + Duration::from_secs(600)));
+    }
+}
+
+// Online test (cargo test live_apple -- --ignored --nocapture).
+#[cfg(test)]
+#[test]
+#[ignore]
+fn live_apple() {
+    // The same well-known song.
+    let answer = apple_words("Blinding Lights", "The Weeknd", Some(200));
     // Print the line count, or why not.
     println!("{:?}", answer.map(|found| found.map(|lyrics| lyrics.lines.len())));
 }
