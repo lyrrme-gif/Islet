@@ -1,7 +1,7 @@
 // lockkeys.rs: tells the page when Caps Lock is pressed, and whether its light is now on or off. It is EVENT DRIVEN: Windows tells us about every key press through a "keyboard hook", and we react only to this one key. Every other key is ignored on the spot: we never keep it, never log it, never send it anywhere. Windows only.
 
-// "AtomicBool" is a true / false value that several threads can read and write safely without a lock. "Ordering" says how strictly they must agree on the order (SeqCst = the strictest, simplest).
-use std::sync::atomic::{AtomicBool, Ordering};
+// "AtomicBool" is a true / false value that several threads can read and write safely without a lock. "AtomicU32" is the same for a whole number. "Ordering" says how strictly they must agree on the order (SeqCst = the strictest, simplest).
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 // "OnceLock" is a box that is filled ONE time and can then be read from anywhere (the hook function below cannot receive our app pointer as an argument, so it reads it from here).
 use std::sync::OnceLock;
 // "Duration" is a length of time, we need it to wait a moment before reading the lock state.
@@ -14,8 +14,18 @@ use windows::Win32::Foundation::{HINSTANCE, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 // GetKeyState: asks "is this lock key switched on?". VK_CAPITAL is the key code of the Caps Lock key.
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CAPITAL};
-// The keyboard hook pieces: SetWindowsHookExW (install the hook), CallNextHookEx (pass the key on to the next listener), GetMessageW + MSG (the waiting loop a hook thread needs), KBDLLHOOKSTRUCT (what Windows tells us about a key), and the names of the key messages.
-use windows::Win32::UI::WindowsAndMessaging::{CallNextHookEx, GetMessageW, SetWindowsHookExW, KBDLLHOOKSTRUCT, MSG, WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP};
+// The keyboard hook pieces: SetWindowsHookExW (install the hook), UnhookWindowsHookEx (remove it), CallNextHookEx (pass the key on to the next listener), GetMessageW + MSG (the waiting loop a hook thread needs), PostThreadMessageW (drop a message into another thread's loop), HHOOK (the hook's handle), KBDLLHOOKSTRUCT (what Windows tells us about a key), WM_APP (the first message number free for our own use), and the names of the key messages.
+use windows::Win32::UI::WindowsAndMessaging::{CallNextHookEx, GetMessageW, PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx, HHOOK, KBDLLHOOKSTRUCT, MSG, WH_KEYBOARD_LL, WM_APP, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP};
+// GetCurrentThreadId: the number of the thread we run on, so other threads can send it messages.
+use windows::Win32::System::Threading::GetCurrentThreadId;
+
+// Our own message: "remove the hook for now" (game mode is on: some anti-cheat programs dislike keyboard hooks).
+const PAUSE: u32 = WM_APP + 1;
+// Our own message: "install the hook again" (the game closed).
+const RESUME: u32 = WM_APP + 2;
+
+// The number of the hook thread (0 = not started yet). pause() and resume() send their message there.
+static THREAD: AtomicU32 = AtomicU32::new(0);
 
 // Is the Caps Lock key physically held down right now? While you hold a key, Windows repeats "key down" many times; we want only the first one.
 static HELD: AtomicBool = AtomicBool::new(false);
@@ -82,17 +92,63 @@ unsafe extern "system" fn hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRE
 fn run() -> windows::core::Result<()> {
     // Everything here talks to Windows, which Rust cannot check, so it is "unsafe".
     unsafe {
+        // Remember which thread we are, so pause() and resume() can reach this loop.
+        THREAD.store(GetCurrentThreadId(), Ordering::SeqCst);
         // Ask Windows which program we are (None = this program).
         let module = GetModuleHandleW(None)?;
-        // Install the keyboard hook: "WH_KEYBOARD_LL" = hear every key on the whole PC, our function "hook" is what Windows calls, 0 = for all threads. The variable starts with "_" because we only keep the hook alive and never use it.
-        let _hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook), Some(HINSTANCE(module.0)), 0)?;
+        // A small helper that installs the keyboard hook: "WH_KEYBOARD_LL" = hear every key on the whole PC, our function "hook" is what Windows calls, 0 = for all threads.
+        let install = || SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook), Some(HINSTANCE(module.0)), 0);
+        // Install it now. "current" holds the hook while it is installed, None while game mode has removed it.
+        let mut current: Option<HHOOK> = Some(install()?);
         // A box to receive the messages Windows sends this thread.
         let mut message = MSG::default();
         // Wait here forever. A keyboard hook only works while its thread waits for messages like this (Windows runs our function inside this wait). The loop ends only if Windows says the program is closing.
-        while GetMessageW(&mut message, None, 0, 0).as_bool() {}
+        while GetMessageW(&mut message, None, 0, 0).as_bool() {
+            // Game mode asked us to step aside: remove the hook if it is installed. "take" empties the box and gives us what was in it.
+            if message.message == PAUSE {
+                if let Some(installed) = current.take() {
+                    // Remove it. "let _ =" means: if Windows says it was already gone, that is fine too.
+                    let _ = UnhookWindowsHookEx(installed);
+                    // Forget a half-finished key press, so the first press after the game counts.
+                    HELD.store(false, Ordering::SeqCst);
+                }
+            // The game closed: install the hook again, if it is not installed.
+            } else if message.message == RESUME && current.is_none() {
+                // Install it; if Windows refuses, write why in the console and stay without it.
+                match install() {
+                    // Keep it.
+                    Ok(installed) => current = Some(installed),
+                    // Tell the console.
+                    Err(error) => eprintln!("lock key watch: could not come back after the game: {error}"),
+                }
+            }
+        }
     }
     // Reached only when the program closes.
     Ok(())
+}
+
+// Send one of our own messages (PAUSE or RESUME) to the hook thread. Nothing happens if the thread has not started.
+fn tell(order: u32) {
+    // The hook thread's number.
+    let thread = THREAD.load(Ordering::SeqCst);
+    // Only if it is running.
+    if thread != 0 {
+        // Drop the message into its loop. "let _ =" means: if it fails (thread already gone), there is nothing to do.
+        let _ = unsafe { PostThreadMessageW(thread, order, WPARAM(0), LPARAM(0)) };
+    }
+}
+
+// Game mode went on: remove the keyboard hook, so nothing of ours sits in the game's keyboard path.
+pub fn pause() {
+    // Ask the hook thread to remove it (only that thread may).
+    tell(PAUSE);
+}
+
+// The game closed: put the keyboard hook back.
+pub fn resume() {
+    // Ask the hook thread to install it again.
+    tell(RESUME);
 }
 
 // Start watching Caps Lock. main.rs calls this once at start. It runs on its own thread, so the island never waits for it.

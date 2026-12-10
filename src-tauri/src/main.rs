@@ -28,6 +28,8 @@ mod icon;
 mod downloads;
 // The installed-games finder lives in its own file, gamescan.rs. Game mode uses its list to know which programs are games.
 mod gamescan;
+// Game mode lives in its own file, gamemode.rs: it notices when one of the games is in front or closes (Windows only).
+mod gamemode;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
@@ -84,8 +86,8 @@ fn main() {
         // Create the shared box BEFORE anything runs. It starts with an empty rectangle (0 x 0), so until the page reports the island, every click passes through.
         .manage(IslandRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
         // Tell Tauri which commands the page is allowed to call.
-        // set_island_rect: the island page reports where the island is. gamescan::scan_games: the settings page asks for the list of installed games.
-        .invoke_handler(tauri::generate_handler![set_island_rect, gamescan::scan_games])
+        // set_island_rect: the island page reports where the island is. gamescan::scan_games: the settings page asks for the list of installed games. gamemode::set_games: the page hands game mode the list of games to react to.
+        .invoke_handler(tauri::generate_handler![set_island_rect, gamescan::scan_games, gamemode::set_games])
         // "setup" runs ONE time, right when the app starts and the window exists.
         .setup(|app| {
             // Find our window (the one called "main" in tauri.conf.json).
@@ -119,6 +121,9 @@ fn main() {
 
             // DOWNLOADS: start watching the Downloads folder. From now on the page gets the message "download-changed" (start, progress, done, canceled, stalled) while a browser saves a file. Nothing is scanned: Windows tells us when the folder changes.
             downloads::start(app.handle().clone());
+
+            // GAME MODE: start watching which window is in front. From now on the page gets the message "game-changed" (on, in front, game) when one of the games starts, goes behind, comes back or closes. Nothing is checked on a timer: Windows tells us.
+            gamemode::start(app.handle().clone());
 
             // CLICK-THROUGH: a copy of the app's handle, so the thread below can reach the shared rectangle.
             let handle = app.handle().clone();

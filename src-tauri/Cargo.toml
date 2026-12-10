@@ -78,4 +78,8 @@ windows = { version = "0.61", features = [
   "Win32_UI_Controls",
   "Win32_Graphics_Gdi",
   "Win32_Storage_FileSystem",
+  # Game mode (gamemode.rs): the window event hook (SetWinEventHook) that tells us when a new window comes to the front.
+  "Win32_UI_Accessibility",
+  # Game mode + lock keys: open a running program, read its name, wait until it closes (OpenProcess, WaitForSingleObject), and our own thread number (GetCurrentThreadId).
+  "Win32_System_Threading",
 ] }
