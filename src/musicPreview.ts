@@ -51,6 +51,10 @@ function makePart(id: string, label: string): HTMLElement {
 export function makeMusicPreview(): HTMLElement {
   // The panel box.
   const panel = make("div", "mp");
+  // The chosen looks of the album art and the wave: settingsWindow.css reads these two words, so the preview shows the same styles as the real pill (the page is redrawn when a setting changes).
+  panel.dataset.art = String(getSetting("musicArtStyle"));
+  // The wave look.
+  panel.dataset.wave = String(getSetting("musicWaveStyle"));
   // Its title.
   panel.append(make("div", "mp-heading", "Layout"));
   // What the user can do here.
