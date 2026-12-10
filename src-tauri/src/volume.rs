@@ -3,7 +3,12 @@
 // "AppHandle" is a pointer to the running app, "Emitter" lets us send a message (an "event") to the pages.
 use tauri::{AppHandle, Emitter};
 // "implement" is a macro (a code writer) that turns our struct into a Windows COM object. "Result" is Windows' own result type.
-use windows::core::{implement, Result};
+use windows::core::{implement, Result, PCWSTR};
+// The types of the "your devices changed" listener.
+use windows::Win32::Media::Audio::{EDataFlow, ERole, IMMNotificationClient, IMMNotificationClient_Impl, DEVICE_STATE};
+use windows::Win32::Foundation::PROPERTYKEY;
+// The channel the listener uses to wake the watching thread.
+use std::sync::mpsc::{channel, Sender};
 // The volume interface of one audio device and the callback interface Windows calls on a change.
 use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl};
 // The list of audio devices (enumerator), the "default speaker" choices (eRender = playing sound, eConsole = normal use) and the data Windows hands us with a change.
@@ -68,29 +73,72 @@ fn register(handle: AppHandle) -> Result<(IAudioEndpointVolume, IAudioEndpointVo
     }
 }
 
-// Start watching the volume. main.rs calls this once at start. It runs on its own thread, so the island never waits for it.
+// Windows tells this object when sound devices change.
+#[implement(IMMNotificationClient)]
+struct DeviceWatch {
+    // Wakes the watching thread.
+    changed: Sender<()>,
+}
+
+// Windows requires all five messages; we only care about "the default speaker changed".
+impl IMMNotificationClient_Impl for DeviceWatch_Impl {
+    fn OnDefaultDeviceChanged(&self, flow: EDataFlow, role: ERole, _id: &PCWSTR) -> Result<()> {
+        // Only the speaker (not the microphone) in its normal role.
+        if flow == eRender && role == eConsole {
+            // Do no work inside Windows' own call: just wake our thread.
+            let _ = self.changed.send(());
+        }
+        Ok(())
+    }
+    fn OnDeviceStateChanged(&self, _id: &PCWSTR, _state: DEVICE_STATE) -> Result<()> {
+        Ok(())
+    }
+    fn OnDeviceAdded(&self, _id: &PCWSTR) -> Result<()> {
+        Ok(())
+    }
+    fn OnDeviceRemoved(&self, _id: &PCWSTR) -> Result<()> {
+        Ok(())
+    }
+    fn OnPropertyValueChanged(&self, _id: &PCWSTR, _key: &PROPERTYKEY) -> Result<()> {
+        Ok(())
+    }
+}
+
+// Starts watching: follows the default speaker, also when you switch to headphones later.
 pub fn start(handle: AppHandle) {
-    // A background thread: a second worker that runs next to the window.
+    // A thread of its own that lives as long as the app.
     std::thread::spawn(move || {
-        // Windows' COM system must be switched on once for every thread that uses it. The result is ignored on purpose: "already on" also counts as an error but is fine.
+        // Windows' audio objects need COM switched on for this thread.
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         }
-        // Register for volume changes. If it fails (no speaker found), write the reason in the console and give up: the island just never shows a volume pop-up.
-        let _alive = match register(handle) {
-            // Success: keep the two objects in this variable so they live as long as the thread.
-            Ok(objects) => objects,
-            // Failure: say why and stop this thread.
-            Err(error) => {
-                // The message appears in the console while developing.
-                eprintln!("volume watch could not start: {error}");
-                // Leave the thread.
-                return;
+        // The channel between the listener and this thread.
+        let (changed, wake) = channel();
+        // Ask Windows to tell us about device changes. Both objects must stay alive, so we keep them.
+        let _devices = (|| -> Result<(IMMDeviceEnumerator, IMMNotificationClient)> {
+            unsafe {
+                let enumerator: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+                let client: IMMNotificationClient = DeviceWatch { changed }.into();
+                enumerator.RegisterEndpointNotificationCallback(&client)?;
+                Ok((enumerator, client))
             }
-        };
-        // Keep the thread (and so the two objects) alive forever. "park" sleeps until woken, and nobody wakes it; the loop covers the rare false wake-up.
+        })()
+        .inspect_err(|error| eprintln!("volume: cannot watch for device changes: {error}"));
+        // Listen to the volume of the current speaker (None when there is no speaker at all).
+        let mut current = register(handle.clone()).inspect_err(|error| eprintln!("volume watch could not start: {error}")).ok();
+        // Sleep until the default speaker changes.
+        while wake.recv().is_ok() {
+            // Stop listening to the old one.
+            if let Some((endpoint, callback)) = current.take() {
+                unsafe {
+                    let _ = endpoint.UnregisterControlChangeNotify(&callback);
+                }
+            }
+            // Listen to the new one.
+            current = register(handle.clone()).inspect_err(|error| eprintln!("volume: new speaker not readable: {error}")).ok();
+        }
+        // Only reached if the listener could not be set up: stay alive so the first speaker keeps working.
         loop {
-            // Sleep.
             std::thread::park();
         }
     });

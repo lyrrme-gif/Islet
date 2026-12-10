@@ -105,7 +105,7 @@ function fill(): void {
     // The file name.
     title.textContent = chip.name;
     // What happened to it.
-    body.textContent = chip.state === "done" ? `Saved to Downloads${chip.received > 0 ? ` · ${formatSize(chip.received)}` : ""}` : "Canceled";
+    body.textContent = chip.state === "done" ? `Saved${chip.received > 0 ? ` · ${formatSize(chip.received)}` : ""}` : "Canceled";
     // No count while a chip shows.
     count.textContent = "";
     // Done.

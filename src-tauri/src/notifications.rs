@@ -1,4 +1,4 @@
-﻿// notifications.rs: tells the page when ANY app on this PC shows a Windows notification (a "toast"): Discord, WhatsApp, mail, the browser, reminders, calls ... Windows stores every toast it shows in a small database file; we read that file. It is EVENT DRIVEN: we watch the folder, and the moment Windows writes to the database we look for new toasts (a slow "heartbeat" check every 2 seconds is only a safety net). Nothing is ever written back, and old toasts are never replayed. Windows only.
+// notifications.rs: tells the page when ANY app on this PC shows a Windows notification (a "toast"): Discord, WhatsApp, mail, the browser, reminders, calls ... Windows stores every toast it shows in a small database file; we read that file. It is EVENT DRIVEN: we watch the folder, and the moment Windows writes to the database we look for new toasts (a slow "heartbeat" check every 2 seconds is only a safety net). Nothing is ever written back, and old toasts are never replayed. Windows only.
 
 // "HashMap" is a lookup table (key -> value). We use it to remember app names and to spot the same toast twice.
 use std::collections::HashMap;
@@ -180,6 +180,10 @@ fn app_label(app_id: &str, cache: &mut HashMap<String, String>) -> String {
     // Already known: use it.
     if let Some(known) = cache.get(app_id) {
         return known.clone();
+    }
+    // Windows' own Settings app has only an internal name: give it the real one.
+    if app_id.to_lowercase().contains("immersivecontrolpanel") {
+        return "Settings".to_string();
     }
     // The registered name, or else a tidied version of the id.
     let name = cut(&registered_name(app_id).unwrap_or_else(|| pretty(app_id)), 40);
