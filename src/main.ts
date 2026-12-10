@@ -61,6 +61,13 @@ function applySetting(id: string): void {
     // Apply it only when valid and new.
     if ((look === "attached" || look === "floating") && look !== state.look) setLook(look);
   }
+  // The theme: write it on the page's top element as data-theme, so the CSS (and later the glass drawing) can follow it. Only the three known words are accepted.
+  else if (id === "theme") {
+    // Read the current value of the "theme" setting.
+    const theme = getSetting("theme");
+    // Apply it only when it is one of the three.
+    if (theme === "default" || theme === "glass" || theme === "frost") document.documentElement.dataset.theme = theme;
+  }
   // Open width or height: give the open island both numbers together (setSize always takes a width AND a height).
   else if (id === "openWidth" || id === "openHeight") setSize("open", num("openWidth"), num("openHeight"));
   // Open corner roundness.
