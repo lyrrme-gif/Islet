@@ -7,6 +7,8 @@ import { listen } from "@tauri-apps/api/event";
 // Bring in invoke: it calls a command written in Rust (here "media_snapshot", to get what is already playing when the page starts).
 import { invoke } from "@tauri-apps/api/core";
 // Bring in the activity manager: registerActivity tells it this pill exists, showActivity / endActivity show and hide it (showActivity also resizes it).
+// Guessed word times for lines that have none.
+import { guessWords } from "../lyricsGuess";
 import { registerActivity, showActivity, endActivity } from "../activities";
 // Bring in the settings store: getSetting reads a setting, onSettingChange tells us when one changes.
 import { getSetting, onSettingChange } from "../settingsStore";
@@ -188,7 +190,21 @@ function currentWords(session: Session): { t: number; text: string }[] | null {
   if (getSetting("musicLyricStyle") === "line" || !currentLine(session)) return null;
   const at = positionNow(session) + LEAD_MS;
   const line = lyricLines.filter((l) => l.t <= at).pop();
-  return line?.words ?? null;
+  if (!line) return null;
+  // Real word times when the service has them.
+  if (line.words) return line.words;
+  // Otherwise guess them, if the user wants that.
+  if (getSetting("musicLyricGuess") !== "on") return null;
+  const next = lyricLines.find((l) => l.t > line.t);
+  return guessWords(line.text, line.t, next ? next.t : null);
+}
+
+// The text that can be seen right now: in the "grow" style only the words sung so far (at least the first).
+function visibleText(session: Session): string {
+  const words = getSetting("musicLyricStyle") === "grow" ? currentWords(session) : null;
+  if (!words) return label(session);
+  const at = positionNow(session) + WORD_LEAD_MS;
+  return words.filter((w, i) => i === 0 || w.t <= at).map((w) => w.text).join("").trim();
 }
 
 // Marks the words that have been sung (only class changes, so it is cheap).
@@ -230,7 +246,7 @@ function textWidth(): number {
   // Use the same font as the text on screen.
   measurer.font = TEXT_FONT;
   // The real width, rounded up, plus 2 px so the last letter is never clipped.
-  return Math.min(wantsLyrics() ? LYRIC_MAX : TEXT_MAX, Math.ceil(measurer.measureText(label(shown)).width) + 2);
+  return Math.min(wantsLyrics() ? LYRIC_MAX : TEXT_MAX, Math.ceil(measurer.measureText(visibleText(shown)).width) + 2);
 }
 // The width one place needs: its parts side by side with a gap between them.
 function slotWidth(place: string): number {
@@ -284,7 +300,7 @@ function paint(): void {
   // The timed words of this line, if they are to be animated.
   const timed = currentWords(shown);
   // Rebuild the text only when the line or the style changes.
-  const textKey = `${timed ? getSetting("musicLyricStyle") : "plain"}|${words}`;
+  const textKey = `${timed ? `${getSetting("musicLyricStyle")}${timed.length}` : "plain"}|${words}`;
   if (text.dataset.key !== textKey) {
     text.dataset.key = textKey;
     // The style decides how not-yet-sung words look (css).
@@ -349,7 +365,7 @@ function refresh(): void {
   // The picture that belongs to this song (its length is enough to tell "has / has not / another picture").
   const art = arts.get(shown.app);
   // Everything that changes what is drawn: the song, play / pause, the picture, and where the three parts are.
-  const key = [label(shown), getSetting("musicLyricStyle"), shown.app, shown.title, shown.artist, shown.status, art && art.key === shown.art_key ? art.data.length : 0, ...parts.map(([, id]) => getSetting(id)), getSetting("musicArtStyle"), getSetting("musicWaveStyle")].join("|");
+  const key = [label(shown), visibleText(shown), getSetting("musicLyricStyle"), shown.app, shown.title, shown.artist, shown.status, art && art.key === shown.art_key ? art.data.length : 0, ...parts.map(([, id]) => getSetting(id)), getSetting("musicArtStyle"), getSetting("musicWaveStyle")].join("|");
   // Nothing new to draw: leave the pill (and its running wave) alone.
   if (key === lastKey) {
     // Same line: only light the next word.

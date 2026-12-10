@@ -135,7 +135,9 @@ export const SETTINGS: Setting[] = [
   // What the text part of the music pill shows.
   { id: "musicText", section: "music", label: "Text shows", kind: "choice", default: "song", options: [{ value: "song", label: "Song name" }, { value: "lyrics", label: "Lyrics" }], help: "Lyrics follow the song line by line. Between lines, or when none are found, the song name is shown." },
   // How lyric lines are animated.
-  { id: "musicLyricStyle", section: "music", label: "Lyrics style", kind: "choice", default: "dim", options: [{ value: "line", label: "Whole line" }, { value: "words", label: "Word by word" }, { value: "dim", label: "Word by word, rest of the line dim" }], help: "Used when Text shows is Lyrics. Songs without word timing always show the whole line." },
+  { id: "musicLyricStyle", section: "music", label: "Lyrics style", kind: "choice", default: "dim", options: [{ value: "line", label: "Whole line" }, { value: "words", label: "Word by word" }, { value: "dim", label: "Word by word, rest of the line dim" }, { value: "grow", label: "Word by word, pill grows" }], help: "Used when Text shows is Lyrics. Songs without word timing show the whole line unless guessing is on." },
+  // Guess word times for lines that have none.
+  { id: "musicLyricGuess", section: "music", label: "Guess word timing", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "For songs without word timing, spread the words over the line. It is a guess, so it can be a bit early or late. Off = show those lines whole." },
   // Where the wave sits in the music pill.
   { id: "musicWavePlace", section: "music", label: "Wave", kind: "choice", default: "right", options: [{ value: "left", label: "Left" }, { value: "middle", label: "Middle" }, { value: "right", label: "Right" }, { value: "off", label: "Off" }], help: "Where the moving bars sit." },
   // The look of the album picture in the music pill.

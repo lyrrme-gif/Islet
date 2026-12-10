@@ -1561,3 +1561,8 @@ html[data-hidden="true"] #gamemode-light {
 #music-popup .mu-text[data-lyric="words"] span { opacity: 0; }
 #music-popup .mu-text[data-lyric="dim"] span { opacity: 0.35; }
 #music-popup .mu-text[data-lyric] span.sung { opacity: 1; }
+
+/* "Pill grows": words not sung yet take no room; each one fades in. The first word is always there. */
+#music-popup .mu-text[data-lyric="grow"] span:not(.sung):not(:first-child) { display: none; }
+#music-popup .mu-text[data-lyric="grow"] span { animation: mu-word 0.18s ease-out; }
+@keyframes mu-word { from { opacity: 0; } }

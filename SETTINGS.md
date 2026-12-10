@@ -146,3 +146,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Center text = song name / lyrics / nothing; lyrics: whole line / word by word / word by word with dim line | choices | song name | PLANNED (M5) |
 - Music > Text shows (musicText): Song name | Lyrics (built, M5e).
 - Music > Lyrics style (musicLyricStyle): Whole line | Word by word | Word by word, dim line (built, M5f).
+- Music > Lyrics style also has 'Word by word, pill grows'. Music > Guess word timing (musicLyricGuess): On | Off.
