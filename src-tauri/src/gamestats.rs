@@ -31,8 +31,8 @@ use windows::core::{s, w, PCWSTR};
 // PDH answers this when the number list did not fit in the buffer we gave ("more data"): then we ask again with a bigger one.
 const PDH_MORE_DATA: u32 = 0x800007D2;
 
-// The newest FPS number (0 = unknown). Step I5 fills it; until then the page gets "no fps".
-pub static FPS: AtomicU32 = AtomicU32::new(0);
+// The program number of the running game (gamefps.rs counts that program's pictures). Set by set_active.
+static PID: AtomicU32 = AtomicU32::new(0);
 
 // The app pointer, filled once in start(). The thread uses it to send messages.
 static APP: OnceLock<AppHandle> = OnceLock::new();
@@ -264,12 +264,14 @@ struct Sampler {
     gpu: Option<GpuCounter>,
     // The NVIDIA library (None if there is no NVIDIA card).
     nvml: Option<Nvml>,
+    // When we last counted pictures (to turn "pictures since then" into pictures per second).
+    last_fps_at: std::time::Instant,
 }
 
 impl Sampler {
     // Open everything and take the first look (the numbers need a second look to mean something).
     fn new() -> Sampler {
-        Sampler { last_times: read_times(), gpu: GpuCounter::open(), nvml: Nvml::open() }
+        Sampler { last_times: read_times(), gpu: GpuCounter::open(), nvml: Nvml::open(), last_fps_at: std::time::Instant::now() }
     }
 
     // Take one look and make the message.
@@ -283,8 +285,12 @@ impl Sampler {
         };
         // This look becomes the "last look" for the next time.
         self.last_times = times;
-        // The FPS number step I5 may have written (0 = unknown).
-        let fps = FPS.load(Ordering::SeqCst);
+        // Pictures the game showed since the last look, and how many seconds that was.
+        let frames = crate::gamefps::take();
+        let seconds = self.last_fps_at.elapsed().as_secs_f64();
+        self.last_fps_at = std::time::Instant::now();
+        // Pictures per second, rounded (0 pictures = we do not know: no FPS support for this game, or no right to listen).
+        let fps = if frames == 0 || seconds <= 0.0 { 0 } else { (frames as f64 / seconds).round() as u32 };
         // Put all numbers together.
         GameStats {
             cpu,
@@ -298,7 +304,9 @@ impl Sampler {
 }
 
 // gamemode.rs calls this whenever the game state changes: true = a game is running and in front (measure), false = stop.
-pub fn set_active(on: bool) {
+pub fn set_active(on: bool, pid: u32) {
+    // Remember which program the game is (used when a session starts).
+    PID.store(pid, Ordering::SeqCst);
     // Change the flag under its lock.
     *WANT.0.lock().unwrap() = on;
     // Ring the bell: the thread wakes up and looks at the flag.
@@ -318,6 +326,8 @@ pub fn start(handle: AppHandle) {
                 wanted = WANT.1.wait(wanted).unwrap();
             }
         }
+        // Start counting the game's pictures (a live ETW session, see gamefps.rs).
+        crate::gamefps::start(PID.load(Ordering::SeqCst));
         // A fresh session: opens the counters and takes the first look.
         let mut sampler = Sampler::new();
         // Measure once a second until measuring is no longer wanted.
@@ -342,6 +352,8 @@ pub fn start(handle: AppHandle) {
                 let _ = handle.emit("game-stats", stats);
             }
         }
+        // Measuring ended (game behind or closed): close the picture-counting session too. The sampler closes its own counters when it goes out of use at the end of this round.
+        crate::gamefps::stop();
     });
 }
 

@@ -85,4 +85,7 @@ windows = { version = "0.61", features = [
   # Game stats (gamestats.rs): the performance counters (PDH) that give the GPU percent, and the memory status (GlobalMemoryStatusEx).
   "Win32_System_Performance",
   "Win32_System_SystemInformation",
+  # Game FPS (gamefps.rs): Event Tracing for Windows (the live session that tells us each time the game presents a picture), and the time types its boxes use.
+  "Win32_System_Diagnostics_Etw",
+  "Win32_System_Time",
 ] }

@@ -188,7 +188,9 @@ fn act(step: Step) {
         }
     };
     // Measure the PC only while a game runs AND is in front (gamestats.rs sleeps otherwise).
-    crate::gamestats::set_active(message.on && message.front);
+    // The game's program number comes from the brain (0 when no game runs).
+    let pid = TRACKER.lock().unwrap().active.as_ref().map(|game| game.pid).unwrap_or(0);
+    crate::gamestats::set_active(message.on && message.front, pid);
     // In the console while developing: what changed.
     eprintln!("game mode: on {} front {} {}", message.on, message.front, message.exe);
     // Send "game-changed" to the pages.

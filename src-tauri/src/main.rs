@@ -32,6 +32,8 @@ mod gamescan;
 mod gamemode;
 // The game pill numbers (CPU, RAM, GPU, temperature) live in gamestats.rs: measured once a second, only while a game is in front.
 mod gamestats;
+// Counting the game's frames per second (an ETW session) lives in gamefps.rs; gamestats.rs starts and stops it.
+mod gamefps;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
