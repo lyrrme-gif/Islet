@@ -40,6 +40,8 @@ mod discordrpc;
 mod discord;
 // The music pill's data (what every app is playing: title, artist, album picture, position) lives in media.rs (Windows only).
 mod media;
+// The lyrics finder (asks LRCLIB and, later, NetEase, Apple and Kugou; saves every answer on disk) lives in lyrics.rs. The page asks it with the command lyrics_get.
+mod lyrics;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
@@ -97,7 +99,7 @@ fn main() {
         .manage(IslandRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
         // Tell Tauri which commands the page is allowed to call.
         // set_island_rect: the island page reports where the island is. gamescan::scan_games: the settings page asks for the list of installed games. gamemode::set_games: the page hands game mode the list of games to react to.
-        .invoke_handler(tauri::generate_handler![set_island_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, media::media_snapshot])
+        .invoke_handler(tauri::generate_handler![set_island_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, media::media_snapshot, lyrics::lyrics_get])
         // "setup" runs ONE time, right when the app starts and the window exists.
         .setup(|app| {
             // Find our window (the one called "main" in tauri.conf.json).

@@ -31,6 +31,8 @@ winreg = "0.56.0"
 # png writes a small PNG picture (an app's icon) and base64 turns the picture into text, so the page can show it straight from the notification message.
 png = "0.18"
 base64 = "0.23"
+# ureq makes web calls (HTTPS) from Rust. lyrics.rs uses it to ask the lyrics services (LRCLIB, later NetEase, Apple, Kugou). Small and simple: one call waits for its answer, which is fine because lyrics are searched on their own thread.
+ureq = "2"
 
 # Windows-only libraries (this project is Windows only, but "cfg(windows)" keeps the build honest).
 [target.'cfg(windows)'.dependencies]
