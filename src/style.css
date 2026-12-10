@@ -1286,3 +1286,23 @@ html[data-hidden="true"] #gamemode-light {
   /* Full. */
   to { transform: scaleY(1); }
 }
+
+/* MUSIC PILL PLACES (M3): the three holders the parts are moved into. */
+#music-popup .mu-slot {
+  /* Parts side by side, centred up and down. */
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* The two sides share the free room equally, so the middle stays centred. */
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* The middle only takes what it needs. */
+#music-popup .mu-slot.mu-middle { flex: none; }
+/* The right side hugs the right end. */
+#music-popup .mu-slot.mu-right { justify-content: flex-end; }
+/* Nothing in the middle: the empty holder goes away and the sides take only their own width. */
+#music-popup.no-middle .mu-middle { display: none; }
+#music-popup.no-middle .mu-slot { flex: none; }
+/* Push the two sides to the two ends. */
+#notch > #music-popup.no-middle { justify-content: space-between; }

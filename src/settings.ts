@@ -128,6 +128,12 @@ export const SETTINGS: Setting[] = [
   // ---- Music section ----
   // Switch the music pill on or off.
   { id: "musicPill", section: "music", label: "Music pill", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "While an app plays something the island shows the album picture, the song and a small wave. Works with every app that shows up in the Windows media controls." },
+  // Where the album art sits in the music pill.
+  { id: "musicArtPlace", section: "music", label: "Album art", kind: "choice", default: "left", options: [{ value: "left", label: "Left" }, { value: "middle", label: "Middle" }, { value: "right", label: "Right" }, { value: "off", label: "Off" }], help: "Where the album picture sits." },
+  // Where the song name sits in the music pill.
+  { id: "musicTextPlace", section: "music", label: "Song name", kind: "choice", default: "middle", options: [{ value: "left", label: "Left" }, { value: "middle", label: "Middle" }, { value: "right", label: "Right" }, { value: "off", label: "Off" }], help: "Where the title and artist sit." },
+  // Where the wave sits in the music pill.
+  { id: "musicWavePlace", section: "music", label: "Wave", kind: "choice", default: "right", options: [{ value: "left", label: "Left" }, { value: "middle", label: "Middle" }, { value: "right", label: "Right" }, { value: "off", label: "Off" }], help: "Where the moving bars sit." },
   // Hide sessions that Windows calls a video.
   { id: "musicOnly", section: "music", label: "Music only", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Hides anything the app reports as a video. Some browsers report videos as music: switch browsers off below if that happens." },
   // Allow or ignore all web browsers at once.

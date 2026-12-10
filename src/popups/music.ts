@@ -63,6 +63,9 @@ const TEXT_MIN = 60;
 // The rough width of one letter, used to size the island before the text is measured (8 = the 12 px font with some room).
 const LETTER = 7.5;
 
+// The three places a part can be put, from left to right.
+const PLACES = ["left", "middle", "right"] as const;
+
 // The box of this pill. It is built here once and put into the island by the manager.
 const box = document.createElement("div");
 // Give it an id, so style.css can style it.
@@ -80,6 +83,19 @@ const text = box.querySelector<HTMLElement>(".mu-text")!;
 let sessions: Session[] = [];
 // The album pictures we know: app id -> the art key and the picture of that app's song.
 const arts = new Map<string, Art>();
+// The three parts, each with the setting that says where it goes.
+const parts: [HTMLElement, string][] = [[artBox, "musicArtPlace"], [text, "musicTextPlace"], [box.querySelector<HTMLElement>(".mu-wave")!, "musicWavePlace"]];
+// One holder per place; they stay in the box and the parts move between them.
+const slots = PLACES.map((place) => {
+  // The holder.
+  const slot = document.createElement("div");
+  // Its classes, for style.css.
+  slot.className = `mu-slot mu-${place}`;
+  // Into the pill, in left to right order.
+  box.append(slot);
+  // Keep it.
+  return slot;
+});
 // The session shown now (null = none).
 let shown: Session | null = null;
 
@@ -121,20 +137,53 @@ function label(session: Session): string {
   return session.artist.trim() ? `${session.title} · ${session.artist}` : session.title;
 }
 
+// The width of the text: a rough guess from its letters, between TEXT_MIN and TEXT_MAX.
+function textWidth(): number {
+  // No song: the smallest width.
+  return Math.round(Math.max(TEXT_MIN, Math.min(TEXT_MAX, (shown ? label(shown) : "").length * LETTER)));
+}
+
+// The width one place needs: its parts side by side with a gap between them.
+function slotWidth(place: string): number {
+  // The widths of the parts put in this place.
+  const widths = parts.filter(([, id]) => getSetting(id) === place).map(([element]) => (element === artBox ? ART : element === text ? textWidth() : WAVE));
+  // Their sum plus the gaps (0 when the place is empty).
+  return widths.reduce((sum, w) => sum + w, 0) + Math.max(0, widths.length - 1) * GAP;
+}
+
 // The size the island needs for the pill with the song shown now.
 function size(): { width: number; height: number } {
-  // The text: a rough width by its letters, between TEXT_MIN and TEXT_MAX.
-  const textWidth = Math.max(TEXT_MIN, Math.min(TEXT_MAX, (shown ? label(shown) : "").length * LETTER));
-  // Picture + gap + text + gap + wave, with the side space on both ends.
-  const width = SIDE * 2 + ART + GAP + textWidth + GAP + WAVE;
-  // The pill's size.
-  return { width: Math.round(width), height: HEIGHT };
+  // The three places.
+  const [left, middle, right] = PLACES.map(slotWidth);
+  // With a middle, both sides get the same room so the middle is really centred. Without one, the sides just sit at the two ends.
+  const inner = middle > 0 ? middle + 2 * Math.max(left, right) + (left || right ? 2 * GAP : 0) : left + right + (left && right ? GAP : 0);
+  // Never narrower than a small pill.
+  return { width: Math.max(70, SIDE * 2 + inner), height: HEIGHT };
+}
+
+// Move every part into the place chosen in the settings.
+function arrange(): void {
+  // Part by part, always in the order art, text, wave.
+  for (const [element, id] of parts) {
+    // Which place (-1 = "off").
+    const index = PLACES.findIndex((place) => place === getSetting(id));
+    // Off: take it out of the pill.
+    if (index < 0) element.remove();
+    // Else put it at the end of its place.
+    else slots[index].append(element);
+  }
+  // With nothing in the middle the sides only take the room they need (style.css reads this class).
+  box.classList.toggle("no-middle", slotWidth("middle") === 0);
+  // The text gets the same width the island was sized with.
+  text.style.width = `${textWidth()}px`;
 }
 
 // Put the chosen session onto the pill.
 function paint(): void {
   // Nothing to draw without a session.
   if (!shown) return;
+  // Put the parts where the user wants them.
+  arrange();
   // The words in the middle.
   text.textContent = label(shown);
   // The full words as a tip, for titles cut with "...".
@@ -162,7 +211,7 @@ registerActivity({ id: "music", priority: 2, waits: true, ms: null, element: box
 // Decide whether the pill should be on the island right now, and show or hide it.
 function refresh(): void {
   // The session to show (none while the pill is off).
-  shown = enabled() ? pick() : null;
+  shown = enabled() && parts.some(([, id]) => getSetting(id) !== "off") ? pick() : null;
   // Nothing to show: take it off the island (does nothing when it is not there).
   if (!shown) {
     // End it.
