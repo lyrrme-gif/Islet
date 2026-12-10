@@ -81,6 +81,8 @@ export const SETTINGS: Setting[] = [
   { id: "idleSeconds", section: "idle", label: "Go idle after", kind: "number", default: 180, min: 1, max: 3600, step: 1, unit: "sec", help: "After this time the island shrinks to the mini pill (or hides, see Idle look). The cursor touching the mini pill wakes it up again." },
   // What the island becomes when the idle time is over: the tiny empty pill, or nothing at all (hidden). A hidden island comes back when the cursor rests on the top edge of the screen.
   { id: "idleLook", section: "idle", label: "Idle look", kind: "choice", default: "mini", options: [{ value: "mini", label: "Small pill (mini)" }, { value: "hidden", label: "Hidden" }], help: "Hidden: hold the cursor on the top edge of the screen (middle) to bring the island back." },
+  // How long the cursor must rest on the top edge before a hidden island slides out.
+  { id: "hiddenWakeSeconds", section: "idle", label: "Hold time to bring it out", kind: "number", default: 0.6, min: 0.1, max: 10, step: 0.1, unit: "sec", help: "Only for the Hidden look: how long the cursor must stay on the top edge before the island comes out." },
 
   // ---- Pop-ups section ----
   // Whether changing the speaker volume (or mute) shows a pop-up on the island.

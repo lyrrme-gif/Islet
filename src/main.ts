@@ -1,7 +1,7 @@
 // Bring in initNotch (makes the island work) and the functions that change its size, roundness, gap, idle delay and look, from notch.ts.
 // Bring in setGlassTheme (draws the Glass and Frost themes, or stops them) from glass.ts.
 import { setGlassTheme } from "./glass/glass";
-import { initNotch, setSize, setIdleDelay, setLook, setOpenRadius, setFloatingGap, setIdleLook, setEdgeTouch } from "./notch";
+import { initNotch, setSize, setIdleDelay, setLook, setOpenRadius, setFloatingGap, setIdleLook, setEdgeTouch, setWakeDwell } from "./notch";
 // Bring in the list of every setting, so applyAllSettings can walk through all of them.
 import { SETTINGS } from "./settings";
 // Bring in the settings store: load the saved values, read one, change one, and hear about changes (also the ones made in the settings window).
@@ -85,6 +85,8 @@ function applySetting(id: string): void {
   // The floating gap from the top edge.
   else if (id === "floatingGap") setFloatingGap(num("floatingGap"));
   // The idle delay: the setting is in seconds, setIdleDelay wants milliseconds (1 second = 1000 ms).
+  // The hold time at the top edge: the setting is in seconds, setWakeDwell wants milliseconds.
+  else if (id === "hiddenWakeSeconds") setWakeDwell(num("hiddenWakeSeconds") * 1000);
   else if (id === "idleSeconds") setIdleDelay(num("idleSeconds") * 1000);
   // The idle look: plain text, so check it is one of the two allowed words before using it.
   else if (id === "idleLook") {

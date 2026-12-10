@@ -14,7 +14,7 @@ let idleTimer: number | undefined;
 let idleLook: "mini" | "hidden" = "mini";
 
 // How long the cursor must rest on the top edge of the screen (in the middle) to bring a hidden island back, in milliseconds.
-const WAKE_DWELL_MS = 600;
+let wakeDwellMs = 600;
 
 // The browser's number for the waiting wake timer, so we can cancel it. undefined = no timer is waiting.
 let wakeTimer: number | undefined;
@@ -261,6 +261,12 @@ export function setIdleLook(look: "mini" | "hidden"): void {
   if (state.mode === "mini" || state.mode === "hidden") setMode(look);
 }
 
+// Change how long the cursor must rest on the top edge to bring a hidden island out, in milliseconds. Example: setWakeDwell(1500). Set by the "Hold time" setting.
+export function setWakeDwell(ms: number): void {
+  // Never below 50 ms, so a cursor just passing by does not count as resting.
+  wakeDwellMs = Math.max(50, ms);
+}
+
 // Called by main.ts with true when the cursor touches the middle of the top edge of the screen and false when it leaves. A cursor that RESTS there for WAKE_DWELL_MS brings a hidden island back.
 export function setEdgeTouch(touching: boolean): void {
   // A hidden island shows a bit more of itself (data-peek, read by style.css) while the cursor touches the top edge, like asking "want me out?".
@@ -272,7 +278,7 @@ export function setEdgeTouch(touching: boolean): void {
   // Only a touch on a hidden island starts the count (a cursor already resting there before the island hid does not count, it has to come back to the edge).
   if (!touching || state.mode !== "hidden") return;
   // After the rest time, wake the island (wake itself checks it is still hidden).
-  wakeTimer = window.setTimeout(wake, WAKE_DWELL_MS);
+  wakeTimer = window.setTimeout(wake, wakeDwellMs);
 }
 
 // Get the island ready. main.ts calls this once, with the pill's box.
