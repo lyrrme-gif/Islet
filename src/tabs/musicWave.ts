@@ -134,6 +134,20 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
 
     ctx.setTransform(scale, 0, 0, scale, 0, 0); // from here on we draw in CSS pixels
     ctx.clearRect(0, 0, w, CANVAS_H + EXTRA); // wipe the last frame
+    ctx.save(); // remember the pen settings, the cut-out below is only for this frame
+    const notch = document.getElementById("notch"); // the island box: it has the rounded bottom corners the wave must stay inside
+    if (notch) { // cut the drawing to the island's rounded shape (the black theme does this by itself with overflow: hidden, but the glass themes let the island show a few pixels outside its box so the wave can follow the swelling edge, and there the corners would otherwise show the white sticking out)
+      const cr = canvas.getBoundingClientRect(); // where the canvas is on screen
+      const nr = notch.getBoundingClientRect(); // where the island is on screen
+      const rad = Math.max(0, Math.min(parseFloat(getComputedStyle(notch).borderBottomLeftRadius) || 0, nr.width / 2, nr.height / 2)); // the roundness of the bottom corners right now (it glides with the island)
+      const x0 = nr.left - cr.left; // the island's left side, in canvas pixels
+      const x1 = nr.right - cr.left; // its right side
+      const y1 = nr.bottom - cr.top; // its bottom edge
+      ctx.beginPath(); // start the cut-out shape
+      ctx.roundRect(x0, 0, x1 - x0, y1, [0, 0, rad, rad]); // the island itself: flat on top, rounded at the bottom corners
+      ctx.rect(x0 + rad, y1 - 1, Math.max(0, x1 - x0 - 2 * rad), EXTRA + 1); // plus the strip below the flat part of the bottom edge, where the glass edge can swell out (not below the corners)
+      ctx.clip(); // from here on only this shape can show white
+    }
     ctx.beginPath(); // start the outline
     for (let i = 0; i < n; i++) { // walk along the top of the wave, left to right
       const x = Math.min(i * STEP, w); // never past the right edge
@@ -148,5 +162,6 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
     ctx.lineWidth = 0.8; // a hair-thin extra line
     ctx.strokeStyle = "rgba(255, 255, 255, 0.55)"; // see-through white: it softens the edge (nothing may look pixelated)
     ctx.stroke(); // draw it
+    ctx.restore(); // take the cut-out away again (the next frame starts fresh)
   };
 }
