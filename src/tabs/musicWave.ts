@@ -164,5 +164,24 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
     ctx.strokeStyle = "rgba(255, 255, 255, 0.55)"; // see-through white: it softens the edge (nothing may look pixelated)
     ctx.stroke(); // draw it
     ctx.restore(); // take the cut-out away again (the next frame starts fresh)
+    if (notch && nr) { // soft ends: the white fades to see-through over both rounded corners, so there is no hard chopped end at all (user photos, Frost: the ends looked cut)
+      const cr = canvas.getBoundingClientRect(); // where the canvas is on screen
+      const a = nr.left - cr.left; // the island's left side, in canvas pixels
+      const b = nr.right - cr.left; // its right side
+      const span = Math.max(1, b - a); // the island's width
+      const t0 = Math.min(0.2, (rad * 0.5) / span); // where the fade starts (still fully see-through here), as a share of the width
+      const t1 = Math.min(0.45, (rad + 44) / span); // where the white is fully there again
+      const fade = ctx.createLinearGradient(a, 0, b, 0); // a sideways ramp
+      fade.addColorStop(0, "rgba(0,0,0,0)"); // left end: nothing
+      fade.addColorStop(t0, "rgba(0,0,0,0)"); // still nothing
+      fade.addColorStop(t1, "rgba(0,0,0,1)"); // fully white from here
+      fade.addColorStop(1 - t1, "rgba(0,0,0,1)"); // fully white until here
+      fade.addColorStop(1 - t0, "rgba(0,0,0,0)"); // fading out again
+      fade.addColorStop(1, "rgba(0,0,0,0)"); // right end: nothing
+      ctx.globalCompositeOperation = "destination-in"; // keep the drawing only where the ramp is solid, and fade it where the ramp is see-through
+      ctx.fillStyle = fade; // the ramp is the mask
+      ctx.fillRect(0, 0, w, CANVAS_H + EXTRA); // apply it to the whole canvas
+      ctx.globalCompositeOperation = "source-over"; // back to normal drawing for the next frame
+    }
   };
 }
