@@ -4,6 +4,7 @@ import { musicNow } from "../popups/music"; // the song playing now (shared with
 import { invoke } from "@tauri-apps/api/core"; // calls a Rust function
 import { setOpenExtraWidth } from "../notch"; // makes the open island wider
 import { getSetting } from "../settingsStore"; // reads a saved setting
+import { createLine } from "./musicLine"; // draws the time line on a canvas every frame
 
 const LYRICS_WIDTH = 240; // extra pixels while the lyrics are shown
 const GLIDE_MS = 300; // how long the lyrics glide takes (faster than the island's usual 400)
@@ -22,7 +23,7 @@ const page = document.createElement("div"); // the tab's page
 page.className = "music-tab"; // for music.css
 page.innerHTML = `<div class="mt-player">
 <div class="mt-head"><div class="mt-tilt"><div class="mt-art" data-keep-open><i class="mt-disc"></i><img alt=""></div><span class="mt-glare"></span></div><div class="mt-names"><b></b><span></span></div></div>
-<div class="mt-seek"><span></span><div class="mt-line" data-keep-open><i></i></div><span></span></div>
+<div class="mt-seek"><span></span><div class="mt-line" data-keep-open><canvas></canvas></div><span></span></div>
 <div class="mt-buttons"><button class="mt-lyrics-button" title="Lyrics">${LYRICS}</button><button data-do="previous" title="Previous">${PREV}</button><button data-do="toggle" title="Play or pause"></button><button data-do="next" title="Next">${NEXT}</button><button class="mt-repeat-button" title="Repeat">${REPEAT}</button></div>
 </div><div class="mt-lyrics" data-keep-open></div>`; // background, header, seek row, buttons (lyrics on the left, repeat on the right), lyrics
 const find = <T extends HTMLElement = HTMLElement>(q: string) => page.querySelector<T>(q)!; // shortcut to find a part
@@ -30,6 +31,7 @@ const art = find<HTMLImageElement>(".mt-art img"); // the cover
 const title = find(".mt-names b"); // song name
 const artist = find(".mt-names span"); // artist name
 const line = find(".mt-line"); // the seek line
+const drawLine = createLine(find<HTMLCanvasElement>(".mt-line canvas")); // draws the line on its canvas, called every frame
 const times = page.querySelectorAll<HTMLElement>(".mt-seek > span"); // passed and total time
 const toggle = find('[data-do="toggle"]'); // play / pause button
 const lyricsBox = find(".mt-lyrics"); // lyrics column
@@ -64,7 +66,6 @@ function draw(): void { // copy the current song onto the page
     repeatButton.title = repeatMode === "one" ? "Repeat: this song" : repeatMode === "all" ? "Repeat: all" : "Repeat"; // tooltip names the mode
   }
   const position = now ? Math.min(now.position, now.duration) : 0; // never past the end
-  line.style.setProperty("--done", `${now?.duration ? (position / now.duration) * 100 : 0}%`); // filled part
   times[0].textContent = clock(position); // passed
   times[1].textContent = "-" + clock((now?.duration ?? 0) - position); // time left
   drawLyrics(now); // right column
@@ -205,6 +206,7 @@ function animate(time: number): void { // every frame while the tab is seen
   const turning = style === "sleeve" ? find(".mt-disc") : disc; // sleeve: only the record turns
   turning.style.rotate = `${angle}deg`; // apply
   tiltStep(dt); // lean toward the mouse
+  drawLine({ progress: now?.duration ? Math.min(now.position, now.duration) / now.duration : 0, playing: now?.playing ?? false, style: String(getSetting("tabMusicLine")), seed: now?.title ?? "", time }); // redraw the time line (60 times a second, so it flows)
   const words = shownLines.filter((l) => l.t <= (now?.position ?? 0) + 150).pop()?.words; // words of the sung line
   if (open && words) { // light the words one by one
     const spans = lyricsBox.querySelectorAll(".sung span"); // the word boxes of the sung line

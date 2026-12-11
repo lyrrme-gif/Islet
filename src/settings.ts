@@ -159,7 +159,7 @@ export const SETTINGS: Setting[] = [
   // Music tab: button style.
   { id: "tabMusicButtons", section: "music", label: "Music tab: buttons", kind: "choice", default: "plain", options: [{ value: "plain", label: "Plain" }, { value: "circle", label: "Circles" }, { value: "solid", label: "White play button" }] },
   // Music tab: time line style.
-  { id: "tabMusicLine", section: "music", label: "Music tab: time line", kind: "choice", default: "bar", options: [{ value: "bar", label: "Bar" }, { value: "wavy", label: "Wavy" }, { value: "dot", label: "Bar with knob" }] },
+  { id: "tabMusicLine", section: "music", label: "Music tab: time line", kind: "choice", default: "bar", options: [{ value: "bar", label: "Bar" }, { value: "dot", label: "Bar with knob" }, { value: "wavy", label: "Flowing wave" }, { value: "pixels", label: "Pixels" }, { value: "song", label: "Song shape" }, { value: "dots", label: "Dots" }, { value: "ticks", label: "Ticks" }, { value: "pulse", label: "Pulse" }] },
   { id: "tabMusicTilt", section: "music", label: "Music tab: cover leans toward the mouse", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] }, // the cover looks at the mouse (like Lyra)
   // ---- Tabs section ----
   // Show the dock (the bar of icons under the open island that switches tabs) or hide it. It also hides by itself when fewer than two tabs are on, because one tab needs no bar to choose from.
