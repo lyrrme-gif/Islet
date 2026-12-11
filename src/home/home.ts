@@ -9,8 +9,8 @@ import type { Widget } from "./widgets";
 import { clockWidget } from "./clock";
 import { calendarWidget } from "./calendar";
 import { musicWidget } from "./musicwidget";
-// Bring in the layout tools: the limits, the natural size of a widget, the look chooser, the "fit inside" rule, the overlap check, the sideways pushing (one widget, and a whole layout), the used-width count, loading and saving, and the types.
-import { GAP, MAX_COLS, MIN_COLS, MIN_H, MIN_W, fit, footprint, loadLayout, lookFor, overlaps, pushApart, saveLayout, separateAll, usedWidth, type Metrics, type Placement } from "./layout";
+// Bring in the layout tools: the gap, the column counts, the "fit inside" rule, the natural size of a widget, the size limits of a widget, loading, the look chooser, the overlap check, the sideways pushing (one widget, and a whole layout), saving, the used-width count, and the types.
+import { GAP, MAX_COLS, MIN_COLS, fit, footprint, limitsFor, loadLayout, lookFor, overlaps, pushApart, saveLayout, separateAll, usedWidth, type Limits, type Metrics, type Placement } from "./layout";
 // Bring in the island state (which tab is chosen), the function that makes the open island wider, and the settings reader.
 import { state } from "../state";
 import { setOpenExtraWidth } from "../notch";
@@ -90,6 +90,14 @@ function widgetById(id: string): Widget | undefined {
   return WIDGETS.find((w) => w.id === id);
 }
 
+// The size limits (in pixels) of the widget with this id, for the island size as it is now. undefined when there is no such widget (then fit() uses the global limits).
+function limitsOf(id: string): Limits | undefined {
+  // The widget, if it exists.
+  const widget = widgetById(id);
+  // Its limits, or nothing.
+  return widget ? limitsFor(widget, metrics()) : undefined;
+}
+
 // The numbers the layout tools need, worked out from the island size settings (NOT measured on screen, because the island is gliding while it opens and a measure then would be wrong). One reference cell is a quarter of the normal width and half of the normal height; the limits are the widest Home may become and the height of the widget area.
 function metrics(): Metrics {
   // The width of one reference column at the normal island size: the open width, minus the page padding and the three gaps, divided by the four columns.
@@ -150,7 +158,7 @@ function addFromShelf(widget: Widget): void {
   const m = metrics();
   const size = footprint(widget, "medium", m);
   const place: Placement = { id: widget.id, x: 0, y: 0, w: size.w, h: size.h };
-  fit(place, m);
+  fit(place, m, limitsFor(widget, m));
   // Is a box of this widget's size at (x, y) free of every placed widget?
   const free = (x: number, y: number): boolean => !layout.some((other) => overlaps({ x, y, w: place.w, h: place.h }, other));
   // The first try: right behind the rightmost widget (or at the left edge when Home is empty), centred up-down.
@@ -176,7 +184,7 @@ function addFromShelf(widget: Widget): void {
     if (!found) {
       place.x = x0;
       place.y = y0;
-      fit(place, m);
+      fit(place, m, limitsFor(widget, m));
       layout.push(place);
       if (!pushApart(layout, place.id, m)) {
         // No room: take it out again.
@@ -239,6 +247,8 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
   down.preventDefault();
   // The limits, the place where the tile was and where the pointer was when it was pressed.
   const m = metrics();
+  // This widget's own size limits (a drag keeps the size, but fit() still wants them).
+  const lim = limitsFor(widget, m);
   const startX = place.x;
   const startY = place.y;
   const pointerX = down.clientX;
@@ -256,7 +266,7 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
     if (!me) return;
     me.x = startX + (move.clientX - pointerX);
     me.y = startY + (move.clientY - pointerY);
-    fit(me, m);
+    fit(me, m, lim);
     // Push the others away. When that is not possible (no room), the tile simply stays at its last good spot.
     if (!pushApart(trial, place.id, m)) return;
     // Show it.
@@ -284,6 +294,8 @@ function startResize(down: PointerEvent, place: Placement, widget: Widget, tile:
   down.preventDefault();
   // The limits, the size the tile had and where the pointer was when it was pressed.
   const m = metrics();
+  // This widget's own smallest and biggest size.
+  const lim = limitsFor(widget, m);
   const startW = place.w;
   const startH = place.h;
   const pointerX = down.clientX;
@@ -298,8 +310,16 @@ function startResize(down: PointerEvent, place: Placement, widget: Widget, tile:
     const trial = base.map((p) => ({ ...p }));
     const me = trial.find((p) => p.id === place.id);
     if (!me) return;
-    if (axis !== "y") me.w = Math.round(Math.max(MIN_W, Math.min(m.maxW - me.x, startW + (move.clientX - pointerX))));
-    if (axis !== "x") me.h = Math.round(Math.max(MIN_H, Math.min(m.maxH - me.y, startH + (move.clientY - pointerY))));
+    // WIDTH: the pointer's travel added to the start width, kept between this widget's own minimum and maximum (and not wider than the whole area).
+    if (axis !== "y") me.w = Math.round(Math.max(lim.minW, Math.min(lim.maxW, m.maxW, startW + (move.clientX - pointerX))));
+    // HEIGHT: the same, with the height limits.
+    if (axis !== "x") {
+      me.h = Math.round(Math.max(lim.minH, Math.min(lim.maxH, m.maxH, startH + (move.clientY - pointerY))));
+      // Not enough room below the tile (it sits at the bottom, or another wall is in the way): the tile grows UP instead, so its top edge moves up. The widgets that are then in its way (for example the one that was above it) are pushed LEFT or RIGHT by pushApart below. Without this the tile could not get taller and only got wider.
+      if (me.y + me.h > m.maxH) me.y = m.maxH - me.h;
+    }
+    // Keep the whole box inside the area and inside the limits (when it got wider than the room to the right, this moves it left).
+    fit(me, m, lim);
     if (!pushApart(trial, place.id, m)) return;
     // Show it (the look switch and the island width follow).
     applyPlacements(trial);
@@ -373,9 +393,9 @@ function makeHandle(className: string, axis: "x" | "y" | "xy", place: Placement,
 
 // Draw everything: the tiles, the shelf, and the width of the island. Also tell every widget whether it is on screen now.
 function render(): void {
-  // The limits. Every placement is put inside them (they change when the island size setting changes).
+  // The limits. Every placement is put inside them and inside its own widget's size limits (they change when the island size setting changes).
   const m = metrics();
-  for (const place of layout) fit(place, m);
+  for (const place of layout) fit(place, m, limitsOf(place.id));
   // Nothing may lie on top of another widget: pull apart anything that does (for example after the island size setting changed).
   separateAll(layout, m);
   // The island gets the width the widgets need.

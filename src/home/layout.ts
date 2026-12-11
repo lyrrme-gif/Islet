@@ -57,11 +57,33 @@ export function lookFor(widget: Widget, w: number, h: number, m: Metrics): SizeI
   return best;
 }
 
-// Put a placement inside the allowed area: not smaller than the minimum, not bigger than the maximum, and with its whole box inside the area. Whole pixels only, so edges never land between two screen dots. It changes the placement itself.
-export function fit(p: Placement, m: Metrics): void {
-  // Size first (the position limits depend on it).
-  p.w = clamp(Math.round(p.w), MIN_W, m.maxW);
-  p.h = clamp(Math.round(p.h), MIN_H, m.maxH);
+// The smallest and the biggest size one widget may have, in pixels (made from the widget's own limits by limitsFor).
+export type Limits = { minW: number; minH: number; maxW: number; maxH: number };
+
+// Turn a widget's limits (counted in reference cells) into pixels, with the same maths as footprint(). The result is also kept inside the global minimum (MIN_W, MIN_H) and inside the Home area (m.maxW, m.maxH), so a widget can never be told to be bigger than the page.
+export function limitsFor(widget: Widget, m: Metrics): Limits {
+  // The widget's limits in cells.
+  const cells = widget.limits;
+  // N cells (a fraction is fine) in pixels: N cells plus the gaps between them.
+  const span = (n: number, cell: number): number => Math.round(n * cell + (n - 1) * GAP);
+  return {
+    minW: Math.max(MIN_W, span(cells.minCols, m.cellW)),
+    minH: Math.max(MIN_H, span(cells.minRows, m.cellH)),
+    maxW: Math.min(m.maxW, span(cells.maxCols, m.cellW)),
+    maxH: Math.min(m.maxH, span(cells.maxRows, m.cellH)),
+  };
+}
+
+// Put a placement inside the allowed area: not smaller than the minimum, not bigger than the maximum (the widget's own limits when they are given, else the global ones), and with its whole box inside the area. Whole pixels only, so edges never land between two screen dots. It changes the placement itself.
+export function fit(p: Placement, m: Metrics, lim?: Limits): void {
+  // The limits to use: the widget's own, or the global minimum and the whole area.
+  const minW = lim?.minW ?? MIN_W;
+  const minH = lim?.minH ?? MIN_H;
+  const maxW = Math.min(lim?.maxW ?? m.maxW, m.maxW);
+  const maxH = Math.min(lim?.maxH ?? m.maxH, m.maxH);
+  // Size first (the position limits depend on it). When a minimum is bigger than a maximum (a tiny page) the minimum wins.
+  p.w = Math.max(minW, Math.min(maxW, Math.round(p.w)));
+  p.h = Math.max(minH, Math.min(maxH, Math.round(p.h)));
   // Then the position: the left / top edge is at 0 or more, the right / bottom edge is inside the area.
   p.x = clamp(Math.round(p.x), 0, m.maxW - p.w);
   p.y = clamp(Math.round(p.y), 0, m.maxH - p.h);
@@ -93,9 +115,19 @@ function pushOnce(list: Placement[], activeId: string, m: Metrics, bias: "auto" 
       if (!overlaps(box, other)) continue;
       // Too many pushes: give up.
       if (++pushes > 200) return false;
-      // The direction: the one the chain already has, or (for a neighbour of the active widget) the side it is already more on.
+      // The direction: the one the chain already has, or (for a neighbour of the active widget) the side it is already more on. When the neighbour sits in the SAME column as the active widget (one above the other, their centres almost equal), there is no "more on" side, so it goes to the side that has more free room.
       let way = dir;
-      if (way === 0) way = bias === "right" ? 1 : bias === "left" ? -1 : other.x + other.w / 2 >= box.x + box.w / 2 ? 1 : -1;
+      if (way === 0) {
+        if (bias === "right") way = 1;
+        else if (bias === "left") way = -1;
+        else {
+          // How far the neighbour's centre is right (+) or left (-) of the active widget's centre.
+          const shift = other.x + other.w / 2 - (box.x + box.w / 2);
+          // Almost the same centre: choose by free room (right room = space between the active's right edge and the wall; left room = the active's left edge).
+          if (Math.abs(shift) <= GAP) way = m.maxW - (box.x + box.w) >= box.x ? 1 : -1;
+          else way = shift > 0 ? 1 : -1;
+        }
+      }
       // Move it sideways until it sits one gap away from the widget that pushed it.
       other.x = way > 0 ? box.x + box.w + GAP : box.x - other.w - GAP;
       // It left the allowed area (past the left wall or past the widest Home): this try fails.
@@ -108,21 +140,37 @@ function pushOnce(list: Placement[], activeId: string, m: Metrics, bias: "auto" 
   return true;
 }
 
-// Push every widget that covers the active one (and the ones those then cover) out of the way, sideways. Tries "auto" first, then everything right, then everything left (so a wall on one side does not stop it when the other side has room). Returns true and moves the widgets in the list (only their x changes); returns false and leaves the list exactly as it was when no way worked.
+// Push every widget that covers the active one (and the ones those then cover) out of the way, sideways. Three tries are made ("auto", everything right, everything left) and the one that WORKS and costs the least wins: the cost is how many pixels all widgets moved together, plus how much wider the whole Home became. So a widget goes left or right depending on the situation (the side that needs the least shifting). On a tie "auto" wins. Returns true and moves the widgets in the list (only their x changes); returns false and leaves the list exactly as it was when no way worked.
 export function pushApart(list: Placement[], activeId: string, m: Metrics): boolean {
+  // The best working try so far (its list and its cost).
+  let best: Placement[] | null = null;
+  let bestCost = Infinity;
+  // The width the widgets use now (a try that makes Home wider pays for that).
+  const widthBefore = usedWidth(list);
   for (const bias of ["auto", "right", "left"] as const) {
     // Work on a copy, so a failed try leaves nothing half moved.
     const trial = list.map((p) => ({ ...p }));
-    if (pushOnce(trial, activeId, m, bias)) {
-      // It worked: take over the new x of every widget (the list keeps the same objects, other code holds them).
-      list.forEach((p, i) => {
-        p.x = trial[i].x;
-      });
-      return true;
+    // This way does not work: try the next one.
+    if (!pushOnce(trial, activeId, m, bias)) continue;
+    // The cost: all sideways distances added, plus the extra width.
+    let cost = Math.max(0, usedWidth(trial) - widthBefore);
+    list.forEach((p, i) => {
+      cost += Math.abs(trial[i].x - p.x);
+    });
+    // Cheaper than the best so far: keep it (a tie keeps the earlier one).
+    if (cost < bestCost) {
+      best = trial;
+      bestCost = cost;
     }
   }
   // Nothing worked.
-  return false;
+  if (!best) return false;
+  // Take over the new x of every widget (the list keeps the same objects, other code holds them).
+  const winner = best;
+  list.forEach((p, i) => {
+    p.x = winner[i].x;
+  });
+  return true;
 }
 
 // Make a whole layout free of overlaps (used for a saved layout that was made when overlap was still allowed): every widget in turn is treated as the active one. A widget that cannot be separated is left where it is.
@@ -156,7 +204,7 @@ export function defaultLayout(catalog: Widget[], m: Metrics): Placement[] {
     // Its medium size, at its spot.
     const { w, h } = footprint(widget, "medium", m);
     const place: Placement = { id, x: col * stepX, y: row * stepY, w, h };
-    fit(place, m);
+    fit(place, m, limitsFor(widget, m));
     list.push(place);
   }
   return list;
@@ -196,8 +244,8 @@ export function loadLayout(catalog: Widget[], m: Metrics): Placement[] {
       }
       // Not readable in either format: drop it.
       if (!place) continue;
-      // Put it inside the allowed area and keep it.
-      fit(place, m);
+      // Put it inside the allowed area and this widget's own size limits, and keep it.
+      fit(place, m, limitsFor(widget, m));
       good.push(place);
     }
     // A layout saved while overlap was still allowed is pulled apart now (sideways pushing), so nothing ever lies on top of another widget.

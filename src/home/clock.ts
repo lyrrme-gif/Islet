@@ -247,6 +247,8 @@ export const clockWidget: Widget = {
     { id: "medium", cols: 2, rows: 2 },
     { id: "big", cols: 4, rows: 2 },
   ],
+  // The smallest (one cell: just the digital time) and the biggest (4 x 2 cells: the face, the time and the date) the clock may be made.
+  limits: { minCols: 1, minRows: 1, maxCols: 4, maxRows: 2 },
   // Builds the box once: a wrapper with both faces in it.
   build: () => {
     // The wrapper (home.ts writes data-size on it).

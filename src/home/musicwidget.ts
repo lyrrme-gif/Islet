@@ -91,6 +91,8 @@ export const musicWidget: Widget = {
     { id: "medium", cols: 2, rows: 2 },
     { id: "big", cols: 3, rows: 2 },
   ],
+  // The smallest (one cell: just the cover) and the biggest (3 x 2 cells: a big cover and everything beside it) the music widget may be made.
+  limits: { minCols: 1, minRows: 1, maxCols: 3, maxRows: 2 },
   // Builds the box once.
   build: () => {
     // Make the box.

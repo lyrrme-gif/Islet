@@ -69,6 +69,8 @@ export const calendarWidget: Widget = {
     { id: "medium", cols: 2, rows: 2 },
     { id: "big", cols: 4, rows: 2 },
   ],
+  // The smallest (one cell: just the date) and the biggest (4 x 2 cells: the month and today's date) the calendar may be made.
+  limits: { minCols: 1, minRows: 1, maxCols: 4, maxRows: 2 },
   // Builds the box once.
   build: () => {
     // Make the box.
