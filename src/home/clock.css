@@ -1,4 +1,4 @@
-/* clock.css: the look of the two clock widgets on the Home tab (src/home/clock.ts): the analog face and the digital time. Each one fills its tile (the tile is a size container, see home.css, so "cqh" below means "percent of the tile's height"). */
+/* clock.css: the look of the Clock widget on the Home tab (src/home/clock.ts): ONE tile (.clk-wrap) with two faces, the digital time (small size) and the analog face (medium and big). Each face fills its tile (the tile is a size container, see home.css, so "cqh" below means "percent of the tile's height"). */
 
 /* The analog widget: the face centred in its tile. */
 .clk-analog {
@@ -157,13 +157,13 @@
 }
 
 /* Big analog clock: the face on the left and the time and date in a column on its right. */
-.clk-analog[data-size="big"] {
+.clk-wrap[data-size="big"] .clk-analog {
   /* A little room between the face and the text. */
   gap: 18px;
 }
 
 /* Big analog clock: show the text column. */
-.clk-analog[data-size="big"] .clk-side {
+.clk-wrap[data-size="big"] .clk-analog .clk-side {
   /* The time over the date. */
   display: flex;
   flex-direction: column;
@@ -193,30 +193,28 @@
   color: rgb(255 255 255 / 0.6);
 }
 
-/* The date under the digital time: hidden until the widget is big. */
-.clk-dtdate {
-  /* Not shown in small and medium. */
+/* The wrapper that holds both faces: it fills the tile. */
+.clk-wrap {
+  height: 100%;
+}
+
+/* SMALL: only the digital time. */
+.clk-wrap[data-size="small"] .clk-analog {
   display: none;
 }
 
-/* Big digital clock: the time and the date in a column, both centred. */
-.clk-digital[data-size="big"] {
-  flex-direction: column;
-  /* A small space between the time and the date. */
-  gap: 6px;
+/* MEDIUM and BIG: only the analog face (the digital time is hidden). */
+.clk-wrap:not([data-size="small"]) .clk-digital {
+  display: none;
 }
 
-/* Big digital clock: bigger digits (the tile is two rows high) and the date shown. */
-.clk-digital[data-size="big"] .clk-hm {
-  font-size: clamp(30px, 40cqh, 64px);
+/* SMALL: only the hours and minutes, sized from the tile's WIDTH (cqw) so they fit a one-column tile; the seconds and AM / PM are hidden here (they need room). */
+.clk-wrap[data-size="small"] .clk-hm {
+  font-size: clamp(16px, 30cqw, 40px);
+  letter-spacing: -1px;
 }
 
-/* The date line of the big digital clock. */
-.clk-digital[data-size="big"] .clk-dtdate {
-  display: block;
-  font-family: system-ui, "Segoe UI", sans-serif;
-  font-size: 14px;
-  /* 60 percent white. */
-  color: rgb(255 255 255 / 0.6);
-  white-space: nowrap;
+.clk-wrap[data-size="small"] .clk-sec,
+.clk-wrap[data-size="small"] .clk-ampm {
+  display: none;
 }

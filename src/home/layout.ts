@@ -22,6 +22,9 @@ export type Metrics = { cellW: number; cellH: number; maxW: number; maxH: number
 // The name under which the layout is saved in the browser storage.
 const KEY = "lyrrs-notch-home-layout";
 
+// Widgets that were merged (2026-12-11): the OLD saved id on the left becomes the NEW widget on the right. The two clocks are one Clock now and the Date is the small form of the Calendar. When an old layout had two of them, only the first one is kept (a widget may only be placed once).
+const OLD_IDS: Record<string, string> = { "clock-analog": "clock", "clock-digital": "clock", date: "calendar" };
+
 // Keep a number between a low and a high value. When high is smaller than low (a tiny page), low wins.
 function clamp(value: number, low: number, high: number): number {
   return Math.max(low, Math.min(high, value));
@@ -135,16 +138,15 @@ export function usedWidth(list: Placement[]): number {
   return used;
 }
 
-// The layout used the first time (and when the saved one is broken): the analog clock on the left, the digital clock and the date on the right (all medium size, where the old grid had them).
+// The layout used the first time (and when the saved one is broken): the clock (analog face) on the left and the calendar (the month) on the right, both medium size.
 export function defaultLayout(catalog: Widget[], m: Metrics): Placement[] {
   // One step from a column to the next, and from a row to the next.
   const stepX = m.cellW + GAP;
   const stepY = m.cellH + GAP;
   // The wanted spots: widget id, column, row (in reference cells).
   const wanted: Array<[string, number, number]> = [
-    ["clock-analog", 0, 0],
-    ["clock-digital", 2, 0],
-    ["date", 2, 1],
+    ["clock", 0, 0],
+    ["calendar", 2, 0],
   ];
   const list: Placement[] = [];
   for (const [id, col, row] of wanted) {
@@ -177,18 +179,20 @@ export function loadLayout(catalog: Widget[], m: Metrics): Placement[] {
       // Each entry must be an object with an id.
       const p = item as Record<string, unknown> | null;
       if (!p || typeof p.id !== "string") continue;
+      // An old id is turned into the widget that replaced it.
+      const id: string = OLD_IDS[p.id] ?? p.id;
       // The widget must exist, and may only be placed once.
-      const widget = catalog.find((w) => w.id === p.id);
-      if (!widget || good.some((g) => g.id === p.id)) continue;
+      const widget = catalog.find((w) => w.id === id);
+      if (!widget || good.some((g) => g.id === id)) continue;
       let place: Placement | null = null;
       if ([p.x, p.y, p.w, p.h].every((n) => typeof n === "number" && Number.isFinite(n))) {
         // The new format: pixels.
-        place = { id: p.id, x: p.x as number, y: p.y as number, w: p.w as number, h: p.h as number };
+        place = { id, x: p.x as number, y: p.y as number, w: p.w as number, h: p.h as number };
       } else if (Number.isInteger(p.col) && Number.isInteger(p.row)) {
         // The old grid format: column, row and a size name (no name = medium, as it was then). The pixel spot is the same spot the grid had.
         const size: SizeId = SIZE_IDS.includes(p.size as SizeId) ? (p.size as SizeId) : "medium";
         const { w, h } = footprint(widget, size, m);
-        place = { id: p.id, x: (p.col as number) * (m.cellW + GAP), y: (p.row as number) * (m.cellH + GAP), w, h };
+        place = { id, x: (p.col as number) * (m.cellW + GAP), y: (p.row as number) * (m.cellH + GAP), w, h };
       }
       // Not readable in either format: drop it.
       if (!place) continue;

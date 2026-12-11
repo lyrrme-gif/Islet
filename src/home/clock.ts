@@ -1,4 +1,4 @@
-// clock.ts: the two CLOCK WIDGETS of the Home tab: an analog face (2 x 2 cells) and a digital time (2 x 1 cells). They are separate tiles, so the user can place, move or remove each one. They share one animation loop (so two clocks on screen still cost only one), and it only runs while at least one of them is on screen. The look is in clock.css, the settings (time format, seconds) are in Settings > Home.
+// clock.ts: the CLOCK WIDGET of the Home tab (the only clock). ONE tile with two faces: SMALL = the digital time, MEDIUM = the analog face, BIG = the analog face with the time and date beside it. Both faces live inside one box (class clk-wrap) and clock.css shows the right one for the size (home.ts writes the size name on that box as data-size). They share one animation loop, and it only runs while the widget is on screen. The look is in clock.css, the settings (time format, seconds) are in Settings > Home.
 
 // Bring in the Widget type, so the checker knows what a Home widget must have.
 import type { Widget } from "./widgets";
@@ -23,8 +23,6 @@ let hmText: HTMLElement | undefined;
 let secText: HTMLElement | undefined;
 // The AM / PM text, hidden in 24-hour mode.
 let ampmText: HTMLElement | undefined;
-// The date line of the big digital widget (for example "Friday, 11 December").
-let dtDateText: HTMLElement | undefined;
 // The time and the date beside the face in the BIG analog widget.
 let sideTimeText: HTMLElement | undefined;
 let sideDateText: HTMLElement | undefined;
@@ -39,14 +37,13 @@ let showSeconds = true;
 let lastHm = "";
 let lastSec = "";
 let lastAmpm = "";
-// What the date line and the side texts show right now (same idea: write only when different).
-let lastDate = "";
+// What the side texts of the big analog face show right now (same idea: write only when different).
 let lastSide = "";
 
 // ---- Which widget is on screen, and the one shared loop ----
-// True while the analog widget is on screen (the island is open, Home is chosen and the widget is placed).
+// True while the widget is on screen (the island is open, Home is chosen and the widget is placed): then the analog face is painted ...
 let analogOn = false;
-// The same for the digital widget.
+// ... and the digital face too (it costs nothing: the text is only written when it changes).
 let digitalOn = false;
 // The browser's number for the waiting animation frame (so we can cancel it). 0 = the loop is not running.
 let frame = 0;
@@ -85,7 +82,7 @@ function readSettings(): void {
     box.dataset.format = format24 ? "24" : "12";
   }
   // Forget what is written, so the next paint writes everything again.
-  lastHm = lastSec = lastAmpm = lastDate = lastSide = "";
+  lastHm = lastSec = lastAmpm = lastSide = "";
 }
 
 // The hours and minutes as text, for example "23:47", in the chosen hour format.
@@ -149,11 +146,6 @@ function paintDigital(now: Date): void {
   if (hm !== lastHm) hmText.textContent = lastHm = hm;
   if (sec !== lastSec) secText.textContent = lastSec = sec;
   if (ampm !== lastAmpm) ampmText.textContent = lastAmpm = ampm;
-  // The date line (only the big size shows it): written only when the day changed.
-  if (dtDateText) {
-    const date = dateOf(now);
-    if (date !== lastDate) dtDateText.textContent = lastDate = date;
-  }
 }
 
 // One step of the clocks: ask for the next frame first, then paint whatever is on screen. This repeats about 60 times a second, but only while a clock is on screen (see refreshLoop).
@@ -200,97 +192,88 @@ function listenOnce(): void {
   });
 }
 
-// The ANALOG clock widget: a round face with a smooth second hand. 2 columns x 2 rows.
-export const clockAnalogWidget: Widget = {
-  // The name for the code (also used in the saved layout, so never change it).
-  id: "clock-analog",
+// Build the ANALOG face (a round face with a smooth second hand; big adds the time and date beside it). Called once by the clock widget.
+function buildAnalog(): HTMLElement {
+  // Make the box.
+  analogBox = document.createElement("div");
+  // Its class, so clock.css can style it.
+  analogBox.className = "clk-analog";
+  // The face is drawn on a grid from -50 to 50 with the middle at 0, so turning a hand around the middle is a simple "rotate".
+  analogBox.innerHTML = `
+    <svg class="clk-face" viewBox="-50 -50 100 100" aria-hidden="true">
+      <circle class="clk-dial" r="48"/>
+      ${TICKS}
+      <line class="clk-hand clk-hour" x1="0" y1="4" x2="0" y2="-24"/>
+      <line class="clk-hand clk-minute" x1="0" y1="5" x2="0" y2="-35"/>
+      <line class="clk-hand clk-second" x1="0" y1="10" x2="0" y2="-39"/>
+      <circle class="clk-cap" r="3"/>
+    </svg>
+    <div class="clk-side"><div class="clk-side-time"></div><div class="clk-side-date"></div></div>`;
+  // Find the hands and the side texts and remember them.
+  hourHand = find(analogBox, ".clk-hour");
+  minuteHand = find(analogBox, ".clk-minute");
+  secondHand = find(analogBox, ".clk-second");
+  sideTimeText = find(analogBox, ".clk-side-time");
+  sideDateText = find(analogBox, ".clk-side-date");
+  // Give the box back.
+  return analogBox;
+}
+
+// Build the DIGITAL face (the time in digits, with seconds and AM / PM when wanted). Called once by the clock widget.
+function buildDigital(): HTMLElement {
+  // Make the box.
+  digitalBox = document.createElement("div");
+  // Its class, so clock.css can style it.
+  digitalBox.className = "clk-digital";
+  // The time: hours and minutes big, then the seconds and AM / PM small, on one line.
+  digitalBox.innerHTML = `<div class="clk-time"><span class="clk-hm"></span><span class="clk-sec"></span><span class="clk-ampm"></span></div>`;
+  // Find the text parts and remember them.
+  hmText = find(digitalBox, ".clk-hm");
+  secText = find(digitalBox, ".clk-sec");
+  ampmText = find(digitalBox, ".clk-ampm");
+  // Give the box back.
+  return digitalBox;
+}
+
+// The CLOCK widget: one tile, two faces (digital when small, analog when medium or big).
+export const clockWidget: Widget = {
+  // The name for the code (also used in the saved layout, so never change it). The older layouts that saved "clock-analog" or "clock-digital" are turned into this one by layout.ts.
+  id: "clock",
   // The name people read.
-  label: "Analog clock",
-  // The three sizes on the Home grid (columns x rows): small 1 x 1 (just the face), medium 2 x 2, big 4 x 2 (the face and the time and date beside it).
+  label: "Clock",
+  // The three sizes on the Home grid (columns x rows): small 1 x 1 (the digital time), medium 2 x 2 (the analog face), big 4 x 2 (the face and the time and date beside it).
   sizes: [
     { id: "small", cols: 1, rows: 1 },
     { id: "medium", cols: 2, rows: 2 },
     { id: "big", cols: 4, rows: 2 },
   ],
-  // Builds the box once.
+  // Builds the box once: a wrapper with both faces in it.
   build: () => {
-    // Make the box.
-    analogBox = document.createElement("div");
-    // Its class, so clock.css can style it.
-    analogBox.className = "clk-analog";
-    // The face is drawn on a grid from -50 to 50 with the middle at 0, so turning a hand around the middle is a simple "rotate".
-    analogBox.innerHTML = `
-      <svg class="clk-face" viewBox="-50 -50 100 100" aria-hidden="true">
-        <circle class="clk-dial" r="48"/>
-        ${TICKS}
-        <line class="clk-hand clk-hour" x1="0" y1="4" x2="0" y2="-24"/>
-        <line class="clk-hand clk-minute" x1="0" y1="5" x2="0" y2="-35"/>
-        <line class="clk-hand clk-second" x1="0" y1="10" x2="0" y2="-39"/>
-        <circle class="clk-cap" r="3"/>
-      </svg>
-      <div class="clk-side"><div class="clk-side-time"></div><div class="clk-side-date"></div></div>`;
-    // Find the hands and the side texts and remember them.
-    hourHand = find(analogBox, ".clk-hour");
-    minuteHand = find(analogBox, ".clk-minute");
-    secondHand = find(analogBox, ".clk-second");
-    sideTimeText = find(analogBox, ".clk-side-time");
-    sideDateText = find(analogBox, ".clk-side-date");
-    // Listen for setting changes, read the settings and show the time once, so the face is never empty.
-    listenOnce();
-    readSettings();
-    paintAnalog(new Date());
-    // Give the box back to home.ts.
-    return analogBox;
-  },
-  // Called by home.ts: true = the widget is on screen (start the loop), false = it is not (stop, so it costs nothing).
-  setActive: (on) => {
-    // Remember it.
-    analogOn = on;
-    // Show the time at once when it appears, before the first frame.
-    if (on) paintAnalog(new Date());
-    // Start or stop the shared loop.
-    refreshLoop();
-  },
-};
-
-// The DIGITAL clock widget: the time in big digits (with seconds and AM / PM when wanted). 2 columns x 1 row.
-export const clockDigitalWidget: Widget = {
-  // The name for the code (also used in the saved layout, so never change it).
-  id: "clock-digital",
-  // The name people read.
-  label: "Digital clock",
-  // The three sizes on the Home grid (columns x rows): small 1 x 1 (hours and minutes only), medium 2 x 1, big 3 x 2 (huge digits and the date under them).
-  sizes: [
-    { id: "small", cols: 1, rows: 1 },
-    { id: "medium", cols: 2, rows: 1 },
-    { id: "big", cols: 3, rows: 2 },
-  ],
-  // Builds the box once.
-  build: () => {
-    // Make the box.
-    digitalBox = document.createElement("div");
-    // Its class, so clock.css can style it.
-    digitalBox.className = "clk-digital";
-    // The content: the time (hours and minutes big, then the seconds and AM / PM small, on one line) and under it the date line (only the big size shows it).
-    digitalBox.innerHTML = `<div class="clk-time"><span class="clk-hm"></span><span class="clk-sec"></span><span class="clk-ampm"></span></div><div class="clk-dtdate"></div>`;
-    // Find the text parts and remember them.
-    hmText = find(digitalBox, ".clk-hm");
-    secText = find(digitalBox, ".clk-sec");
-    ampmText = find(digitalBox, ".clk-ampm");
-    dtDateText = find(digitalBox, ".clk-dtdate");
+    // The wrapper (home.ts writes data-size on it).
+    const wrap = document.createElement("div");
+    wrap.className = "clk-wrap";
+    // Both faces.
+    wrap.append(buildAnalog(), buildDigital());
     // Listen for setting changes, read the settings and show the time once, so the box is never empty.
     listenOnce();
     readSettings();
-    paintDigital(new Date());
+    const now = new Date();
+    paintAnalog(now);
+    paintDigital(now);
     // Give the box back to home.ts.
-    return digitalBox;
+    return wrap;
   },
   // Called by home.ts: true = the widget is on screen (start the loop), false = it is not (stop, so it costs nothing).
   setActive: (on) => {
-    // Remember it.
+    // Remember it for both faces.
+    analogOn = on;
     digitalOn = on;
     // Show the time at once when it appears, before the first frame.
-    if (on) paintDigital(new Date());
+    if (on) {
+      const now = new Date();
+      paintAnalog(now);
+      paintDigital(now);
+    }
     // Start or stop the shared loop.
     refreshLoop();
   },

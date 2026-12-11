@@ -6,9 +6,9 @@ import type { Tab } from "../tabs/tabs";
 // Bring in the Widget type (what a widget must have) from the widget file.
 import type { Widget } from "./widgets";
 // Bring in the widgets.
-import { clockAnalogWidget, clockDigitalWidget } from "./clock";
-import { dateWidget } from "./date";
+import { clockWidget } from "./clock";
 import { calendarWidget } from "./calendar";
+import { musicWidget } from "./musicwidget";
 // Bring in the layout tools: the limits, the natural size of a widget, the look chooser, the "fit inside" rule, the overlap check, the sideways pushing (one widget, and a whole layout), the used-width count, loading and saving, and the types.
 import { GAP, MAX_COLS, MIN_COLS, MIN_H, MIN_W, fit, footprint, loadLayout, lookFor, overlaps, pushApart, saveLayout, separateAll, usedWidth, type Metrics, type Placement } from "./layout";
 // Bring in the island state (which tab is chosen), the function that makes the open island wider, and the settings reader.
@@ -17,7 +17,7 @@ import { setOpenExtraWidth } from "../notch";
 import { getSetting, onSettingChange } from "../settingsStore";
 
 // Every widget that exists, in the order they are shown on the shelf.
-const WIDGETS: Widget[] = [clockAnalogWidget, clockDigitalWidget, dateWidget, calendarWidget];
+const WIDGETS: Widget[] = [clockWidget, calendarWidget, musicWidget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
 const SIDE_PADDING = 44;
@@ -34,13 +34,11 @@ const BADGE_ICON = `<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" c
 // The picture on the round shelf icon of each widget (20 x 20 outline pictures; "currentColor" = the text colour). A widget that has no entry here gets the first letter of its name.
 const SHELF_ICONS: Record<string, string> = {
   // A ring with two hands.
-  "clock-analog": `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 6v4l2.6 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
-  // A rounded box with two dots (the colon of 12:30).
-  "clock-digital": `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="5.5" width="15" height="9" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="8.6" r="0.9" fill="currentColor"/><circle cx="10" cy="11.4" r="0.9" fill="currentColor"/></svg>`,
-  // A calendar sheet with a bar on top and one day marked.
-  date: `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 8.2h13" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="12.4" r="1.4" fill="currentColor"/></svg>`,
+  clock: `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 6v4l2.6 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
   // A calendar sheet with a grid of dots.
   calendar: `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 8.2h13" stroke="currentColor" stroke-width="1.6"/><g fill="currentColor"><circle cx="7" cy="11" r="0.9"/><circle cx="10" cy="11" r="0.9"/><circle cx="13" cy="11" r="0.9"/><circle cx="7" cy="13.8" r="0.9"/><circle cx="10" cy="13.8" r="0.9"/></g></svg>`,
+  // A music note.
+  music: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 14.5V5l7-1.5v9.500" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="14.800" r="2.200" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="13" r="2.200" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`,
 };
 
 // ---- State ----
