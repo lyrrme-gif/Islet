@@ -101,6 +101,11 @@ line.addEventListener("click", (event) => { // click the line to jump
 find(".mt-lyrics-button").addEventListener("click", () => { // show or hide the lyrics
   const player = find(".mt-player"); // the left side
   if (!open && !page.style.getPropertyValue("--mt-full")) page.style.setProperty("--mt-full", `${player.offsetWidth}px`); // remember the full width in pixels before it shrinks
+  if (!open && !page.style.getPropertyValue("--mt-lyric-w")) { // only from the settled closed size (not in the middle of a glide)
+    const pad = parseFloat(getComputedStyle(page).paddingLeft) + parseFloat(getComputedStyle(page).paddingRight); // left + right space of the tab
+    const finalLyricsWidth = page.clientWidth + LYRICS_WIDTH - pad - 230 - 14; // the tab's width after the glide, minus padding, the 230px player and the 14px gap = what the lyrics column will be
+    page.style.setProperty("--mt-lyric-w", `${Math.floor(finalLyricsWidth)}px`); // lines get that width from the start, so they never re-wrap while the column grows (this was the 3-4 px jump)
+  }
   void player.offsetWidth; // make the browser take that in before anything changes
   document.documentElement.style.setProperty("--notch-time", `${GLIDE_MS}ms`); // island, shape, dock and tab all glide at this speed
   open = !open; // flip
@@ -111,9 +116,7 @@ find(".mt-lyrics-button").addEventListener("click", () => { // show or hide the 
   window.clearTimeout(glideEnd); // a second click restarts the wait
   glideEnd = window.setTimeout(() => { // when the glide is over
     document.documentElement.style.removeProperty("--notch-time"); // the island gets its usual speed back
-    if (!open) { page.style.removeProperty("--mt-full"); return; } // closed: the player follows the island's width again
-    const sung = lyricsBox.querySelector<HTMLElement>(".sung"); // the line being sung
-    if (sung) lyricsBox.scrollTo({ top: sung.offsetTop - lyricsBox.clientHeight / 2 + sung.offsetHeight / 2, behavior: "instant" }); // re-centre after the glide changed the box size (instant: it is already almost there)
+    if (!open) { page.style.removeProperty("--mt-full"); page.style.removeProperty("--mt-lyric-w"); } // closed: the player follows the island's width again, and the next open measures the width fresh (open: nothing to fix, the lines never re-wrapped, so no re-centring jump)
   }, GLIDE_MS + 60); // a little longer than the glide
 });
 
