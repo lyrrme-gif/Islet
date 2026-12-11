@@ -77,8 +77,8 @@
   /* Centre it, and start 8 pixels higher and slightly smaller (it slides down and grows when it appears). */
   translate: -50% 0;
   transform: translateY(-8px) scale(0.96);
-  /* Room between the capsule's edge and the items (thin, like the user's screenshot: 20 px items + 2 + 2 + the 1 px border = 26 px tall). */
-  padding: 2px;
+  /* Room between the capsule's edge and the items (24 px items + 3 + 3 + the 1 px border = 32 px tall; the user's screenshot size, a bit bigger). */
+  padding: 3px;
   /* Padding and border count inside the size. */
   box-sizing: border-box;
   /* Fully round ends (a capsule). */
@@ -132,10 +132,10 @@ html[data-theme="frost"] #dock {
 .dock-pill {
   /* Placed inside the dock, at the top-left of the item row. */
   position: absolute;
-  top: 2px;
+  top: 3px;
   left: 0;
   /* As tall as an item, round ends. */
-  height: 20px;
+  height: 24px;
   border-radius: 999px;
   /* Darker and see-through, with a faint light line on top. */
   background: rgb(14 16 24 / 0.34);
@@ -153,9 +153,9 @@ html[data-theme="frost"] #dock {
   border: 0;
   background: transparent;
   padding: 0;
-  /* A fixed size, so tabs.ts can compute the positions: small, like the user's screenshot (2026-12-11). */
-  width: 26px;
-  height: 20px;
+  /* A fixed size, so tabs.ts can compute the positions: the user's screenshot size, a bit bigger (2026-12-11). */
+  width: 31px;
+  height: 24px;
   box-sizing: border-box;
   /* Icon above name, both centred. */
   display: flex;
@@ -187,9 +187,9 @@ html[data-theme="frost"] #dock {
 
 /* The icon picture. */
 .dock-icon svg {
-  /* 11 pixels (like the icons in the user's screenshot). */
-  width: 11px;
-  height: 11px;
+  /* 13 pixels (the screenshot's icons, a bit bigger). */
+  width: 13px;
+  height: 13px;
   /* Soft edge: a tiny see-through shadow in its own colour (0.5 pixel blur), so no pixel steps show. */
   filter: drop-shadow(0 0 0.5px currentColor);
 }
@@ -267,7 +267,7 @@ html[data-theme="frost"] #dock-lens::after {
   left: 0;
   top: 0;
   /* The same room around the items as the real dock has. */
-  padding: 2px;
+  padding: 3px;
   box-sizing: border-box;
   /* Scaling starts from the top-left corner (the formula in tabs.ts expects that). */
   transform-origin: 0 0;
