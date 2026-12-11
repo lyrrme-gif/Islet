@@ -16,7 +16,7 @@ const LYRICS = svg("M3 4h14v2H3zM3 9h10v2H3zM3 14h12v2H3z"); // three text lines
 const page = document.createElement("div"); // the tab's page
 page.className = "music-tab"; // for music.css
 page.innerHTML = `<div class="mt-player">
-<div class="mt-head"><div class="mt-art" data-keep-open title="Drag to scratch"><i class="mt-disc"></i><img alt=""></div><div class="mt-names"><b></b><span></span></div></div>
+<div class="mt-head"><div class="mt-tilt"><div class="mt-art" data-keep-open><i class="mt-disc"></i><img alt=""></div><span class="mt-glare"></span></div><div class="mt-names"><b></b><span></span></div></div>
 <div class="mt-seek"><span></span><div class="mt-line" data-keep-open><i></i></div><span></span></div>
 <div class="mt-buttons"><button class="mt-lyrics-button" title="Lyrics">${LYRICS}</button><button data-do="previous" title="Previous">${PREV}</button><button data-do="toggle" title="Play or pause"></button><button data-do="next" title="Next">${NEXT}</button><b></b></div>
 </div><div class="mt-lyrics" data-keep-open></div>`; // background, header, seek row, buttons (the empty box balances the row), lyrics
@@ -51,7 +51,7 @@ function draw(): void { // copy the current song onto the page
   }
   const toggleIcon = now?.playing ? "pause" : "play"; // which icon fits
   if (toggle.dataset.icon !== toggleIcon) { toggle.dataset.icon = toggleIcon; toggle.innerHTML = now?.playing ? PAUSE : PLAY; } // swap only on change
-  const position = drag ? drag.pos : now ? Math.min(now.position, now.duration) : 0; // never past the end
+  const position = now ? Math.min(now.position, now.duration) : 0; // never past the end
   line.style.setProperty("--done", `${now?.duration ? (position / now.duration) * 100 : 0}%`); // filled part
   times[0].textContent = clock(position); // passed
   times[1].textContent = "-" + clock((now?.duration ?? 0) - position); // time left
@@ -102,36 +102,80 @@ find(".mt-lyrics-button").addEventListener("click", () => { // show or hide the 
   draw(); // do not wait for the next tick
 });
 
-const disc = find(".mt-art"); // what you drag
-let drag: { a: number; pos: number; moved: boolean } | null = null; // last mouse angle, the song position being picked, and whether the mouse really turned
+const disc = find(".mt-art"); // the record or cover (it turns by itself while playing)
+const tilt = find(".mt-tilt"); // the box around it that leans toward the mouse
 let angle = 0; // how far the record has turned
 let frame = 0; // the animation request
 let last = 0; // time of the last frame
-const pointerAngle = (e: PointerEvent) => { const r = disc.getBoundingClientRect(); return (Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180) / Math.PI; }; // mouse angle round the middle
-disc.addEventListener("pointerdown", (e) => { const now = musicNow(false); if (!now) return; disc.setPointerCapture(e.pointerId); drag = { a: pointerAngle(e), pos: now.position, moved: false }; }); // grab (no seek yet: a plain click must not touch the song)
-disc.addEventListener("pointermove", (e) => { // turn
-  if (!drag) return; // not holding
-  const a = pointerAngle(e); // new angle
-  const d = ((a - drag.a + 540) % 360) - 180; // shortest turn since last time
-  if (d === 0) return; // the mouse did not turn
-  drag.a = a; // remember
-  drag.moved = true; // now it is a real scratch
-  angle += d; // the record follows
-  drag.pos = Math.max(0, Math.min(musicNow(false)?.duration ?? 0, drag.pos + (d * 12000) / 360)); // 12 s per turn
-  draw(); // show the new time
-});
-const drop = () => { if (drag?.moved) send("seek", Math.round(drag.pos)); drag = null; }; // let go: jump there only after a real scratch
-disc.addEventListener("pointerup", drop); // released
-disc.addEventListener("pointercancel", drop); // interrupted
+
+// ---- the cover leans toward the mouse and a soft glare follows it (idea from Lyra's coverTilt.ts) ----
+const MAX_DEG = 26; // biggest lean, in degrees
+const REACH = 2.3; // how far from the cover (in cover widths) the mouse still makes it lean
+const LIFT = 1.08; // the cover grows a little while the mouse is on it
+const GLARE_NEAR = 0.55; // glare strength with the mouse on the cover
+const GLARE_FAR = 0.16; // glare strength with the mouse only close by
+const TAU_FOLLOW = 85; // milliseconds it needs to follow the mouse
+const TAU_REST = 220; // milliseconds it needs to settle back when the mouse leaves
+interface Pose { x: number; y: number; s: number; gx: number; gy: number; ga: number } // lean up/down, lean left/right, size, glare spot x and y, glare strength
+const REST: Pose = { x: 0, y: 0, s: 1, gx: 50, gy: 50, ga: 0 }; // lying flat, nothing lit
+const cur: Pose = { ...REST }; // what is drawn right now
+let target: Pose = REST; // where it is heading
+let tiltBusy = false; // was it still moving at the last frame
+
+function writeTilt(): void { // hand the pose to the CSS
+  const st = tilt.style; // short name
+  st.setProperty("--ct-x", `${cur.x.toFixed(2)}deg`); // lean up / down
+  st.setProperty("--ct-y", `${cur.y.toFixed(2)}deg`); // lean left / right
+  st.setProperty("--ct-s", cur.s.toFixed(4)); // size
+  st.setProperty("--ct-gx", `${cur.gx.toFixed(1)}%`); // glare spot, left to right
+  st.setProperty("--ct-gy", `${cur.gy.toFixed(1)}%`); // glare spot, top to bottom
+  st.setProperty("--ct-ga", cur.ga.toFixed(3)); // glare strength
+}
+function resetTilt(): void { target = REST; Object.assign(cur, REST); tiltBusy = false; writeTilt(); } // flat at once (tab left or shown again)
+
+page.addEventListener("pointermove", (e: PointerEvent) => { // the mouse moved over the tab
+  if (getSetting("tabMusicTilt") === "off" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { target = REST; return; } // switched off in Settings, or the person wants no motion
+  const r = tilt.getBoundingClientRect(); // where the cover is
+  if (r.width < 8) return; // tab not laid out
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2; // middle of the cover
+  const reach = r.width * REACH; // distance that counts as "far"
+  let dx = (e.clientX - cx) / reach, dy = (e.clientY - cy) / reach; // direction to the mouse, 1 = at the edge of the reach
+  const len = Math.hypot(dx, dy); // how far away
+  if (len > 1) { dx /= len; dy /= len; } // never lean more than the maximum
+  const over = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; // mouse on the cover
+  target = { // the new goal pose
+    x: -dy * MAX_DEG, // mouse above: the top sinks away
+    y: dx * MAX_DEG, // mouse to the right: the right side sinks away
+    s: over ? LIFT : 1, // a little bigger when touched
+    gx: Math.min(100, Math.max(0, 50 + ((e.clientX - cx) / r.width) * 100)), // glare follows the mouse sideways
+    gy: Math.min(100, Math.max(0, 50 + ((e.clientY - cy) / r.height) * 100)), // and up / down
+    ga: over ? GLARE_NEAR : GLARE_FAR * (1 - Math.min(1, len)), // brighter close by
+  };
+}, { passive: true });
+page.addEventListener("pointerleave", () => { target = REST; }); // mouse left the tab: settle back
+
+function tiltStep(dt: number): void { // move the pose a little toward the goal (called every frame)
+  const a = 1 - Math.exp(-dt / (target === REST ? TAU_REST : TAU_FOLLOW)); // share of the way to go this frame
+  let moving = false; // did anything still move
+  for (const k of Object.keys(REST) as (keyof Pose)[]) { // every number of the pose
+    const d = target[k] - cur[k]; // what is left
+    if (Math.abs(d) > 0.02) { cur[k] += d * a; moving = true; } else cur[k] = target[k]; // step, or snap when close
+  }
+  if (!moving && !tiltBusy) return; // resting: write nothing
+  tiltBusy = moving; // remember (one last write happens when it stops)
+  writeTilt(); // show it
+}
 
 function animate(time: number): void { // every frame while the tab is seen
   const now = musicNow(false); // song (cheap: no lyric lines)
   const style = page.dataset.art; // art style
-  if (now?.playing && !drag && style !== "rounded") angle += Math.min(50, time - last) * 0.09; // records turn by themselves
-  if (!drag && style === "rounded") angle = 0; // a square cover goes back upright
+  const dt = Math.min(50, time - last); // time since the last frame (capped)
+  if (now?.playing && style !== "rounded") angle += dt * 0.09; // records turn by themselves
+  if (style === "rounded") angle = 0; // a square cover stays upright
   last = time; // remember
   const turning = style === "sleeve" ? find(".mt-disc") : disc; // sleeve: only the record turns
   turning.style.rotate = `${angle}deg`; // apply
+  tiltStep(dt); // lean toward the mouse
   const words = shownLines.filter((l) => l.t <= (now?.position ?? 0) + 150).pop()?.words; // words of the sung line
   if (open && words) lyricsBox.querySelectorAll(".sung span").forEach((s, i) => s.classList.toggle("on", words[i]?.t <= now!.position + 40)); // light them one by one
   frame = requestAnimationFrame(animate); // again
@@ -147,6 +191,7 @@ export const musicTab: Tab = { // what the tab system gets
     active = on; // remember
     window.clearInterval(timer); // stop the old redraw
     cancelAnimationFrame(frame); // stop the animation
+    resetTilt(); // lie flat again, a stale lean must not show when the tab comes back
     if (open) setOpenExtraWidth(on ? LYRICS_WIDTH : 0); // wide only while this tab shows
     if (on) { draw(); timer = window.setInterval(draw, 200); frame = requestAnimationFrame(animate); } // redraw 5 times a second, only while seen
   },
