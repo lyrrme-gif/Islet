@@ -6,6 +6,8 @@ import { setOpenExtraWidth } from "../notch"; // makes the open island wider
 import { getSetting } from "../settingsStore"; // reads a saved setting
 
 const LYRICS_WIDTH = 240; // extra pixels while the lyrics are shown
+const GLIDE_MS = 300; // how long the lyrics glide takes (faster than the island's usual 400)
+let glideEnd = 0; // the timer that tidies up after a glide
 const svg = (d: string) => `<svg viewBox="0 0 20 20" fill="currentColor"><path d="${d}"/></svg>`; // one icon from one path
 const PLAY = svg("M6 4.500c0-1 1-1.500 1.800-1l8 5.400c.700.500.700 1.700 0 2.200l-8 5.400c-.800.500-1.800 0-1.800-1z"); // rounded triangle
 const PAUSE = svg("M6 3h1a1.500 1.500 0 011.500 1.500v11A1.500 1.500 0 017 17H6a1.500 1.500 0 01-1.500-1.500v-11A1.500 1.500 0 016 3zm7 0h1a1.500 1.500 0 011.500 1.500v11A1.500 1.500 0 0114 17h-1a1.500 1.500 0 01-1.500-1.500v-11A1.500 1.500 0 0113 3z"); // two soft bars
@@ -95,15 +97,22 @@ line.addEventListener("click", (event) => { // click the line to jump
   if (now?.duration) send("seek", Math.round(((event.clientX - box.left) / box.width) * now.duration)); // share of the length
 });
 find(".mt-lyrics-button").addEventListener("click", () => { // show or hide the lyrics
+  const player = find(".mt-player"); // the left side
+  if (!open && !page.style.getPropertyValue("--mt-full")) page.style.setProperty("--mt-full", `${player.offsetWidth}px`); // remember the full width in pixels before it shrinks
+  void player.offsetWidth; // make the browser take that in before anything changes
+  document.documentElement.style.setProperty("--notch-time", `${GLIDE_MS}ms`); // island, shape, dock and tab all glide at this speed
   open = !open; // flip
   page.dataset.lyrics = String(open); // music.css shows the column
   drawnLyrics = ""; // build them again
   setOpenExtraWidth(open ? LYRICS_WIDTH : 0); // the island glides
   draw(); // do not wait for the next tick
-  if (open) window.setTimeout(() => { // when the glide is over the lines have their final width, so centre the sung line again
+  window.clearTimeout(glideEnd); // a second click restarts the wait
+  glideEnd = window.setTimeout(() => { // when the glide is over
+    document.documentElement.style.removeProperty("--notch-time"); // the island gets its usual speed back
+    if (!open) { page.style.removeProperty("--mt-full"); return; } // closed: the player follows the island's width again
     const sung = lyricsBox.querySelector<HTMLElement>(".sung"); // the line being sung
-    if (open && sung) lyricsBox.scrollTo({ top: sung.offsetTop - lyricsBox.clientHeight / 2 + sung.offsetHeight / 2, behavior: "smooth" }); // keep it in the middle
-  }, 480); // a little longer than the 400 ms glide
+    if (sung) lyricsBox.scrollTo({ top: sung.offsetTop - lyricsBox.clientHeight / 2 + sung.offsetHeight / 2, behavior: "smooth" }); // keep it in the middle
+  }, GLIDE_MS + 60); // a little longer than the glide
 });
 
 const disc = find(".mt-art"); // the record or cover (it turns by itself while playing)

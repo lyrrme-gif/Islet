@@ -77,3 +77,11 @@
 .mt-buttons button { transition: scale .15s, background .15s, width var(--notch-time) var(--notch-ease), height var(--notch-time) var(--notch-ease), padding var(--notch-time) var(--notch-ease); } /* buttons glide to the small size (squish and hover stay quick) */
 .mt-buttons > b { transition: width var(--notch-time) var(--notch-ease); } /* the empty balance box glides too */
 @media (prefers-reduced-motion: reduce) { .mt-player, .music-tab .mt-lyrics, .music-tab .mt-lyrics p, .mt-art, .mt-head, .mt-names, .mt-seek, .mt-buttons, .mt-buttons button, .mt-buttons > b { transition: none; } } /* no motion wanted: switch at once */
+
+/* ---- smoother glide (task 29 B): the player's width goes straight from one pixel size to the other, so nothing bulges on the way ---- */
+.music-tab .mt-player { flex: 0 0 auto; width: var(--mt-full, 100%); transition: width var(--notch-time) var(--notch-ease); } /* lyrics hidden: full width (music.ts remembers it in pixels during a glide) */
+.music-tab[data-lyrics="true"] .mt-player { flex: 0 0 auto; width: 230px; } /* lyrics shown: the small player */
+.music-tab .mt-lyrics { flex: 1 1 0px; } /* the lyrics column is always just "whatever is left" */
+.music-tab[data-lyrics="true"] .mt-lyrics { transition-delay: 0s, 0s, .06s; } /* the lyrics fade in sooner */
+.mt-seek { transition: gap var(--notch-time) var(--notch-ease); } /* the small times change size at once: gliding text size makes it shiver */
+@media (prefers-reduced-motion: reduce) { .music-tab .mt-player, .mt-seek { transition: none; } } /* no motion wanted: switch at once */
