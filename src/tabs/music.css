@@ -13,13 +13,6 @@
 .mt-disc { transition: translate .3s; } /* smooth slide */
 [data-art="label"] .mt-disc { display: block; inset: 0; } /* full record */
 [data-art="label"] .mt-art img { position: absolute; inset: 17px; width: 34px; height: 34px; border-radius: 50%; } /* cover as its label */
-.mt-glow { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(36px) saturate(1.8); opacity: .38; pointer-events: none; z-index: -1; } /* cover colours behind */
-.music-tab { isolation: isolate; overflow: hidden; border-radius: inherit; } /* keeps the glow inside */
-.mt-wave { margin-left: auto; display: flex; align-items: center; gap: 2px; height: 18px; } /* little wave */
-.mt-wave i { width: 3px; height: 100%; border-radius: 2px; background: #fff; animation: mt-wave .8s ease-in-out infinite alternate; } /* bar */
-.mt-wave i:nth-child(2n) { animation-delay: -.5s; } .mt-wave i:nth-child(3n) { animation-delay: -.25s; } /* out of step */
-[data-playing="false"] .mt-wave i { animation: none; height: 3px; } /* rests */
-@keyframes mt-wave { from { transform: scaleY(.2); } } /* up and down */
 .mt-names { min-width: 0; display: flex; flex-direction: column; font: 13px system-ui, sans-serif; } /* two text rows */
 .mt-names b, .mt-names span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* cut long names */
 .mt-names span, .mt-seek > span { opacity: 0.6; } /* quieter text */

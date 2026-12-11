@@ -15,8 +15,8 @@ const LYRICS = svg("M3 4h14v2H3zM3 9h10v2H3zM3 14h12v2H3z"); // three text lines
 
 const page = document.createElement("div"); // the tab's page
 page.className = "music-tab"; // for music.css
-page.innerHTML = `<img class="mt-glow" alt=""><div class="mt-player">
-<div class="mt-head"><div class="mt-art" data-keep-open title="Drag to scratch"><i class="mt-disc"></i><img alt=""></div><div class="mt-names"><b></b><span></span></div><div class="mt-wave"><i></i><i></i><i></i><i></i><i></i></div></div>
+page.innerHTML = `<div class="mt-player">
+<div class="mt-head"><div class="mt-art" data-keep-open title="Drag to scratch"><i class="mt-disc"></i><img alt=""></div><div class="mt-names"><b></b><span></span></div></div>
 <div class="mt-seek"><span></span><div class="mt-line" data-keep-open><i></i></div><span></span></div>
 <div class="mt-buttons"><button class="mt-lyrics-button" title="Lyrics">${LYRICS}</button><button data-do="previous" title="Previous">${PREV}</button><button data-do="toggle" title="Play or pause"></button><button data-do="next" title="Next">${NEXT}</button><b></b></div>
 </div><div class="mt-lyrics" data-keep-open></div>`; // background, header, seek row, buttons (the empty box balances the row), lyrics
@@ -33,11 +33,13 @@ let open = false; // are the lyrics shown
 let active = false; // is the tab on screen
 let timer = 0; // the repeating redraw
 let drawnLyrics = ""; // which lyrics are already built
+let shownLines: { t: number; words?: { t: number }[] | null }[] = []; // timed lines from the last redraw (the frame loop reads these instead of asking again)
 
 const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`; // 83000 -> 1:23
 
 function draw(): void { // copy the current song onto the page
   const now = musicNow(open); // ask for lyrics only while they are shown
+  shownLines = now?.lines ?? []; // keep them for the frame loop
   page.dataset.art = String(getSetting("musicArtStyle")); // same art style as the pill
   page.dataset.buttons = String(getSetting("tabMusicButtons")); // chosen button style
   page.dataset.line = String(getSetting("tabMusicLine")); // chosen line style
@@ -46,8 +48,6 @@ function draw(): void { // copy the current song onto the page
   artist.textContent = now?.artist ?? ""; // artist
   if (art.getAttribute("src") !== (now?.art || null)) { // only touch the picture when it changes
     if (now?.art) art.src = now.art; else art.removeAttribute("src"); // new cover or none
-    find<HTMLImageElement>(".mt-glow").src = now?.art || "data:,"; // colours behind the player
-    find(".mt-art").animate([{ scale: "0.7", opacity: 0.2 }, { scale: "1", opacity: 1 }], { duration: 350, easing: "ease-out" }); // pop on a new song
   }
   const toggleIcon = now?.playing ? "pause" : "play"; // which icon fits
   if (toggle.dataset.icon !== toggleIcon) { toggle.dataset.icon = toggleIcon; toggle.innerHTML = now?.playing ? PAUSE : PLAY; } // swap only on change
@@ -103,34 +103,36 @@ find(".mt-lyrics-button").addEventListener("click", () => { // show or hide the 
 });
 
 const disc = find(".mt-art"); // what you drag
-let drag: { a: number; pos: number } | null = null; // last mouse angle and the song position being picked
+let drag: { a: number; pos: number; moved: boolean } | null = null; // last mouse angle, the song position being picked, and whether the mouse really turned
 let angle = 0; // how far the record has turned
 let frame = 0; // the animation request
 let last = 0; // time of the last frame
 const pointerAngle = (e: PointerEvent) => { const r = disc.getBoundingClientRect(); return (Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180) / Math.PI; }; // mouse angle round the middle
-disc.addEventListener("pointerdown", (e) => { const now = musicNow(false); if (!now) return; disc.setPointerCapture(e.pointerId); drag = { a: pointerAngle(e), pos: now.position }; }); // grab
+disc.addEventListener("pointerdown", (e) => { const now = musicNow(false); if (!now) return; disc.setPointerCapture(e.pointerId); drag = { a: pointerAngle(e), pos: now.position, moved: false }; }); // grab (no seek yet: a plain click must not touch the song)
 disc.addEventListener("pointermove", (e) => { // turn
   if (!drag) return; // not holding
   const a = pointerAngle(e); // new angle
   const d = ((a - drag.a + 540) % 360) - 180; // shortest turn since last time
+  if (d === 0) return; // the mouse did not turn
   drag.a = a; // remember
+  drag.moved = true; // now it is a real scratch
   angle += d; // the record follows
   drag.pos = Math.max(0, Math.min(musicNow(false)?.duration ?? 0, drag.pos + (d * 12000) / 360)); // 12 s per turn
   draw(); // show the new time
 });
-const drop = () => { if (drag) send("seek", Math.round(drag.pos)); drag = null; }; // let go: jump there
+const drop = () => { if (drag?.moved) send("seek", Math.round(drag.pos)); drag = null; }; // let go: jump there only after a real scratch
 disc.addEventListener("pointerup", drop); // released
 disc.addEventListener("pointercancel", drop); // interrupted
 
 function animate(time: number): void { // every frame while the tab is seen
-  const now = musicNow(open); // song
+  const now = musicNow(false); // song (cheap: no lyric lines)
   const style = page.dataset.art; // art style
   if (now?.playing && !drag && style !== "rounded") angle += Math.min(50, time - last) * 0.09; // records turn by themselves
   if (!drag && style === "rounded") angle = 0; // a square cover goes back upright
   last = time; // remember
   const turning = style === "sleeve" ? find(".mt-disc") : disc; // sleeve: only the record turns
   turning.style.rotate = `${angle}deg`; // apply
-  const words = now?.lines.filter((l) => l.t <= now.position + 150).pop()?.words; // words of the sung line
+  const words = shownLines.filter((l) => l.t <= (now?.position ?? 0) + 150).pop()?.words; // words of the sung line
   if (open && words) lyricsBox.querySelectorAll(".sung span").forEach((s, i) => s.classList.toggle("on", words[i]?.t <= now!.position + 40)); // light them one by one
   frame = requestAnimationFrame(animate); // again
 }
