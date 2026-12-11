@@ -23,6 +23,11 @@ let hmText: HTMLElement | undefined;
 let secText: HTMLElement | undefined;
 // The AM / PM text, hidden in 24-hour mode.
 let ampmText: HTMLElement | undefined;
+// The date line of the big digital widget (for example "Friday, 11 December").
+let dtDateText: HTMLElement | undefined;
+// The time and the date beside the face in the BIG analog widget.
+let sideTimeText: HTMLElement | undefined;
+let sideDateText: HTMLElement | undefined;
 
 // ---- The settings, copied here so painting never has to ask the store 60 times a second ----
 // True = 24-hour clock, false = 12-hour clock with AM / PM.
@@ -34,6 +39,9 @@ let showSeconds = true;
 let lastHm = "";
 let lastSec = "";
 let lastAmpm = "";
+// What the date line and the side texts show right now (same idea: write only when different).
+let lastDate = "";
+let lastSide = "";
 
 // ---- Which widget is on screen, and the one shared loop ----
 // True while the analog widget is on screen (the island is open, Home is chosen and the widget is placed).
@@ -77,13 +85,43 @@ function readSettings(): void {
     box.dataset.format = format24 ? "24" : "12";
   }
   // Forget what is written, so the next paint writes everything again.
-  lastHm = lastSec = lastAmpm = "";
+  lastHm = lastSec = lastAmpm = lastDate = lastSide = "";
 }
 
-// Show the time on the analog face: turn the three hands.
+// The hours and minutes as text, for example "23:47", in the chosen hour format.
+function hmOf(now: Date): string {
+  // The hour as shown: 24-hour mode shows 0 to 23 with two digits, 12-hour mode shows 1 to 12 (0 o'clock is 12).
+  const hours = now.getHours();
+  const shownHour = format24 ? two(hours) : String(hours % 12 || 12);
+  // Hours and minutes together.
+  return `${shownHour}:${two(now.getMinutes())}`;
+}
+
+// The date as text, for example "Friday, 11 December".
+function dateOf(now: Date): string {
+  // The weekday, a comma, then the day with the month.
+  const weekday = now.toLocaleDateString("en-GB", { weekday: "long" });
+  const dayMonth = now.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+  return `${weekday}, ${dayMonth}`;
+}
+
+// Show the time on the analog face: turn the three hands, and write the time and date that the big size shows beside the face.
 function paintAnalog(now: Date): void {
   // Not built yet: nothing to turn.
   if (!hourHand || !minuteHand || !secondHand) return;
+  // The side texts: written only when they changed (the time changes once a minute, so this costs nothing most frames).
+  if (sideTimeText && sideDateText) {
+    // The time and the date together are the "key".
+    const hm = hmOf(now);
+    const date = dateOf(now);
+    const key = `${hm}|${date}`;
+    // Changed: write both.
+    if (key !== lastSide) {
+      lastSide = key;
+      sideTimeText.textContent = hm;
+      sideDateText.textContent = date;
+    }
+  }
   // The parts of the time. The milliseconds make the hands move smoothly instead of jumping.
   const hours = now.getHours();
   const minutes = now.getMinutes();
@@ -101,10 +139,8 @@ function paintDigital(now: Date): void {
   if (!hmText || !secText || !ampmText) return;
   // The parts of the time.
   const hours = now.getHours();
-  // The hour as shown: 24-hour mode shows 0 to 23 with two digits, 12-hour mode shows 1 to 12 (0 o'clock is 12).
-  const shownHour = format24 ? two(hours) : String(hours % 12 || 12);
-  // Hours and minutes together, for example "23:47".
-  const hm = `${shownHour}:${two(now.getMinutes())}`;
+  // Hours and minutes together, for example "23:47" (in the chosen hour format).
+  const hm = hmOf(now);
   // The seconds text, for example ":09".
   const sec = `:${two(now.getSeconds())}`;
   // AM or PM (only used in 12-hour mode).
@@ -113,6 +149,11 @@ function paintDigital(now: Date): void {
   if (hm !== lastHm) hmText.textContent = lastHm = hm;
   if (sec !== lastSec) secText.textContent = lastSec = sec;
   if (ampm !== lastAmpm) ampmText.textContent = lastAmpm = ampm;
+  // The date line (only the big size shows it): written only when the day changed.
+  if (dtDateText) {
+    const date = dateOf(now);
+    if (date !== lastDate) dtDateText.textContent = lastDate = date;
+  }
 }
 
 // One step of the clocks: ask for the next frame first, then paint whatever is on screen. This repeats about 60 times a second, but only while a clock is on screen (see refreshLoop).
@@ -186,11 +227,14 @@ export const clockAnalogWidget: Widget = {
         <line class="clk-hand clk-minute" x1="0" y1="5" x2="0" y2="-35"/>
         <line class="clk-hand clk-second" x1="0" y1="10" x2="0" y2="-39"/>
         <circle class="clk-cap" r="3"/>
-      </svg>`;
-    // Find the hands and remember them.
+      </svg>
+      <div class="clk-side"><div class="clk-side-time"></div><div class="clk-side-date"></div></div>`;
+    // Find the hands and the side texts and remember them.
     hourHand = find(analogBox, ".clk-hour");
     minuteHand = find(analogBox, ".clk-minute");
     secondHand = find(analogBox, ".clk-second");
+    sideTimeText = find(analogBox, ".clk-side-time");
+    sideDateText = find(analogBox, ".clk-side-date");
     // Listen for setting changes, read the settings and show the time once, so the face is never empty.
     listenOnce();
     readSettings();
@@ -227,12 +271,13 @@ export const clockDigitalWidget: Widget = {
     digitalBox = document.createElement("div");
     // Its class, so clock.css can style it.
     digitalBox.className = "clk-digital";
-    // The content: hours and minutes big, then the seconds and AM / PM small, on one line.
-    digitalBox.innerHTML = `<div class="clk-time"><span class="clk-hm"></span><span class="clk-sec"></span><span class="clk-ampm"></span></div>`;
+    // The content: the time (hours and minutes big, then the seconds and AM / PM small, on one line) and under it the date line (only the big size shows it).
+    digitalBox.innerHTML = `<div class="clk-time"><span class="clk-hm"></span><span class="clk-sec"></span><span class="clk-ampm"></span></div><div class="clk-dtdate"></div>`;
     // Find the text parts and remember them.
     hmText = find(digitalBox, ".clk-hm");
     secText = find(digitalBox, ".clk-sec");
     ampmText = find(digitalBox, ".clk-ampm");
+    dtDateText = find(digitalBox, ".clk-dtdate");
     // Listen for setting changes, read the settings and show the time once, so the box is never empty.
     listenOnce();
     readSettings();

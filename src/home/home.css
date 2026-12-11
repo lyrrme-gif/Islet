@@ -59,13 +59,13 @@
   position: relative;
 }
 
-/* ---- Date widget ---- */
+/* ---- Date widget (three sizes, chosen by the data-size attribute that home.ts writes on the box) ---- */
 
-/* The date box: the two lines stacked and centred in the tile. */
+/* The date box: the weekday and the day line stacked and centred in the tile. */
 .wdate {
   /* Fill the tile. */
   height: 100%;
-  /* Stack the two lines and centre them both ways. */
+  /* Stack the lines and centre them both ways. */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -86,27 +86,110 @@
   color: rgb(255 255 255 / 0.6);
 }
 
-/* The day and month: big and bright (about 36 percent of the tile's height, between 15 and 24 pixels). */
-.wdate-day {
+/* The short weekday ("Fri") is only for the small size; the year only for the big size. */
+.wdate-wd-short,
+.wdate-year {
+  display: none;
+}
+
+/* The day line: the day number and the month side by side, big and bright (about 36 percent of the tile's height, between 15 and 24 pixels). */
+.wdate-line {
+  /* Number and month in a row, on one baseline, with a small gap. */
+  display: flex;
+  align-items: baseline;
+  gap: 0.3em;
   font-size: clamp(15px, 36cqh, 24px);
   font-weight: 600;
   color: #fff;
 }
 
-/* ---- Calendar widget ---- */
+/* The month and year part: in the medium size it is the same as the number, so "11 December" reads as one. */
+.wdate-rest {
+  display: inline-flex;
+  gap: 0.3em;
+}
 
-/* The calendar box: the month title on top, the grid below. */
+/* SMALL (1 x 1): the short weekday on top in the warm accent colour, a big day number under it, no month. */
+.wdate[data-size="small"] .wdate-wd-full {
+  display: none;
+}
+
+.wdate[data-size="small"] .wdate-wd-short {
+  display: inline;
+  /* Small capitals with a little space between the letters. */
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 10px;
+  font-weight: 700;
+  /* The same orange as today's mark in the calendar. */
+  color: #ff9f0a;
+}
+
+.wdate[data-size="small"] .wdate-rest {
+  display: none;
+}
+
+.wdate[data-size="small"] .wdate-line {
+  /* Big number, sized from the tile's height (about 27 pixels at the normal size). */
+  font-size: 44cqh;
+  line-height: 1;
+}
+
+/* BIG (2 x 2): the weekday, a huge day number, then the month and year under it, all centred in a column. */
+.wdate[data-size="big"] {
+  gap: 4px;
+}
+
+.wdate[data-size="big"] .wdate-weekday {
+  font-size: clamp(13px, 11cqh, 18px);
+}
+
+.wdate[data-size="big"] .wdate-line {
+  /* Number above, month and year below. */
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1;
+}
+
+.wdate[data-size="big"] .wdate-num {
+  /* A huge number: about half of the tile's height. */
+  font-size: clamp(44px, 52cqh, 84px);
+  letter-spacing: -2px;
+}
+
+.wdate[data-size="big"] .wdate-rest {
+  /* Month and year: smaller and dimmer than the number. */
+  font-size: clamp(13px, 11cqh, 18px);
+  font-weight: 500;
+  color: rgb(255 255 255 / 0.6);
+}
+
+.wdate[data-size="big"] .wdate-year {
+  display: inline;
+}
+
+/* ---- Calendar widget (three sizes, chosen by the data-size attribute that home.ts writes on the box) ---- */
+
+/* The calendar box: the main part (title, month grid, week strip) on the left and the side panel on the right (only the big size shows the side panel). */
 .wcal {
   /* Fill the tile. */
   height: 100%;
-  /* Stack title and grid. */
+  /* Main part and side panel in a row. */
   display: flex;
-  flex-direction: column;
   /* Room inside the card. */
   padding: 8px 10px 6px;
   box-sizing: border-box;
   /* The same font as the rest of the island. */
   font-family: system-ui, "Segoe UI", sans-serif;
+}
+
+/* The main part: the title on top, the grid below. It takes all the width the side panel leaves. */
+.wcal-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 /* The month title (for example "December 2026"). */
@@ -132,9 +215,20 @@
   min-height: 0;
 }
 
+/* The week strip (small size only): 7 weekday letters, and the 7 day numbers of this week under them. */
+.wcal-week {
+  display: none;
+  grid-template-columns: repeat(7, 1fr);
+  /* The letters row is thin, the numbers row takes the rest. */
+  grid-template-rows: auto 1fr;
+  flex: 1;
+  min-height: 0;
+}
+
 /* The weekday letters and the day numbers: small and centred. */
 .wcal-head,
-.wcal-day {
+.wcal-day,
+.wcal-wday {
   /* Centre the text both ways. */
   display: flex;
   align-items: center;
@@ -155,12 +249,14 @@
 }
 
 /* The day numbers: soft white. */
-.wcal-day {
+.wcal-day,
+.wcal-wday {
   color: rgb(255 255 255 / 0.8);
 }
 
 /* Today: a round orange mark behind the number (the same orange as the clock's second hand). A fixed square with round corners keeps it a circle. */
-.wcal-day[data-today="true"] {
+.wcal-day[data-today="true"],
+.wcal-wday[data-today="true"] {
   /* The number sits in white on the orange. */
   color: #fff;
   font-weight: 700;
@@ -168,6 +264,74 @@
   background: radial-gradient(circle at center, #ff9f0a 0 7.2px, transparent 8px) center / 16px 16px no-repeat;
 }
 
+/* The side panel: hidden except in the big size. */
+.wcal-side {
+  display: none;
+}
+
+/* SMALL (2 x 1): the title and the week strip; no month grid. */
+.wcal[data-size="small"] .wcal-grid {
+  display: none;
+}
+
+.wcal[data-size="small"] .wcal-week {
+  display: grid;
+}
+
+.wcal[data-size="small"] .wcal-wday {
+  /* The week's numbers are a little bigger, there is room. */
+  font-size: 13px;
+}
+
+/* BIG (4 x 2): the month grid with a bigger text, and today's date on the right. */
+.wcal[data-size="big"] {
+  /* More room on the right. */
+  padding: 8px 16px 6px 12px;
+  gap: 16px;
+}
+
+.wcal[data-size="big"] .wcal-title {
+  font-size: 13px;
+}
+
+.wcal[data-size="big"] .wcal-head,
+.wcal[data-size="big"] .wcal-day {
+  font-size: 11px;
+}
+
+/* The big size's side panel: a calm column with the weekday, a huge number and the month, centred. */
+.wcal[data-size="big"] .wcal-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  /* About 40 percent of the width, and a faint line on its left. */
+  flex: 0 0 40%;
+  border-left: 1px solid rgb(255 255 255 / 0.1);
+  white-space: nowrap;
+}
+
+.wcal-side-weekday {
+  font-size: 14px;
+  font-weight: 500;
+  color: rgb(255 255 255 / 0.6);
+}
+
+.wcal-side-num {
+  /* A huge number, sized from the tile's height. */
+  font-size: clamp(40px, 46cqh, 70px);
+  font-weight: 600;
+  letter-spacing: -2px;
+  line-height: 1;
+  color: #fff;
+}
+
+.wcal-side-month {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgb(255 255 255 / 0.6);
+}
 /* ---- Edit mode ---- */
 
 /* The buttons at the top right: "Edit" first, and "+ Add widget" to its right once edit mode is on. They lie in the empty strip above the tiles (the page has 30 pixels of padding at the top, see .home above), so they never cover a widget. */
