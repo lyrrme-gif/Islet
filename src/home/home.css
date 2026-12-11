@@ -1,5 +1,10 @@
 /* home.css: the look of the Home tab (src/home/home.ts): a grid of widget tiles, and the look of the Date and Calendar widgets. (The clock widgets are in clock.css.) */
 
+/* The Home page: a taller strip on top than the other tabs (30 pixels instead of 18), so the two buttons have room above the tiles and never cover a widget; a little less room at the bottom (16). .home comes after .tab-view in the loading order (index.html), so this wins. */
+.home {
+  padding: 30px 22px 16px;
+}
+
 /* The stage: the box the dashed cells, the tile grid and the widget list are laid over. It fills the page's inside (inside the padding that tabs.css gives every tab page). */
 .home-stage {
   /* The layers inside are placed relative to this box. */
@@ -16,8 +21,8 @@
   inset: 0;
   /* A grid: tiles (or cells) are placed in grid cells. */
   display: grid;
-  /* 4 columns of the same width. */
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* As many columns of the same width as home.ts says (--home-cols, 4 to 8; the island is wider when there are more). */
+  grid-template-columns: repeat(var(--home-cols, 4), minmax(0, 1fr));
   /* 2 rows of the same height. */
   grid-template-rows: repeat(2, minmax(0, 1fr));
   /* Space between tiles. */
@@ -165,34 +170,39 @@
 
 /* ---- Edit mode ---- */
 
-/* The two buttons at the top right: laid in the empty strip above the tiles (the page has 18 pixels of padding at the top), so they never cover a widget. */
+/* The buttons at the top right: "Edit" first, and "+ Add widget" to its right once edit mode is on. They lie in the empty strip above the tiles (the page has 30 pixels of padding at the top, see .home above), so they never cover a widget. */
 .home-bar {
   /* Placed freely inside the page (the page is the tab page, which is positioned). */
   position: absolute;
-  top: 2px;
-  right: 18px;
-  /* Side by side with a small gap. */
+  top: 4px;
+  right: 22px;
+  /* Side by side with a clear gap. */
   display: flex;
-  gap: 6px;
+  gap: 10px;
   /* Above the tiles and the list. */
   z-index: 5;
 }
 
-/* One small button: a soft pill with tiny text. */
+/* One button: a soft pill with easy-to-read text (22 pixels high, was 15). */
 .home-btn {
-  /* A 15 pixel high pill. */
-  height: 15px;
-  padding: 0 8px;
+  /* A 22 pixel high pill with room left and right of the text. */
+  height: 22px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 11px;
   /* Faint light plate, dim text. */
   background: rgb(255 255 255 / 0.12);
   color: rgb(255 255 255 / 0.7);
-  /* Tiny, bold text in the island's font. */
-  font: 600 9.5px/15px system-ui, "Segoe UI", sans-serif;
+  /* Bold text in the island's font, 12 pixels (was 9.5). */
+  font: 600 12px/22px system-ui, "Segoe UI", sans-serif;
   /* One line. */
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* A button with the [hidden] attribute (the Add button before edit mode) must really disappear: this wins over the display rule above. */
+.home-btn[hidden] {
+  display: none;
 }
 
 /* Hover: a little brighter. */
@@ -257,7 +267,7 @@
   outline-offset: -1px;
 }
 
-.home[data-edit="on"] .home-tile > :not(.home-remove) {
+.home[data-edit="on"] .home-tile > :not(.home-remove):not(.home-size) {
   pointer-events: none;
 }
 
@@ -293,39 +303,108 @@
   height: 100%;
 }
 
-/* The "Add widget" list: a dark card over the whole grid, with the entries in a row that wraps. */
+/* The size button on a tile (edit mode only): a small round button with one letter (S, M or B) in the tile's top-right corner. A click gives the tile its next size. */
+.home-size {
+  /* In the top-right corner, the same distance from the edge as the red minus on the left. */
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  /* A round 18 pixel button. */
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  /* Blue like the other "on" things, with a white letter. */
+  background: #0a84ff;
+  color: #fff;
+  /* One bold letter, centred. */
+  font: 700 10px/18px system-ui, "Segoe UI", sans-serif;
+  text-align: center;
+  cursor: pointer;
+  /* Soft edge: a tiny shadow in its own colour hides pixel steps on the round edge. */
+  filter: drop-shadow(0 0 0.5px #0a84ff);
+  /* Above the widget's own content. */
+  z-index: 2;
+}
+
+/* A little brighter under the pointer. */
+.home-size:hover {
+  background: #409cff;
+}
+
+/* "No room for another size": the tile shakes sideways for a moment (home.ts adds this class and takes it off when the shake is over). */
+.home-nope {
+  animation: home-nope 0.3s ease;
+}
+
+@keyframes home-nope {
+  /* Left, right, left, right, back to the middle. */
+  20% { translate: -4px 0; }
+  40% { translate: 4px 0; }
+  60% { translate: -3px 0; }
+  80% { translate: 3px 0; }
+}
+
+/* The "Add widget" list: a dark card over the whole grid, with one card per widget in it (as many side by side as fit). */
 .home-picker {
   /* Over the grid. */
   position: absolute;
   inset: 0;
   z-index: 4;
-  /* Entries side by side, wrapping to a second line. */
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
+  /* Cards side by side, as many as fit (each at least 170 pixels wide), wrapping to more lines. */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  align-content: start;
   gap: 8px;
-  padding: 12px;
+  padding: 8px;
   box-sizing: border-box;
   /* A dark plate, fully solid so the widgets below never show through, with the same round corners as the tiles. */
   background: #0a0a0a;
   border-radius: 14px;
-  /* The list can scroll if there are many entries. */
+  /* The list can scroll if there are many widgets. */
   overflow: auto;
 }
 
-/* One entry in the list: the widget's name and its size. */
-.home-pick {
-  /* Name on the left, size on the right, in one row. */
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 30px;
-  padding: 0 12px;
-  border: 0;
+/* One widget in the list: its name on top, its three size buttons under it. */
+.home-card {
+  /* A faint light plate with soft corners. */
+  background: rgb(255 255 255 / 0.06);
   border-radius: 10px;
+  padding: 7px 8px 8px;
+}
+
+/* The widget's name. */
+.home-card-name {
+  font: 600 12px/1 system-ui, "Segoe UI", sans-serif;
+  color: #fff;
+  /* Space under the name. */
+  margin-bottom: 6px;
+}
+
+/* The row with the three size buttons. */
+.home-card-sizes {
+  display: flex;
+  gap: 5px;
+}
+
+/* One size button: the size name on top and its cells ("2 x 1") under it, the three share the card's width. */
+.home-pick {
+  /* The three buttons are equally wide. */
+  flex: 1;
+  /* Name above, cells below, both centred. */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
   background: rgb(255 255 255 / 0.1);
   color: #fff;
-  font: 600 12px/1 system-ui, "Segoe UI", sans-serif;
+  font: 600 11px/1 system-ui, "Segoe UI", sans-serif;
   cursor: pointer;
 }
 
@@ -333,21 +412,22 @@
   background: #0a84ff;
 }
 
-/* An entry that fits nowhere (no free space): dim and not clickable. */
+/* A size that fits nowhere (no free space): dim and not clickable. */
 .home-pick:disabled {
   opacity: 0.35;
   cursor: default;
 }
 
-/* The size ("2 x 2") next to the name: small and dim. */
+/* The cells ("2 x 1") under the size name: small and dim. */
 .home-pick-size {
   font-weight: 500;
-  font-size: 10px;
+  font-size: 9.5px;
   color: rgb(255 255 255 / 0.5);
 }
-
 /* The text shown when every widget is already on Home. */
 .home-empty {
+  /* In the card grid it takes the whole row. */
+  grid-column: 1 / -1;
   align-self: center;
   width: 100%;
   text-align: center;
