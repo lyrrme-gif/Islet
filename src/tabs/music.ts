@@ -93,7 +93,9 @@ function drawLyrics(now: ReturnType<typeof musicNow>): void { // build and follo
   const index = lines.filter((l) => l.t <= (now?.position ?? 0) + 150).length - 1; // the line being sung
   const sung = lyricsBox.children[index] as HTMLElement | undefined; // its paragraph
   if (!sung || sung.classList.contains("sung")) return; // unchanged
-  lyricsBox.querySelector(".sung")?.classList.remove("sung"); // dim the old one
+  const finished = lyricsBox.querySelector(".sung"); // the line that was being sung
+  finished?.querySelectorAll("span").forEach((s) => { s.classList.add("on"); s.classList.remove("now"); }); // it is over: every word counts as sung and the glow lets go, so the line just fades and does not flash
+  finished?.classList.remove("sung"); // dim the old one
   sung.classList.add("sung"); // light the new one
   lyricsBox.scrollTo({ top: sung.offsetTop - lyricsBox.clientHeight / 2 + sung.offsetHeight / 2, behavior: fresh ? "instant" : "smooth" }); // keep it in the middle (just built: start right there, no scroll from the top)
 }
