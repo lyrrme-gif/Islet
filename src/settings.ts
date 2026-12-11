@@ -122,6 +122,12 @@ export const SETTINGS: Setting[] = [
   { id: "lockKeysEnabled", section: "popups", label: "Caps Lock pop-up", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // How many seconds the Caps Lock pop-up stays on the island after the last key press.
   { id: "lockKeysSeconds", section: "popups", label: "Caps Lock pop-up stays for", kind: "number", default: 1.5, min: 0.5, max: 10, step: 0.5, unit: "s" },
+  // Whether a running timer, pomodoro or stopwatch shows on the closed island (a pill with a small ring and the time; when something else has the main pill it becomes a small side pill).
+  { id: "timerPillEnabled", section: "popups", label: "Timer on the pill", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+  // Whether a chime plays when a timer or a pomodoro part reaches zero.
+  { id: "timerSound", section: "popups", label: "Timer: sound at the end", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+  // How many seconds the "Time's up" message stays on the island after a timer reaches zero.
+  { id: "timerAlertSeconds", section: "popups", label: "Timer: \"Time's up\" stays for", kind: "number", default: 6, min: 2, max: 30, step: 1, unit: "s" },
   // Whether a notification from any app shows on the island.
   { id: "notificationsEnabled", section: "popups", label: "Notifications", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Needs the app's notifications to be allowed in Windows (Settings > System > Notifications)." },
   // How many seconds each notification stays on the island. Several waiting ones are shown one after another.

@@ -152,6 +152,43 @@ export function shownMs(): number {
   return mode === "stopwatch" ? elapsed() : remaining();
 }
 
+// A read-only look at ONE mode, whichever mode is shown on the tab. The closed pill (popups/timer.ts) uses it, because a timer can run while the tab shows another mode. It does the same maths as remaining(), elapsed() and progress() above, but for the mode it is asked about.
+export type RunInfo = {
+  // Which mode this is.
+  mode: Mode;
+  // Its face: setup, run, paused or done.
+  face: Face;
+  // Milliseconds left (countdowns) or counted so far (stopwatch).
+  ms: number;
+  // The length of the countdown that runs, in milliseconds (0 for the stopwatch).
+  totalMs: number;
+  // How far along it is, 0 to 1: the part that has passed (countdowns) or how far into the current minute (stopwatch).
+  progress: number;
+  // Which pomodoro part it is in (focus / short / long), or null for the other modes.
+  phase: Phase | null;
+};
+
+// The look at one mode.
+export function runInfo(which: Mode): RunInfo {
+  const r = runs[which];
+  // The stopwatch counts up: what it counted before plus the time since it was started (while it runs).
+  if (which === "stopwatch") {
+    const ms = r.face === "run" ? r.accMs + (Date.now() - r.startedAt) : r.accMs;
+    return { mode: which, face: r.face, ms, totalMs: 0, progress: r.face === "setup" ? 0 : (ms % 60_000) / 60_000, phase: null };
+  }
+  // A countdown: running = the end time minus now, paused = what was left, done = nothing, setup = the whole length.
+  const whole = (which === "pomodoro" ? phaseMinutes(phase) : r.minutes) * 60_000;
+  const ms = r.face === "run" ? Math.max(0, r.endAt - Date.now()) : r.face === "paused" ? r.leftMs : r.face === "done" ? 0 : whole;
+  // How much has passed: nothing in setup, everything when the length is unknown, otherwise the used part.
+  const progress = r.face === "setup" ? 0 : r.totalMs <= 0 ? 1 : Math.min(1, Math.max(0, 1 - ms / r.totalMs));
+  return { mode: which, face: r.face, ms, totalMs: r.totalMs, progress, phase: which === "pomodoro" ? phase : null };
+}
+
+// The look at all three modes, in the order they are shown on the tab.
+export function allRuns(): RunInfo[] {
+  return MODES.map(runInfo);
+}
+
 // How full the ring or bar is, 0 to 1. A countdown: the part that has passed. The stopwatch: how far into the current minute it is.
 export function progress(): number {
   const r = cur();
