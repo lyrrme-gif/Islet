@@ -80,6 +80,9 @@ struct IslandRect(Mutex<Rect>);
 // The second shared box: where the DOCK is (the bar of tab buttons under the open island). Its width and height are 0 while the dock is hidden, so it takes no clicks then.
 struct DockRect(Mutex<Rect>);
 
+// The third shared box: where the SIDE PILLS are (the small pills beside the main pill, see src/sidepills.ts). It is ONE rectangle that holds all of them. Its width and height are 0 while there is no side pill, so it takes no clicks then.
+struct SideRect(Mutex<Rect>);
+
 // A "command" is a Rust function the page can call by name. The page calls this one every time the island moves or changes size.
 #[tauri::command]
 fn set_island_rect(rect: State<'_, IslandRect>, x: f64, y: f64, width: f64, height: f64) {
@@ -91,6 +94,13 @@ fn set_island_rect(rect: State<'_, IslandRect>, x: f64, y: f64, width: f64, heig
 #[tauri::command]
 fn set_dock_rect(rect: State<'_, DockRect>, x: f64, y: f64, width: f64, height: f64) {
     // Replace the old dock rectangle with the new one.
+    *rect.0.lock().unwrap() = Rect { x, y, width, height };
+}
+
+// A command like the one above, for the side pills. The page calls it when a side pill appears, disappears or moves (it reports 0 x 0 when there is none).
+#[tauri::command]
+fn set_side_rect(rect: State<'_, SideRect>, x: f64, y: f64, width: f64, height: f64) {
+    // Replace the old side rectangle with the new one.
     *rect.0.lock().unwrap() = Rect { x, y, width, height };
 }
 
@@ -127,9 +137,11 @@ fn main() {
         .manage(IslandRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
         // The dock box starts empty too (0 x 0), so the dock takes no clicks until the page reports it.
         .manage(DockRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
+        // The side pills box starts empty too (0 x 0), so there is no click area until the page reports a side pill.
+        .manage(SideRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
         // Tell Tauri which commands the page is allowed to call.
         // set_island_rect: the island page reports where the island is. gamescan::scan_games: the settings page asks for the list of installed games. gamemode::set_games: the page hands game mode the list of games to react to.
-        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status])
+        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status])
         // The address http://glass.localhost/capture answers with the newest desktop picture (raw bytes), so the page can read it fast without going through JSON.
         .register_uri_scheme_protocol("glass", |_ctx, _request| glassdxgi::capture_response())
         // "setup" runs ONE time, right when the app starts and the window exists.
@@ -199,6 +211,8 @@ fn main() {
                 let mut was_down = false;
                 // TAP WATCH: did the current press start "blind" (on the island while the window still ignored clicks)?
                 let mut press_blind = false;
+                // TAP WATCH for the side pills: the same idea, but a blind press on a side pill must NOT open the island, so it has its own flag and its own message (side-tap).
+                let mut press_blind_side = false;
                 // TAP WATCH: when the window last started taking clicks (so a press right after it counts as blind).
                 let mut last_taking = std::time::Instant::now();
                 // Repeat forever, as long as the app lives.
@@ -209,6 +223,8 @@ fn main() {
                     let rect = *handle.state::<IslandRect>().0.lock().unwrap();
                     // Take a copy of the newest dock rectangle too.
                     let dock = *handle.state::<DockRect>().0.lock().unwrap();
+                    // And the newest side pills rectangle.
+                    let side = *handle.state::<SideRect>().0.lock().unwrap();
                     // Ask where the mouse cursor is on the whole screen (real dots). If we cannot find out, skip this round.
                     let Ok(cursor) = click_window.cursor_position() else { continue };
                     // Ask where the page area starts on the screen (real dots). If we cannot find out, skip this round.
@@ -241,16 +257,20 @@ fn main() {
                     let on_island = cursor_x >= rect.x && cursor_x <= rect.x + rect.width && cursor_y >= rect.y && cursor_y <= rect.y + rect.height;
                     // Is the cursor inside the dock rectangle? (A hidden dock is 0 x 0, so the cursor is never inside it then.)
                     let on_dock = dock.width > 0.0 && cursor_x >= dock.x && cursor_x <= dock.x + dock.width && cursor_y >= dock.y && cursor_y <= dock.y + dock.height;
+                    // Is the cursor inside the side pills rectangle? (No side pill is 0 x 0, so the cursor is never inside it then.)
+                    let on_side = side.width > 0.0 && cursor_x >= side.x && cursor_x <= side.x + side.width && cursor_y >= side.y && cursor_y <= side.y + side.height;
                     // The window must take clicks on the island OR on the dock.
                     let inside = on_island || on_dock;
-                    // We want clicks to pass through when the cursor is NOT on the island.
-                    let want_ignore = !inside;
+                    // We want clicks to pass through when the cursor is on NOTHING of ours (island, dock, side pills).
+                    let want_ignore = !(inside || on_side);
                     // TAP WATCH: is the left mouse button held down right now? (GetAsyncKeyState asks Windows directly, so it works even while our window lets clicks fall through. The top bit means "down".)
                     let down = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) } as u16 & 0x8000 != 0;
                     // The button was just pressed (it was up in the last round, it is down now).
                     if down && !was_down {
                         // The press is "blind" when it lands on the island but the window was (or had only just stopped) ignoring clicks, so the page may never receive it.
                         press_blind = inside && (ignoring != Some(false) || last_taking.elapsed() < Duration::from_millis(60));
+                        // The same test for a press on a side pill.
+                        press_blind_side = on_side && !inside && (ignoring != Some(false) || last_taking.elapsed() < Duration::from_millis(60));
                     }
                     // The button was just released (it was down in the last round, it is up now).
                     if !down && was_down {
@@ -258,8 +278,13 @@ fn main() {
                         if press_blind && inside {
                             let _ = handle.emit("island-tap", ());
                         }
+                        // A blind press that ends on a side pill: tell the page where, so it can switch to that pill if its own click did not arrive.
+                        if press_blind_side && on_side {
+                            let _ = handle.emit("side-tap", (cursor_x, cursor_y));
+                        }
                         // This press is finished.
                         press_blind = false;
+                        press_blind_side = false;
                     }
                     // Remember the button state for the next round.
                     was_down = down;
