@@ -3,9 +3,9 @@
 
 // Bring in the Tab type.
 import type { Tab } from "./tabs";
-// The OBS connection.
-import { ObsClient, type ObsLink } from "./obsClient";
-// Read the settings, and hear when one changes.
+// The shared recording state and the OBS connection (also used by the Record widget on Home).
+import { askObs, holdObs, onRec, onRecSaved, recLinkMessage, recSeconds, recState, togglePause, toggleRecord } from "./recordStore";
+// Read one setting (the recordings folder).
 import { getSetting, onSettingChange } from "../settingsStore";
 // invoke = call a Rust command.
 import { invoke } from "@tauri-apps/api/core";
@@ -24,21 +24,10 @@ let listBox: HTMLElement;
 let folderBtn: HTMLButtonElement;
 let noteText: HTMLElement;
 
-// The OBS connection (made in build()).
-let obs: ObsClient;
-// How the link is doing.
-let link: ObsLink = "connecting";
-// Is a recording running? Is it paused? Is OBS busy saving the file?
-let recording = false;
-let paused = false;
-let saving = false;
-// Is a request to OBS in flight (so a double click does not send two)?
-let busy = false;
-// The recorded time as OBS last told us (milliseconds) and the moment we heard it, so we can count on by ourselves.
-let baseMs = 0;
-let baseAt = 0;
 // Is the tab on screen?
 let active = false;
+// The link state the last time we painted (so a new connection reads the folder list again).
+let lastLink = "";
 // The 1-second timer that moves the clock (0 = off).
 let ticker = 0;
 // The folder the recordings are in (from the setting, or asked from OBS), empty = not known yet.
@@ -76,12 +65,6 @@ function whenText(seconds: number): string {
   return new Date(seconds * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-// The recorded seconds right now (counts on by itself while recording and not paused).
-function seconds(): number {
-  if (recording && !paused) return (baseMs + (performance.now() - baseAt)) / 1000;
-  return baseMs / 1000;
-}
-
 // Show a short message in the header for a moment.
 function note(text: string, bad = false): void {
   noteText.textContent = text;
@@ -94,6 +77,7 @@ function note(text: string, bad = false): void {
 // Draw the big button, the clock and the lines, from the state variables.
 function paint(): void {
   if (!page) return;
+  const { link, recording, paused, saving, busy } = recState();
   // The page carries the state for the CSS (red pulse while recording, dim while paused ...).
   page.dataset.link = link;
   page.dataset.rec = String(recording);
@@ -122,7 +106,7 @@ function paint(): void {
     timeText.textContent = "Saving";
     subText.textContent = "One moment";
   } else if (recording) {
-    timeText.textContent = clock(seconds());
+    timeText.textContent = clock(recSeconds());
     subText.textContent = paused ? "Paused" : "Recording";
   } else {
     timeText.textContent = "Ready";
@@ -132,22 +116,8 @@ function paint(): void {
   window.clearInterval(ticker);
   ticker = 0;
   if (active && recording && !paused && link === "ready") {
-    ticker = window.setInterval(() => (timeText.textContent = clock(seconds())), 1000);
+    ticker = window.setInterval(() => (timeText.textContent = clock(recSeconds())), 1000);
   }
-}
-
-// Ask OBS how the recording is now (running? paused? how long?) and paint it.
-async function syncStatus(): Promise<void> {
-  try {
-    const status = await obs.request("GetRecordStatus");
-    recording = Boolean(status.outputActive);
-    paused = Boolean(status.outputPaused);
-    baseMs = Number(status.outputDuration) || 0;
-    baseAt = performance.now();
-  } catch {
-    // No answer: keep what is shown.
-  }
-  paint();
 }
 
 // Find the recordings folder: the setting if it has one, else the folder OBS itself records into.
@@ -155,7 +125,7 @@ async function findFolder(): Promise<string> {
   const chosen = String(getSetting("recordFolder") ?? "").trim();
   if (chosen) return chosen;
   try {
-    const answer = await obs.request("GetRecordDirectory");
+    const answer = await askObs("GetRecordDirectory");
     return String(answer.recordDirectory ?? "").replace(/\//g, "\\");
   } catch {
     return "";
@@ -235,85 +205,23 @@ function fileAction(item: Rec, action: string): void {
   invoke<string>("record_action", { folder, name: item.name, action }).catch((reason) => note(String(reason), true));
 }
 
-// The big button: start or stop.
-async function toggleRecord(): Promise<void> {
-  if (busy || link !== "ready") return;
-  busy = true;
-  paint();
-  try {
-    // OBS answers at once; the real state arrives as an event a moment later.
-    await obs.request(recording ? "StopRecord" : "StartRecord");
-  } catch (reason) {
-    note(String((reason as Error).message), true);
-  }
-  busy = false;
-  await syncStatus();
+// The big button and the pause button: ask the store, and show OBS' complaint if there is one.
+async function press(job: () => Promise<string>): Promise<void> {
+  const problem = await job();
+  if (problem) note(problem, true);
 }
 
-// The pause button: pause or resume.
-async function togglePause(): Promise<void> {
-  if (busy || !recording) return;
-  busy = true;
-  paint();
-  try {
-    await obs.request(paused ? "ResumeRecord" : "PauseRecord");
-  } catch (reason) {
-    note(String((reason as Error).message), true);
-  }
-  busy = false;
-  await syncStatus();
-}
-
-// OBS sent an event. We care about the recording state.
-function onEvent(type: string, data: Record<string, unknown>): void {
-  if (type !== "RecordStateChanged") return;
-  const state = String(data.outputState ?? "");
-  if (state === "OBS_WEBSOCKET_OUTPUT_STOPPING") {
-    saving = true;
-  } else if (state === "OBS_WEBSOCKET_OUTPUT_STOPPED") {
-    saving = false;
-    recording = false;
-    paused = false;
-    baseMs = 0;
-    note("Saved");
-    // The file needs a moment to be finished: then the new recording joins the list.
-    window.setTimeout(() => void refreshList(), 900);
-  } else if (state === "OBS_WEBSOCKET_OUTPUT_STARTED" || state === "OBS_WEBSOCKET_OUTPUT_RESUMED" || state === "OBS_WEBSOCKET_OUTPUT_PAUSED") {
-    // Ask for the exact time, so the clock is right whoever pressed the button.
-    void syncStatus();
-    return;
-  }
-  paint();
-}
-
-// The link to OBS changed.
-function onLink(next: ObsLink, message: string): void {
-  link = next;
-  if (next === "ready") {
-    // Connected: read the state and the list.
-    void syncStatus();
-    void refreshList();
-  } else {
-    // Not connected: nothing is known about a recording any more.
-    recording = false;
-    paused = false;
-    saving = false;
-    baseMs = 0;
-    // The folder can still be listed from the setting.
+// The store changed (link, recording, pause ...): paint, and read the folder list again when OBS has just connected.
+function onChange(): void {
+  const { link } = recState();
+  if (link !== lastLink) {
+    // Connected now (or not connected any more): the folder can be a new one.
+    lastLink = link;
     void refreshList();
   }
   // The long explanation is the tooltip of the clock.
-  if (page) timeText.title = message;
+  if (page) timeText.title = recLinkMessage();
   paint();
-}
-
-// Read the OBS settings.
-function config(): { host: string; port: number; password: string } {
-  return {
-    host: String(getSetting("obsHost") ?? "127.0.0.1").trim() || "127.0.0.1",
-    port: Number(getSetting("obsPort")) || 4455,
-    password: String(getSetting("obsPassword") ?? ""),
-  };
 }
 
 // The Record tab.
@@ -359,8 +267,8 @@ export const recordTab: Tab = {
     noteText = get(".rc-note");
     folderBtn.innerHTML = ICONS.folder;
     // Button presses.
-    bigBtn.addEventListener("click", () => void toggleRecord());
-    pauseBtn.addEventListener("click", () => void togglePause());
+    bigBtn.addEventListener("click", () => void press(toggleRecord));
+    pauseBtn.addEventListener("click", () => void press(togglePause));
     folderBtn.addEventListener("click", () => {
       invoke<string>("record_open_folder", { folder }).catch((reason) => note(String(reason), true));
     });
@@ -369,30 +277,25 @@ export const recordTab: Tab = {
         .then((message) => note(message))
         .catch((reason) => note(String(reason), true));
     });
-    // The connection. It stays closed until the tab is on screen.
-    obs = new ObsClient(config(), { onLink, onEvent });
-    // A changed OBS setting reconnects; a changed folder reads the list again.
+    // Hear every change of the shared recording state, and every finished recording (the file needs a moment to be complete, then it joins the list).
+    onRec(onChange);
+    onRecSaved(() => {
+      note("Saved");
+      window.setTimeout(() => void refreshList(), 900);
+    });
+    // A changed folder setting reads the list again.
     onSettingChange((id) => {
-      if (id === "obsHost" || id === "obsPort" || id === "obsPassword") obs.reconfigure(config());
-      else if (id === "recordFolder") void refreshList();
+      if (id === "recordFolder") void refreshList();
     });
     paint();
     return page;
   },
-  // On screen or not: connect while it is on screen, disconnect when it is not (no traffic for a tab nobody sees).
-  setActive: (on) => {
+    setActive: (on) => {
     active = on;
-    if (on) {
-      obs.open();
-      // A list from the setting works even before OBS answers.
-      void refreshList();
-    } else {
-      obs.close();
-      link = "connecting";
-      recording = false;
-      paused = false;
-      saving = false;
-    }
+    // Connect while the tab is on screen, disconnect when it is not (no traffic for a tab nobody sees).
+    holdObs("tab", on);
+    // A list from the setting works even before OBS answers.
+    if (on) void refreshList();
     paint();
   },
 };
