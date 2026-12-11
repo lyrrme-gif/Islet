@@ -66,7 +66,9 @@ function drawLyrics(now: ReturnType<typeof musicNow>): void { // build and follo
   const style = String(getSetting("musicLyricStyle")); // line, grow or the dim whole line
   lyricsBox.dataset.style = style; // music.css reads it
   const key = `${now?.title}|${lines.length}|${style}`; // changes with the song or when lyrics arrive
+  let fresh = false; // true when the lines were just built (then we jump to the sung line, no scrolling from the top)
   if (key !== drawnLyrics) { // rebuild only then
+    fresh = true; // just built
     drawnLyrics = key; // remember
     lyricsBox.replaceChildren(...(lines.length ? lines.map((l) => { // one paragraph per line
       const p = document.createElement("p"); // the line
@@ -82,7 +84,7 @@ function drawLyrics(now: ReturnType<typeof musicNow>): void { // build and follo
   if (!sung || sung.classList.contains("sung")) return; // unchanged
   lyricsBox.querySelector(".sung")?.classList.remove("sung"); // dim the old one
   sung.classList.add("sung"); // light the new one
-  lyricsBox.scrollTo({ top: sung.offsetTop - lyricsBox.clientHeight / 2 + sung.offsetHeight / 2, behavior: "smooth" }); // keep it in the middle
+  lyricsBox.scrollTo({ top: sung.offsetTop - lyricsBox.clientHeight / 2 + sung.offsetHeight / 2, behavior: fresh ? "instant" : "smooth" }); // keep it in the middle (just built: start right there, no scroll from the top)
 }
 
 function send(action: string, positionMs = 0): void { // tell the player what to do
@@ -111,7 +113,7 @@ find(".mt-lyrics-button").addEventListener("click", () => { // show or hide the 
     document.documentElement.style.removeProperty("--notch-time"); // the island gets its usual speed back
     if (!open) { page.style.removeProperty("--mt-full"); return; } // closed: the player follows the island's width again
     const sung = lyricsBox.querySelector<HTMLElement>(".sung"); // the line being sung
-    if (sung) lyricsBox.scrollTo({ top: sung.offsetTop - lyricsBox.clientHeight / 2 + sung.offsetHeight / 2, behavior: "smooth" }); // keep it in the middle
+    if (sung) lyricsBox.scrollTo({ top: sung.offsetTop - lyricsBox.clientHeight / 2 + sung.offsetHeight / 2, behavior: "instant" }); // re-centre after the glide changed the box size (instant: it is already almost there)
   }, GLIDE_MS + 60); // a little longer than the glide
 });
 
