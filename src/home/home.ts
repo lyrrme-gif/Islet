@@ -1,5 +1,5 @@
 // home.ts: the Home tab. It is a FREE board of widget tiles: there is no grid. Every widget has its own place (x, y) and its own size (w, h) in pixels, so it can sit anywhere and be any size (layout.ts holds the numbers and saves them). The island grows wider when a widget reaches further right than the normal island, and glides back when it leaves. While a widget is resized its LOOK (small, medium or big) switches to the nearest one by itself (the widget's own CSS reads data-size). Every widget lives in its own file in this folder; a new widget = one new line in WIDGETS below. The look is in home.css.
-// EDIT MODE (Droppy style): the "Edit" button (top right) turns it on. Then the pill "Live Widgets" shows top left, every tile gets a dashed outline and a red minus, and the SHELF takes the place of the dock under the island: one round icon per widget (a blue check on the ones already on Home), a round X (throw the changes away) and a round check (save). Tapping a shelf icon puts that widget at the right end and the island glides wider. A tile can be dragged ANYWHERE, and resized by its right edge, its bottom edge or its bottom-right corner. Tiles may overlap (the one you touch comes to the front). NOTHING is saved until the check is pressed.
+// EDIT MODE (Droppy style): the "Edit" button (top right) turns it on. Then the pill "Live Widgets" shows top left, every tile gets a dashed outline and a red minus, and the SHELF takes the place of the dock under the island: one round icon per widget (a blue check on the ones already on Home), a round X (throw the changes away) and a round check (save). Tapping a shelf icon puts that widget at the right end and the island glides wider. A tile can be dragged ANYWHERE, and resized by its right edge, its bottom edge or its bottom-right corner. Widgets NEVER lie on top of each other: when a tile is dragged or resized onto others, those others are pushed sideways (left or right, see pushApart in layout.ts) and glide back when the tile moves away again during the same drag. NOTHING is saved until the check is pressed.
 
 // Bring in the Tab type (what a tab must have) from the tab system.
 import type { Tab } from "../tabs/tabs";
@@ -9,8 +9,8 @@ import type { Widget } from "./widgets";
 import { clockAnalogWidget, clockDigitalWidget } from "./clock";
 import { dateWidget } from "./date";
 import { calendarWidget } from "./calendar";
-// Bring in the layout tools: the limits, the natural size of a widget, the look chooser, the "fit inside" rule, the overlap check, the used-width count, loading and saving, and the types.
-import { GAP, MAX_COLS, MIN_COLS, MIN_H, MIN_W, fit, footprint, loadLayout, lookFor, overlaps, saveLayout, usedWidth, type Metrics, type Placement } from "./layout";
+// Bring in the layout tools: the limits, the natural size of a widget, the look chooser, the "fit inside" rule, the overlap check, the sideways pushing (one widget, and a whole layout), the used-width count, loading and saving, and the types.
+import { GAP, MAX_COLS, MIN_COLS, MIN_H, MIN_W, fit, footprint, loadLayout, lookFor, overlaps, pushApart, saveLayout, separateAll, usedWidth, type Metrics, type Placement } from "./layout";
 // Bring in the island state (which tab is chosen), the function that makes the open island wider, and the settings reader.
 import { state } from "../state";
 import { setOpenExtraWidth } from "../notch";
@@ -126,7 +126,25 @@ function positionTile(tile: HTMLElement, place: Placement, widget: Widget): void
   boxFor(widget).dataset.size = look;
 }
 
-// Put a widget from the shelf on Home: at the RIGHT END of the widgets (right behind the one that reaches furthest right), in its medium size, in the middle up-down. When that does not fit inside the widest area, it takes the first free spot anywhere (scanning from the top-left). When there is no free spot at all, it goes to the right end anyway and overlaps (tiles may overlap). Nothing is saved here (the check button saves).
+// Take the positions and sizes of a trial layout (made while dragging or resizing) over into the real layout, and move every tile to its new place. The real placement objects are kept (the drag code holds them), only their numbers change.
+function applyPlacements(trial: Placement[]): void {
+  for (const t of trial) {
+    // The real placement and its widget.
+    const place = layout.find((p) => p.id === t.id);
+    const widget = widgetById(t.id);
+    if (!place || !widget) continue;
+    // Copy the numbers.
+    place.x = t.x;
+    place.y = t.y;
+    place.w = t.w;
+    place.h = t.h;
+    // The tile that shows this widget (it is in the tile layer), moved to the new place.
+    const tile = grid.querySelector<HTMLElement>(`[data-widget="${t.id}"]`);
+    if (tile) positionTile(tile, place, widget);
+  }
+}
+
+// Put a widget from the shelf on Home: at the RIGHT END of the widgets (right behind the one that reaches furthest right), in its medium size, in the middle up-down. When that does not fit inside the widest area, it takes the first free spot anywhere (scanning from the top-left). When there is no free spot at all, it goes to the right end and the others are pushed sideways to make room (nothing is added when even that has no room). Nothing is saved here (the check button saves).
 function addFromShelf(widget: Widget): void {
   // Already on Home: nothing to add.
   if (layout.some((p) => p.id === widget.id)) return;
@@ -156,11 +174,20 @@ function addFromShelf(widget: Widget): void {
         }
       }
     }
-    // The last try: no free spot, so go to the right end and overlap (fit pulls it inside the area).
+    // The last try: no free spot, so the new widget goes to the right end and the others are pushed sideways to make room. When even that does not work (no room at all), nothing is added.
     if (!found) {
       place.x = x0;
       place.y = y0;
       fit(place, m);
+      layout.push(place);
+      if (!pushApart(layout, place.id, m)) {
+        // No room: take it out again.
+        layout.pop();
+        return;
+      }
+      // It was added and pushed into place: draw it (the island glides wider if needed).
+      render();
+      return;
     }
   }
   // Add it and draw again (the island glides wider if needed).
@@ -221,12 +248,21 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
   // The touched tile comes to the front and looks "lifted" (home.css).
   bringToFront(place, tile);
   tile.classList.add("dragging");
-  // While the pointer moves: the tile is at its start place plus how far the pointer travelled, kept inside the area; the island width follows.
+  // Where EVERY widget was when the drag started. Each move is worked out from this (not from the last move), so the widgets that were pushed aside glide back when the tile leaves them.
+  const base = layout.map((p) => ({ ...p }));
+  // While the pointer moves: the tile is at its start place plus how far the pointer travelled, kept inside the area; every widget it covers is pushed sideways; the island width follows.
   const onMove = (move: PointerEvent): void => {
-    place.x = startX + (move.clientX - pointerX);
-    place.y = startY + (move.clientY - pointerY);
-    fit(place, m);
-    positionTile(tile, place, widget);
+    // A fresh copy of the start layout, with the dragged tile at its new spot.
+    const trial = base.map((p) => ({ ...p }));
+    const me = trial.find((p) => p.id === place.id);
+    if (!me) return;
+    me.x = startX + (move.clientX - pointerX);
+    me.y = startY + (move.clientY - pointerY);
+    fit(me, m);
+    // Push the others away. When that is not possible (no room), the tile simply stays at its last good spot.
+    if (!pushApart(trial, place.id, m)) return;
+    // Show it.
+    applyPlacements(trial);
     applyWidth();
   };
   // The pointer is released or the press is cancelled: stop listening and drop the "lifted" look.
@@ -256,11 +292,19 @@ function startResize(down: PointerEvent, place: Placement, widget: Widget, tile:
   const pointerY = down.clientY;
   // The touched tile comes to the front.
   bringToFront(place, tile);
-  // While the pointer moves: the new width and / or height, kept between the minimum and the room that is left to the edge of the area.
+  // Where EVERY widget was when the resize started (each move is worked out from this, so pushed widgets glide back when the tile gets smaller again).
+  const base = layout.map((p) => ({ ...p }));
+  // While the pointer moves: the new width and / or height, kept between the minimum and the room that is left to the edge of the area. The widgets it now covers are pushed sideways; when that is not possible (no room) the size stays at its last good value.
   const onMove = (move: PointerEvent): void => {
-    if (axis !== "y") place.w = Math.round(Math.max(MIN_W, Math.min(m.maxW - place.x, startW + (move.clientX - pointerX))));
-    if (axis !== "x") place.h = Math.round(Math.max(MIN_H, Math.min(m.maxH - place.y, startH + (move.clientY - pointerY))));
-    positionTile(tile, place, widget);
+    // A fresh copy of the start layout, with the tile at its new size.
+    const trial = base.map((p) => ({ ...p }));
+    const me = trial.find((p) => p.id === place.id);
+    if (!me) return;
+    if (axis !== "y") me.w = Math.round(Math.max(MIN_W, Math.min(m.maxW - me.x, startW + (move.clientX - pointerX))));
+    if (axis !== "x") me.h = Math.round(Math.max(MIN_H, Math.min(m.maxH - me.y, startH + (move.clientY - pointerY))));
+    if (!pushApart(trial, place.id, m)) return;
+    // Show it (the look switch and the island width follow).
+    applyPlacements(trial);
     applyWidth();
   };
   // The pointer is released or the press is cancelled: stop listening.
@@ -334,6 +378,8 @@ function render(): void {
   // The limits. Every placement is put inside them (they change when the island size setting changes).
   const m = metrics();
   for (const place of layout) fit(place, m);
+  // Nothing may lie on top of another widget: pull apart anything that does (for example after the island size setting changed).
+  separateAll(layout, m);
   // The island gets the width the widgets need.
   applyWidth();
   // The new tiles, collected here and put into the layer in one go.

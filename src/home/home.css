@@ -41,6 +41,11 @@
   pointer-events: auto;
 }
 
+/* A widget that is pushed aside by another one (or comes back) GLIDES sideways instead of jumping. Only the sideways place glides, never the size (a resize must follow the pointer exactly). The tile that is being dragged is left out, so it sticks to the pointer. */
+.home-tile:not(.dragging) {
+  transition: left 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 /* ---- Date widget (three sizes, chosen by the data-size attribute that home.ts writes on the box) ---- */
 
 /* The date box: the weekday and the day line stacked and centred in the tile. */

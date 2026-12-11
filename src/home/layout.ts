@@ -70,6 +70,63 @@ export function overlaps(a: { x: number; y: number; w: number; h: number }, b: {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
+// One try at pushing the other widgets away from the "active" one (the one the user is dragging or resizing; it never moves here). bias says which way the pushed ones go: "auto" = each one goes to the side it is already more on (its centre is left or right of the active centre), "right" = all go right, "left" = all go left. A pushed widget moves ONLY sideways, just far enough to leave one gap between it and the one that pushed it; then it pushes ITS neighbours the same way (a chain). Gives back false when something would have to leave the allowed area (or the chain never ends). It changes the list it is given, so only hand it a copy.
+function pushOnce(list: Placement[], activeId: string, m: Metrics, bias: "auto" | "right" | "left"): boolean {
+  // The widget that stays where it is.
+  const active = list.find((p) => p.id === activeId);
+  // No such widget: nothing to push.
+  if (!active) return true;
+  // The widgets that must still be checked for neighbours: first the active one (direction 0 = "choose per neighbour"), then every widget that was pushed (with the direction it was pushed).
+  const queue: Array<{ box: Placement; dir: number }> = [{ box: active, dir: 0 }];
+  // A safety counter, so a mistake can never loop forever.
+  let pushes = 0;
+  while (queue.length > 0) {
+    // Take the next widget that may have neighbours on top of it.
+    const { box, dir } = queue.shift() as { box: Placement; dir: number };
+    for (const other of list) {
+      // A widget does not push itself, and the active widget is never pushed.
+      if (other === box || other === active) continue;
+      // Only widgets that really cover some of the same space are pushed.
+      if (!overlaps(box, other)) continue;
+      // Too many pushes: give up.
+      if (++pushes > 200) return false;
+      // The direction: the one the chain already has, or (for a neighbour of the active widget) the side it is already more on.
+      let way = dir;
+      if (way === 0) way = bias === "right" ? 1 : bias === "left" ? -1 : other.x + other.w / 2 >= box.x + box.w / 2 ? 1 : -1;
+      // Move it sideways until it sits one gap away from the widget that pushed it.
+      other.x = way > 0 ? box.x + box.w + GAP : box.x - other.w - GAP;
+      // It left the allowed area (past the left wall or past the widest Home): this try fails.
+      if (other.x < 0 || other.x + other.w > m.maxW) return false;
+      // It may now cover ITS neighbours, so it must be checked too.
+      queue.push({ box: other, dir: way });
+    }
+  }
+  // Everything is apart.
+  return true;
+}
+
+// Push every widget that covers the active one (and the ones those then cover) out of the way, sideways. Tries "auto" first, then everything right, then everything left (so a wall on one side does not stop it when the other side has room). Returns true and moves the widgets in the list (only their x changes); returns false and leaves the list exactly as it was when no way worked.
+export function pushApart(list: Placement[], activeId: string, m: Metrics): boolean {
+  for (const bias of ["auto", "right", "left"] as const) {
+    // Work on a copy, so a failed try leaves nothing half moved.
+    const trial = list.map((p) => ({ ...p }));
+    if (pushOnce(trial, activeId, m, bias)) {
+      // It worked: take over the new x of every widget (the list keeps the same objects, other code holds them).
+      list.forEach((p, i) => {
+        p.x = trial[i].x;
+      });
+      return true;
+    }
+  }
+  // Nothing worked.
+  return false;
+}
+
+// Make a whole layout free of overlaps (used for a saved layout that was made when overlap was still allowed): every widget in turn is treated as the active one. A widget that cannot be separated is left where it is.
+export function separateAll(list: Placement[], m: Metrics): void {
+  for (const p of [...list]) pushApart(list, p.id, m);
+}
+
 // How many pixels the placed widgets use from the left: the right edge of the rightmost one. 0 when nothing is placed.
 export function usedWidth(list: Placement[]): number {
   // Start with nothing used, then keep the biggest right edge.
@@ -139,6 +196,8 @@ export function loadLayout(catalog: Widget[], m: Metrics): Placement[] {
       fit(place, m);
       good.push(place);
     }
+    // A layout saved while overlap was still allowed is pulled apart now (sideways pushing), so nothing ever lies on top of another widget.
+    separateAll(good, m);
     // The checked list.
     return good;
   } catch {
