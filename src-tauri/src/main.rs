@@ -49,6 +49,11 @@ mod media;
 mod lyrics;
 // Word-by-word lyrics (Apple, NetEase, Kugou): their formats, and the check that a word-timed answer is the same song on the same clock. lyrics.rs uses it.
 mod lyrics_words;
+// The Shazam widget's fingerprint maker (turns 16 kHz sound into the signature Shazam recognises). Pure maths, see shazam_sig.rs.
+mod shazam_sig;
+// The Shazam widget's recorder (listens to what the PC plays, Windows only) and its engine (asks Shazam, keeps the history, commands for the page).
+mod shazam_capture;
+mod shazam;
 // The live picture of the desktop behind the island (for the Glass and Frost themes) lives in glassdxgi.rs (Windows only). The page asks for it at http://glass.localhost/capture.
 mod glassdxgi;
 
