@@ -12,8 +12,8 @@
 
 /* The analog face. */
 .clk-face {
-  /* As tall as the tile allows, but never taller than 130 pixels, and always round (the same width as height). */
-  height: min(92%, 130px);
+  /* As tall as the tile allows, but never taller than 130 pixels, and never wider than the tile (92cqw = 92 percent of the tile's WIDTH), so in a narrow, tall tile the round face gets smaller instead of being cut off at the side. Always round (the same width as height). */
+  height: min(92%, 92cqw, 130px);
   aspect-ratio: 1;
   /* Never squeezed by anything. */
   flex: none;
