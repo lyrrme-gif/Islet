@@ -74,9 +74,9 @@
   color: #ff9f0a;
 }
 
-/* The day number: big and bright, sized from the tile's height (about 27 pixels at the normal size). */
+/* The day number: big and bright, sized from the tile's height (about 27 pixels at the normal size) but also from its width (36cqw), so two digits never stick out of a narrow, tall tile. */
 .wdate-line {
-  font-size: 44cqh;
+  font-size: min(44cqh, 36cqw);
   font-weight: 600;
   line-height: 1;
   color: #fff;
@@ -276,34 +276,6 @@
 .home-btn:hover {
   background: rgb(255 255 255 / 0.2);
   color: #fff;
-}
-
-/* The "Live Widgets" pill at the top left: only shown while editing. It is a label, not a button, so it takes no clicks. */
-.home-title {
-  /* Placed freely inside the page, the same height and distance from the top as the Edit button. */
-  position: absolute;
-  top: 4px;
-  left: 22px;
-  z-index: 5;
-  /* A 22 pixel high pill. */
-  height: 22px;
-  padding: 0 14px;
-  border-radius: 11px;
-  /* The blue accent, so it reads as "this mode is on". */
-  background: #0a84ff;
-  color: #fff;
-  font: 600 12px/22px system-ui, "Segoe UI", sans-serif;
-  white-space: nowrap;
-  /* Soft edge: a tiny shadow in its own colour hides pixel steps on the round ends. */
-  filter: drop-shadow(0 0 0.5px #0a84ff);
-  /* Not shown (and not pressable) until edit mode. */
-  display: none;
-  pointer-events: none;
-}
-
-/* Edit mode on: the pill shows. */
-.home[data-edit="on"] .home-title {
-  display: block;
 }
 
 /* In edit mode a tile can be dragged anywhere: a grab hand, and everything inside it ignores the pointer, so a press always lands on the tile itself. */

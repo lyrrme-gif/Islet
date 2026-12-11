@@ -173,8 +173,8 @@
 }
 
 .wmus[data-size="small"] .wmus-art {
-  width: 84cqh;
-  height: 84cqh;
+  width: 84cqmin;
+  height: 84cqmin;
   cursor: pointer;
 }
 

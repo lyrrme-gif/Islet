@@ -38,14 +38,16 @@ export function footprint(widget: Widget, size: SizeId, m: Metrics): { w: number
   return { w: Math.round(s.cols * m.cellW + (s.cols - 1) * GAP), h: Math.round(s.rows * m.cellH + (s.rows - 1) * GAP) };
 }
 
-// Which of the widget's three looks (small, medium, big) fits a box of this width and height best? The look whose natural size is NEAREST wins (the distance is measured in ratios, so "twice as wide" is as far as "half as wide"). This is how a widget changes its look by itself when it is made smaller or bigger.
+// Which of the widget's three looks (small, medium, big) fits a box of this width and height best? Only looks that really FIT are allowed: the box must be at least 70 percent of the look's natural width AND height (so the medium month calendar or the music cover + names never get squeezed into a one-column tile); the small look is always allowed. Of the allowed looks, the one whose natural size is NEAREST wins (the distance is measured in ratios, so "twice as wide" is as far as "half as wide"). This is how a widget changes its look by itself when it is made smaller or bigger.
 export function lookFor(widget: Widget, w: number, h: number, m: Metrics): SizeId {
-  // Start with the middle look as the answer.
-  let best: SizeId = "medium";
+  // Start with the small look as the answer (it is always allowed).
+  let best: SizeId = "small";
   let bestScore = Infinity;
   for (const id of SIZE_IDS) {
     // The natural size of this look.
     const ref = footprint(widget, id, m);
+    // Too cramped for this look (less than 70 percent of its width or height)? Skip it, except the small look.
+    if (id !== "small" && (w < ref.w * 0.7 || h < ref.h * 0.7)) continue;
     // How far the box is from it: the width ratio and the height ratio, as distances on a log scale.
     const score = Math.abs(Math.log(w / ref.w)) + Math.abs(Math.log(h / ref.h));
     // Closer than the best so far: take it (the first one wins a tie).
