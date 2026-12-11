@@ -93,3 +93,9 @@
 .mt-repeat-button[data-mode="off"] { opacity: 0.7; } /* repeat is off: a little quieter than the other buttons */
 
 .mt-lyrics p span { transition: opacity .15s, text-shadow .3s; } /* words and their glow change softly on every line, also on the line that just finished (it used to snap to white and flash) */
+
+/* ---- the white wave along the bottom edge (musicWave.ts), optional: Settings > Music ---- */
+.mt-wave { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 36px; pointer-events: none; z-index: 0; } /* a strip along the bottom edge, behind the content, never catches the mouse */
+.music-tab[data-wave="off"] .mt-wave { display: none; } /* switched off in Settings: no strip at all */
+.music-tab:not([data-wave="off"]) { padding-bottom: 34px; } /* room for the hills, so the buttons are never hidden behind the white (the player and the lyrics shrink a little) */
+.mt-player, .mt-lyrics { position: relative; z-index: 1; } /* the player and the lyrics sit in front of the wave */

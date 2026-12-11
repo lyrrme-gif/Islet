@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core"; // calls a Rust function
 import { setOpenExtraWidth } from "../notch"; // makes the open island wider
 import { getSetting } from "../settingsStore"; // reads a saved setting
 import { createLine } from "./musicLine"; // draws the time line on a canvas every frame
+import { createWave } from "./musicWave"; // draws the white wave along the bottom edge (optional effect)
 
 const LYRICS_WIDTH = 240; // extra pixels while the lyrics are shown
 const GLIDE_MS = 300; // how long the lyrics glide takes (faster than the island's usual 400)
@@ -21,7 +22,7 @@ const REPEAT_ONE = loop('<path d="M9.200 8.800l1.300-.800v4.600"/>'); // the sam
 
 const page = document.createElement("div"); // the tab's page
 page.className = "music-tab"; // for music.css
-page.innerHTML = `<div class="mt-player">
+page.innerHTML = `<canvas class="mt-wave"></canvas><div class="mt-player">
 <div class="mt-head"><div class="mt-tilt"><div class="mt-art" data-keep-open><i class="mt-disc"></i><img alt=""></div><span class="mt-glare"></span></div><div class="mt-names"><b></b><span></span></div></div>
 <div class="mt-seek"><span></span><div class="mt-line" data-keep-open><canvas></canvas></div><span></span></div>
 <div class="mt-buttons"><button class="mt-lyrics-button" title="Lyrics">${LYRICS}</button><button data-do="previous" title="Previous">${PREV}</button><button data-do="toggle" title="Play or pause"></button><button data-do="next" title="Next">${NEXT}</button><button class="mt-repeat-button" title="Repeat">${REPEAT}</button></div>
@@ -32,6 +33,7 @@ const title = find(".mt-names b"); // song name
 const artist = find(".mt-names span"); // artist name
 const line = find(".mt-line"); // the seek line
 const drawLine = createLine(find<HTMLCanvasElement>(".mt-line canvas")); // draws the line on its canvas, called every frame
+const drawWave = createWave(find<HTMLCanvasElement>(".mt-wave")); // draws the white wave along the bottom edge, called every frame (only when it is switched on)
 const times = page.querySelectorAll<HTMLElement>(".mt-seek > span"); // passed and total time
 const toggle = find('[data-do="toggle"]'); // play / pause button
 const lyricsBox = find(".mt-lyrics"); // lyrics column
@@ -52,6 +54,7 @@ function draw(): void { // copy the current song onto the page
   page.dataset.art = String(getSetting("musicArtStyle")); // same art style as the pill
   page.dataset.buttons = String(getSetting("tabMusicButtons")); // chosen button style
   page.dataset.line = String(getSetting("tabMusicLine")); // chosen line style
+  page.dataset.wave = String(getSetting("tabMusicWave")); // wave along the bottom edge: on or off (music.css hides the canvas and the extra room when off)
   page.dataset.playing = String(now?.playing ?? false); // stops the spinning when paused
   title.textContent = now?.title ?? "Nothing is playing"; // song name or a hint
   artist.textContent = now?.artist ?? ""; // artist
@@ -144,6 +147,7 @@ const tilt = find(".mt-tilt"); // the box around it that leans toward the mouse
 let angle = 0; // how far the record has turned
 let frame = 0; // the animation request
 let last = 0; // time of the last frame
+let soundLevel = 0.6; // how loud the sound is, 0..1 (a steady middle value for now; step 2 will fill it with the real level of the speakers)
 
 // ---- the cover leans toward the mouse and a soft glare follows it (idea from Lyra's coverTilt.ts) ----
 const MAX_DEG = 26; // biggest lean, in degrees
@@ -214,6 +218,7 @@ function animate(time: number): void { // every frame while the tab is seen
   turning.style.rotate = `${angle}deg`; // apply
   tiltStep(dt); // lean toward the mouse
   drawLine({ progress: now?.duration ? Math.min(now.position, now.duration) / now.duration : 0, playing: now?.playing ?? false, style: String(getSetting("tabMusicLine")), seed: now?.title ?? "", time }); // redraw the time line (60 times a second, so it flows)
+  if (page.dataset.wave !== "off") drawWave({ time, playing: now?.playing ?? false, level: soundLevel }); // the bottom wave, only when it is switched on
   const words = shownLines[sungIndex]?.words; // words of the sung line (the same line drawLyrics chose, so a wobble in the position cannot light words of the wrong line)
   if (open && words) { // light the words one by one
     const spans = lyricsBox.querySelectorAll(".sung span"); // the word boxes of the sung line
