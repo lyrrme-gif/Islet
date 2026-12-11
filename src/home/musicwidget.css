@@ -64,6 +64,11 @@
   height: 45%;
 }
 
+/* A cover exists (musicwidget.ts writes data-art="yes"): hide the note. Before, it stayed behind the picture and shone through it whenever the song was paused (the dimmed cover is see-through). */
+.wmus[data-art="yes"] .wmus-note {
+  display: none;
+}
+
 /* In medium the main part only groups the names, the line and the buttons: its children sit directly in the box's grid. */
 .wmus-main {
   display: contents;
@@ -206,6 +211,11 @@
 .wmus[data-size="big"] .wmus-line,
 .wmus[data-size="big"] .wmus-buttons {
   grid-area: auto;
+}
+
+/* In the big look the main part is a COLUMN, so "align-self: center" (made for the medium grid) would centre the names sideways at full text width and a long title would stick out over the cover and past the tile. Stretch them to the column width instead, so the long title ends with "..." inside the column. */
+.wmus[data-size="big"] .wmus-names {
+  align-self: stretch;
 }
 
 .wmus[data-size="big"] .wmus-names b {
