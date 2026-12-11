@@ -52,6 +52,10 @@ type Part = { el: HTMLElement; placeId: string; styleId: string; width: () => nu
 let parts: Part[] = [];
 // The row that holds the holders (the div with id "idle" in index.html).
 let row: HTMLElement | null = null;
+// The small pieces we write into, found ONCE at the start. (A part that is off is taken out of the page, and then document.querySelector would no longer find its pieces, so we keep our own references.)
+type Pieces = { date: Element; time: Element; hourHand: Element; minuteHand: Element; ringArc: Element; barFill: Element; percent: Element; weatherIcon: Element; weatherTemp: Element };
+// Filled in by initIdle.
+let pieces: Pieces | null = null;
 // The three holders (left, middle, right). They are built once, in initIdle.
 let slots: HTMLElement[] = [];
 
@@ -113,43 +117,47 @@ function need<T extends Element>(selector: string): T {
 function updateTime(): void {
   // Ask the computer for the current moment.
   const now = new Date();
+  // Not started yet.
+  if (!pieces) return;
   // The date in its box.
-  need("#idle-date").textContent = dateText(now);
+  pieces.date.textContent = dateText(now);
   // The digital time.
-  need("#idle-time").textContent = timeText(now);
+  pieces.time.textContent = timeText(now);
   // The minute hand: 60 minutes = 360 degrees, so 6 degrees per minute.
-  turnHand(need("#idle-minute"), now.getMinutes() * 6);
+  turnHand(pieces.minuteHand, now.getMinutes() * 6);
   // The hour hand: 12 hours = 360 degrees, so 30 degrees per hour ("% 12" turns 13:00 into 1:00), plus half a degree per minute so it creeps between the numbers like a real clock.
-  turnHand(need("#idle-hour"), (now.getHours() % 12) * 30 + now.getMinutes() * 0.5);
+  turnHand(pieces.hourHand, (now.getHours() % 12) * 30 + now.getMinutes() * 0.5);
 }
 
 // Show the battery level in all three looks (ring, bar, number). They are all kept up to date; the style only chooses which one is visible.
 function updateBattery(): void {
-  // No battery information: nothing to write (the part takes no room, see its width function).
-  if (batteryLevel === null) return;
+  // No battery information (or not started yet): nothing to write (the part takes no room, see its width function).
+  if (batteryLevel === null || !pieces) return;
   // The level as a whole percent number (0 to 100).
   const percent = Math.round(batteryLevel * 100);
   // The ring counts as 100 (pathLength="100" in index.html), so "percent" is how much of it is drawn, then a gap of 100.
-  need("#idle-battery .level").setAttribute("stroke-dasharray", `${percent} 100`);
+  pieces.ringArc.setAttribute("stroke-dasharray", `${percent} 100`);
   // The bar: the charged part is as wide as the level, in the 28 x 14 drawing (never a negative width).
-  need("#idle-bar-fill").setAttribute("width", String(Math.max(0, (BAR_FILL_FULL * percent) / 100)));
+  pieces.barFill.setAttribute("width", String(Math.max(0, (BAR_FILL_FULL * percent) / 100)));
   // The number.
-  need("#idle-percent").textContent = `${percent}%`;
+  pieces.percent.textContent = `${percent}%`;
 }
 
 // Show the weather in the picture box and the temperature box (when there is weather).
 function updateWeather(): void {
+  // Not started yet.
+  if (!pieces) return;
   // What the weather source knows now (null = nothing yet).
   const weather = getWeatherNow();
   // Nothing yet: keep the boxes empty (the part takes no room, see its width function).
   if (!weather) {
-    need("#idle-wicon").innerHTML = "";
-    need("#idle-wtemp").textContent = "";
+    pieces.weatherIcon.innerHTML = "";
+    pieces.weatherTemp.textContent = "";
     return;
   }
   // The picture of this kind of weather (an svg text) and the temperature in the unit of the settings.
-  need("#idle-wicon").innerHTML = weatherIcon(weather.kind, weather.night);
-  need("#idle-wtemp").textContent = formatTemp(weather.temp);
+  pieces.weatherIcon.innerHTML = weatherIcon(weather.kind, weather.night);
+  pieces.weatherTemp.textContent = formatTemp(weather.temp);
 }
 
 // Put every part into the holder chosen in the settings, write its style, and give the closed pill the width all of it needs.
@@ -223,6 +231,9 @@ function refreshAll(): void {
 export function initIdle(): void {
   // The row that holds the holders.
   row = need<HTMLElement>("#idle");
+  // Find every small piece once, now, while all parts are still in the page.
+  const found: Pieces = { date: need("#idle-date"), time: need("#idle-time"), hourHand: need("#idle-hour"), minuteHand: need("#idle-minute"), ringArc: need("#idle-battery .level"), barFill: need("#idle-bar-fill"), percent: need("#idle-percent"), weatherIcon: need("#idle-wicon"), weatherTemp: need("#idle-wtemp") };
+  pieces = found;
   // Build the three holders once (left, middle, right).
   slots = PLACES.map((place) => {
     // A plain box for the parts of this place.
@@ -235,17 +246,17 @@ export function initIdle(): void {
   // Describe the four parts: the box, the setting for its place, the setting for its style, and how wide it is right now.
   parts = [
     // CLOCK: the two-hand picture (28 px), with or without a ring, or the digital time.
-    { el: need("#idle-part-clock"), placeId: "idleClockPlace", styleId: "idleClockStyle", width: () => (word("idleClockStyle") === "digital" ? textWidth(need("#idle-time").textContent ?? "") : CLOCK_ICON) },
+    { el: need("#idle-part-clock"), placeId: "idleClockPlace", styleId: "idleClockStyle", width: () => (word("idleClockStyle") === "digital" ? textWidth(found.time.textContent ?? "") : CLOCK_ICON) },
     // DATE: its text.
-    { el: need("#idle-part-date"), placeId: "idleDatePlace", styleId: "idleDateFormat", width: () => textWidth(need("#idle-date").textContent ?? "") },
+    { el: need("#idle-part-date"), placeId: "idleDatePlace", styleId: "idleDateFormat", width: () => textWidth(found.date.textContent ?? "") },
     // BATTERY: the ring (20 px), the bar (28 px) or the number. No battery information = 0 (no room).
-    { el: need("#idle-part-battery"), placeId: "idleBatteryPlace", styleId: "idleBatteryStyle", width: () => (batteryLevel === null && !batteryPending ? 0 : word("idleBatteryStyle") === "bar" ? BAR : word("idleBatteryStyle") === "percent" ? textWidth(need("#idle-percent").textContent ?? "") : ICON) },
+    { el: need("#idle-part-battery"), placeId: "idleBatteryPlace", styleId: "idleBatteryStyle", width: () => (batteryLevel === null && !batteryPending ? 0 : word("idleBatteryStyle") === "bar" ? BAR : word("idleBatteryStyle") === "percent" ? textWidth(found.percent.textContent ?? "") : ICON) },
     // WEATHER: picture (20 px) and/or temperature text. No weather yet = 0 (no room).
     { el: need("#idle-part-weather"), placeId: "idleWeatherPlace", styleId: "idleWeatherStyle", width: () => {
       // Nothing yet.
       if (!getWeatherNow()) return 0;
       // The temperature text as written now.
-      const temp = textWidth(need("#idle-wtemp").textContent ?? "");
+      const temp = textWidth(found.weatherTemp.textContent ?? "");
       // Only the picture, only the temperature, or both with the small gap.
       const style = word("idleWeatherStyle");
       return style === "icon" ? ICON : style === "temp" ? temp : ICON + INNER_GAP + temp;

@@ -91,7 +91,7 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Wake the mini pill by: hover (fixed for now) | choice | hover | NOW (wake() in notch.ts) |
 | Idle look: small pill (mini) or hidden (hold the cursor on the top edge to bring it back) | choice | mini | NOW (idleLook in settings.ts, setIdleLook / setEdgeTouch in notch.ts, "edge-touch" event from main.rs) |
 | Click-through on the empty part of the window | on / off | on | IDEA (Phase 8 built it always on) |
-| Idle-full: show clock icon / date / battery ring (each on-off) | on / off each | all on | PLANNED |
+| Idle-full parts: Clock, Date, Battery, Weather, each left / middle / right / off + its own style (pill width is automatic) | choices | clock left, date middle, battery right, weather off | NOW (idle.ts, settings.ts Idle section, setClosedAutoWidth in notch.ts) |
 | Date format | choice | to decide | IDEA |
 | Shrink to the mini pill at all | on / off | on | IDEA |
 
