@@ -146,8 +146,9 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
     };
     ctx.beginPath(); // start the white shape
     pts.forEach((p, i) => { // the inner edge, left to right
-      const x = p.x - p.nx * p.t * p.f; // pulled in by the thickness
-      const y = p.y - p.ny * p.t * p.f;
+      const lift = (pushAt(p) - 0.5) * p.f; // how far the whole wave rides out with the swollen edge (task 55: the wave keeps its OWN thickness, so at both ends it is 0 thick even when the cursor swells the edge there)
+      const x = p.x + p.nx * (lift - p.t * p.f); // moved out with the swollen edge, then pulled in by the thickness
+      const y = p.y + p.ny * (lift - p.t * p.f);
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     });
     for (let i = pts.length - 1; i >= 0; i--) { // the outer edge, right to left: the outline pushed out by the swell (0.5 px less when nothing swells, so no white fringe shows outside the black)
