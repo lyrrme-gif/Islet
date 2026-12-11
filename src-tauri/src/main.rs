@@ -11,6 +11,9 @@ use tauri::tray::TrayIconBuilder;
 use std::sync::Mutex;
 // "Duration" is a length of time, we need it to wait between two cursor checks.
 use std::time::Duration;
+// GetAsyncKeyState asks Windows "is this key or mouse button held down right now?" and VK_LBUTTON is the left mouse button. The tap watch in the cursor thread uses them (Windows only).
+#[cfg(windows)]
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 
 // The volume watcher lives in its own file, volume.rs (Windows only).
 mod volume;
@@ -175,6 +178,12 @@ fn main() {
                 let mut edge_touching = false;
                 // The last cursor position we sent for the glass swell (so we only send when it moved).
                 let mut last_glass_cursor = (f64::MIN, f64::MIN);
+                // TAP WATCH: was the left mouse button down in the last round?
+                let mut was_down = false;
+                // TAP WATCH: did the current press start "blind" (on the island while the window still ignored clicks)?
+                let mut press_blind = false;
+                // TAP WATCH: when the window last started taking clicks (so a press right after it counts as blind).
+                let mut last_taking = std::time::Instant::now();
                 // Repeat forever, as long as the app lives.
                 loop {
                     // Wait a little (about 120 checks per second, the window stops ignoring clicks sooner when the cursor lands on the island) so we do not burn the processor.
@@ -219,12 +228,34 @@ fn main() {
                     let inside = on_island || on_dock;
                     // We want clicks to pass through when the cursor is NOT on the island.
                     let want_ignore = !inside;
+                    // TAP WATCH: is the left mouse button held down right now? (GetAsyncKeyState asks Windows directly, so it works even while our window lets clicks fall through. The top bit means "down".)
+                    let down = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) } as u16 & 0x8000 != 0;
+                    // The button was just pressed (it was up in the last round, it is down now).
+                    if down && !was_down {
+                        // The press is "blind" when it lands on the island but the window was (or had only just stopped) ignoring clicks, so the page may never receive it.
+                        press_blind = inside && (ignoring != Some(false) || last_taking.elapsed() < Duration::from_millis(60));
+                    }
+                    // The button was just released (it was down in the last round, it is up now).
+                    if !down && was_down {
+                        // A blind press that ends on the island: tell the page, which opens a closed island if its own click did not arrive.
+                        if press_blind && inside {
+                            let _ = handle.emit("island-tap", ());
+                        }
+                        // This press is finished.
+                        press_blind = false;
+                    }
+                    // Remember the button state for the next round.
+                    was_down = down;
                     // Only talk to the window when the answer changed (so we do not repeat the same order 60 times a second).
                     if ignoring != Some(want_ignore) {
                         // Tell the window: true = clicks fall through to the apps below, false = the window takes clicks again.
                         if click_window.set_ignore_cursor_events(want_ignore).is_ok() {
                             // Remember what we told it.
                             ignoring = Some(want_ignore);
+                            // The moment the window started taking clicks again (the tap watch uses it).
+                            if !want_ignore {
+                                last_taking = std::time::Instant::now();
+                            }
                         }
                     }
                 }

@@ -291,10 +291,24 @@ export function setEdgeTouch(touching: boolean): void {
   wakeTimer = window.setTimeout(wake, wakeDwellMs);
 }
 
+// How many normal clicks the island box has seen so far. The safety nets compare this number before and after a tap.
+let clicks = 0;
+
+// Rust calls this (through the message "island-tap") when it saw a mouse press on the island that the page may never have received, because the window was still letting clicks fall through at that moment. We wait a moment: if the normal click did arrive, it did the work already; if not, and the island is closed, we open it.
+export function islandTapFromRust(): void {
+  // Remember the click count right now.
+  const before = clicks;
+  // Wait a little, a late normal click would arrive in this time.
+  window.setTimeout(() => {
+    // The normal click came: it already did the work, so stop.
+    if (clicks !== before) return;
+    // No click came and the island is closed: open it.
+    if (state.mode === "closed") toggle();
+  }, 80);
+}
+
 // A browser "click" only happens when the press and the release land on the SAME element (or the browser finds a shared parent). With a tiny wobble of the mouse, or a press on the shoulder (outside the island box), the click can be lost and the closed pill does not open. This safety net watches the raw press and release instead, and opens the pill when the normal click did not.
 function initTapFallback(el: HTMLElement): void {
-  // How many normal clicks the island box has seen so far. The safety net compares this number before and after a tap.
-  let clicks = 0;
   // Count every normal click on the island box.
   el.addEventListener("click", () => clicks++);
   // The press we are following: where it started and when, and the click count at that moment. null = no press that counts is going on.

@@ -1,7 +1,7 @@
 // Bring in initNotch (makes the island work) and the functions that change its size, roundness, gap, idle delay and look, from notch.ts.
 // Bring in setGlassTheme (draws the Glass and Frost themes, or stops them) from glass.ts.
 import { setGlassTheme } from "./glass/glass";
-import { initNotch, setSize, setIdleDelay, setLook, setOpenRadius, setFloatingGap, setIdleLook, setEdgeTouch, setWakeDwell } from "./notch";
+import { initNotch, setSize, setIdleDelay, setLook, setOpenRadius, setFloatingGap, setIdleLook, setEdgeTouch, setWakeDwell, islandTapFromRust } from "./notch";
 // Bring in the list of every setting, so applyAllSettings can walk through all of them.
 import { SETTINGS } from "./settings";
 // Bring in the settings store: load the saved values, read one, change one, and hear about changes (also the ones made in the settings window).
@@ -137,6 +137,8 @@ listen<string>("look-changed", (event) => setSetting("look", event.payload)).cat
 listen<string>("theme-changed", (event) => setSetting("theme", event.payload)).catch(() => {});
 // Rust sends "edge-touch" (true / false) when the cursor touches or leaves the middle of the top edge of the screen. A hidden island uses it: resting there brings it back. The ".catch" keeps a plain browser tab (no Tauri) from showing an error.
 listen<boolean>("edge-touch", (event) => setEdgeTouch(event.payload)).catch(() => {});
+// Rust sends "island-tap" when it saw a mouse press on the island that the page may have missed (the window was still letting clicks fall through for a moment). A closed island then opens, unless the normal click arrived after all.
+listen("island-tap", () => islandTapFromRust()).catch(() => {});
 // Start the idle look: from now on the date, the clock hands and the battery ring show real values.
 initIdle();
 // Start the tabs: builds the pages of the Clock and Timer tabs and the dock buttons under the island. They only show while the island is open.
