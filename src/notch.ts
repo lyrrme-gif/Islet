@@ -171,7 +171,14 @@ export function setActivitySize(size: { width: number; height: number } | null):
 
 // Flip the island: if it is closed make it open, otherwise make it closed.
 function toggle(): void {
-  // A mini or hidden island does not react to clicks (only the hover / top edge wake-up brings it back), so do nothing.
+  // A mini or hidden island that is showing a pop-up (a music pill ...) is visible, so a click on it opens the island at once (task 32), without waiting for the hover / top edge wake-up.
+  if ((state.mode === "mini" || state.mode === "hidden") && activitySize) {
+    // Open the island.
+    setMode("open");
+    // Done.
+    return;
+  }
+  // A mini or hidden island with no pop-up does not react to clicks (only the hover / top edge wake-up brings it back), so do nothing.
   if (state.mode === "mini" || state.mode === "hidden") return;
   // Choose the opposite mode and set it.
   setMode(state.mode === "closed" ? "open" : "closed");
@@ -302,9 +309,17 @@ export function islandTapFromRust(): void {
   window.setTimeout(() => {
     // The normal click came: it already did the work, so stop.
     if (clicks !== before) return;
-    // No click came and the island is closed: open it.
-    if (state.mode === "closed") toggle();
+    // No click came and a tap may open the island (closed, or mini / hidden with a pop-up on it): open it.
+    if (tapCanOpen()) toggle();
   }, 80);
+}
+
+// Can a tap open the island right now? Yes when it is closed, or when it is mini / hidden but a pop-up is visible on it (task 32).
+function tapCanOpen(): boolean {
+  // Closed island: yes.
+  if (state.mode === "closed") return true;
+  // Mini or hidden island: only while a pop-up shows.
+  return (state.mode === "mini" || state.mode === "hidden") && activitySize !== null;
 }
 
 // A browser "click" only happens when the press and the release land on the SAME element (or the browser finds a shared parent). With a tiny wobble of the mouse, or a press on the shoulder (outside the island box), the click can be lost and the closed pill does not open. This safety net watches the raw press and release instead, and opens the pill when the normal click did not.
@@ -323,8 +338,8 @@ function initTapFallback(el: HTMLElement): void {
     (event) => {
       // Forget any old press first.
       press = null;
-      // Only the left mouse button (or a touch) counts, and only while the island is closed (the other modes have their own rules).
-      if (event.button !== 0 || state.mode !== "closed") return;
+      // Only the left mouse button (or a touch) counts, and only while a tap can open the island (closed, or mini / hidden with a pop-up on it).
+      if (event.button !== 0 || !tapCanOpen()) return;
       // Where the island's black shape is right now (it includes the shoulders). If the shape is missing, use the island box.
       const box = (shape ?? el).getBoundingClientRect();
       // Was the press inside that rectangle? If not, it is not ours.
@@ -354,8 +369,8 @@ function initTapFallback(el: HTMLElement): void {
       window.setTimeout(() => {
         // The normal click came (the count went up), so it already did the work: stop.
         if (clicks !== start.clicks) return;
-        // Open it now (toggle itself checks the mode, so a closed island opens).
-        if (state.mode === "closed") toggle();
+        // Open it now if a tap may (toggle opens a closed island, or a mini / hidden one that shows a pop-up).
+        if (tapCanOpen()) toggle();
       }, 60);
     },
     // Listen before the other handlers, same reason as above.
