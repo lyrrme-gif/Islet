@@ -1704,3 +1704,63 @@ input, textarea, [contenteditable="true"] {
 img {
   -webkit-user-drag: none;
 }
+
+/* SIDE PILLS (src/sidepills.ts): small black pills beside the main pill, one for each other running activity that has a small form. sidepills.ts writes their left / top / width; this is only their look. A click on one makes that activity the main one. */
+
+/* The layer that holds them: it covers the window but takes no clicks itself (only the pills do). It fades away when the island hides at the top edge. */
+#side-layer {
+  /* Cover the whole page area. */
+  position: absolute;
+  inset: 0;
+  /* Above the island. */
+  z-index: 2;
+  /* Clicks fall through the empty layer. */
+  pointer-events: none;
+  /* Fade when the island hides. */
+  transition: opacity var(--notch-time) var(--notch-ease);
+}
+html[data-hidden="true"] #side-layer {
+  /* See-through while the island is hidden at the top edge. */
+  opacity: 0;
+}
+
+/* One side pill: a small black pill, as tall as SIDE_HEIGHT in sidepills.ts (26 pixels). */
+.side-pill {
+  /* sidepills.ts places it with left and top. */
+  position: absolute;
+  /* 26 pixels tall, with half-circle ends. */
+  height: 26px;
+  border-radius: 13px;
+  /* The island's black, with the same faint soft edge as the island itself (no pixel steps). */
+  background: var(--notch-bg);
+  box-shadow: 0 0 0 0.4px rgb(0 0 0 / 0.45);
+  /* White content, centred. */
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* What sticks out is cut off by the round ends. */
+  overflow: hidden;
+  /* It takes clicks, and it looks clickable. */
+  pointer-events: auto;
+  cursor: pointer;
+  /* The text cannot be selected. */
+  user-select: none;
+  /* Starts small and see-through; the class "in" (added a moment after it is made) makes it grow in. */
+  opacity: 0;
+  transform: scale(0.6);
+  /* Grow in and out with a little bounce. */
+  transition: opacity 220ms ease, transform 260ms cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.side-pill.in {
+  opacity: 1;
+  transform: scale(1);
+}
+/* The cursor on a side pill: a little bigger, so it feels clickable. */
+.side-pill.in:hover {
+  transform: scale(1.07);
+}
+/* Pressed: a little smaller. */
+.side-pill.in:active {
+  transform: scale(0.96);
+}

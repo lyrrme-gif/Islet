@@ -4,6 +4,8 @@
 import { state } from "./state";
 // Bring in setActivitySize: it makes the island glide to the size of the pop-up (and back when it is over).
 import { setActivitySize } from "./notch";
+// Bring in the side pills: the small pills beside the main pill (sidepills.ts draws them, we only say which ones should exist).
+import { initSidePills, setSidePills } from "./sidepills";
 
 // The size of the island while an activity shows, in pixels.
 export type ActivitySize = { width: number; height: number };
@@ -12,8 +14,8 @@ export type ActivitySize = { width: number; height: number };
 export type ActivityDef = {
   // Its unique name, for example "volume". showActivity and endActivity use it.
   id: string;
-  // Who wins when two activities want the island at the same time: the bigger number wins. At the same number the newest one wins.
-  priority: number;
+  // Who wins when two activities want the island at the same time: the bigger number wins. At the same number the newest one wins. It can be a FUNCTION, so the number follows the situation (a recording beats a timer, a timer in its last minute beats music ...); the activity calls updateActivity when the answer may have changed.
+  priority: number | (() => number);
   // What happens when a stronger activity takes the island. true = this one waits its turn and comes back (a notification). false = it is dropped for good (a volume bar would be out of date by then).
   waits: boolean;
   // How long it stays on screen, in milliseconds, once it owns the island. null = until endActivity is called (a download that is still running).
@@ -22,6 +24,8 @@ export type ActivityDef = {
   element: HTMLElement;
   // The size the island needs for it. It is asked again every time something changes, so it may depend on the content.
   size: () => ActivitySize;
+  // Optional: the SMALL form of this activity. While another activity owns the island, this one is shown as a SIDE PILL beside it (the box and the width of the pill). An activity with a small form always waits (it is never dropped), and it can be picked by a click on its side pill. An activity without one behaves as before and always wins over the ones that have one.
+  side?: { element: HTMLElement; width: () => number };
   // Optional: called when this activity ENDS (its time ran out, or endActivity was called). An activity that keeps a queue (notifications) uses it to show its next item. It is not called when the activity is only dropped because something stronger took the island.
   onEnd?: () => void;
 };
@@ -48,6 +52,8 @@ const live = new Map<string, Live>();
 let ownerId: string | null = null;
 // The counter behind "stamp".
 let counter = 0;
+// The activity the person chose by clicking its side pill, or null. A pinned activity beats the others that have a small form until it ends.
+let pinnedId: string | null = null;
 
 // Find the island's box, where every activity box is placed.
 function island(): HTMLElement {
@@ -87,6 +93,23 @@ function drop(item: Live): void {
   window.clearTimeout(item.timer);
   // Forget it.
   live.delete(item.def.id);
+  // If it was the one the person had chosen, the choice is over.
+  if (pinnedId === item.def.id) pinnedId = null;
+}
+
+// The priority number of an activity right now (its own function is asked each time, so it follows the situation).
+function prio(item: Live): number {
+  // A function: ask it. A plain number: use it.
+  const p = item.def.priority;
+  return typeof p === "function" ? p() : p;
+}
+
+// How strong an activity is right now. One WITHOUT a small form is always stronger (1000 + priority), as before. One WITH a small form uses its priority, plus 500 when the person pinned it by clicking its side pill.
+function rank(item: Live): number {
+  // No small form: always above the ones that have one.
+  if (!item.def.side) return 1000 + prio(item);
+  // Small form: its own priority, and the pin on top.
+  return (item.def.id === pinnedId ? 500 : 0) + prio(item);
 }
 
 // Choose the activity that should own the island: the highest priority, and the newest one when priorities are equal. Returns undefined when nothing is alive.
@@ -96,7 +119,7 @@ function pickBest(): Live | undefined {
   // Look at every activity that is alive.
   for (const item of live.values()) {
     // Take it if there is no best yet, or if it has a higher priority, or the same priority but is newer.
-    if (!best || item.def.priority > best.def.priority || (item.def.priority === best.def.priority && item.stamp > best.stamp)) best = item;
+    if (!best || rank(item) > rank(best) || (rank(item) === rank(best) && item.stamp > best.stamp)) best = item;
   }
   // Give the winner back.
   return best;
@@ -107,11 +130,11 @@ function render(): void {
   // An open island has no room for pop-ups.
   const open = state.mode === "open";
   // Drop the ones that do not wait when the island is open (they would be out of date when it closes).
-  if (open) for (const item of [...live.values()]) if (!item.def.waits) drop(item);
+  if (open) for (const item of [...live.values()]) if (!item.def.waits && !item.def.side) drop(item);
   // Choose the winner. None while the island is open.
   const best = open ? undefined : pickBest();
   // A stronger activity took the island: drop every other one that does not wait (the ones that wait stay alive and come back later).
-  if (best) for (const item of [...live.values()]) if (item !== best && !item.def.waits) drop(item);
+  if (best) for (const item of [...live.values()]) if (item !== best && !item.def.waits && !item.def.side) drop(item);
   // The name of the winner, or null if there is none.
   const newId = best ? best.def.id : null;
   // The owner changed.
@@ -150,6 +173,10 @@ function render(): void {
     // Make the island glide back to its own size.
     setActivitySize(null);
   }
+  // The side pills: every other living activity that has a small form (the strongest first, at most two). None while the island is open or free.
+  const others = best ? [...live.values()].filter((item) => item !== best && item.def.side).sort((a, b) => rank(b) - rank(a) || b.stamp - a.stamp).slice(0, 2) : [];
+  // Hand them to the side pills layer.
+  setSidePills(others.map((item) => ({ id: item.def.id, element: item.def.side!.element, width: item.def.side!.width() })));
 }
 
 // Tell the manager about a kind of activity. Every activity file calls this ONCE when it loads.
@@ -213,8 +240,27 @@ export function updateActivity(id: string): void {
   if (live.has(id)) render();
 }
 
+// The person clicked a side pill: that activity becomes the main one, and the old main one becomes a side pill (it has a small form too, so it is not lost). Does nothing if the activity is not alive.
+export function pinActivity(id: string): void {
+  // Only a living activity can be chosen.
+  const item = live.get(id);
+  if (!item) return;
+  // Remember the choice, and make it the newest.
+  pinnedId = id;
+  item.stamp = ++counter;
+  // Update the island.
+  render();
+}
+
+// Is this activity the one that owns the island (the main pill) right now? An activity with two forms uses it to know which form to fill.
+export function isMainActivity(id: string): boolean {
+  return ownerId === id;
+}
+
 // Start the manager. main.ts calls this once. From now on the island opening or closing updates the pop-ups (an open island hides them).
 export function initActivities(): void {
   // notch.ts sends this message whenever the island's mode changes.
   window.addEventListener("notch-mode-changed", render);
+  // Start the side pills; a click on one pins that activity.
+  initSidePills(pinActivity);
 }
