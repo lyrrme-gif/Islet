@@ -280,28 +280,35 @@ fn remember(track: &Track) {
 
 // ---------------------------------------------------------------- commands for the page
 
-// Page -> Rust: listen to the PC's sound for "seconds" (5 to 12) and find the song. Returns at once; the answer comes as events.
+// Page -> Rust: find the song that plays. First ask Windows' media sessions (instant, no network); only when they know no song (or "force_audio" is true) listen to the PC's sound for "seconds" (5 to 12) and ask Shazam. Returns at once; the answer comes as events.
 #[tauri::command]
-pub fn shazam_listen(app: AppHandle, seconds: u32) {
+pub fn shazam_listen(app: AppHandle, seconds: u32, force_audio: Option<bool>) {
     // Already running: ignore the press ("swap" sets the switch and tells us what it was).
     if BUSY.swap(true, Ordering::SeqCst) {
         return;
     }
     // Work on a thread of its own, so the page never waits.
     std::thread::spawn(move || {
-        // Tell the page we are recording.
-        let _ = app.emit("shazam-state", "listening");
-        // Record (5 to 12 seconds, whatever the page asked for).
-        let recorded = crate::shazam_capture::record(seconds.clamp(5, 12));
+        // The shortcut: a player that reports the song itself (skipped when the page insists on listening).
+        let from_session = if force_audio.unwrap_or(false) { None } else { crate::media::playing_track() };
         // The result: either a Track or the reason the recording failed.
-        let result = match recorded {
-            Ok(sound) => {
-                // Tell the page we are now waiting for Shazam.
-                let _ = app.emit("shazam-state", "thinking");
-                // Fingerprint + ask.
-                recognise(&sound)
+        let result = if let Some((title, artist, album)) = from_session {
+            // Build the Track straight from the media session (no cover: the session's picture is too big for the history file).
+            let search = url_encode(&format!("{title} {artist}"));
+            Track { ok: true, spotify: format!("https://open.spotify.com/search/{search}"), youtube: format!("https://www.youtube.com/results?search_query={search}"), title, artist, album, ts: now_ms(), ..Default::default() }
+        } else {
+            // Tell the page we are recording.
+            let _ = app.emit("shazam-state", "listening");
+            // Record (5 to 12 seconds, whatever the page asked for).
+            match crate::shazam_capture::record(seconds.clamp(5, 12)) {
+                Ok(sound) => {
+                    // Tell the page we are now waiting for Shazam.
+                    let _ = app.emit("shazam-state", "thinking");
+                    // Fingerprint + ask.
+                    recognise(&sound)
+                }
+                Err(reason) => Track { ok: false, ts: now_ms(), message: reason, ..Default::default() },
             }
-            Err(reason) => Track { ok: false, ts: now_ms(), message: reason, ..Default::default() },
         };
         // A found song goes into the history.
         if result.ok {

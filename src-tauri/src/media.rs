@@ -118,6 +118,20 @@ pub fn media_snapshot() -> MediaSnapshot {
     }
 }
 
+// The song that plays right now according to Windows' media sessions: (title, artist, album). None = no app reports a playing song (so the caller must listen to the sound instead). Videos do not count: a video's "title" is not a song.
+pub fn playing_track() -> Option<(String, String, String)> {
+    // No watcher running = no news from Windows.
+    let shared = SHARED.get()?;
+    // Our copy of all sessions.
+    let sessions = shared.last.lock().unwrap();
+    // Only sessions that really play, are not a video, and know both title and artist.
+    let all: Vec<&MediaSession> = sessions.iter().filter(|s| s.status == "playing" && s.kind != "video" && !s.title.trim().is_empty() && !s.artist.trim().is_empty()).collect();
+    // Prefer the one Windows itself calls "current"; else the first that qualifies.
+    let best = all.iter().find(|s| s.current).or_else(|| all.first())?;
+    // Hand out plain copies of the three texts.
+    Some((best.title.trim().to_string(), best.artist.trim().to_string(), best.album.trim().to_string()))
+}
+
 // Turn Windows' play state into a short word for the page.
 fn status_word(status: PlayStatus) -> &'static str {
     // "Playing" and "Paused" are the two that matter, everything else (closed, stopped, opened, changing) is "stopped".
