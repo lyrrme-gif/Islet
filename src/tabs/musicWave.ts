@@ -1,22 +1,26 @@
 // musicWave.ts: the soft white "mountain" wave along the bottom edge of the Music tab (an optional effect, Settings > Music).
 // It is drawn on a canvas once per screen frame. The hills drift sideways while a song plays, grow with the sound level, and settle low when paused.
-// Since task 42 the surface is also WATER: the mouse makes it rise toward the pointer, dip when pressed into it, and ripples run sideways and fade out.
+// The surface is also WATER (task 42): the mouse makes it rise a little toward the pointer, dip when pressed, and gentle ripples run sideways and fade out.
+// In the Glass and Frost themes the island's edge swells toward the cursor (glass.ts); the white wave follows that swelling edge, so no glass strip shows under it.
+
+import { glassSwell, SWELL_PX, SWELL_SPREAD } from "../glass/glass"; // where the glass edge swells right now, and how much
 
 const HILL = 36; // the tallest hill can reach this many pixels above the bottom edge
-const CANVAS_H = 64; // the canvas is taller than the hills: the extra room is for the water to splash up, so a peak is never cut flat at the top
+const CANVAS_H = 64; // the canvas is taller than the hills: the extra room is for the water, so a peak is never cut flat at the top
+const EXTRA = 20; // extra canvas room BELOW the bottom edge, for the swelling glass edge (it swells at most 16 px)
 const STEP = 2; // the outline is measured every 2 pixels, so the curve looks smooth and not like straight pieces
 const COLOUR = "#fff"; // the wave is plain white (like the user's screenshot)
 
-// ---- the water (a row of little springs side by side, each one pulls on its neighbours) ----
+// ---- the water (a row of little springs side by side, each one pulls on its neighbours). Kept SMALL on purpose: the user found it moved too much ----
 const SPREAD = 0.5; // how strongly a column drags its neighbours along: the bigger, the faster ripples travel (kept well under 1, so the water can never blow up)
-const DAMP = 0.992; // every small step the movement keeps this share of its speed: ripples fade out in about a second and a half
-const SPRING = 0.0025; // a weak pull back to the flat level, so the water always settles
-const REACH = 70; // the pointer starts to touch the water this many pixels above the surface
-const SIGMA = 22; // how wide the bump under the pointer is (pixels, soft bell shape)
-const RISE = 16; // pixels the water climbs toward the pointer when it is right above the surface
-const DIP = 10; // pixels the water gives way when the pointer is pressed down into it
-const PULL = 0.06; // how hard the water is pulled toward its goal under the pointer, per small step (soft, so it flows and does not snap)
-const SPLASH = 0.08; // how much a fast sideways mouse movement kicks the water (makes the ripples)
+const DAMP = 0.985; // every small step the movement keeps this share of its speed: ripples die out quickly (well under a second)
+const SPRING = 0.004; // a weak pull back to the flat level, so the water always settles
+const REACH = 45; // the pointer starts to touch the water this many pixels above the surface
+const SIGMA = 26; // how wide the bump under the pointer is (pixels, soft bell shape)
+const RISE = 5; // pixels the water climbs toward the pointer when it is right above the surface (small)
+const DIP = 3; // pixels the water gives way when the pointer is pressed down into it (small)
+const PULL = 0.04; // how hard the water is pulled toward its goal under the pointer, per small step (soft, so it flows and does not snap)
+const SPLASH = 0.02; // how much a fast sideways mouse movement kicks the water (makes the ripples: very gentle)
 const SMOOTH = 0.12; // after every small step each column leans this much toward the average of its neighbours: higher = smoother, softer ripples
 
 // What the tab hands over on every frame.
@@ -40,6 +44,7 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
   let hill = new Float32Array(0); // the hill height of each column this frame (needed to know how far the pointer is from the surface)
   let bell = new Float32Array(0); // how strongly the pointer's bump reaches each column this frame, 0..1
   let scratch = new Float32Array(0); // a spare row used while smoothing the water
+  let drop = new Float32Array(0); // how far the glass edge has swollen BELOW the tab's bottom edge at each column this frame (0 in the black theme)
   let px = 0; // pointer position across the canvas, in CSS pixels
   let py = 0; // pointer position down the canvas, in CSS pixels (0 = top of the canvas)
   let inside = false; // is the pointer over the tab
@@ -55,7 +60,7 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
     py = e.clientY - r.top; // and the vertical position
     inside = true; // the pointer is here
   }, { passive: true });
-  host?.addEventListener("pointerleave", () => { inside = false; }); // the mouse left: the water lets go and settles with a few ripples
+  host?.addEventListener("pointerleave", () => { inside = false; }); // the mouse left: the water lets go and settles
 
   return ({ time, playing, level }) => {
     const dt = Math.min(50, Math.max(0, time - last)); // milliseconds since the last frame (capped, so a pause in the app does not make a jump)
@@ -67,9 +72,9 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
       width = w; // remember
       scale = dpr; // remember
       canvas.width = Math.round(w * dpr); // real pixels across
-      canvas.height = Math.round(CANVAS_H * dpr); // real pixels high
+      canvas.height = Math.round((CANVAS_H + EXTRA) * dpr); // real pixels high (the room above the bottom edge plus the room below it)
       const n = Math.floor(w / STEP) + 2; // how many columns of water fit across
-      if (n !== water.length) { water = new Float32Array(n); speed = new Float32Array(n); hill = new Float32Array(n); bell = new Float32Array(n); scratch = new Float32Array(n); } // new, still water (the island just changed width)
+      if (n !== water.length) { water = new Float32Array(n); speed = new Float32Array(n); hill = new Float32Array(n); bell = new Float32Array(n); scratch = new Float32Array(n); drop = new Float32Array(n); } // new, still water (the island just changed width)
     }
     const goal = playing ? 0.3 + 0.7 * Math.min(1, Math.max(0, level)) : 0.1; // the height we are heading for: grows with the sound, low when paused
     amp += (goal - amp) * (1 - Math.exp(-dt / (goal > amp ? 90 : 320))); // rise fast, fall slowly (like a level meter)
@@ -83,6 +88,20 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
       hill[i] = HILL * envelope * (0.1 + 0.9 * amp * Math.pow(Math.min(1, Math.max(0, 0.5 + 0.9 * s)), 1.4)); // the hill height here, always a little above the edge (the sines rarely add up to their full height, so they are stretched by 0.9 and the power 1.4 makes the peaks stand out and the valleys deeper)
     }
 
+    // ---- the glass edge: in Glass and Frost the island swells toward the cursor, and the white follows it ----
+    const swell = glassSwell(); // null in the black theme or when nothing swells
+    if (swell) { // follow the swelling edge
+      const box = canvas.getBoundingClientRect(); // where the canvas is in the window right now
+      const edgeY = box.top + CANVAS_H; // window height of the tab's bottom edge (the baseline of the wave)
+      for (let i = 0; i < n; i++) { // every column
+        const x = Math.min(i * STEP, w); // its place across the canvas
+        const dx = box.left + x - swell.x; // sideways distance to the swell's middle
+        const dy = edgeY - swell.y; // vertical distance to the swell's middle
+        const fade = Math.min(1, Math.sin(Math.PI * (x / w)) * 5); // 0 at both ends, so the white never pokes out of the island's rounded corners
+        drop[i] = swell.k * SWELL_PX * Math.exp(-(dx * dx + dy * dy) / (2 * SWELL_SPREAD * SWELL_SPREAD)) * fade; // the same bell shape the glass uses for its edge (glass.ts, sdBent)
+      }
+    } else if (drop[0] !== 0 || drop[n >> 1] !== 0) drop.fill(0); // nothing swells any more: back to the flat edge
+
     // ---- what the pointer does to the water ----
     const mouse = inside && !calm.matches; // the water reacts only while the pointer is over the tab and motion is wanted
     let target = 0; // the height the water under the pointer is pulled toward
@@ -92,13 +111,13 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
       const surface = hill[column] + water[column]; // height of the water there, measured from the bottom edge
       const gap = (CANVAS_H - py) - surface; // pixels the pointer is ABOVE the surface (negative = pressed into it)
       want = gap <= 0 ? 1 : Math.max(0, 1 - gap / REACH); // 1 on the surface, fading to 0 at the reach
-      target = RISE * want - (RISE + DIP) * Math.min(1, Math.max(0, -gap / 10)); // above: the water climbs toward the pointer; pressed in: it gives way (soft blend between the two)
+      target = RISE * want - (RISE + DIP) * Math.min(1, Math.max(0, -gap / 10)); // above: the water climbs a little toward the pointer; pressed in: it gives way a little (soft blend between the two)
       for (let i = 0; i < n; i++) bell[i] = Math.exp(-((i * STEP - px) ** 2) / (2 * SIGMA * SIGMA)); // soft bump shape around the pointer
     }
     touch += (want - touch) * (1 - Math.exp(-dt / 60)); // ease the touch so the water is never yanked
-    const kick = mouse ? Math.min(4, swipe * SPLASH) * touch : 0; // sideways movement over the water splashes
+    const kick = mouse ? Math.min(2, swipe * SPLASH) * touch : 0; // sideways movement over the water splashes (capped, gentle)
     swipe = 0; // counted, start again
-    if (kick > 0.01) for (let i = 0; i < n; i++) speed[i] -= kick * bell[i]; // push the water under the pointer down a little: it rebounds up and sends ripples out both sides
+    if (kick > 0.01) for (let i = 0; i < n; i++) speed[i] -= kick * bell[i]; // push the water under the pointer down a little: it rebounds up and sends small ripples out both sides
 
     // ---- move the water: a few small steps per frame, so it behaves the same on a 60 and a 144 Hz screen ----
     const steps = Math.min(8, Math.max(1, Math.round((dt / 16.7) * 3))); // small steps this frame (about 3 at 60 fps)
@@ -114,21 +133,20 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
     }
 
     ctx.setTransform(scale, 0, 0, scale, 0, 0); // from here on we draw in CSS pixels
-    ctx.clearRect(0, 0, w, CANVAS_H); // wipe the last frame
+    ctx.clearRect(0, 0, w, CANVAS_H + EXTRA); // wipe the last frame
     ctx.beginPath(); // start the outline
-    ctx.moveTo(0, CANVAS_H); // bottom left corner
-    for (let i = 0; i < n; i++) { // walk along the bottom edge
+    for (let i = 0; i < n; i++) { // walk along the top of the wave, left to right
       const x = Math.min(i * STEP, w); // never past the right edge
-      const taper = Math.pow(Math.sin(Math.PI * (x / w)), 0.5); // the water fades to nothing at both ends, so splashes never poke out of the island's rounded corners
-      const h = Math.min(CANVAS_H - 1.5, Math.max(0.6, hill[i] + water[i] * taper)); // hill plus water, kept inside the canvas (the room above the hills is why a high splash is not cut flat)
-      ctx.lineTo(x, CANVAS_H - h); // the outline goes up to this height
+      const taper = Math.pow(Math.sin(Math.PI * (x / w)), 0.5); // the water fades to nothing at both ends, so it never pokes out of the island's rounded corners
+      const h = Math.min(CANVAS_H - 1.5, Math.max(0.6, hill[i] + water[i] * taper)); // hill plus water, kept inside the canvas (the room above the hills is why a splash is not cut flat)
+      if (i === 0) ctx.moveTo(x, CANVAS_H - h); else ctx.lineTo(x, CANVAS_H - h); // the outline goes up to this height
     }
-    ctx.lineTo(w, CANVAS_H); // bottom right corner
+    for (let i = n - 1; i >= 0; i--) ctx.lineTo(Math.min(i * STEP, w), CANVAS_H + drop[i]); // then back along the bottom, right to left: it is the tab's bottom edge, lowered where the glass edge swells
     ctx.closePath(); // back to the start
     ctx.fillStyle = COLOUR; // white
     ctx.fill(); // fill the mountain
     ctx.lineWidth = 0.8; // a hair-thin extra line
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)"; // see-through white: it softens the top edge (nothing may look pixelated)
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)"; // see-through white: it softens the edge (nothing may look pixelated)
     ctx.stroke(); // draw it
   };
 }

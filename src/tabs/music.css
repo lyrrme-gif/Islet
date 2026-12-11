@@ -95,7 +95,8 @@
 .mt-lyrics p span { transition: opacity .15s, text-shadow .3s; } /* words and their glow change softly on every line, also on the line that just finished (it used to snap to white and flash) */
 
 /* ---- the white wave along the bottom edge (musicWave.ts), optional: Settings > Music ---- */
-.mt-wave { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 64px; pointer-events: none; z-index: 1; } /* a strip along the bottom edge (64px: the hills are at most 36px, the rest is room for water splashes), in front of the lyrics and behind the player, never catches the mouse */
+.mt-wave { position: absolute; left: 0; right: 0; bottom: -20px; width: 100%; height: 84px; pointer-events: none; z-index: 1; } /* a strip along the bottom edge: 64px above the tab's bottom edge (the hills are at most 36px, the rest is room for the water) and 20px BELOW it (room for the glass edge that swells toward the cursor, see the rule below), in front of the lyrics and behind the player, never catches the mouse */
+html[data-theme="glass"] #notch:has(.music-tab[data-active="true"]:not([data-wave="off"])), html[data-theme="frost"] #notch:has(.music-tab[data-active="true"]:not([data-wave="off"])) { overflow: clip; overflow-clip-margin: 20px; } /* Glass and Frost, Music tab with the wave on: the island may show up to 20px of its content outside its box, so the white wave can follow the glass edge when it swells (the black theme keeps the hard cut, nothing swells there) */
 .music-tab[data-wave="off"] .mt-wave { display: none; } /* switched off in Settings: no strip at all */
 .music-tab:not([data-wave="off"]) { padding-bottom: 34px; } /* room for the hills, so the buttons are never hidden behind the white (the player and the lyrics shrink a little) */
 .mt-player { position: relative; z-index: 2; } /* the player sits in front of the wave (its buttons are never hidden behind the white) */
