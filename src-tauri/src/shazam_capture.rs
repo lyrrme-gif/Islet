@@ -8,7 +8,7 @@ use crate::shazam_sig::to_16k_mono;
 use std::time::{Duration, Instant};
 // The list of audio devices, the default speaker choices, the audio client (starts the listening) and the capture client (hands over the sound), plus the flags we need.
 use windows::Win32::Media::Audio::{
-    eConsole, eRender, IAudioCaptureClient, IAudioClient, IMMDeviceEnumerator, MMDeviceEnumerator, AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, WAVEFORMATEX,
+    eConsole, eRender, IAudioCaptureClient, IAudioClient, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, DEVICE_STATE_ACTIVE, WAVEFORMATEX,
     WAVEFORMATEXTENSIBLE,
 };
 // COM start-up, creating a COM object, and freeing memory that Windows allocated for us.
@@ -24,30 +24,66 @@ enum Format {
     Int32,
 }
 
-// Record "seconds" seconds of the default speaker's sound as 16 kHz mono numbers. The error is a sentence for the user.
+// How loud a speaker must be (0 to 1) to count as "the one that is playing". About 300 of 32768, the same level Lyra uses.
+const PLAYING_LEVEL: f32 = 0.009;
+
+// How loud (0 to 1) a speaker is during "seconds" seconds (0 when it plays nothing or cannot be opened).
+fn loudness_of(device: &IMMDevice, seconds: f32) -> f32 {
+    // Listen briefly; any Windows problem counts as "silent".
+    match capture_from(device, seconds) {
+        Ok((sound, _, _)) => sound.iter().fold(0.0f32, |max, value| max.max(value.abs())),
+        Err(_) => 0.0,
+    }
+}
+
+// Find the speaker that is really playing. Apps can be sent to another output than Windows' default (a headset, Spotify's own output setting), so: try the default first, then every other active speaker, 0.6 s each, and take the first one that is loud enough. Nobody is loud = the default (record() then tells the user nothing plays).
+fn choose_device() -> windows::core::Result<IMMDevice> {
+    unsafe {
+        // The list of audio devices, and the default speaker (eRender = playing sound, eConsole = normal use).
+        let enumerator: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+        let default = enumerator.GetDefaultAudioEndpoint(eRender, eConsole)?;
+        // The default one first: most of the time it is the right one and we stop here.
+        if loudness_of(&default, 0.6) >= PLAYING_LEVEL {
+            return Ok(default);
+        }
+        // Every speaker that is plugged in and switched on.
+        let all = enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
+        // Try them one by one (at most 6, so a long list cannot make the user wait long).
+        for index in 0..all.GetCount()?.min(6) {
+            // Some device we cannot open is just skipped.
+            if let Ok(other) = all.Item(index) {
+                if loudness_of(&other, 0.6) >= PLAYING_LEVEL {
+                    return Ok(other);
+                }
+            }
+        }
+        // Nobody plays: the default.
+        Ok(default)
+    }
+}
+
+// Record "seconds" seconds of the speaker that is playing, as 16 kHz mono numbers. The error is a sentence for the user.
 pub fn record(seconds: u32) -> Result<Vec<i16>, String> {
     // Windows' audio objects need COM switched on for this thread (a second call is harmless).
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
     }
-    // Do the work; turn any Windows error into a plain sentence.
-    let (sound, channels, rate) = capture(seconds).map_err(|e| format!("I could not listen to the PC's sound ({e})."))?;
+    // Pick the speaker, then listen to it; turn any Windows error into a plain sentence.
+    let device = choose_device().map_err(|e| format!("I could not find a speaker to listen to ({e})."))?;
+    let (sound, channels, rate) = capture_from(&device, seconds as f32).map_err(|e| format!("I could not listen to the PC's sound ({e})."))?;
     // Nothing arrived at all (Windows sends nothing while the speaker is silent) or only silence.
     let loudest = sound.iter().fold(0.0f32, |max, value| max.max(value.abs()));
-    if sound.is_empty() || loudest < 0.002 {
-        return Err("Nothing is playing on this PC. Play a song and try again.".to_string());
+    if sound.is_empty() || loudest < PLAYING_LEVEL {
+        return Err("The capture was silent. Play the song on this PC (not muted) and try again.".to_string());
     }
     // To 16 kHz mono.
     Ok(to_16k_mono(&sound, channels, rate))
 }
 
-// Listen for "seconds" seconds. Returns all numbers (channels side by side, between -1 and 1), the number of channels and the rate.
-fn capture(seconds: u32) -> windows::core::Result<(Vec<f32>, usize, u32)> {
+// Listen to ONE speaker for "seconds" seconds. Returns all numbers (channels side by side, between -1 and 1), the number of channels and the rate.
+fn capture_from(device: &IMMDevice, seconds: f32) -> windows::core::Result<(Vec<f32>, usize, u32)> {
     // Everything here talks to Windows, which Rust cannot check, so it is "unsafe".
     unsafe {
-        // The list of audio devices, and the default speaker (eRender = playing sound, eConsole = normal use).
-        let enumerator: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
-        let device = enumerator.GetDefaultAudioEndpoint(eRender, eConsole)?;
         // The audio client of that speaker.
         let client: IAudioClient = device.Activate(CLSCTX_ALL, None)?;
         // The speaker's own format (a pointer to a description that we must free at the end).
@@ -87,7 +123,7 @@ fn capture(seconds: u32) -> windows::core::Result<(Vec<f32>, usize, u32)> {
         let mut sound: Vec<f32> = Vec::new();
         // When to stop.
         let began = Instant::now();
-        let length = Duration::from_secs(seconds as u64);
+        let length = Duration::from_secs_f32(seconds);
         // Collect packets until the time is up.
         while began.elapsed() < length {
             // How many frames (one number per channel) are waiting in the next packet (0 = none).
