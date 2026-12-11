@@ -153,3 +153,5 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - Music > Text shows (musicText): Song name | Lyrics (built, M5e).
 - Music > Lyrics style (musicLyricStyle): Whole line | Word by word | Word by word, dim line (built, M5f).
 - Music > Lyrics style also has 'Word by word, pill grows'. Music > Guess word timing (musicLyricGuess): On | Off.
+
+- Music > Wave along the bottom edge (tabMusicWave): On | Off (built, task 41). A soft white mountain wave at the bottom of the Music tab; it follows the speaker's real loudness. Ideas not built: wave in the cover's colour, wave height, wave on other tabs.

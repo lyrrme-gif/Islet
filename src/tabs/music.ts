@@ -2,6 +2,7 @@
 import type { Tab } from "./tabs"; // what a tab must provide
 import { musicNow } from "../popups/music"; // the song playing now (shared with the music pill)
 import { invoke } from "@tauri-apps/api/core"; // calls a Rust function
+import { listen } from "@tauri-apps/api/event"; // hears the messages Rust sends (here the sound level)
 import { setOpenExtraWidth } from "../notch"; // makes the open island wider
 import { getSetting } from "../settingsStore"; // reads a saved setting
 import { createLine } from "./musicLine"; // draws the time line on a canvas every frame
@@ -55,6 +56,7 @@ function draw(): void { // copy the current song onto the page
   page.dataset.buttons = String(getSetting("tabMusicButtons")); // chosen button style
   page.dataset.line = String(getSetting("tabMusicLine")); // chosen line style
   page.dataset.wave = String(getSetting("tabMusicWave")); // wave along the bottom edge: on or off (music.css hides the canvas and the extra room when off)
+  syncWatch(); // start or stop the sound level reading to match the setting
   page.dataset.playing = String(now?.playing ?? false); // stops the spinning when paused
   title.textContent = now?.title ?? "Nothing is playing"; // song name or a hint
   artist.textContent = now?.artist ?? ""; // artist
@@ -147,7 +149,21 @@ const tilt = find(".mt-tilt"); // the box around it that leans toward the mouse
 let angle = 0; // how far the record has turned
 let frame = 0; // the animation request
 let last = 0; // time of the last frame
-let soundLevel = 0.6; // how loud the sound is, 0..1 (a steady middle value for now; step 2 will fill it with the real level of the speakers)
+let soundLevel = 0; // how loud the sound is right now, 0..1 (filled by the "audio-level" messages from Rust)
+let loudest = 0.15; // the loudest reading lately; the level is measured against it, so a quiet volume setting still moves the wave
+listen<number>("audio-level", (event) => { // Rust sends the speaker's peak about 30 times a second while we asked for it
+  const raw = Math.sqrt(Math.max(0, event.payload)); // the square root lifts quiet sounds, like our ears do
+  loudest = Math.max(raw, loudest * 0.997, 0.12); // the reference falls very slowly (about 8 seconds to halve), never below 0.12 so silence stays silent
+  soundLevel = Math.min(1, raw / loudest); // 1 = as loud as it has been lately
+}).catch(() => {}); // ignored in a plain browser
+let watching = false; // did we ask Rust for the sound level
+function syncWatch(): void { // ask Rust for the level only while it is useful: tab on screen and the wave switched on
+  const want = active && getSetting("tabMusicWave") !== "off"; // both must be true
+  if (want === watching) return; // nothing changed
+  watching = want; // remember
+  invoke("audio_level_watch", { on: want }).catch(() => {}); // tell Rust (ignored in a plain browser)
+  if (!want) soundLevel = 0; // stopped: no stale loudness for the next time
+}
 
 // ---- the cover leans toward the mouse and a soft glare follows it (idea from Lyra's coverTilt.ts) ----
 const MAX_DEG = 26; // biggest lean, in degrees
@@ -242,5 +258,6 @@ export const musicTab: Tab = { // what the tab system gets
     resetTilt(); // lie flat again, a stale lean must not show when the tab comes back
     if (open) setOpenExtraWidth(on ? LYRICS_WIDTH : 0); // wide only while this tab shows
     if (on) { draw(); timer = window.setInterval(draw, 200); frame = requestAnimationFrame(animate); } // redraw 5 times a second, only while seen
+    syncWatch(); // tab left: stop reading the sound level (shown: draw above already started it)
   },
 };
