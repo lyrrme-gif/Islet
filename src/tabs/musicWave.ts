@@ -127,15 +127,10 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
     ctx.clearRect(0, 0, w, CANVAS_H + EXTRA); // wipe the last frame
     if (!notch || !nr) return; // no island box to follow
     // ---- the white is a band along the island's OWN bottom outline (task 50, user recording: at a swollen corner the white was only a thin tail that ended before the bulge) ----
-    // Every point of the outline (round the left corner, along the flat bottom, round the right corner) has an outward direction. The OUTER edge of the white is the outline pushed out by the swell (the same bell the black island / the glass uses), so the white follows the swollen edge, corners included. The INNER edge is the outline pulled in by the thickness: the hills on the flat part, nothing round the corners (user, task 51: it stays flat).
+    // Every point of the outline (along the flat bottom only) has an outward direction. The OUTER edge of the white is the outline pushed out by the swell (the same bell the black island / the glass uses), so the white follows the swollen edge, corners included. The INNER edge is the outline pulled in by the thickness: the hills on the flat part, nothing round the corners (user, task 51: it stays flat).
     const y1 = nr.bottom - cr0.top; // the island's bottom edge, in canvas pixels
     const swell = glassSwell(); // where the edge swells right now (window pixels), null = nothing swells
     const pts: { x: number; y: number; nx: number; ny: number; t: number; f: number }[] = []; // the outline points: place, outward direction, thickness, and how much of the white is kept (1 = all, 0 = nothing: the band thins out near the top of each corner)
-    const arcSteps = Math.max(2, Math.ceil((Math.PI / 2) * rad / STEP)); // how many points round one corner
-    for (let k = 0; k <= arcSteps; k++) { // left corner, from the island's side (angle PI) to the flat bottom (angle PI / 2)
-      const th = Math.PI - (k / arcSteps) * (Math.PI / 2); // the angle
-      pts.push({ x: a + rad + Math.cos(th) * rad, y: y1 - rad + Math.sin(th) * rad, nx: Math.cos(th), ny: Math.sin(th), t: 0, f: 0 }); // one point
-    }
     for (let x = a + rad + STEP; x < b - rad; x += STEP) { // the flat part, left to right
       const col = Math.min(n - 1, Math.max(0, Math.round(x / STEP))); // the water column here
       const d = Math.min(x - (a + rad), b - rad - x); // distance to the nearest corner
@@ -144,10 +139,6 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
       const tapering = Math.pow(Math.sin(Math.PI * inner(x)), 0.5); // the water fades to nothing at the corners
       const t = Math.min(CANVAS_H - 1.5, Math.max(edge, hill[col] + water[col] * tapering)); // the thickness: hills plus water, a hair-thin floor so the line never vanishes on the flat part
       pts.push({ x, y: y1, nx: 0, ny: 1, t, f: 1 }); // one point
-    }
-    for (let k = 0; k <= arcSteps; k++) { // right corner, from the flat bottom (angle PI / 2) to the island's side (angle 0)
-      const th = Math.PI / 2 - (k / arcSteps) * (Math.PI / 2); // the angle
-      pts.push({ x: b - rad + Math.cos(th) * rad, y: y1 - rad + Math.sin(th) * rad, nx: Math.cos(th), ny: Math.sin(th), t: 0, f: 0 }); // one point
     }
     const pushAt = (p: { x: number; y: number }) => { // how far the edge swells out at this outline point (0 when nothing swells)
       if (!swell) return 0; // flat edge
