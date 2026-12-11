@@ -48,8 +48,8 @@ function sizeOf(mode: Mode): Size {
   }
   // The open island: its own width, height and corner variables.
   if (mode === "open") {
-    // The open width and height.
-    const width = cssPx("--notch-open-w");
+    // The open width (plus the extra width a tab asked for, 0 normally) and the open height.
+    const width = cssPx("--notch-open-w") + cssPx("--notch-open-extra");
     const height = cssPx("--notch-open-h");
     // The corner from the variable, but never bigger than half of the width or half of the height (that would be more round than a circle can be).
     return { width, height, radius: Math.min(cssPx("--notch-open-r"), width / 2, height / 2), shoulder: cssPx("--notch-open-shoulder") };
@@ -190,6 +190,16 @@ export function setSize(mode: Mode, width: number, height: number): void {
   document.documentElement.style.setProperty(widthName, `${width}px`);
   document.documentElement.style.setProperty(heightName, `${height}px`);
   // Write the size again. If the island is in the mode that changed, it glides to the new size (even in the middle of another movement). If not, nothing visible happens now.
+  applyMode(state.mode);
+}
+
+// Make the OPEN island wider (or normal again) by some extra pixels, on top of the open width setting. Only the Home tab uses it: when it holds many widgets it asks for more width. Example: setOpenExtraWidth(96) = 96 pixels wider, setOpenExtraWidth(0) = the normal width. The island glides to the new width.
+export function setOpenExtraWidth(extra: number): void {
+  // Refuse numbers that make no sense (not a number, infinite, or below 0), with a clear message.
+  if (!Number.isFinite(extra) || extra < 0) throw new Error(`setOpenExtraWidth needs 0 or more pixels, got ${extra}`);
+  // Write the extra width on the page root. sizeOf (above) adds it to the open width, and tabs.css adds it to the width of the tab area.
+  document.documentElement.style.setProperty("--notch-open-extra", `${extra}px`);
+  // Write the size again: if the island is open it glides to the new width, otherwise nothing visible happens now (the next opening uses it).
   applyMode(state.mode);
 }
 

@@ -9,8 +9,8 @@
   /* Starts in the middle, and the translate below pulls it back by half its own width, so it stays centred while the island glides wider or narrower. */
   left: 50%;
   translate: -50% 0;
-  /* Always exactly the size of the OPEN island, so the pages are laid out for the open size and never squeezed while the island glides. */
-  width: var(--notch-open-w);
+  /* Always exactly the size of the OPEN island (the normal open width PLUS the extra width a tab asked for, see --notch-open-extra), so the pages are laid out for the open size and never squeezed while the island glides. */
+  width: calc(var(--notch-open-w) + var(--notch-open-extra));
   height: var(--notch-open-h);
   /* White text, because the island is black. */
   color: #fff;
