@@ -51,9 +51,12 @@ export const calendarWidget: Widget = {
   id: "calendar",
   // The name people read.
   label: "Calendar",
-  // Size on the Home grid: columns and rows.
-  cols: 2,
-  rows: 2,
+  // The three sizes on the Home grid (columns x rows): small 2 x 1 (this week as one strip), medium 2 x 2 (the month), big 4 x 2 (the month and today's date beside it).
+  sizes: [
+    { id: "small", cols: 2, rows: 1 },
+    { id: "medium", cols: 2, rows: 2 },
+    { id: "big", cols: 4, rows: 2 },
+  ],
   // Builds the box once.
   build: () => {
     // Make the box.

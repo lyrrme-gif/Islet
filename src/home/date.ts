@@ -38,9 +38,12 @@ export const dateWidget: Widget = {
   id: "date",
   // The name people read.
   label: "Date",
-  // Size on the Home grid: columns and rows.
-  cols: 2,
-  rows: 1,
+  // The three sizes on the Home grid (columns x rows): small 1 x 1 (weekday and day number), medium 2 x 1, big 2 x 2 (a huge day number).
+  sizes: [
+    { id: "small", cols: 1, rows: 1 },
+    { id: "medium", cols: 2, rows: 1 },
+    { id: "big", cols: 2, rows: 2 },
+  ],
   // Builds the box once.
   build: () => {
     // Make the box.

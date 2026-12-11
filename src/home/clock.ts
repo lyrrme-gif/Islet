@@ -165,9 +165,12 @@ export const clockAnalogWidget: Widget = {
   id: "clock-analog",
   // The name people read.
   label: "Analog clock",
-  // Size on the Home grid: columns and rows.
-  cols: 2,
-  rows: 2,
+  // The three sizes on the Home grid (columns x rows): small 1 x 1 (just the face), medium 2 x 2, big 4 x 2 (the face and the time and date beside it).
+  sizes: [
+    { id: "small", cols: 1, rows: 1 },
+    { id: "medium", cols: 2, rows: 2 },
+    { id: "big", cols: 4, rows: 2 },
+  ],
   // Builds the box once.
   build: () => {
     // Make the box.
@@ -212,9 +215,12 @@ export const clockDigitalWidget: Widget = {
   id: "clock-digital",
   // The name people read.
   label: "Digital clock",
-  // Size on the Home grid: columns and rows.
-  cols: 2,
-  rows: 1,
+  // The three sizes on the Home grid (columns x rows): small 1 x 1 (hours and minutes only), medium 2 x 1, big 3 x 2 (huge digits and the date under them).
+  sizes: [
+    { id: "small", cols: 1, rows: 1 },
+    { id: "medium", cols: 2, rows: 1 },
+    { id: "big", cols: 3, rows: 2 },
+  ],
   // Builds the box once.
   build: () => {
     // Make the box.
