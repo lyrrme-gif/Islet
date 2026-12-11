@@ -188,8 +188,12 @@ export const SETTINGS: Setting[] = [
   { id: "tabOn_timer", section: "tabs", label: "Timer tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // Whether the To-do tab exists in the open island.
   { id: "tabOn_todo", section: "tabs", label: "To-do tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+  // Whether the Clipboard tab exists in the open island (cards of what you copied).
+  { id: "tabOn_clipboard", section: "tabs", label: "Clipboard tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+  // Keep the copied things after the app is closed. Off (the default) = the list starts empty every time and the saved copies of files and pictures are deleted at the start.
+  { id: "clipboardKeep", section: "tabs", label: "Clipboard: keep after restart", kind: "choice", default: "off", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "Off: the Clipboard tab starts empty every time. On: copied text, files and pictures are kept on this PC until you remove them. Copies from password managers are never kept." },
   // Which tab is shown when the app starts.
-  { id: "tabStart", section: "tabs", label: "Start tab", kind: "choice", default: "home", options: [{ value: "home", label: "Home" }, { value: "music", label: "Music" }, { value: "timer", label: "Timer" }, { value: "todo", label: "To-do" }], help: "The tab shown when the app starts. If that tab is switched off, the first tab that is on is shown." },
+  { id: "tabStart", section: "tabs", label: "Start tab", kind: "choice", default: "home", options: [{ value: "home", label: "Home" }, { value: "music", label: "Music" }, { value: "timer", label: "Timer" }, { value: "todo", label: "To-do" }, { value: "clipboard", label: "Clipboard" }], help: "The tab shown when the app starts. If that tab is switched off, the first tab that is on is shown." },
   // Clock widgets (on the Home tab): 24-hour or 12-hour (with AM / PM).
   { id: "clockFormat", section: "home", label: "Clock: time format", kind: "choice", default: "24", options: [{ value: "24", label: "24-hour" }, { value: "12", label: "12-hour (AM / PM)" }] },
   // Clock widget: show the seconds (the digits and the second hand) or not.

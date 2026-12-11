@@ -42,10 +42,14 @@ import { homeTab } from "./home/home";
 import { timerTab } from "./tabs/timer";
 // The To-do tab (a list with ticks; its list is kept in src/tabs/todoStore.ts).
 import { todoTab } from "./tabs/todo";
+// The Clipboard tab (cards of what you copied; the engine is src-tauri/src/clipboard.rs).
+import { clipboardTab } from "./tabs/clipboard";
+// invoke = call a Rust command (used to tell the clipboard engine about the "keep" setting).
+import { invoke } from "@tauri-apps/api/core";
 // The Music tab.
 import { musicTab } from "./tabs/music";
 // Every tab, in the order of the dock. It is defined HERE, above the settings code, because applySetting (below) already needs it while the saved settings are applied. A new tab = add it to this list and give it a "tabOn_<id>" switch in settings.ts.
-const allTabs = [homeTab, musicTab, timerTab, todoTab];
+const allTabs = [homeTab, musicTab, timerTab, todoTab, clipboardTab];
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";
@@ -110,6 +114,8 @@ function applySetting(id: string): void {
   else if (id === "floatingGap") setFloatingGap(num("floatingGap"));
   // The dock switch or one of the tab switches ("tabOn_home", "tabOn_timer" ...): work out again which tabs are on and whether the dock shows.
   else if (id === "tabsDock" || id.startsWith("tabOn_")) applyTabs();
+  // The Clipboard "keep" switch: tell the Rust clipboard engine (it saves the list to disk while this is on, and wipes it at the next start when it is off). If there is no Rust (a plain browser) the call fails, which is fine.
+  else if (id === "clipboardKeep") invoke("clipboard_set_keep", { keep: getSetting("clipboardKeep") === "on" }).catch(() => {});
   // The idle delay: the setting is in seconds, setIdleDelay wants milliseconds (1 second = 1000 ms).
   // The hold time at the top edge: the setting is in seconds, setWakeDwell wants milliseconds.
   else if (id === "hiddenWakeSeconds") setWakeDwell(num("hiddenWakeSeconds") * 1000);
