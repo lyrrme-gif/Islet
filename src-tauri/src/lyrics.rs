@@ -619,6 +619,25 @@ pub fn netease_lookup(title: &str, artist: &str, duration_s: Option<i64>) -> Res
 // Synced lines as fast as possible: LRCLIB starts first; NetEase joins after HEAD_START seconds, or at once when LRCLIB answers without synced lines.
 // Whichever has synced lines first wins. Ok = an answer (found or not); Err = nothing found AND a service could not be reached (so the "not found" is not saved).
 fn line_search(title: &str, artist: &str, album: &str, duration_s: Option<i64>) -> Result<Lyrics, String> {
+    // First the normal search, with the length the player reported.
+    let first = line_search_once(title, artist, album, duration_s);
+    // The player's length can be wrong (Windows sometimes still reports the PREVIOUS song's length for a moment), and a wrong length makes LRCLIB and NetEase skip every result.
+    // So when the search ended with a plain "not found" (no service failed), ask once more without any length.
+    if matches!(&first, Ok(found) if !found.found) && duration_s.is_some() {
+        // The second search, with no length (the length checks are simply skipped).
+        let second = line_search_once(title, artist, album, None);
+        // It found something: use it instead of the miss.
+        if matches!(&second, Ok(found) if found.found) {
+            // Hand it out.
+            return second;
+        }
+    }
+    // Otherwise the first answer stands (found, a miss, or a failure).
+    first
+}
+
+// One run of the line search (the two services racing). line_search above calls it once, or twice when the first run found nothing.
+fn line_search_once(title: &str, artist: &str, album: &str, duration_s: Option<i64>) -> Result<Lyrics, String> {
     // The mailbox the two searches drop their answers in: (source name, its answer).
     let (sender, mailbox) = mpsc::channel::<(&'static str, Result<Lyrics, String>)>();
     // Copies for LRCLIB's thread (a thread needs its own copies of the texts).
