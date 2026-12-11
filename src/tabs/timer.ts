@@ -1,40 +1,10 @@
 // timer.ts: the Timer tab, a countdown. Left: a small caption, the big time and a status line ("25 min · Ready", "Rings at 14:32" ...), with a thin progress bar under it. Right: the Start / Pause button, a round Reset button and five quick choices (5 10 25 45 60 minutes). Scrolling on the page sets single minutes (1 to 180). Ideas taken from Lyra's timer tab (quick minutes, scroll, "Rings at"), but here it all runs in the page (no backend) and has its own look (timer.css).
-// The countdown is kept as an END TIME (a moment on the clock), not as a counter, so it stays correct while the tab is hidden or the island is closed. The page is only painted while it is on screen.
+// The timer itself (its state and what changes it) lives in timerStore.ts, shared with the Timer widget on Home. This file only draws it and sends the button presses to the store. The page is only painted while it is on screen.
 
 // Bring in the Tab type, so the checker knows what a tab must have.
 import type { Tab } from "./tabs";
-// Bring in getSetting (read one setting), so "Rings at" uses the same 12 / 24-hour format as the Clock tab and the default length comes from the settings, and onSettingChange (hear when a setting changes).
-import { getSetting, onSettingChange } from "../settingsStore";
-
-// The quick choices on the right, in minutes.
-const PRESETS = [5, 10, 25, 45, 60];
-// The longest timer that can be set (3 hours), in minutes.
-const MAX_MIN = 180;
-
-// The default length from the settings (Tabs > "Timer: default length"), as a whole number of minutes between 1 and the longest timer. It is what the timer starts with and what the round button goes back to in setup.
-function defaultMinutes(): number {
-  // Number() turns the stored value into a number, round() makes it whole, and a missing value falls back to 25.
-  const wanted = Math.round(Number(getSetting("timerMinutes")) || 25);
-  // Keep it between 1 minute and 3 hours.
-  return Math.min(MAX_MIN, Math.max(1, wanted));
-}
-
-// The four faces of the timer: "setup" = waiting to start, "run" = counting down, "paused" = stopped in the middle, "done" = reached zero.
-type Face = "setup" | "run" | "paused" | "done";
-
-// The timer's state. Everything else is worked out from these.
-// The chosen length in minutes (what Start uses).
-let minutes = 25;
-// The face right now.
-let face: Face = "setup";
-// The length of the timer that is running or paused, in milliseconds.
-let totalMs = 0;
-// When it reaches zero (milliseconds on the computer's clock). Only used while it runs.
-let endAt = 0;
-// How much was left when it was paused, in milliseconds. Only used while paused.
-let leftMs = 0;
-// The id of the waiting "reached zero" alarm (so Pause or Reset can cancel it). 0 = none.
-let doneTimer = 0;
+// Bring in the shared timer.
+import { PRESETS, choose, clockText, defaultMinutes, initTimer, onTimer, pressGo, pressReset, progress, remaining, ringText, timerState } from "./timerStore";
 
 // The page's parts. They are found once, in build(), and then only their text and size change.
 // The box of the whole page (the face is written on it as a data-attribute for timer.css).
@@ -59,41 +29,6 @@ let active = false;
 // The browser's number for the waiting animation frame (0 = the paint loop is not running).
 let frame = 0;
 
-// Write a number with two digits (7 becomes "07").
-function two(value: number): string {
-  // padStart adds a "0" in front until the text is 2 characters long.
-  return String(value).padStart(2, "0");
-}
-
-// Turn milliseconds into the time on the page: "M:SS"-style "25:00", or "1:05:00" when it is an hour or more. Seconds are rounded UP, so a fresh 25-minute timer shows 25:00 (not 24:59) and 00:00 only shows at the very end.
-function clockText(ms: number): string {
-  // Whole seconds left, rounded up, never below 0.
-  const total = Math.max(0, Math.ceil(ms / 1000));
-  // Split them into hours, minutes and seconds.
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  // With hours: "1:05:00". Without: "25:00".
-  return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${two(m)}:${two(s)}`;
-}
-
-// The clock time of a moment, for "Rings at", in the Clock tab's format (24-hour "14:32" or 12-hour "2:32 PM").
-function ringText(ms: number): string {
-  // Is the 12-hour format chosen in the settings?
-  const h12 = getSetting("clockFormat") === "12";
-  // Let the browser write hours and minutes in that format.
-  return new Date(ms).toLocaleTimeString("en-GB", { hour: h12 ? "numeric" : "2-digit", minute: "2-digit", hour12: h12 });
-}
-
-// Milliseconds left right now (for each face).
-function remaining(): number {
-  // Running: the end time minus now. Paused: what was left. Done: nothing. Setup: the whole chosen length.
-  if (face === "run") return Math.max(0, endAt - Date.now());
-  if (face === "paused") return leftMs;
-  if (face === "done") return 0;
-  return minutes * 60_000;
-}
-
 // Write a text only when it changed (painting runs about 60 times a second, most of the time nothing changes).
 function put(el: HTMLElement, text: string): void {
   // Only touch the page when the text is different.
@@ -104,23 +39,21 @@ function put(el: HTMLElement, text: string): void {
 function paint(): void {
   // Nothing to paint before the page is built.
   if (!page) return;
+  // The state of the shared timer.
+  const { face, minutes, totalMs, endAt } = timerState();
   // The face as a data-attribute, so timer.css can colour things (for example the bar while paused).
   page.dataset.face = face;
-  // Milliseconds left now.
-  const left = remaining();
   // The big time.
-  put(timeText, clockText(left));
-  // How much of the timer has passed, 0 to 1 (setup = nothing yet).
-  const done = face === "setup" ? 0 : totalMs > 0 ? 1 - left / totalMs : 1;
-  // Stretch the coloured bar to that part of the width (scaleX only: cheap to animate).
-  barFill.style.transform = `scaleX(${Math.min(1, Math.max(0, done)).toFixed(4)})`;
+  put(timeText, clockText(remaining()));
+  // Stretch the coloured bar to the part of the width that has passed (scaleX only: cheap to animate).
+  barFill.style.transform = `scaleX(${progress().toFixed(4)})`;
   // The length of the timer in whole minutes, for the status line.
   const len = Math.round((face === "setup" ? minutes * 60_000 : totalMs) / 60_000);
   // The caption, the status line and the main button's word, per face.
   if (face === "setup") {
     // Waiting: show the length and "Ready".
     put(capText, "Timer");
-    put(statText, `${len} min · Ready`);
+    put(statText, `${len} min \u00b7 Ready`);
     put(goBtn, "Start");
   } else if (face === "run") {
     // Counting down: show when it will ring.
@@ -138,7 +71,7 @@ function paint(): void {
     put(statText, "Time's up");
     put(goBtn, "Again");
   }
-  // Screen readers read the button's word as its name, and the Reset button's job changes: it cancels a timer, or puts the length back to the default in setup.
+  // Screen readers read the Reset button's name, and its job changes: it cancels a timer, or puts the length back to the default in setup.
   resetBtn.setAttribute("aria-label", face === "setup" ? `Back to ${defaultMinutes()} minutes` : "Cancel timer");
   // Light up the quick choice that matches the chosen length (only in setup, where they can be clicked).
   presetBtns.forEach((btn, i) => {
@@ -160,7 +93,7 @@ function loop(): void {
 // Start or stop the paint loop to match the situation (on screen and running = loop; anything else = no loop, just one paint).
 function syncLoop(): void {
   // Should the loop run?
-  const want = active && face === "run";
+  const want = active && timerState().face === "run";
   if (want && frame === 0) {
     // Start it.
     frame = requestAnimationFrame(loop);
@@ -171,70 +104,6 @@ function syncLoop(): void {
   }
   // Paint once now, so the page is right even when nothing loops.
   if (active) paint();
-}
-
-// Set the "reached zero" alarm for the current end time. It fires even while the tab is hidden, so the face becomes "done" on time.
-function armDone(): void {
-  // Cancel an older alarm first.
-  window.clearTimeout(doneTimer);
-  // Fire when the end time comes (never with a negative delay).
-  doneTimer = window.setTimeout(() => {
-    // The alarm is used up.
-    doneTimer = 0;
-    // The timer reached zero.
-    face = "done";
-    // The loop stops and the page shows "Time's up".
-    syncLoop();
-  }, Math.max(0, endAt - Date.now()));
-}
-
-// The main button: Start (setup), Pause (run), Resume (paused), Again (done).
-function pressGo(): void {
-  if (face === "setup" || face === "done") {
-    // Start a new timer with the chosen length: it ends that many minutes from now.
-    totalMs = minutes * 60_000;
-    endAt = Date.now() + totalMs;
-    face = "run";
-    armDone();
-  } else if (face === "run") {
-    // Pause: remember what is left and cancel the alarm.
-    leftMs = Math.max(0, endAt - Date.now());
-    window.clearTimeout(doneTimer);
-    doneTimer = 0;
-    face = "paused";
-  } else {
-    // Resume: a new end time = now + what was left.
-    endAt = Date.now() + leftMs;
-    face = "run";
-    armDone();
-  }
-  // Loop on or off, and paint.
-  syncLoop();
-}
-
-// The Reset button: cancel a timer (back to setup with the same length), or in setup put the length back to the default length from the settings.
-function pressReset(): void {
-  // In setup there is no timer to cancel: put the length back to the start value.
-  if (face === "setup") minutes = defaultMinutes();
-  // Cancel the alarm (harmless if there is none).
-  window.clearTimeout(doneTimer);
-  doneTimer = 0;
-  // Back to waiting.
-  face = "setup";
-  // Loop off, and paint.
-  syncLoop();
-}
-
-// Choose a length (quick choice or scroll), only while no timer is running or paused. After Done, choosing a length goes back to setup.
-function choose(newMinutes: number): void {
-  // A running or paused timer keeps its length.
-  if (face === "run" || face === "paused") return;
-  // Keep it between 1 minute and 3 hours.
-  minutes = Math.min(MAX_MIN, Math.max(1, newMinutes));
-  // Back to waiting with the new length.
-  face = "setup";
-  // Paint.
-  syncLoop();
 }
 
 // Find one element inside the page by its CSS selector. If it is missing the page was built wrong, so say so clearly.
@@ -257,6 +126,8 @@ export const timerTab: Tab = {
   icon: `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="11.2" r="6.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 2.6h4M10 2.6v2.2M10 8v3.4l2 1.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   // Builds the page once, at start.
   build: () => {
+    // Take the default length from the settings (once for the whole app).
+    initTimer();
     // Make the box of the page.
     page = document.createElement("div");
     // Its class, so timer.css can style it.
@@ -299,6 +170,7 @@ export const timerTab: Tab = {
       "wheel",
       (event) => {
         // Only while a length can be chosen.
+        const { face, minutes } = timerState();
         if (face === "run" || face === "paused") return;
         // Do not scroll anything else.
         event.preventDefault();
@@ -307,17 +179,8 @@ export const timerTab: Tab = {
       },
       { passive: false },
     );
-    // Start with the default length from the settings.
-    minutes = defaultMinutes();
-    // When the default length is changed in the settings window, use it at once. Only in setup (where the length is chosen): a running, paused or finished timer keeps its own length.
-    onSettingChange((id) => {
-      // Only the default length setting matters here, and only while waiting to start.
-      if (id !== "timerMinutes" || face !== "setup") return;
-      // Take the new default.
-      minutes = defaultMinutes();
-      // Show it (the page paints only while it is on screen).
-      syncLoop();
-    });
+    // Whenever the shared timer changes (here, in the widget, or because it reached zero): start or stop the loop and paint.
+    onTimer(syncLoop);
     // Show the starting look once, so the page is never empty.
     paint();
     // Give the page back to tabs.ts.
