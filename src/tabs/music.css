@@ -95,7 +95,13 @@
 .mt-lyrics p span { transition: opacity .15s, text-shadow .3s; } /* words and their glow change softly on every line, also on the line that just finished (it used to snap to white and flash) */
 
 /* ---- the white wave along the bottom edge (musicWave.ts), optional: Settings > Music ---- */
-.mt-wave { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 36px; pointer-events: none; z-index: 0; } /* a strip along the bottom edge, behind the content, never catches the mouse */
+.mt-wave { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 64px; pointer-events: none; z-index: 1; } /* a strip along the bottom edge (64px: the hills are at most 36px, the rest is room for water splashes), in front of the lyrics and behind the player, never catches the mouse */
 .music-tab[data-wave="off"] .mt-wave { display: none; } /* switched off in Settings: no strip at all */
 .music-tab:not([data-wave="off"]) { padding-bottom: 34px; } /* room for the hills, so the buttons are never hidden behind the white (the player and the lyrics shrink a little) */
-.mt-player, .mt-lyrics { position: relative; z-index: 1; } /* the player and the lyrics sit in front of the wave */
+.mt-player { position: relative; z-index: 2; } /* the player sits in front of the wave (its buttons are never hidden behind the white) */
+.mt-lyrics { position: relative; z-index: 0; } /* the lyrics sit BEHIND the wave: a line that sinks into the water just disappears into it, like in the screenshot idea */
+
+/* ---- the lyrics use the whole height of the tab and fade softly instead of being cut hard (task 42, user screenshot) ---- */
+.music-tab { --mt-pad-t: 14px; --mt-pad-b: 14px; } /* the tab's top and bottom space (the lyrics reach into it) */
+.music-tab:not([data-wave="off"]) { --mt-pad-b: 34px; } /* with the wave there is more room at the bottom */
+.music-tab .mt-lyrics { margin-top: calc(-1 * var(--mt-pad-t)); margin-bottom: calc(-1 * var(--mt-pad-b)); padding-top: var(--mt-pad-t); padding-bottom: var(--mt-pad-b); box-sizing: border-box; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 34px, #000 calc(100% - 52px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 34px, #000 calc(100% - 52px), transparent 100%); } /* the column grows over the tab's padding to the very top and bottom, and the first and last lines melt away softly (a mask) instead of being cut off by a hard edge */
