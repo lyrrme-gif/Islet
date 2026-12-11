@@ -39,6 +39,12 @@ uniform vec3 shape;
 uniform vec3 bul;
 // 0 = glass, 1 = frost (black island, only the bottom part is glass).
 uniform float frost;
+// The dock under the open island: its centre x, its top y, its width, its height (CSS pixels, a round-ended capsule).
+uniform vec4 dock;
+// The lens that comes out of the dock when it is pressed: its centre x, its centre y, its width, its height.
+uniform vec4 lens;
+// x = how visible the dock is (0 to 1), y = how visible the lens is (0 to 1).
+uniform vec2 dk;
 
 // Distance from a point to the island's body (a box with round corners): negative inside, positive outside.
 float sdBody(vec2 p) {
@@ -89,6 +95,80 @@ float sdBent(vec2 p) {
   return d;
 }
 
+// One plain look at the desktop picture at a spot given in 0..1 picture units, with blue / red fixed (used by the dock and the lens below).
+vec3 lookB(vec2 at) {
+  return texture2D(tex, clamp(at, 0.0, 1.0)).bgr;
+}
+
+// Distance from a point to a capsule (a bar with half-circle ends): c = its centre, hs = half its width and half its height. Negative inside.
+float sdCap(vec2 p, vec2 c, vec2 hs) {
+  float r = hs.y;
+  vec2 q = abs(p - c);
+  return length(vec2(max(q.x - (hs.x - r), 0.0), q.y)) - r;
+}
+// The dock's capsule and the lens' capsule.
+float sdDock(vec2 p) {
+  return sdCap(p, vec2(dock.x, dock.y + dock.w * 0.5), dock.zw * 0.5);
+}
+float sdLensCap(vec2 p) {
+  return sdCap(p, lens.xy, lens.zw * 0.5);
+}
+
+// A blurred look: 17 looks in two rings around a spot (the spot in 0..1 picture units, the radius in pixels).
+vec3 blurAt(vec2 at, float radiusPx) {
+  vec3 sum = lookB(at);
+  float n = 1.0;
+  for (int i = 0; i < 8; i++) {
+    float a = 6.2831853 * float(i) / 8.0;
+    vec2 dir = vec2(cos(a), sin(a));
+    sum += lookB(at + dir * radiusPx / size);
+    sum += lookB(at + dir * radiusPx * 0.5 / size);
+    n += 2.0;
+  }
+  return sum / n;
+}
+
+// The colour of the dock glass at a dot (d = its distance to the capsule edge): the blurred desktop, bent a little at the edge, frosted a bit lighter, with a thin bright rim and a soft sheen along the top.
+vec3 dockColor(vec2 p, float d) {
+  // The direction pointing out of the capsule.
+  vec2 g = normalize(vec2(sdDock(p + vec2(1.0, 0.0)) - d, sdDock(p + vec2(0.0, 1.0)) - d) + 1e-5);
+  // Near the edge (within 16 px) the picture is pulled inward, like a curved glass border.
+  float rim = pow(smoothstep(-16.0, 0.0, d), 1.6);
+  vec3 col = blurAt((p - g * rim * 9.0) / size, 4.0);
+  // Frosted: pull the colour a little toward a light cool grey, and lift it slightly.
+  col = mix(col, vec3(0.66, 0.68, 0.76), 0.14) * 1.04 + 0.025;
+  // The thin bright rim and the sheen on the upper part.
+  col += smoothstep(-2.5, 0.0, d) * 0.16;
+  col += (1.0 - smoothstep(0.0, 22.0, p.y - dock.y)) * 0.05;
+  return col;
+}
+
+// The colour of the lens at a dot: the desktop magnified 22 percent around the lens' middle, bent hard at the edge, with the colours split a little (red, green, blue bend by different amounts: the rainbow fringe), brighter, with a bright rim.
+vec3 lensColor(vec2 p, float d) {
+  vec2 c = lens.xy;
+  // The direction pointing out of the lens.
+  vec2 g = normalize(vec2(sdLensCap(p + vec2(1.0, 0.0)) - d, sdLensCap(p + vec2(0.0, 1.0)) - d) + 1e-5);
+  // How close to the edge this dot is (within 18 px), curved.
+  float rim = pow(smoothstep(-18.0, 0.0, d), 1.4);
+  // Magnify around the middle, then push the look toward the middle near the edge.
+  vec2 base = c + (p - c) / 1.22;
+  vec2 sh = -g * rim * 14.0;
+  // Each colour bends a different amount, so the edge shows a thin rainbow.
+  vec3 col;
+  col.r = blurAt((base + sh) / size, 2.5).r;
+  col.g = blurAt((base + sh * 1.2) / size, 2.5).g;
+  col.b = blurAt((base + sh * 1.4) / size, 2.5).b;
+  // Brighter than the dock around it.
+  col = col * 1.1 + 0.05;
+  // A rainbow glow along the edge: the hue follows the angle around the lens.
+  vec3 rb = 0.5 + 0.5 * cos(atan(g.y, g.x) + vec3(0.0, 2.1, 4.2));
+  col += rb * smoothstep(-6.0, 0.0, d) * 0.22;
+  // The bright rim and a sheen along the top.
+  col += smoothstep(-2.0, 0.0, d) * 0.28;
+  col += (1.0 - smoothstep(0.0, 14.0, p.y - (lens.y - lens.w * 0.5))) * 0.07;
+  return col;
+}
+
 // One look at the desktop picture, with blue / red fixed.
 vec3 look(vec2 at) {
   return texture2D(tex, clamp(at, 0.0, 1.0)).bgr;
@@ -97,6 +177,23 @@ vec3 look(vec2 at) {
 void main() {
   // This dot in CSS pixels.
   vec2 p = uv * size;
+  // THE DOCK AND ITS LENS (under the open island). They are drawn first and on top: where the dock or the lens is, that is the colour, and the island code below is skipped.
+  if (dk.x > 0.01 || dk.y > 0.01) {
+    // Distance to each capsule (far away when it is not visible).
+    float dD = dk.x > 0.01 ? sdDock(p) : 1e4;
+    float dL = dk.y > 0.01 ? sdLensCap(p) : 1e4;
+    // How much of this dot belongs to each (soft one-pixel edge, times how visible it is).
+    float aD = (1.0 - smoothstep(-0.6, 0.6, dD)) * dk.x;
+    float aL = (1.0 - smoothstep(-0.6, 0.6, dL)) * dk.y;
+    if (aD > 0.0 || aL > 0.0) {
+      // Premultiplied colour: the dock first, the lens on top of it.
+      vec4 res = vec4(0.0);
+      if (aD > 0.0) res = vec4(dockColor(p, dD) * aD, aD);
+      if (aL > 0.0) res = vec4(lensColor(p, dL) * aL, aL) + res * (1.0 - aL);
+      gl_FragColor = res;
+      return;
+    }
+  }
   // How far this dot is from the (bent) island edge: negative inside.
   float d = sdBent(p);
   // The island itself: fully there inside, a soft one-pixel edge, nothing outside.
@@ -228,7 +325,7 @@ function build(): boolean {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  for (const name of ["tex", "size", "box", "shape", "bul", "frost"]) slot[name] = gl.getUniformLocation(program, name);
+  for (const name of ["tex", "size", "box", "shape", "bul", "frost", "dock", "lens", "dk"]) slot[name] = gl.getUniformLocation(program, name);
   gl.uniform1i(slot.tex, 0);
   return true;
 }
@@ -239,7 +336,7 @@ function placeRegion(): void {
   const dpr = window.devicePixelRatio || 1;
   // Wide enough for a big open island, tall enough for its height plus the gap.
   regionW = Math.min(window.innerWidth, 1100);
-  regionH = Math.min(window.innerHeight, 420);
+  regionH = Math.min(window.innerHeight, 480);
   // The canvas has one pixel per real screen dot, so the picture stays sharp.
   canvas.width = Math.round(regionW * dpr);
   canvas.height = Math.round(regionH * dpr);
@@ -318,6 +415,26 @@ function frame(now: number): void {
   gl.uniform3f(slot.shape, radius, shoulder, attached ? 1 : 0);
   gl.uniform3f(slot.bul, bulgeX, bulgeY, bulgeK);
   gl.uniform1f(slot.frost, active === "frost" ? 1 : 0);
+  // THE DOCK AND ITS LENS: tell the shader where they are on screen and how visible they are. The rectangles come from the page (they include the dock's slide-in and the lens' growing), the visibility from the dock's fade and the lens' own number (tabs.ts writes it as data-k).
+  const dockEl = document.getElementById("dock");
+  const lensEl = document.getElementById("dock-lens");
+  let dockOpacity = 0;
+  let lensOpacity = 0;
+  if (dockEl) {
+    // How visible the dock is now (0 while the island is closed).
+    dockOpacity = parseFloat(getComputedStyle(dockEl).opacity) || 0;
+    // Its box in CSS pixels, relative to the canvas like the island's box.
+    const r = dockEl.getBoundingClientRect();
+    gl.uniform4f(slot.dock, r.left + r.width / 2 - offsetX, r.top, r.width, r.height);
+  }
+  if (lensEl) {
+    // The lens is fully visible at k = 0.625 already (the same 1.6 factor tabs.ts uses for the magnified items).
+    lensOpacity = Math.min(1, (parseFloat(lensEl.dataset.k ?? "0") || 0) * 1.6);
+    // Its box (middle x, middle y, width, height).
+    const r = lensEl.getBoundingClientRect();
+    gl.uniform4f(slot.lens, r.left + r.width / 2 - offsetX, r.top + r.height / 2, r.width, r.height);
+  }
+  gl.uniform2f(slot.dk, dockOpacity, lensOpacity);
   gl.drawArrays(gl.TRIANGLES, 0, 6);
 }
 

@@ -36,8 +36,6 @@
   /* The page fills the tab area. */
   position: absolute;
   inset: 0;
-  /* Hidden by default. */
-  display: none;
   /* A little room around the content, so it keeps away from the rounded corners. */
   padding: 18px 22px;
   /* Padding counts inside the size above. */
@@ -46,10 +44,13 @@
   font-family: system-ui, "Segoe UI", sans-serif;
 }
 
-/* The chosen page. */
+/* Every page that is not the chosen one is hidden. The :not(...) form is more specific than a page's own display rule (for example .clk { display: flex } in clock.css), so a page's own layout can never keep it on screen. */
+.tab-view:not([data-active="true"]) {
+  display: none;
+}
+
+/* The chosen page. Its own layout rule (flex, grid ...) decides how it is laid out, so no display is set here. */
 .tab-view[data-active="true"] {
-  /* Shown. */
-  display: block;
   /* It fades and rises in a little when you switch tabs. */
   animation: tab-in 0.25s ease;
 }
@@ -63,8 +64,10 @@
   }
 }
 
-/* THE DOCK (the div with id "dock" in index.html): a small glass-looking bar under the island, with one button for every tab. It only shows while the island is open. */
+/* THE DOCK (the div with id "dock" in index.html): a wide glass capsule under the open island, like the iOS "Liquid Glass" tab bar. tabs.ts fills it with: a dark pill (.dock-pill), the row of items (.dock-row) and the lens (#dock-lens). It only shows while the island is open. In the Glass and Frost themes the capsule and the lens are drawn by glass.ts (real desktop behind them), so their own fill is switched off below. */
 #dock {
+  /* The blue of the chosen item (the colour in the user's video). */
+  --dock-accent: #2f9bff;
   /* Placed freely inside the app box, like the green game bar. */
   position: absolute;
   /* In the middle, and the translate below pulls it back by half its own width. */
@@ -74,22 +77,26 @@
   /* Centre it, and start 8 pixels higher and slightly smaller (it slides down and grows when it appears). */
   translate: -50% 0;
   transform: translateY(-8px) scale(0.96);
-  /* Buttons in a row with a small space between. */
-  display: flex;
-  gap: 4px;
-  /* Room between the bar's edge and the buttons. */
+  /* Room between the capsule's edge and the items. */
   padding: 5px;
-  /* Round ends (a pill). */
-  border-radius: 20px;
-  /* A dark see-through fill, a thin light edge and a faint light line on top, so it looks like glass. */
-  background: rgb(28 28 32 / 0.72);
-  border: 1px solid rgb(255 255 255 / 0.12);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 6px 20px rgb(0 0 0 / 0.35);
+  /* Padding and border count inside the size. */
+  box-sizing: border-box;
+  /* Fully round ends (a capsule). */
+  border-radius: 999px;
+  /* Frosted glass without a desktop picture: a see-through grey-blue gradient, a thin light edge, a light line on top and a soft shadow below. */
+  background: linear-gradient(180deg, rgb(112 116 134 / 0.46), rgb(62 66 84 / 0.4));
+  border: 1px solid rgb(255 255 255 / 0.2);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(0 0 0 / 0.18), 0 10px 28px rgb(0 0 0 / 0.38);
+  /* Blur whatever page content is behind (the real desktop blur comes from glass.ts in the glass themes). */
+  backdrop-filter: blur(22px) saturate(1.7);
   /* Above the island's shape and the green bar. */
   z-index: 2;
   /* Hidden and untouchable until the island is open. */
   opacity: 0;
   pointer-events: none;
+  /* The cursor stays an arrow, and a press never selects text. */
+  user-select: none;
+  touch-action: none;
   /* Fade out quickly when the island closes (no wait). */
   transition: opacity 0.12s ease, transform 0.2s ease;
 }
@@ -105,51 +112,165 @@
   transition: opacity 0.25s ease 0.2s, transform 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) 0.2s;
 }
 
-/* One dock button. */
-.dock-btn {
+/* The glass themes: the canvas draws the capsule, so no fill, edge, shadow or blur of its own. */
+html[data-theme="glass"] #dock,
+html[data-theme="frost"] #dock {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+/* A row of items (the real one, and the copy inside the lens). */
+.dock-row {
+  /* Items side by side with a small space between. */
+  display: flex;
+  gap: 2px;
+}
+
+/* The dark pill behind the chosen item. tabs.ts gives it the width and the slide. */
+.dock-pill {
+  /* Placed inside the dock, at the top-left of the item row. */
+  position: absolute;
+  top: 5px;
+  left: 0;
+  /* As tall as an item, round ends. */
+  height: 50px;
+  border-radius: 999px;
+  /* Darker and see-through, with a faint light line on top. */
+  background: rgb(14 16 24 / 0.34);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
+  /* Under the items (negative = behind the in-flow items but above the dock's own fill). */
+  z-index: -1;
+  /* Slide with a small overshoot when another tab is chosen. */
+  transition: transform 0.5s cubic-bezier(0.3, 1.25, 0.5, 1), width 0.3s ease;
+}
+
+/* One item: the icon on top and the name under it. */
+.dock-item {
   /* Remove the browser's grey button look. */
   appearance: none;
   border: 0;
   background: transparent;
-  /* A soft rounded rectangle. */
-  border-radius: 15px;
-  /* A comfortable size to hit with the mouse. */
-  width: 38px;
-  height: 30px;
-  /* The icon in the middle. */
-  display: grid;
-  place-items: center;
-  /* Dim white when it is not the chosen tab. */
-  color: rgb(255 255 255 / 0.6);
+  padding: 0;
+  /* A fixed size, so tabs.ts can compute the positions. */
+  width: 64px;
+  height: 50px;
+  box-sizing: border-box;
+  /* Icon above name, both centred. */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  /* Almost white when it is not the chosen tab. */
+  color: rgb(255 255 255 / 0.92);
   /* The pointing hand. */
   cursor: pointer;
-  /* No extra space around. */
-  padding: 0;
-  /* The colour and the highlight change smoothly. */
-  transition: color 0.15s ease, background 0.15s ease;
+  /* The colour changes smoothly. */
+  transition: color 0.18s ease;
+  /* The same font as the rest of the island. */
+  font-family: system-ui, "Segoe UI", sans-serif;
 }
 
-/* The icon inside a dock button. */
-.dock-btn svg {
-  /* 18 pixels, like a small system icon. */
-  width: 18px;
-  height: 18px;
+/* The chosen item is blue. */
+.dock-item[data-active="true"] {
+  color: var(--dock-accent);
+}
+
+/* The icon box. */
+.dock-icon {
+  /* The icon in the middle of its box. */
+  display: grid;
+  place-items: center;
+}
+
+/* The icon picture. */
+.dock-icon svg {
+  /* 22 pixels, like a system tab icon. */
+  width: 22px;
+  height: 22px;
   /* Soft edge: a tiny see-through shadow in its own colour (0.5 pixel blur), so no pixel steps show. */
   filter: drop-shadow(0 0 0.5px currentColor);
 }
 
-/* A button under the mouse gets a faint light behind it. */
-.dock-btn:hover {
-  /* Brighter icon. */
-  color: #fff;
-  /* A faint light patch. */
-  background: rgb(255 255 255 / 0.08);
+/* The name under the icon. */
+.dock-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  /* A little air between the letters, like the video. */
+  letter-spacing: 0.1px;
 }
 
-/* The chosen tab: bright icon on a clearer light patch. */
-.dock-btn[data-active="true"] {
-  /* Full white. */
-  color: #fff;
-  /* A clear light patch. */
-  background: rgb(255 255 255 / 0.18);
+/* THE LENS: the glass capsule that comes out when the dock is pressed, holding a magnified copy of the items. tabs.ts moves it, scales it and sets its opacity. */
+#dock-lens {
+  /* Placed inside the dock; tabs.ts moves it with transform. */
+  position: absolute;
+  left: 0;
+  top: 0;
+  /* Cuts the magnified copy to the capsule. */
+  overflow: hidden;
+  border-radius: 999px;
+  /* Clicks and presses go to the dock below, never to the lens. */
+  pointer-events: none;
+  /* Gone until tabs.ts brings it out. */
+  opacity: 0;
+  /* Above the items. */
+  z-index: 3;
+  /* The lens grows and shrinks around its own middle. */
+  transform-origin: center;
+  /* Glass without a desktop picture: a light veil that is clearer in the middle, a bright edge and a soft shadow. */
+  background: radial-gradient(ellipse at 50% 35%, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.07) 70%);
+  border: 1px solid rgb(255 255 255 / 0.42);
+  box-shadow: inset 0 8px 14px rgb(255 255 255 / 0.16), inset 0 -6px 12px rgb(0 0 0 / 0.12), 0 8px 24px rgb(0 0 0 / 0.38);
+  /* A cheap bend of the page behind. */
+  backdrop-filter: blur(3px) saturate(1.5) brightness(1.08);
+}
+
+/* The thin rainbow along the lens edge (red-orange, cyan, violet), like light bending in real glass. It is a ring cut out with a mask. */
+#dock-lens::after {
+  /* A box exactly over the lens. */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  /* The ring is 2 pixels thick. */
+  padding: 2px;
+  /* The colours go around the edge. */
+  background: conic-gradient(from 200deg, rgb(255 90 120 / 0), rgb(255 170 70 / 0.65), rgb(90 225 255 / 0.65), rgb(130 110 255 / 0.55), rgb(255 90 120 / 0));
+  /* Keep only the ring: paint the whole box minus the inner (content) box. */
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  /* Never catches the mouse. */
+  pointer-events: none;
+}
+
+/* The glass themes: glass.ts draws the lens (magnifying and bending the real desktop, with its own rainbow edge), so only the magnified items stay. */
+html[data-theme="glass"] #dock-lens,
+html[data-theme="frost"] #dock-lens {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+html[data-theme="glass"] #dock-lens::after,
+html[data-theme="frost"] #dock-lens::after {
+  display: none;
+}
+
+/* The copy of the item row inside the lens. tabs.ts sets its size and magnifies it. */
+.dock-ghost {
+  /* Placed at the lens' top-left corner; the transform moves and enlarges it. */
+  position: absolute;
+  left: 0;
+  top: 0;
+  /* The same room around the items as the real dock has. */
+  padding: 5px;
+  box-sizing: border-box;
+  /* Scaling starts from the top-left corner (the formula in tabs.ts expects that). */
+  transform-origin: 0 0;
+  /* Only a picture. */
+  pointer-events: none;
 }
