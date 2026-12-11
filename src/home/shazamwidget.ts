@@ -31,7 +31,9 @@ const HISTORY_SHOWN = 6;
 
 // The little Spotify mark (copied from Lyra) used on the Open button and on every history row.
 const SPOTIFY = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 1.5C6.2 1.5 1.5 6.2 1.5 12S6.2 22.5 12 22.5 22.5 17.8 22.5 12 17.8 1.5 12 1.5zm4.86 15.12a.66.66 0 0 1-.9.22c-2.47-1.51-5.58-1.85-9.24-1.01a.66.66 0 1 1-.29-1.28c4.01-.91 7.42-.52 10.21 1.17a.66.66 0 0 1 .22.9zm1.3-2.89a.82.82 0 0 1-1.13.27c-2.83-1.74-7.14-2.24-10.48-1.23a.82.82 0 1 1-.48-1.57c3.8-1.16 8.54-.6 11.82 1.42a.82.82 0 0 1 .27 1.11zm.11-3.01c-3.39-2.01-8.98-2.2-12.21-1.21a.99.99 0 1 1-.57-1.89c3.7-1.13 9.86-.91 13.74 1.4a.99.99 0 0 1-.96 1.7z"/></svg>`;
-// The sound-wave picture inside the button when nothing is shown yet.
+// The button's own mark: a bold geometric "S" made of two round arcs that touch in the middle, a soft white glow behind it (our own drawing, in the spirit of a song-finder button). Used when nothing is shown yet.
+const SHAZAM_ICON = `<svg viewBox="0 0 32 32" width="42" height="42" aria-hidden="true"><path d="M20.550 7.630A5.250 5.250 0 1 0 16 15.500A5.250 5.250 0 1 1 11.450 23.380" fill="none" stroke="currentColor" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 3px rgba(255,255,255,.45))"/></svg>`;
+// The sound-wave picture inside the button while it listens.
 const WAVE_ICON = `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 // A music note, for a song that has no cover.
 const NOTE_ICON = `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M9.500 17.500V6l9-2v11.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="17.500" r="2.500" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16.500" cy="15.500" r="2.500" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
@@ -80,8 +82,8 @@ function setState(state: "idle" | "listening" | "thinking" | "found" | "error"):
 
 // The first look: nothing found yet.
 function showIdle(): void {
-  // The button shows the wave, the texts invite to tap.
-  setPicture("", WAVE_ICON);
+  // The button shows the S mark, the texts invite to tap.
+  setPicture("", SHAZAM_ICON);
   put(title, "Identify music");
   put(sub, "Tap to listen");
   // No song, no Open button.
@@ -103,7 +105,7 @@ function showResult(track: Track): void {
     return;
   }
   // No song: say why, in the widget's own words.
-  setPicture("", WAVE_ICON);
+  setPicture("", SHAZAM_ICON);
   put(title, "No match");
   put(sub, track.message || "Try another part of the song");
   currentLink = "";
@@ -252,6 +254,8 @@ export const shazamWidget: Widget = {
       showResult(event.payload);
       loadHistory();
     }).catch(() => {});
+    // Rust found covers for older songs in the background: draw the list again.
+    listen("shazam-history", () => loadHistory()).catch(() => {});
     // Automatic mode: every few seconds look whether a NEW song plays; if so (and the last round was long enough ago) start a round by ourselves. Rust asks the player first, so this is instant and costs no network.
     window.setInterval(() => {
       // Only when the setting says automatic, and no round is running.

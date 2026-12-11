@@ -214,6 +214,34 @@ fn read_answer(answer: &Value) -> Option<Track> {
     Some(Track { ok: true, title, artist, album, cover, spotify, youtube: format!("https://www.youtube.com/results?search_query={search}"), ts: now_ms(), message: String::new() })
 }
 
+// Look the album cover up on Apple's public music search (no key needed) by title and artist. Returns a big picture address, or an empty text when nothing fits or there is no internet. Used for songs whose source gave no cover (the media-session shortcut) and as a second chance when Shazam sent none.
+fn find_cover(title: &str, artist: &str) -> String {
+    // Nothing to search for.
+    if title.trim().is_empty() {
+        return String::new();
+    }
+    // The search address: songs only, a few results.
+    let url = format!("https://itunes.apple.com/search?media=music&entity=song&limit=8&term={}", url_encode(&format!("{title} {artist}")));
+    // A short wait: the cover is a nice extra, never worth a long pause.
+    let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(6)).build();
+    // Ask and read the answer; any problem = no cover.
+    let Ok(response) = agent.get(&url).call() else { return String::new() };
+    let Ok(text) = response.into_string() else { return String::new() };
+    let Ok(answer) = serde_json::from_str::<Value>(&text) else { return String::new() };
+    let Some(results) = answer.get("results").and_then(Value::as_array) else { return String::new() };
+    // The first artist's name, lower case, to find a result by the same artist (a song title alone can belong to many).
+    let wanted = artist.split(|c| c == ',' || c == '&').next().unwrap_or("").trim().to_lowercase();
+    // The picture of a result (a 100 px address; the same address with 600 gives a big one).
+    let picture = |result: &Value| result.get("artworkUrl100").and_then(Value::as_str).map(|u| u.replace("100x100bb", "600x600bb")).unwrap_or_default();
+    // Prefer a result whose artist matches; else the first one that has a picture.
+    results
+        .iter()
+        .find(|r| !wanted.is_empty() && r.get("artistName").and_then(Value::as_str).map_or(false, |a| a.to_lowercase().contains(&wanted)) && !picture(r).is_empty())
+        .or_else(|| results.iter().find(|r| !picture(r).is_empty()))
+        .map(picture)
+        .unwrap_or_default()
+}
+
 // Make the sound into a fingerprint, ask Shazam and turn the answer into a Track (ok = false with a message when there is no song).
 pub fn recognise(sound: &[i16]) -> Track {
     // A "no song" Track with a reason.
@@ -310,6 +338,13 @@ pub fn shazam_listen(app: AppHandle, seconds: u32, force_audio: Option<bool>) {
                 Err(reason) => Track { ok: false, ts: now_ms(), message: reason, ..Default::default() },
             }
         };
+        // A found song without a cover (media-session shortcut, or Shazam sent none): look the cover up.
+        let mut result = result;
+        if result.ok && result.cover.is_empty() {
+            // The page shows "finding" while we look.
+            let _ = app.emit("shazam-state", "thinking");
+            result.cover = find_cover(&result.title, &result.artist);
+        }
         // A found song goes into the history.
         if result.ok {
             remember(&result);
@@ -321,10 +356,42 @@ pub fn shazam_listen(app: AppHandle, seconds: u32, force_audio: Option<bool>) {
     });
 }
 
-// Page -> Rust: the history, newest first.
+// True once the one-time cover backfill has started (so it runs only once per app start).
+static BACKFILLED: AtomicBool = AtomicBool::new(false);
+
+// Page -> Rust: the history, newest first. Songs saved without a cover get one in the background (once per start); the page is told with "shazam-history" when that changed something.
 #[tauri::command]
-pub fn shazam_history() -> Vec<Track> {
-    history().lock().unwrap_or_else(|e| e.into_inner()).clone()
+pub fn shazam_history(app: AppHandle) -> Vec<Track> {
+    // The list as it is now.
+    let list = history().lock().unwrap_or_else(|e| e.into_inner()).clone();
+    // Some song has no cover and we did not try yet: do it on a thread of its own.
+    if list.iter().any(|t| t.cover.is_empty()) && !BACKFILLED.swap(true, Ordering::SeqCst) {
+        std::thread::spawn(move || {
+            // The songs without a cover: when it was found + its names.
+            let missing: Vec<(u64, String, String)> = history().lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|t| t.cover.is_empty()).map(|t| (t.ts, t.title.clone(), t.artist.clone())).collect();
+            // Did any cover arrive?
+            let mut changed = false;
+            for (ts, title, artist) in missing {
+                // Look it up (no lock is held while we wait for the internet).
+                let cover = find_cover(&title, &artist);
+                if cover.is_empty() {
+                    continue;
+                }
+                // Put it on the same song in the list.
+                let mut list = history().lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(track) = list.iter_mut().find(|t| t.ts == ts && t.title == title) {
+                    track.cover = cover;
+                    changed = true;
+                }
+            }
+            // Save once and tell the page to draw the list again.
+            if changed {
+                save_history(&history().lock().unwrap_or_else(|e| e.into_inner()));
+                let _ = app.emit("shazam-history", ());
+            }
+        });
+    }
+    list
 }
 
 // Page -> Rust: forget the whole history.
