@@ -1,11 +1,11 @@
-/* home.css: the look of the Home tab (src/home/home.ts): a grid of widget tiles, and the look of the Date and Calendar widgets. (The clock widgets are in clock.css.) */
+/* home.css: the look of the Home tab (src/home/home.ts): a free board of widget tiles (any place, any size), and the look of the Date and Calendar widgets. (The clock widgets are in clock.css.) */
 
 /* The Home page: a taller strip on top than the other tabs (30 pixels instead of 18), so the two buttons have room above the tiles and never cover a widget; a little less room at the bottom (16). .home comes after .tab-view in the loading order (index.html), so this wins. */
 .home {
   padding: 30px 22px 16px;
 }
 
-/* The stage: the box the dashed cells, the tile grid and the widget list are laid over. It fills the page's inside (inside the padding that tabs.css gives every tab page). */
+/* The stage: the box the tile layer is laid over. It fills the page's inside (inside the padding that tabs.css gives every tab page). */
 .home-stage {
   /* The layers inside are placed relative to this box. */
   position: relative;
@@ -13,39 +13,23 @@
   height: 100%;
 }
 
-/* The grid of tiles: 4 equal columns and 2 equal rows with a small gap. It fills the stage (the page itself is the tab page: tabs.css hides it with :not([data-active]) when it is not the chosen tab, so no display rule on .home fights with that). */
-.home-grid,
-.home-cells {
+/* The tile layer: a FREE board, no grid. It lies exactly over the stage, and every tile is placed on it by home.ts with left / top / width / height in pixels (measured from this layer's top-left corner). (The page itself is the tab page: tabs.css hides it with :not([data-active]) when it is not the chosen tab, so no display rule on .home fights with that.) */
+.home-grid {
   /* Lay the layer exactly over the stage. */
   position: absolute;
   inset: 0;
-  /* A grid: tiles (or cells) are placed in grid cells. */
-  display: grid;
-  /* As many columns of the same width as home.ts says (--home-cols, 4 to 8; the island is wider when there are more). */
-  grid-template-columns: repeat(var(--home-cols, 4), minmax(0, 1fr));
-  /* 2 rows of the same height. */
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  /* Space between tiles. */
-  gap: 10px;
-}
-
-/* The tile grid is above the dashed cells, but empty parts of it must not catch the pointer (the free cells below have to be clickable). Only the tiles themselves take it (see .home-tile). */
-.home-grid {
+  /* Above the stage's background. */
   z-index: 1;
+  /* Empty parts of the layer let the pointer through; only the tiles take it (see .home-tile). */
   pointer-events: none;
 }
 
-/* The dashed cells: behind the tiles, hidden until edit mode. */
-.home-cells {
-  z-index: 0;
-  display: none;
-}
-
-/* One tile: holds one widget. */
+/* One tile: holds one widget. Its place and size come from home.ts (inline left, top, width, height). */
 .home-tile {
-  /* A tile may shrink below its content instead of pushing the grid wider. */
-  min-width: 0;
-  min-height: 0;
+  /* Placed freely on the layer, at the pixels home.ts writes. */
+  position: absolute;
+  /* The width and height home.ts writes are the OUTSIDE size of the tile (no padding or border added on top). */
+  box-sizing: border-box;
   /* Anything that is too big is cut at the tile's edge. */
   overflow: hidden;
   /* A very faint light plate with soft round corners, so each widget reads as one card on the black island. */
@@ -53,10 +37,8 @@
   border-radius: 14px;
   /* The tile is a SIZE CONTAINER: widgets inside can size their text from the tile's height with "cqh" (1cqh = 1 percent of the tile's height). */
   container-type: size;
-  /* The grid lets the pointer through its empty parts, so a tile takes it back for itself. */
+  /* The layer lets the pointer through its empty parts, so a tile takes it back for itself. */
   pointer-events: auto;
-  /* A tile lies in the stacking order of the grid; this is only needed so the "dragging" rule below can lift it. */
-  position: relative;
 }
 
 /* ---- Date widget (three sizes, chosen by the data-size attribute that home.ts writes on the box) ---- */
@@ -400,48 +382,18 @@
   display: block;
 }
 
-/* The dashed cells are shown while editing. */
-.home[data-edit="on"] .home-cells {
-  display: grid;
-}
-
-/* One dashed cell: a faint dashed outline with the same round corners as a tile. It never takes the pointer. */
-.home-cell {
-  border: 1px dashed rgb(255 255 255 / 0.28);
-  border-radius: 14px;
-  pointer-events: none;
-}
-
-/* A cell that lies under a tile: no dashed line of its own (the tile draws its dashed outline, see below), so no lines cut across a widget. */
-.home-cell[data-used="true"] {
-  border-color: transparent;
-}
-
-/* The ghost: a see-through blue box over the cells where the dragged widget would land. It never takes the pointer. */
-.home-ghost {
-  border-radius: 14px;
-  background: rgb(10 132 255 / 0.28);
-  outline: 1.5px solid #0a84ff;
-  outline-offset: -1.5px;
-  pointer-events: none;
-}
-
-/* The [hidden] attribute must win over the display rule of the ghost. */
-.home-ghost[hidden] {
-  display: none;
-}
-
-/* In edit mode a tile can be dragged: a grab hand, and everything inside it ignores the pointer, so a press always lands on the tile itself. */
+/* In edit mode a tile can be dragged anywhere: a grab hand, and everything inside it ignores the pointer, so a press always lands on the tile itself. */
 .home[data-edit="on"] .home-tile {
   cursor: grab;
   /* The browser must not scroll or zoom while a finger drags. */
   touch-action: none;
-  /* The tile's own dashed outline (drawn inside its edge, with the same round corners), the same look as the empty cells. */
+  /* The tile's own dashed outline (drawn inside its edge, with the same round corners). */
   outline: 1px dashed rgb(255 255 255 / 0.28);
   outline-offset: -1px;
 }
 
-.home[data-edit="on"] .home-tile > :not(.home-remove):not(.home-resize) {
+/* Everything inside a tile ignores the pointer in edit mode, EXCEPT the red minus and the three resize handles. */
+.home[data-edit="on"] .home-tile > :not(.home-remove):not(.home-resize):not(.home-resize-b):not(.home-resize-c) {
   pointer-events: none;
 }
 
@@ -477,6 +429,71 @@
   background: rgb(255 255 255 / 0.85);
 }
 
+/* The bottom-edge handle (edit mode only): a thin strip along the tile's bottom edge, with the up-down arrow cursor. It changes the height only. */
+.home-resize-b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* 10 pixels high, a comfortable target. */
+  height: 10px;
+  /* The up-down arrow. */
+  cursor: ns-resize;
+  /* Above the widget's content, at the same level as the right-edge strip. */
+  z-index: 2;
+}
+
+/* The little grip bar in the middle of the bottom edge (lying flat, rounded ends). */
+.home-resize-b::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 20px;
+  height: 3px;
+  translate: -50% 0;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.45);
+}
+
+/* Under the pointer the grip is brighter. */
+.home-resize-b:hover::after {
+  background: rgb(255 255 255 / 0.85);
+}
+
+/* The corner handle (edit mode only): a small square in the bottom-right corner, with the diagonal arrow cursor. It changes width and height together. It lies above both edge strips, so the corner always wins where they meet. */
+.home-resize-c {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  /* 16 x 16 pixels, a bit bigger than the strips so it is easy to hit. */
+  width: 16px;
+  height: 16px;
+  /* The diagonal arrow (top-left to bottom-right). */
+  cursor: nwse-resize;
+  /* Above the two edge strips. */
+  z-index: 4;
+}
+
+/* The corner's mark: a short curved line that follows the tile's round corner (an SVG-free trick: the bottom-right part of a round border). Soft, because a border with a radius is drawn smooth. */
+.home-resize-c::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 8px;
+  height: 8px;
+  /* Only the right and bottom sides of the box, joined by a round corner. */
+  border-right: 2px solid rgb(255 255 255 / 0.45);
+  border-bottom: 2px solid rgb(255 255 255 / 0.45);
+  border-bottom-right-radius: 7px;
+}
+
+/* Under the pointer the mark is brighter. */
+.home-resize-c:hover::after {
+  border-color: rgb(255 255 255 / 0.85);
+}
+
 /* A tile that is being dragged: above the others, a little see-through. */
 .home-tile.dragging {
   z-index: 3;
@@ -507,19 +524,6 @@
   display: block;
   width: 100%;
   height: 100%;
-}
-
-/* "No room for this widget": the shelf icon shakes sideways for a moment (home.ts adds this class and takes it off when the shake is over). */
-.home-nope {
-  animation: home-nope 0.3s ease;
-}
-
-@keyframes home-nope {
-  /* Left, right, left, right, back to the middle. */
-  20% { translate: -4px 0; }
-  40% { translate: 4px 0; }
-  60% { translate: -3px 0; }
-  80% { translate: 3px 0; }
 }
 
 /* ---- The shelf (lives inside the dock while editing) ---- */
