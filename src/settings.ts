@@ -219,6 +219,11 @@ export const SETTINGS: Setting[] = [
   { id: "shazamSeconds", section: "home", label: "Shazam: listening time", kind: "number", default: 10, min: 5, max: 12, step: 1, unit: "sec" },
   // Timer tab: the length the timer starts with, and the length its round button goes back to. A timer you pick by hand (quick minutes or scroll) is not changed by this.
   { id: "timerMinutes", section: "tabs", label: "Timer: default length", kind: "number", default: 25, min: 1, max: 180, step: 1, unit: "min", help: "The length the Timer starts with, and the length its round button goes back to." },
+  // Pomodoro mode of the Timer tab: the lengths of the three parts and how many focus rounds come before the long break.
+  { id: "pomodoroFocus", section: "tabs", label: "Pomodoro: focus length", kind: "number", default: 25, min: 1, max: 180, step: 1, unit: "min" },
+  { id: "pomodoroShort", section: "tabs", label: "Pomodoro: short break", kind: "number", default: 5, min: 1, max: 180, step: 1, unit: "min" },
+  { id: "pomodoroLong", section: "tabs", label: "Pomodoro: long break", kind: "number", default: 15, min: 1, max: 180, step: 1, unit: "min" },
+  { id: "pomodoroRounds", section: "tabs", label: "Pomodoro: rounds before the long break", kind: "number", default: 4, min: 1, max: 12, step: 1, help: "After this many focus rounds the break is the long one." },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.

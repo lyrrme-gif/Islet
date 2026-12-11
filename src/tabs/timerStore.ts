@@ -1,38 +1,87 @@
 // timerStore.ts: the TIMER's state and the things that change it, in one place. The Timer tab (tabs/timer.ts) and the Timer widget on Home (home/timerwidget.ts) both read it, so they always show the same timer: start it in one, and the other already counts. Later the closed pill can read it too.
-// The countdown is kept as an END TIME (a moment on the computer's clock), not as a counter, so it stays correct while nothing is on screen.
+// There are three MODES: "timer" (a countdown you set), "pomodoro" (focus time, then a short break, and after a few rounds a long break) and "stopwatch" (counts up). Every mode keeps its OWN state, so a pomodoro keeps running while you look at the stopwatch. The chosen mode is what the tab and the widget show.
+// A countdown is kept as an END TIME (a moment on the computer's clock), not as a counter, so it stays correct while nothing is on screen. The stopwatch is kept as a START TIME plus what was counted before.
 
-// Read one setting (the default length) and hear when it changes.
+// Read settings (the lengths) and hear when one changes.
 import { getSetting, onSettingChange } from "../settingsStore";
 
-// The quick choices, in minutes.
+// The quick choices of the timer mode, in minutes.
 export const PRESETS = [5, 10, 25, 45, 60];
 // The longest timer that can be set (3 hours), in minutes.
 export const MAX_MIN = 180;
 
-// The four faces of the timer: "setup" = waiting to start, "run" = counting down, "paused" = stopped in the middle, "done" = reached zero.
+// The three modes, in the order they are shown.
+export type Mode = "timer" | "pomodoro" | "stopwatch";
+export const MODES: Mode[] = ["timer", "pomodoro", "stopwatch"];
+// The name people read for each mode.
+export const MODE_LABELS: Record<Mode, string> = { timer: "Timer", pomodoro: "Pomodoro", stopwatch: "Stopwatch" };
+
+// The parts of a pomodoro: focus time, a short break, a long break.
+export type Phase = "focus" | "short" | "long";
+// The name people read for each part.
+export const PHASE_LABELS: Record<Phase, string> = { focus: "Focus", short: "Short break", long: "Long break" };
+
+// The four faces: "setup" = waiting to start, "run" = counting, "paused" = stopped in the middle, "done" = a countdown reached zero (the stopwatch never gets here).
 export type Face = "setup" | "run" | "paused" | "done";
 
-// The default length from the settings (Tabs > "Timer: default length"), a whole number of minutes between 1 and the longest timer.
-export function defaultMinutes(): number {
-  // Number() turns the stored value into a number, round() makes it whole, and a missing value falls back to 25.
-  const wanted = Math.round(Number(getSetting("timerMinutes")) || 25);
-  // Keep it between 1 minute and 3 hours.
-  return Math.min(MAX_MIN, Math.max(1, wanted));
+// A whole number from a setting, kept between a smallest and a biggest value.
+function whole(id: string, fallback: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Math.round(Number(getSetting(id)) || fallback)));
 }
 
-// The timer's state. Everything else is worked out from these.
-// The chosen length in minutes (what Start uses). It starts at 25 and takes the real default in initTimer() (the settings are not loaded yet when this file is first read).
-let minutes = 25;
-// The face right now.
-let face: Face = "setup";
-// The length of the timer that is running or paused, in milliseconds.
-let totalMs = 0;
-// When it reaches zero (milliseconds on the computer's clock). Only used while it runs.
-let endAt = 0;
-// How much was left when it was paused, in milliseconds. Only used while paused.
-let leftMs = 0;
-// The id of the waiting "reached zero" alarm (so Pause or Reset can cancel it). 0 = none.
-let doneTimer = 0;
+// The default length of the timer mode from the settings (Tabs > "Timer: default length").
+export function defaultMinutes(): number {
+  return whole("timerMinutes", 25, 1, MAX_MIN);
+}
+
+// The length of a pomodoro part, in minutes, from the settings.
+export function phaseMinutes(phase: Phase): number {
+  if (phase === "focus") return whole("pomodoroFocus", 25, 1, MAX_MIN);
+  if (phase === "short") return whole("pomodoroShort", 5, 1, MAX_MIN);
+  return whole("pomodoroLong", 15, 1, MAX_MIN);
+}
+
+// How many focus rounds come before the long break.
+export function pomodoroRounds(): number {
+  return whole("pomodoroRounds", 4, 1, 12);
+}
+
+// The state of one mode.
+type Run = {
+  // The face right now.
+  face: Face;
+  // The chosen length in minutes (timer mode only; pomodoro takes its length from the part).
+  minutes: number;
+  // The length of the countdown that is running or paused, in milliseconds.
+  totalMs: number;
+  // When it reaches zero (milliseconds on the computer's clock). Only used while it runs.
+  endAt: number;
+  // How much was left when it was paused, in milliseconds. Only used while paused.
+  leftMs: number;
+  // The id of the waiting "reached zero" alarm (so Pause or Reset can cancel it). 0 = none.
+  doneTimer: number;
+  // Stopwatch: when it was started (or resumed), and how much was counted before that, in milliseconds.
+  startedAt: number;
+  accMs: number;
+};
+
+// A fresh state.
+function fresh(minutes: number): Run {
+  return { face: "setup", minutes, totalMs: 0, endAt: 0, leftMs: 0, doneTimer: 0, startedAt: 0, accMs: 0 };
+}
+
+// One state per mode.
+const runs: Record<Mode, Run> = { timer: fresh(25), pomodoro: fresh(25), stopwatch: fresh(0) };
+// The mode that is shown.
+let mode: Mode = "timer";
+// The pomodoro's place: which part, and which round (1 to the number of rounds).
+let phase: Phase = "focus";
+let round = 1;
+
+// The state of the shown mode.
+function cur(): Run {
+  return runs[mode];
+}
 
 // Everyone who wants to hear about a change (the tab, the widget).
 const listeners = new Set<() => void>();
@@ -43,7 +92,7 @@ let started = false;
 export function initTimer(): void {
   if (started) return;
   started = true;
-  minutes = defaultMinutes();
+  runs.timer.minutes = defaultMinutes();
 }
 
 // Tell everybody that something changed.
@@ -57,25 +106,59 @@ export function onTimer(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-// A read-only look at the state, for painting.
-export function timerState(): { face: Face; minutes: number; totalMs: number; endAt: number } {
-  return { face, minutes, totalMs, endAt };
+// The shown mode, and a way to change it.
+export function getMode(): Mode {
+  return mode;
+}
+export function setMode(next: Mode): void {
+  if (next === mode) return;
+  mode = next;
+  emit();
 }
 
-// Milliseconds left right now (for each face).
+// A read-only look at the shown mode, for painting.
+export function timerState(): { mode: Mode; face: Face; minutes: number; totalMs: number; endAt: number; phase: Phase; round: number; rounds: number } {
+  const r = cur();
+  // Pomodoro has no chosen length: it is the length of the part. The stopwatch has none at all.
+  const minutes = mode === "pomodoro" ? phaseMinutes(phase) : mode === "stopwatch" ? 0 : r.minutes;
+  return { mode, face: r.face, minutes, totalMs: r.totalMs, endAt: r.endAt, phase, round, rounds: pomodoroRounds() };
+}
+
+// The part that comes after the current one (what the main button starts after "Time's up").
+export function phaseAfter(): Phase {
+  if (phase === "focus") return round >= pomodoroRounds() ? "long" : "short";
+  return "focus";
+}
+
+// Milliseconds the stopwatch has counted right now.
+export function elapsed(): number {
+  const r = runs.stopwatch;
+  return r.face === "run" ? r.accMs + (Date.now() - r.startedAt) : r.accMs;
+}
+
+// Milliseconds left right now in the shown countdown (timer or pomodoro). For the stopwatch it gives 0.
 export function remaining(): number {
-  // Running: the end time minus now. Paused: what was left. Done: nothing. Setup: the whole chosen length.
-  if (face === "run") return Math.max(0, endAt - Date.now());
-  if (face === "paused") return leftMs;
-  if (face === "done") return 0;
-  return minutes * 60_000;
+  const r = cur();
+  if (mode === "stopwatch") return 0;
+  // Running: the end time minus now. Paused: what was left. Done: nothing. Setup: the whole length.
+  if (r.face === "run") return Math.max(0, r.endAt - Date.now());
+  if (r.face === "paused") return r.leftMs;
+  if (r.face === "done") return 0;
+  return (mode === "pomodoro" ? phaseMinutes(phase) : r.minutes) * 60_000;
 }
 
-// How much of the timer has passed, 0 to 1 (setup = nothing yet).
+// The time to show in big digits: what is left (countdowns) or what has passed (stopwatch), in milliseconds.
+export function shownMs(): number {
+  return mode === "stopwatch" ? elapsed() : remaining();
+}
+
+// How full the ring or bar is, 0 to 1. A countdown: the part that has passed. The stopwatch: how far into the current minute it is.
 export function progress(): number {
-  if (face === "setup") return 0;
-  if (totalMs <= 0) return 1;
-  return Math.min(1, Math.max(0, 1 - remaining() / totalMs));
+  const r = cur();
+  if (mode === "stopwatch") return r.face === "setup" ? 0 : (elapsed() % 60_000) / 60_000;
+  if (r.face === "setup") return 0;
+  if (r.totalMs <= 0) return 1;
+  return Math.min(1, Math.max(0, 1 - remaining() / r.totalMs));
 }
 
 // Write a number with two digits (7 becomes "07").
@@ -83,89 +166,123 @@ function two(value: number): string {
   return String(value).padStart(2, "0");
 }
 
-// Turn milliseconds into the time on the page: "25:00", or "1:05:00" when it is an hour or more. Seconds are rounded UP, so a fresh 25-minute timer shows 25:00 (not 24:59) and 00:00 only shows at the very end.
+// Turn milliseconds into the time on the page: "25:00", or "1:05:00" when it is an hour or more. Seconds are rounded UP for a countdown, so a fresh 25-minute timer shows 25:00 (not 24:59) and 00:00 only shows at the very end.
 export function clockText(ms: number): string {
   // Whole seconds left, rounded up, never below 0.
   const total = Math.max(0, Math.ceil(ms / 1000));
-  // Split them into hours, minutes and seconds.
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
-  // With hours: "1:05:00". Without: "25:00".
   return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${two(m)}:${two(s)}`;
+}
+
+// The stopwatch's time: seconds rounded DOWN, and with tenths of a second when asked ("01:23.4").
+export function stopwatchText(ms: number, tenths: boolean): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const base = h > 0 ? `${h}:${two(m)}:${two(s)}` : `${two(m)}:${two(s)}`;
+  return tenths ? `${base}.${Math.floor((ms % 1000) / 100)}` : base;
 }
 
 // The clock time of a moment, for "Rings at", in the Clock's format (24-hour "14:32" or 12-hour "2:32 PM").
 export function ringText(ms: number): string {
-  // Is the 12-hour format chosen in the settings?
   const h12 = getSetting("clockFormat") === "12";
-  // Let the browser write hours and minutes in that format.
   return new Date(ms).toLocaleTimeString("en-GB", { hour: h12 ? "numeric" : "2-digit", minute: "2-digit", hour12: h12 });
 }
 
-// Set the "reached zero" alarm for the current end time. It fires even while nothing is on screen, so the face becomes "done" on time.
-function armDone(): void {
-  // Cancel an older alarm first.
-  window.clearTimeout(doneTimer);
-  // Fire when the end time comes (never with a negative delay).
-  doneTimer = window.setTimeout(() => {
-    // The alarm is used up.
-    doneTimer = 0;
-    // The timer reached zero.
-    face = "done";
+// Set the "reached zero" alarm of a mode for its current end time. It fires even while nothing is on screen, so the face becomes "done" on time.
+function armDone(which: Mode): void {
+  const r = runs[which];
+  window.clearTimeout(r.doneTimer);
+  r.doneTimer = window.setTimeout(() => {
+    r.doneTimer = 0;
+    r.face = "done";
     emit();
-  }, Math.max(0, endAt - Date.now()));
+  }, Math.max(0, r.endAt - Date.now()));
 }
 
-// The main button: Start (setup), Pause (run), Resume (paused), Again (done).
+// Start a countdown of a given length in the shown mode.
+function startCountdown(minutes: number): void {
+  const r = cur();
+  r.totalMs = minutes * 60_000;
+  r.endAt = Date.now() + r.totalMs;
+  r.face = "run";
+  armDone(mode);
+}
+
+// The main button: Start (setup), Pause (run), Resume (paused), Again / next part (done).
 export function pressGo(): void {
-  if (face === "setup" || face === "done") {
-    // Start a new timer with the chosen length: it ends that many minutes from now.
-    totalMs = minutes * 60_000;
-    endAt = Date.now() + totalMs;
-    face = "run";
-    armDone();
-  } else if (face === "run") {
+  const r = cur();
+  if (mode === "stopwatch") {
+    if (r.face === "run") {
+      // Pause: keep what was counted.
+      r.accMs += Date.now() - r.startedAt;
+      r.face = "paused";
+    } else {
+      // Start or resume.
+      r.startedAt = Date.now();
+      r.face = "run";
+    }
+  } else if (r.face === "setup" || r.face === "done") {
+    if (mode === "pomodoro") {
+      // After "Time's up" the next part starts (the round number moves on when a break ends).
+      if (r.face === "done") {
+        const next = phaseAfter();
+        if (phase !== "focus") round = phase === "long" ? 1 : round + 1;
+        phase = next;
+      }
+      startCountdown(phaseMinutes(phase));
+    } else {
+      startCountdown(r.minutes);
+    }
+  } else if (r.face === "run") {
     // Pause: remember what is left and cancel the alarm.
-    leftMs = Math.max(0, endAt - Date.now());
-    window.clearTimeout(doneTimer);
-    doneTimer = 0;
-    face = "paused";
+    r.leftMs = Math.max(0, r.endAt - Date.now());
+    window.clearTimeout(r.doneTimer);
+    r.doneTimer = 0;
+    r.face = "paused";
   } else {
     // Resume: a new end time = now + what was left.
-    endAt = Date.now() + leftMs;
-    face = "run";
-    armDone();
+    r.endAt = Date.now() + r.leftMs;
+    r.face = "run";
+    armDone(mode);
   }
   emit();
 }
 
-// The Reset button: cancel a timer (back to setup with the same length), or in setup put the length back to the default length from the settings.
+// The Reset button. Timer: cancel (back to setup with the same length), or in setup put the length back to the default. Pomodoro: back to the first focus round. Stopwatch: back to zero.
 export function pressReset(): void {
-  // In setup there is no timer to cancel: put the length back to the start value.
-  if (face === "setup") minutes = defaultMinutes();
-  // Cancel the alarm (harmless if there is none).
-  window.clearTimeout(doneTimer);
-  doneTimer = 0;
-  // Back to waiting.
-  face = "setup";
+  const r = cur();
+  if (mode === "timer" && r.face === "setup") r.minutes = defaultMinutes();
+  window.clearTimeout(r.doneTimer);
+  r.doneTimer = 0;
+  r.face = "setup";
+  r.accMs = 0;
+  if (mode === "pomodoro") {
+    phase = "focus";
+    round = 1;
+  }
   emit();
 }
 
-// Choose a length (quick choice or scroll), only while no timer is running or paused. After Done, choosing a length goes back to setup.
+// Choose a length (quick choice or scroll). Only the timer mode has one, and only while nothing runs or is paused. After Done, choosing a length goes back to setup.
 export function choose(newMinutes: number): void {
-  // A running or paused timer keeps its length.
-  if (face === "run" || face === "paused") return;
-  // Keep it between 1 minute and 3 hours.
-  minutes = Math.min(MAX_MIN, Math.max(1, newMinutes));
-  // Back to waiting with the new length.
-  face = "setup";
+  if (mode !== "timer") return;
+  const r = runs.timer;
+  if (r.face === "run" || r.face === "paused") return;
+  r.minutes = Math.min(MAX_MIN, Math.max(1, newMinutes));
+  r.face = "setup";
   emit();
 }
 
-// When the default length is changed in the settings window, use it at once. Only in setup (where the length is chosen): a running, paused or finished timer keeps its own length.
+// A changed length in the settings is used at once: the timer's default (only while it waits to start) and the pomodoro lengths (the display reads them live).
 onSettingChange((id) => {
-  if (id !== "timerMinutes" || face !== "setup") return;
-  minutes = defaultMinutes();
-  emit();
+  if (id === "timerMinutes" && runs.timer.face === "setup") {
+    runs.timer.minutes = defaultMinutes();
+    emit();
+  } else if (id.startsWith("pomodoro")) {
+    emit();
+  }
 });
