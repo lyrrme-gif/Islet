@@ -15,6 +15,9 @@ import { todoWidget } from "./todowidget";
 import { weatherWidget } from "./weather";
 // The Shazam widget (listens to the PC's sound and finds the song).
 import { shazamWidget } from "./shazamwidget";
+// The Timer widget (the same timer as the Timer tab) and the Record widget (remote control of OBS, like the Record tab).
+import { timerWidget } from "./timerwidget";
+import { recordWidget } from "./recordwidget";
 // Bring in the layout tools: the gap, the column counts, the "fit inside" rule, the natural size of a widget, the size limits of a widget, loading, the look chooser, the overlap check, the sideways pushing (one widget, and a whole layout), saving, the used-width count, and the types.
 import { GAP, MAX_COLS, MIN_COLS, fit, footprint, limitsFor, loadLayout, lookFor, overlaps, pushApart, saveLayout, separateAll, usedWidth, type Limits, type Metrics, type Placement } from "./layout";
 // Bring in the island state (which tab is chosen), the function that makes the open island wider, and the settings reader.
@@ -23,7 +26,7 @@ import { setOpenExtraWidth } from "../notch";
 import { getSetting, onSettingChange } from "../settingsStore";
 
 // Every widget that exists, in the order they are shown on the shelf.
-const WIDGETS: Widget[] = [clockWidget, calendarWidget, musicWidget, todoWidget, weatherWidget, shazamWidget];
+const WIDGETS: Widget[] = [clockWidget, calendarWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
 const SIDE_PADDING = 44;
@@ -47,6 +50,10 @@ const SHELF_ICONS: Record<string, string> = {
   weather: `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7.500" cy="7.500" r="2.600" fill="none" stroke="currentColor" stroke-width="1.500"/><path d="M7.500 2v1.200M2 7.500h1.200M3.600 3.600l.9.9M11.400 3.600l-.9.9" stroke="currentColor" stroke-width="1.500" stroke-linecap="round"/><path d="M7.500 16.500a3 3 0 010-6 4 4 0 017.600 1A2.600 2.600 0 0114.500 16.500z" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round"/></svg>`,
   // A rounded box with a check mark (the same picture as the To-do tab).
   todo: `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.8 10.2l2.2 2.2 4.2-4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  // A stopwatch (the same picture as the Timer tab).
+  timer: `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="11.2" r="6.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 2.6h4M10 2.6v2.2M10 8v3.4l2 1.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  // A ring with a dot (the same picture as the Record tab).
+  record: `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.6" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="2.9" fill="currentColor"/></svg>`,
   // Sound-wave bars (Shazam).
   shazam: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 8.500v3M7 5.500v9M10.500 3v14M14 6.500v7M17 8.500v3" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg>`,
   // A music note.
