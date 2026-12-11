@@ -5,12 +5,27 @@ import type { Widget } from "./widgets";
 // "invoke" calls a Rust function; "listen" hears the messages Rust sends (the state and the result).
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+// The settings (listening time, automatic mode) and the song that plays now (the same source as the Music widget).
+import { getSetting } from "../settingsStore";
+import { musicNow } from "../popups/music";
 
 // One song as Rust sends it (the same fields as the Track struct in shazam.rs).
 type Track = { ok: boolean; title: string; artist: string; album: string; cover: string; spotify: string; youtube: string; ts: number; message: string };
 
-// How many seconds the PC listens (Lyra uses 10; Shazam needs about 10 to be sure).
-const LISTEN_SECONDS = 10;
+// Automatic mode never starts two rounds closer than this (milliseconds), like Lyra (90 seconds).
+const AUTO_GAP_MS = 90_000;
+// How often automatic mode looks whether a new song plays (milliseconds).
+const AUTO_CHECK_MS = 5_000;
+// The song automatic mode handled last ("title|artist"), and when. A song is only handled once.
+let lastAutoKey = "";
+let lastAutoAt = 0;
+
+// How many seconds the PC listens: the setting (Lyra uses 10; Shazam needs about 10 to be sure).
+function listenSeconds(): number {
+  // The setting is a number; if it is missing for any reason, use 10.
+  const value = Number(getSetting("shazamSeconds"));
+  return Number.isFinite(value) && value > 0 ? value : 10;
+}
 // How many earlier songs the big look shows.
 const HISTORY_SHOWN = 6;
 
@@ -162,7 +177,7 @@ function listenNow(): void {
   if (openBtn) openBtn.hidden = true;
   setState("listening");
   // Tell Rust to listen. It returns at once; the answer comes as events.
-  invoke("shazam_listen", { seconds: LISTEN_SECONDS }).catch(() => {
+  invoke("shazam_listen", { seconds: listenSeconds() }).catch(() => {
     // Rust could not even start: free the button and say so.
     busy = false;
     showResult({ ok: false, title: "", artist: "", album: "", cover: "", spotify: "", youtube: "", ts: Date.now(), message: "Could not start listening." });
@@ -237,6 +252,23 @@ export const shazamWidget: Widget = {
       showResult(event.payload);
       loadHistory();
     }).catch(() => {});
+    // Automatic mode: every few seconds look whether a NEW song plays; if so (and the last round was long enough ago) start a round by ourselves. Rust asks the player first, so this is instant and costs no network.
+    window.setInterval(() => {
+      // Only when the setting says automatic, and no round is running.
+      if (getSetting("shazamAuto") !== "automatic" || busy) return;
+      // Only while a song really plays (musicNow gives nothing when nothing plays).
+      const now = musicNow(false);
+      if (!now || !now.playing) return;
+      // Each song is handled once.
+      const key = `${now.title}|${now.artist}`;
+      if (key === lastAutoKey) return;
+      // Not too often (a song that starts right after another waits its turn and is picked up on a later look).
+      if (Date.now() - lastAutoAt < AUTO_GAP_MS) return;
+      // Remember it, then listen.
+      lastAutoKey = key;
+      lastAutoAt = Date.now();
+      listenNow();
+    }, AUTO_CHECK_MS);
     // Start in the idle look and fill the list.
     showIdle();
     loadHistory();

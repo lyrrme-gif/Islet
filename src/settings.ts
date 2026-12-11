@@ -197,6 +197,10 @@ export const SETTINGS: Setting[] = [
   // Weather widget (on the Home tab): the city (empty = found by the internet address, like Lyra) and the unit.
   { id: "weatherCity", section: "home", label: "Weather: city", kind: "text", default: "", help: "The city the Weather widget shows, for example Casablanca. Leave it empty to find the place automatically." },
   { id: "weatherUnit", section: "home", label: "Weather: unit", kind: "choice", default: "C", options: [{ value: "C", label: "Celsius (°C)" }, { value: "F", label: "Fahrenheit (°F)" }] },
+  // Shazam widget (on the Home tab): manual = only the button; automatic = it finds each NEW song by itself (only while a song plays, at least 90 seconds apart).
+  { id: "shazamAuto", section: "home", label: "Shazam: find songs", kind: "choice", default: "manual", options: [{ value: "manual", label: "Manual (button only)" }, { value: "automatic", label: "Automatic (each new song)" }], help: "Automatic only works while a music player reports the song, and never more than once every 90 seconds." },
+  // Shazam widget: how long the PC listens when the player does not report the song (Shazam needs about 10 seconds to be sure).
+  { id: "shazamSeconds", section: "home", label: "Shazam: listening time", kind: "number", default: 10, min: 5, max: 12, step: 1, unit: "sec" },
   // Timer tab: the length the timer starts with, and the length its round button goes back to. A timer you pick by hand (quick minutes or scroll) is not changed by this.
   { id: "timerMinutes", section: "tabs", label: "Timer: default length", kind: "number", default: 25, min: 1, max: 180, step: 1, unit: "min", help: "The length the Timer starts with, and the length its round button goes back to." },
 ];

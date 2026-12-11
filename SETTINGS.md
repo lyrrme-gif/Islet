@@ -155,3 +155,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - Music > Lyrics style also has 'Word by word, pill grows'. Music > Guess word timing (musicLyricGuess): On | Off.
 
 - Music > Wave along the bottom edge (tabMusicWave): On | Off (built, task 41). A soft white mountain wave at the bottom of the Music tab; it follows the speaker's real loudness. Ideas not built: wave in the cover's colour, wave height, wave on other tabs.
+- Shazam widget (Home, task 62 step E, 2026-12-11): DONE = Settings > Home > 'Shazam: find songs' (manual / automatic: each new song once, at least 90 s apart, only while a player reports a playing song; Rust asks the media session first) and 'Shazam: listening time' (5 to 12 s, default 10). Ideas left: cover for session songs, history size.
