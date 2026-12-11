@@ -128,6 +128,10 @@ export const SETTINGS: Setting[] = [
   { id: "timerSound", section: "popups", label: "Timer: sound at the end", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // How many seconds the "Time's up" message stays on the island after a timer reaches zero.
   { id: "timerAlertSeconds", section: "popups", label: "Timer: \"Time's up\" stays for", kind: "number", default: 6, min: 2, max: 30, step: 1, unit: "s" },
+  // Whether a recording shows on the closed island (a red dot, the time and REC; a green "Saved" chip when the file is saved). It needs a link to OBS, so while this is On the app keeps that link open.
+  { id: "recordPillEnabled", section: "popups", label: "Recording on the pill", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Needs OBS with its WebSocket server on (OBS > Tools > WebSocket Server Settings). While this is On the app keeps a link to OBS open and tries again every few seconds when OBS is closed. The address and password are in Settings > Tabs." },
+  // How many seconds the green "Saved" chip stays on the island after OBS has saved a recording.
+  { id: "recordSavedSeconds", section: "popups", label: "Record: \"Saved\" stays for", kind: "number", default: 2.5, min: 1, max: 10, step: 0.5, unit: "s" },
   // Whether a notification from any app shows on the island.
   { id: "notificationsEnabled", section: "popups", label: "Notifications", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Needs the app's notifications to be allowed in Windows (Settings > System > Notifications)." },
   // How many seconds each notification stays on the island. Several waiting ones are shown one after another.

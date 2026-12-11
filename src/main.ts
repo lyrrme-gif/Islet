@@ -28,6 +28,8 @@ import { initNotifications, testNotification } from "./popups/notifications";
 import { initDownloads, testDownload } from "./popups/downloads";
 // Bring in the timer pill: importing the file registers it with the manager; initTimerPill starts it (a running timer, pomodoro or stopwatch shows on the closed island).
 import { initTimerPill } from "./popups/timer";
+// Bring in the recording pill: importing the file registers it with the manager; initRecordPill starts it (a recording in OBS shows on the closed island: a red dot and the time, then a green "Saved" chip).
+import { initRecordPill } from "./popups/record";
 
 // Bring in the game pill: initGameMode starts listening to game mode (which game runs, its FPS / CPU / GPU / RAM) and sends the list of games to Rust; testGameMode is for the console tests.
 import { initGameMode, testGameMode } from "./popups/gamemode";
@@ -186,6 +188,9 @@ initDownloads();
 
 // Start the timer pill: from now on a running timer, pomodoro or stopwatch shows on the closed island, and "Time's up" plays a chime when a countdown ends.
 initTimerPill();
+
+// Start the recording pill: from now on a recording in OBS shows on the closed island (a red dot and the time), and a green "Saved" chip shows when the file is saved. It keeps a link to OBS open while its setting is On.
+initRecordPill();
 
 // Start game mode: from now on, when one of your games is in front, the island becomes a slim pill with FPS, CPU, GPU and RAM. The first start also scans the PC for installed games.
 initGameMode();
