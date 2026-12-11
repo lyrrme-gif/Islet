@@ -441,8 +441,40 @@
   outline-offset: -1px;
 }
 
-.home[data-edit="on"] .home-tile > :not(.home-remove) {
+.home[data-edit="on"] .home-tile > :not(.home-remove):not(.home-resize) {
   pointer-events: none;
+}
+
+/* The resize handle (edit mode only): a thin strip along the tile's right edge, with the left-right arrow cursor. A small light bar in its middle shows that it can be grabbed. */
+.home-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  /* 10 pixels wide, a comfortable target. */
+  width: 10px;
+  /* The left-right arrow. */
+  cursor: ew-resize;
+  /* Above the widget's content. */
+  z-index: 2;
+}
+
+/* The little grip bar in the middle of the handle (rounded ends, soft edge). */
+.home-resize::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  width: 3px;
+  height: 20px;
+  translate: 0 -50%;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.45);
+}
+
+/* Under the pointer the grip is brighter. */
+.home-resize:hover::after {
+  background: rgb(255 255 255 / 0.85);
 }
 
 /* A tile that is being dragged: above the others, a little see-through. */
@@ -466,8 +498,8 @@
   cursor: pointer;
   /* Soft edge: a tiny shadow in its own colour hides pixel steps on the round edge. */
   filter: drop-shadow(0 0 0.5px #ff453a);
-  /* Above the widget's own content. */
-  z-index: 2;
+  /* Above the widget's own content and above the resize handle (which lies under its right part). */
+  z-index: 3;
 }
 
 /* The icon fills its button. */

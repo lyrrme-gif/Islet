@@ -255,6 +255,50 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
   tile.addEventListener("pointercancel", onCancel);
 }
 
+// Start resizing a tile by its right edge. While the pointer moves left / right, the tile takes the size (of its own three) whose width in columns is closest to where the pointer is, as long as that size fits at its place (or, failing that, in the top row). The island grows or shrinks with it, because every change draws again. Nothing is saved here (the check button saves).
+function startResize(down: PointerEvent, place: Placement, widget: Widget): void {
+  // Only the main (left) button resizes.
+  if (down.button !== 0) return;
+  // Do not let the press start the text selection or a tile drag.
+  down.preventDefault();
+  // While the pointer moves: find the wanted width in columns and switch to the closest size that fits.
+  const onMove = (move: PointerEvent): void => {
+    // The grid's place on screen RIGHT NOW (the island may still be gliding, so it is measured again every time) and the distance from one column to the next (a column plus a gap).
+    const rect = grid.getBoundingClientRect();
+    const strideX = (rect.width + GAP) / viewCols();
+    // The column line the pointer is nearest to, minus the tile's first column = the wanted width in columns (at least 1).
+    const wanted = Math.max(1, Math.round((move.clientX - rect.left + GAP) / strideX) - place.col);
+    // Walk through the widget's sizes and keep the one whose width is closest to the wanted width (the first one wins a tie) and that fits: first at the tile's own row, otherwise in the top row.
+    let best: { size: SizeId; row: number; gap: number } | null = null;
+    for (const option of widget.sizes) {
+      // How far this size's width is from the wanted width.
+      const gap = Math.abs(option.cols - wanted);
+      // Not better than the one we already have: skip.
+      if (best && gap >= best.gap) continue;
+      // Does it fit at the tile's row? Otherwise try the top row.
+      const row = canPlace(layout, WIDGETS, widget.id, option.id, place.col, place.row) ? place.row : canPlace(layout, WIDGETS, widget.id, option.id, place.col, 0) ? 0 : -1;
+      // It fits somewhere: it is the best so far.
+      if (row >= 0) best = { size: option.id, row, gap };
+    }
+    // A different size than now: store it and draw again (the island glides to the new width).
+    if (best && (best.size !== place.size || best.row !== place.row)) {
+      place.size = best.size;
+      place.row = best.row;
+      render();
+    }
+  };
+  // The pointer is released or the press is cancelled: stop listening.
+  const onEnd = (): void => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onEnd);
+    window.removeEventListener("pointercancel", onEnd);
+  };
+  // The tiles are rebuilt on every change, so the listeners sit on the window (they live on while the tile under the pointer is replaced).
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onEnd);
+  window.addEventListener("pointercancel", onEnd);
+}
+
 // Draw the dashed cells (and the ghost): ROWS rows and as many columns as are on screen. A cell that lies under a tile draws no line, because the tile has its own dashed outline.
 function renderCells(cols: number): void {
   // The new cells, collected here and put into the layer in one go.
@@ -374,6 +418,14 @@ function render(): void {
       remove.addEventListener("click", () => removeWidget(widget.id));
       remove.addEventListener("pointerdown", (e) => e.stopPropagation());
       tile.appendChild(remove);
+      // The resize handle: a thin strip along the right edge. Pressing it starts a resize (stopPropagation: the press must not also start a tile drag).
+      const handle = document.createElement("div");
+      handle.className = "home-resize";
+      handle.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        startResize(e, place, widget);
+      });
+      tile.appendChild(handle);
       // Pressing anywhere else on the tile starts a drag.
       tile.addEventListener("pointerdown", (e) => startDrag(e, place, widget, tile));
     }
