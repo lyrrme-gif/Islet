@@ -9,6 +9,7 @@ const HILL = 36; // the tallest hill can reach this many pixels above the bottom
 const CANVAS_H = 64; // the canvas is taller than the hills: the extra room is for the water, so a peak is never cut flat at the top
 const EXTRA = 20; // extra canvas room BELOW the bottom edge, for the swelling glass edge (it swells at most 16 px)
 const STEP = 2; // the outline is measured every 2 pixels, so the curve looks smooth and not like straight pieces
+const BAND = 6; // the white is never thinner than this many pixels, so it can follow the rounded corner all the way round without ending
 const COLOUR = "#fff"; // the wave is plain white (like the user's screenshot)
 
 // ---- the water (a row of little springs side by side, each one pulls on its neighbours). Kept SMALL on purpose: the user found it moved too much ----
@@ -71,6 +72,9 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
     const notch = document.getElementById("notch"); // the island box: it has the rounded bottom corners the wave must stay inside
     const nr = notch?.getBoundingClientRect(); // where the island is on screen
     const rad = notch && nr ? Math.max(0, Math.min(parseFloat(getComputedStyle(notch).borderBottomLeftRadius) || 0, nr.width / 2, nr.height / 2)) : 0; // the roundness of the bottom corners right now (it glides with the island)
+    const cr0 = canvas.getBoundingClientRect(); // where the canvas is on screen
+    const a = nr ? nr.left - cr0.left : 0; // the island's left side, in canvas pixels
+    const b = nr ? nr.right - cr0.left : w; // its right side
     const inner = (x: number) => Math.min(1, Math.max(0, (x - rad) / Math.max(1, w - 2 * rad))); // 0 over the whole rounded corner, then 0..1 along the flat part of the bottom edge: the wave grows only on the flat part, so the corner never slices a white sliver (that looked like a cut)
     if (w !== width || dpr !== scale) { // size changed: resize the canvas' real pixel grid
       width = w; // remember
@@ -149,14 +153,28 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
       ctx.rect(x0 + rad, y1 - 1, Math.max(0, x1 - x0 - 2 * rad), EXTRA + 1); // plus the strip below the flat part of the bottom edge, where the glass edge can swell out (not below the corners)
       ctx.clip(); // from here on only this shape can show white
     }
+    const base = CANVAS_H; // the tab's bottom edge (the baseline of the wave), in canvas pixels
+    const band = Math.min(BAND, rad); // how thick the white is at the very ends: the white keeps this thickness all the way round the rounded corner (user: it must continue, not end in a cut)
+    const inset = Math.max(0, rad - band); // radius of the inner arc: the island's corner radius minus the band, so the white follows the island's rounded corner like a thin crescent
+    const left = Math.max(0, a + rad); // where the flat part of the bottom edge starts (the corner ends here)
+    const right = Math.min(w, b - rad); // where the flat part ends
     ctx.beginPath(); // start the outline
-    for (let i = 0; i < n; i++) { // walk along the top of the wave, left to right
+    ctx.moveTo(a, base - rad); // on the island's left side, where the corner begins to curve
+    ctx.lineTo(a + band, base - rad); // inwards by the band thickness
+    ctx.arc(a + rad, base - rad, inset, Math.PI, Math.PI / 2, true); // the inner edge of the white goes round the corner, parallel to the island's own curve
+    for (let i = 0; i < n; i++) { // walk along the top of the wave on the flat part, left to right
       const x = Math.min(i * STEP, w); // never past the right edge
-      const taper = Math.pow(Math.sin(Math.PI * inner(x)), 0.5); // the water fades to nothing over both rounded corners, so it never pokes out of the island's rounded corners
-      const h = Math.min(CANVAS_H - 1.5, Math.max(0.6 * Math.min(1, taper * 4), hill[i] + water[i] * taper)); // hill plus water, kept inside the canvas (the room above the hills is why a splash is not cut flat); the 0.6 px floor fades out over the corners too, so no hairline is left there
-      if (i === 0) ctx.moveTo(x, CANVAS_H - h); else ctx.lineTo(x, CANVAS_H - h); // the outline goes up to this height
+      if (x <= left || x >= right) continue; // the corners are drawn by the arcs, the hills live on the flat part
+      const taper = Math.pow(Math.sin(Math.PI * inner(x)), 0.5); // the water fades to nothing at the two corners
+      const h = Math.min(CANVAS_H - 1.5, Math.max(band, 0.6, hill[i] + water[i] * taper)); // hill plus water, but never thinner than the band, so the white joins the corner arcs without a step (the room above the hills is why a splash is not cut flat)
+      ctx.lineTo(x, base - h); // the outline goes up to this height
     }
-    for (let i = n - 1; i >= 0; i--) ctx.lineTo(Math.min(i * STEP, w), CANVAS_H + drop[i]); // then back along the bottom, right to left: it is the tab's bottom edge, lowered where the glass edge swells
+    ctx.lineTo(right, base - band); // end of the flat part: the band thickness again
+    ctx.arc(b - rad, base - rad, inset, Math.PI / 2, 0, true); // round the right corner, parallel to the island's curve
+    ctx.lineTo(b, base - rad); // out to the island's right side
+    ctx.lineTo(b, base); // down to the bottom edge (the clip above trims everything outside the island's rounded corner)
+    for (let i = n - 1; i >= 0; i--) { const x = Math.min(i * STEP, w); if (x <= b && x >= a) ctx.lineTo(x, CANVAS_H + drop[i]); } // then back along the bottom, right to left: it is the tab's bottom edge, lowered where the glass edge swells
+    ctx.lineTo(a, base); // bottom left corner of the box
     ctx.closePath(); // back to the start
     ctx.fillStyle = COLOUR; // white
     ctx.fill(); // fill the mountain
@@ -164,24 +182,5 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
     ctx.strokeStyle = "rgba(255, 255, 255, 0.55)"; // see-through white: it softens the edge (nothing may look pixelated)
     ctx.stroke(); // draw it
     ctx.restore(); // take the cut-out away again (the next frame starts fresh)
-    if (notch && nr) { // soft ends: the white fades to see-through over both rounded corners, so there is no hard chopped end at all (user photos, Frost: the ends looked cut)
-      const cr = canvas.getBoundingClientRect(); // where the canvas is on screen
-      const a = nr.left - cr.left; // the island's left side, in canvas pixels
-      const b = nr.right - cr.left; // its right side
-      const span = Math.max(1, b - a); // the island's width
-      const t0 = Math.min(0.2, (rad * 0.5) / span); // where the fade starts (still fully see-through here), as a share of the width
-      const t1 = Math.min(0.45, (rad + 44) / span); // where the white is fully there again
-      const fade = ctx.createLinearGradient(a, 0, b, 0); // a sideways ramp
-      fade.addColorStop(0, "rgba(0,0,0,0)"); // left end: nothing
-      fade.addColorStop(t0, "rgba(0,0,0,0)"); // still nothing
-      fade.addColorStop(t1, "rgba(0,0,0,1)"); // fully white from here
-      fade.addColorStop(1 - t1, "rgba(0,0,0,1)"); // fully white until here
-      fade.addColorStop(1 - t0, "rgba(0,0,0,0)"); // fading out again
-      fade.addColorStop(1, "rgba(0,0,0,0)"); // right end: nothing
-      ctx.globalCompositeOperation = "destination-in"; // keep the drawing only where the ramp is solid, and fade it where the ramp is see-through
-      ctx.fillStyle = fade; // the ramp is the mask
-      ctx.fillRect(0, 0, w, CANVAS_H + EXTRA); // apply it to the whole canvas
-      ctx.globalCompositeOperation = "source-over"; // back to normal drawing for the next frame
-    }
   };
 }
