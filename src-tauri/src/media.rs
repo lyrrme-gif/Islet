@@ -18,8 +18,8 @@ use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as PlayStatus, MediaPropertiesChangedEventArgs, PlaybackInfoChangedEventArgs,
     SessionsChangedEventArgs, TimelinePropertiesChangedEventArgs,
 };
-// The kind of media an app says it plays: music, video or a picture.
-use windows::Media::MediaPlaybackType;
+// The kind of media an app says it plays: music, video or a picture. "MediaPlaybackAutoRepeatMode" is the repeat setting of a player (none, one song, whole list).
+use windows::Media::{MediaPlaybackAutoRepeatMode, MediaPlaybackType};
 // Reading the album picture: a "DataReader" pulls bytes out of the picture's stream.
 use windows::Storage::Streams::DataReader;
 // COM start-up (needed once on every thread that talks to Windows).
@@ -63,6 +63,8 @@ struct MediaSession {
     art_key: String,
     // true = this is the session Windows itself shows in the volume pop-up (the "current" one).
     current: bool,
+    // The repeat mode of the player: "off", "all" (repeat the list), "one" (repeat this song), or "none" when the player does not offer repeat at all (then the button is dimmed).
+    repeat: String,
 }
 
 // What the page can ask for at any time: everything we know right now (for a page that started after the first news).
@@ -139,6 +141,21 @@ fn kind_word(kind: MediaPlaybackType) -> &'static str {
     }
 }
 
+// Turn the repeat setting of a player into a short word for the page: "none" = the player has no repeat, "off", "all" (whole list) or "one" (this song).
+fn repeat_word(info: &windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackInfo) -> &'static str {
+    // Does the player offer repeat at all? (A browser tab often does not.) No answer counts as "no".
+    let offered = info.Controls().and_then(|controls| controls.IsRepeatEnabled()).unwrap_or(false);
+    if !offered {
+        return "none";
+    }
+    // The current mode is an optional value: no answer counts as "off".
+    match info.AutoRepeatMode().ok().and_then(|value| value.Value().ok()) {
+        Some(mode) if mode == MediaPlaybackAutoRepeatMode::Track => "one",
+        Some(mode) if mode == MediaPlaybackAutoRepeatMode::List => "all",
+        _ => "off",
+    }
+}
+
 // Read the album picture of one session and turn it into a data URL. Returns an empty text when there is no picture.
 fn read_art(thumbnail: Option<windows::Storage::Streams::IRandomAccessStreamReference>) -> String {
     // No picture offered: nothing to do.
@@ -185,6 +202,8 @@ fn read_session(shared: &Shared, session: &Session, current_id: &str) -> Option<
     // "PlaybackType" is an optional value: an app that does not say gives an error here, which we turn into "unknown".
     let kind = info.PlaybackType().ok().and_then(|value| value.Value().ok()).map(kind_word).unwrap_or("unknown");
     let rate = info.PlaybackRate().ok().and_then(|value| value.Value().ok()).unwrap_or(1.0);
+    // The repeat mode ("none" when the player has no repeat). Windows sends "playback info changed" when it changes, so the page hears about it by itself.
+    let repeat = repeat_word(&info);
     // The position and the length, in milliseconds (Windows counts them in 100-nanosecond steps).
     let (position_ms, duration_ms, updated_at) = match session.GetTimelineProperties() {
         Ok(timeline) => {
@@ -239,7 +258,7 @@ fn read_session(shared: &Shared, session: &Session, current_id: &str) -> Option<
         }
     }
     // Put it all in one box.
-    Some(MediaSession { current: app == current_id, app, title, artist, album, status: status.to_string(), kind: kind.to_string(), position_ms, duration_ms, updated_at, rate, art_key })
+    Some(MediaSession { current: app == current_id, app, title, artist, album, status: status.to_string(), kind: kind.to_string(), position_ms, duration_ms, updated_at, rate, art_key, repeat: repeat.to_string() })
 }
 
 // Ask Windows to nudge the worker whenever this session changes (song, play / pause, position).
@@ -399,6 +418,16 @@ fn control(app: &str, action: &str, position_ms: f64) -> Result<()> {
             "next" => session.TrySkipNextAsync()?.get()?,
             "previous" => session.TrySkipPreviousAsync()?.get()?,
             "seek" => session.TryChangePlaybackPositionAsync((position_ms * 10000.0) as i64)?.get()?,
+            // Repeat goes round: off -> whole list -> this song -> off. First read where it is now, then ask the player for the next mode.
+            "repeat" => {
+                let now = session.GetPlaybackInfo()?.AutoRepeatMode().ok().and_then(|value| value.Value().ok());
+                let next = match now {
+                    Some(mode) if mode == MediaPlaybackAutoRepeatMode::List => MediaPlaybackAutoRepeatMode::Track,
+                    Some(mode) if mode == MediaPlaybackAutoRepeatMode::Track => MediaPlaybackAutoRepeatMode::None,
+                    _ => MediaPlaybackAutoRepeatMode::List,
+                };
+                session.TryChangeAutoRepeatModeAsync(next)?.get()?
+            }
             _ => false,
         };
         // Done.

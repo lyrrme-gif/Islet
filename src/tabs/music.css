@@ -91,3 +91,7 @@
 .music-tab:not([data-lyrics="true"]) .mt-names span { font-size: 16px; } /* bigger artist name */
 .mt-names b, .mt-names span { line-height: 1.3; transition: font-size var(--notch-time) var(--notch-ease); } /* room for letter tails, and the size glides when the lyrics open */
 @media (prefers-reduced-motion: reduce) { .mt-names b, .mt-names span { transition: none; } } /* no motion wanted: switch at once */
+
+.mt-repeat-button[data-mode="all"], .mt-repeat-button[data-mode="one"] { background: rgba(255, 255, 255, 0.22) !important; } /* repeat is on: lit like the lyrics button */
+.mt-repeat-button[data-mode="none"] { opacity: 0.3; cursor: default; } /* the player has no repeat: dimmed */
+.mt-repeat-button[data-mode="off"] { opacity: 0.7; } /* repeat is off: a little quieter than the other buttons */

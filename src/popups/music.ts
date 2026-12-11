@@ -42,6 +42,8 @@ type Session = {
   art_key: string;
   // true = the session Windows itself shows as "current".
   current: boolean;
+  // Repeat mode of the player: "off", "all" (whole list), "one" (this song), or "none" = the player has no repeat.
+  repeat: string;
 };
 // An album picture message, as Rust sends it (see MediaArt in media.rs). "data" is empty when the song has no picture.
 type Art = { app: string; key: string; data: string };
@@ -421,7 +423,7 @@ function refresh(): void {
 // Show the pill with a made-up song, for the console test (no player needed). Give "paused" to see the resting wave.
 export function testMusic(status: "playing" | "paused" = "playing"): void {
   // Pretend Rust sent one session.
-  sessions = [{ app: "test", title: "Blinding Lights", artist: "The Weeknd", album: "After Hours", status, kind: "music", position_ms: 0, duration_ms: 200000, updated_at: Date.now(), rate: 1, art_key: "test", current: true }];
+  sessions = [{ app: "test", title: "Blinding Lights", artist: "The Weeknd", album: "After Hours", status, kind: "music", position_ms: 0, duration_ms: 200000, updated_at: Date.now(), rate: 1, art_key: "test", current: true, repeat: "off" }];
   // Show it.
   refresh();
 }
@@ -486,6 +488,6 @@ export function musicNow(wantLines: boolean) {
   const key = `${s.title}|${s.artist}`; // names this song
   if (wantLines && tabAsked !== key) { tabAsked = key; askLyrics(s); } // ask once per song
   const art = arts.get(s.app); // its cover, if it arrived
-  return { app: s.app, title: s.title, artist: s.artist, playing: s.status === "playing", duration: s.duration_ms, position: positionNow(s), art: art && art.key === s.art_key ? art.data : "", lines: wantLines && lyricsKey === key ? lyricLines.map((l, i, all) => ({ t: l.t, text: l.text, words: l.words ?? (getSetting("musicLyricGuess") === "on" ? guessWords(l.text, l.t, all[i + 1]?.t ?? null) : undefined) })) : [] }; // lines only when asked: building them on every call made the tab lag
+  return { app: s.app, title: s.title, artist: s.artist, playing: s.status === "playing", repeat: s.repeat, duration: s.duration_ms, position: positionNow(s), art: art && art.key === s.art_key ? art.data : "", lines: wantLines && lyricsKey === key ? lyricLines.map((l, i, all) => ({ t: l.t, text: l.text, words: l.words ?? (getSetting("musicLyricGuess") === "on" ? guessWords(l.text, l.t, all[i + 1]?.t ?? null) : undefined) })) : [] }; // lines only when asked: building them on every call made the tab lag
 }
 let tabAsked = ""; // the last song the tab asked lyrics for

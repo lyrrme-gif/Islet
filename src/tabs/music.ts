@@ -14,14 +14,17 @@ const PAUSE = svg("M6 3h1a1.500 1.500 0 011.500 1.500v11A1.500 1.500 0 017 17H6a
 const PREV = svg("M9.500 6v8c0 .800-.800 1.200-1.400.800l-6-4c-.500-.400-.500-1.200 0-1.600l6-4c.600-.400 1.400 0 1.400.800zm8.500 0v8c0 .800-.800 1.200-1.400.800l-6-4c-.500-.400-.500-1.200 0-1.600l6-4c.600-.400 1.400 0 1.400.800z"); // two triangles left
 const NEXT = svg("M10.500 6v8c0 .800.800 1.200 1.400.800l6-4c.500-.400.500-1.200 0-1.600l-6-4c-.600-.400-1.400 0-1.400.800zM2 6v8c0 .800.800 1.200 1.400.800l6-4c.500-.400.500-1.200 0-1.600l-6-4C2.800 4.800 2 5.200 2 6z"); // two triangles right
 const LYRICS = svg("M3 4h14v2H3zM3 9h10v2H3zM3 14h12v2H3z"); // three text lines
+const loop = (inner: string) => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 9.500V8.500A3 3 0 017.500 5.500H15.500M13.500 3.500l2 2-2 2M15.500 10.500v1A3 3 0 0112.500 14.500H4.500M6.500 12.500l-2 2 2 2"/>${inner}</svg>`; // two arrows chasing each other (round ends = soft edges), with optional extra marks inside
+const REPEAT = loop(""); // repeat the list
+const REPEAT_ONE = loop('<path d="M9.200 8.800l1.300-.800v4.600"/>'); // the same loop with a small 1: repeat this song
 
 const page = document.createElement("div"); // the tab's page
 page.className = "music-tab"; // for music.css
 page.innerHTML = `<div class="mt-player">
 <div class="mt-head"><div class="mt-tilt"><div class="mt-art" data-keep-open><i class="mt-disc"></i><img alt=""></div><span class="mt-glare"></span></div><div class="mt-names"><b></b><span></span></div></div>
 <div class="mt-seek"><span></span><div class="mt-line" data-keep-open><i></i></div><span></span></div>
-<div class="mt-buttons"><button class="mt-lyrics-button" title="Lyrics">${LYRICS}</button><button data-do="previous" title="Previous">${PREV}</button><button data-do="toggle" title="Play or pause"></button><button data-do="next" title="Next">${NEXT}</button><b></b></div>
-</div><div class="mt-lyrics" data-keep-open></div>`; // background, header, seek row, buttons (the empty box balances the row), lyrics
+<div class="mt-buttons"><button class="mt-lyrics-button" title="Lyrics">${LYRICS}</button><button data-do="previous" title="Previous">${PREV}</button><button data-do="toggle" title="Play or pause"></button><button data-do="next" title="Next">${NEXT}</button><button class="mt-repeat-button" title="Repeat">${REPEAT}</button></div>
+</div><div class="mt-lyrics" data-keep-open></div>`; // background, header, seek row, buttons (lyrics on the left, repeat on the right), lyrics
 const find = <T extends HTMLElement = HTMLElement>(q: string) => page.querySelector<T>(q)!; // shortcut to find a part
 const art = find<HTMLImageElement>(".mt-art img"); // the cover
 const title = find(".mt-names b"); // song name
@@ -30,6 +33,7 @@ const line = find(".mt-line"); // the seek line
 const times = page.querySelectorAll<HTMLElement>(".mt-seek > span"); // passed and total time
 const toggle = find('[data-do="toggle"]'); // play / pause button
 const lyricsBox = find(".mt-lyrics"); // lyrics column
+const repeatButton = find(".mt-repeat-button"); // repeat button (right end of the buttons)
 
 let open = false; // are the lyrics shown
 let active = false; // is the tab on screen
@@ -53,6 +57,12 @@ function draw(): void { // copy the current song onto the page
   }
   const toggleIcon = now?.playing ? "pause" : "play"; // which icon fits
   if (toggle.dataset.icon !== toggleIcon) { toggle.dataset.icon = toggleIcon; toggle.innerHTML = now?.playing ? PAUSE : PLAY; } // swap only on change
+  const repeatMode = now?.repeat ?? "none"; // off, all, one, or none (player has no repeat)
+  if (repeatButton.dataset.mode !== repeatMode) { // only touch the button when the mode changes
+    repeatButton.dataset.mode = repeatMode; // music.css lights it when it is all or one, dims it when none
+    repeatButton.innerHTML = repeatMode === "one" ? REPEAT_ONE : REPEAT; // the loop with a 1 for "this song"
+    repeatButton.title = repeatMode === "one" ? "Repeat: this song" : repeatMode === "all" ? "Repeat: all" : "Repeat"; // tooltip names the mode
+  }
   const position = now ? Math.min(now.position, now.duration) : 0; // never past the end
   line.style.setProperty("--done", `${now?.duration ? (position / now.duration) * 100 : 0}%`); // filled part
   times[0].textContent = clock(position); // passed
@@ -93,6 +103,7 @@ function send(action: string, positionMs = 0): void { // tell the player what to
 }
 
 page.querySelectorAll<HTMLElement>("[data-do]").forEach((b) => b.addEventListener("click", () => send(b.dataset.do!))); // previous, toggle, next
+repeatButton.addEventListener("click", () => { if (repeatButton.dataset.mode !== "none") send("repeat"); }); // cycle off -> all -> one (Rust picks the next mode); nothing when the player has no repeat
 line.addEventListener("click", (event) => { // click the line to jump
   const now = musicNow(false); // need the length
   const box = line.getBoundingClientRect(); // where the line is
