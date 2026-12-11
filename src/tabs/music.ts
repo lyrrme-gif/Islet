@@ -100,6 +100,10 @@ find(".mt-lyrics-button").addEventListener("click", () => { // show or hide the 
   drawnLyrics = ""; // build them again
   setOpenExtraWidth(open ? LYRICS_WIDTH : 0); // the island glides
   draw(); // do not wait for the next tick
+  if (open) window.setTimeout(() => { // when the glide is over the lines have their final width, so centre the sung line again
+    const sung = lyricsBox.querySelector<HTMLElement>(".sung"); // the line being sung
+    if (open && sung) lyricsBox.scrollTo({ top: sung.offsetTop - lyricsBox.clientHeight / 2 + sung.offsetHeight / 2, behavior: "smooth" }); // keep it in the middle
+  }, 480); // a little longer than the 400 ms glide
 });
 
 const disc = find(".mt-art"); // the record or cover (it turns by itself while playing)
