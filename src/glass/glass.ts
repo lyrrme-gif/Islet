@@ -128,22 +128,20 @@ vec3 blurAt(vec2 at, float radiusPx) {
   return sum / n;
 }
 
-// The colour of the dock glass at a dot (d = its distance to the capsule edge): the blurred desktop, bent a little at the edge, frosted a bit lighter, with a thin bright rim and a soft sheen along the top.
+// The colour of the dock glass at a dot (d = its distance to the capsule edge). It is EXACTLY the island's glass (user, 2026-12-11): the same numbers as the island code in main() below, only measured from the dock's capsule instead of the island's outline.
 vec3 dockColor(vec2 p, float d) {
   // The direction pointing out of the capsule.
   vec2 g = normalize(vec2(sdDock(p + vec2(1.0, 0.0)) - d, sdDock(p + vec2(0.0, 1.0)) - d) + 1e-5);
-  // Near the edge (within 16 px) the picture is pulled inward, like a curved glass border.
-  float rim = pow(smoothstep(-16.0, 0.0, d), 1.6);
-  vec3 col = blurAt((p - g * rim * 9.0) / size, 4.0);
-  // Frosted: pull the colour a little toward a light cool grey, and lift it slightly.
-  col = mix(col, vec3(0.66, 0.68, 0.76), 0.14) * 1.04 + 0.025;
-  // The thin bright rim and the sheen on the upper part.
-  col += smoothstep(-2.5, 0.0, d) * 0.16;
-  col += (1.0 - smoothstep(0.0, 22.0, p.y - dock.y)) * 0.05;
+  // The curved border, like the island's: within 24 px of the edge the picture is pulled inward, up to 18 px, curved with the power 1.5.
+  float rim = pow(smoothstep(-24.0, 0.0, d), 1.5);
+  // The island's little blur (3 px rings) at the pulled spot.
+  vec3 col = blurAt((p - g * rim * 18.0) / size, 3.0);
+  // The desktop's own colour: no tint, no brightening, no sheen (the island has none either). Only the island's faint light rim along the edge (within 3 px).
+  col += smoothstep(-3.0, 0.0, d) * 0.12;
   return col;
 }
 
-// The colour of the lens at a dot: the desktop magnified 22 percent around the lens' middle, bent hard at the edge, with the colours split a little (red, green, blue bend by different amounts: the rainbow fringe), brighter, with a bright rim.
+// The colour of the lens at a dot: the desktop magnified 18 percent around the lens' middle, bent hard at the edge, with the colours split a little (red, green, blue bend by different amounts: the rainbow fringe), brighter, with a bright rim.
 vec3 lensColor(vec2 p, float d) {
   vec2 c = lens.xy;
   // The direction pointing out of the lens.
