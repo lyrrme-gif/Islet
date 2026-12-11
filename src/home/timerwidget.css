@@ -197,6 +197,58 @@
   justify-content: center;
   gap: 8px;
 }
-.wtm[data-size="big"] .wtm-presets {
+.wtm[data-size="big"][data-mode="timer"] .wtm-presets {
   display: flex;
+}
+
+/* ---- Modes (timerwidget.ts writes data-mode and data-phase on the box) ---- */
+
+/* The three mode chips: one faint capsule with three small buttons. Hidden in the small look (the ring is all there is). */
+.wtm-chips {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+}
+.wtm[data-size="small"] .wtm-chips {
+  display: none;
+}
+.wtm-chip {
+  height: 18px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: rgb(255 255 255 / 0.5);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.wtm-chip:hover {
+  color: rgb(255 255 255 / 0.8);
+}
+.wtm-chip[data-on="true"] {
+  color: #fff;
+  background: rgb(255 255 255 / 0.18);
+}
+
+/* A Pomodoro break (short or long) is green: the ring, the lit buttons and the finished time. */
+.wtm[data-mode="pomodoro"]:not([data-phase="focus"]) {
+  --wtm-accent: 48 209 88;
+}
+.wtm[data-mode="pomodoro"]:not([data-phase="focus"]) .wtm-go {
+  color: #07210f;
+}
+.wtm[data-mode="pomodoro"]:not([data-phase="focus"]) .wtm-go:hover {
+  background: #5ce07f;
+}
+.wtm[data-mode="pomodoro"]:not([data-phase="focus"])[data-face="done"] .wtm-fill {
+  stroke: #5ce07f;
+}
+.wtm[data-mode="pomodoro"]:not([data-phase="focus"])[data-face="done"] .wtm-time {
+  color: #5ce07f;
 }
