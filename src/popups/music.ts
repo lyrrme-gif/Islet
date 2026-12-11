@@ -152,8 +152,6 @@ let lyricsKey = "";
 let lyricTimer = 0;
 // A line appears this many milliseconds early, so it can be read as it is sung.
 const LEAD_MS = 150;
-// The pill starts to grow this many milliseconds BEFORE a new word or line shows (about the 400 ms the island needs to glide, --notch-time in style.css), so the words never stick out of the pill.
-const SIZE_LEAD_MS = 400;
 
 // Does the user want lyrics as the text?
 function wantsLyrics(): boolean {
@@ -175,10 +173,10 @@ function askLyrics(session: Session): void {
   invoke("lyrics_get", { key, title: session.title, artist: session.artist, album: session.album, durationMs: Math.round(session.duration_ms) }).catch(() => {});
 }
 
-// The line being sung now ("" = before the first line, a pause, or no lyrics). "ahead" looks that many milliseconds into the future (0 = now); the pill uses it to grow BEFORE the words show.
-function currentLine(session: Session, ahead = 0): string {
+// The line being sung now ("" = before the first line, a pause, or no lyrics).
+function currentLine(session: Session): string {
   if (!wantsLyrics() || lyricsKey !== `${session.title}|${session.artist}`) return "";
-  const at = positionNow(session) + LEAD_MS + ahead;
+  const at = positionNow(session) + LEAD_MS;
   let words = "";
   for (const line of lyricLines) {
     if (line.t > at) break;
@@ -187,10 +185,10 @@ function currentLine(session: Session, ahead = 0): string {
   return words.trim();
 }
 
-// The words to animate for the line on show (null = show it as a whole line: style "line", no word timing, or no line). "ahead" = milliseconds into the future, like above.
-function currentWords(session: Session, ahead = 0): { t: number; text: string }[] | null {
-  if (getSetting("musicLyricStyle") === "line" || !currentLine(session, ahead)) return null;
-  const at = positionNow(session) + LEAD_MS + ahead;
+// The words to animate for the line on show (null = show it as a whole line: style "line", no word timing, or no line).
+function currentWords(session: Session): { t: number; text: string }[] | null {
+  if (getSetting("musicLyricStyle") === "line" || !currentLine(session)) return null;
+  const at = positionNow(session) + LEAD_MS;
   const line = lyricLines.filter((l) => l.t <= at).pop();
   if (!line) return null;
   // Real word times when the service has them.
@@ -201,11 +199,11 @@ function currentWords(session: Session, ahead = 0): { t: number; text: string }[
   return guessWords(line.text, line.t, next ? next.t : null);
 }
 
-// The text that can be seen right now: in the "grow" style only the words sung so far (at least the first). "ahead" = milliseconds into the future (the pill measures the text of the near future with it).
-function visibleText(session: Session, ahead = 0): string {
-  const words = getSetting("musicLyricStyle") === "grow" ? currentWords(session, ahead) : null;
-  if (!words) return label(session, ahead);
-  const at = positionNow(session) + WORD_LEAD_MS + ahead;
+// The text that can be seen right now: in the "grow" style only the words sung so far (at least the first).
+function visibleText(session: Session): string {
+  const words = getSetting("musicLyricStyle") === "grow" ? currentWords(session) : null;
+  if (!words) return label(session);
+  const at = positionNow(session) + WORD_LEAD_MS;
   return words.filter((w, i) => i === 0 || w.t <= at).map((w) => w.text).join("").trim();
 }
 
@@ -256,20 +254,17 @@ function waitForNextLine(): void {
   const at = positionNow(shown) + LEAD_MS;
   const next = lyricLines.find((line) => line.t > at);
   // How long until the next line, and until the next word of this line.
-  const waits = next ? [next.t - at, next.t - at - SIZE_LEAD_MS] : [];
+  const waits = next ? [next.t - at] : [];
   const now = positionNow(shown) + WORD_LEAD_MS;
   const word = currentWords(shown)?.find((w) => w.t > now);
-  // Each word also wakes us SIZE_LEAD_MS early, so the pill can start to grow before the word shows.
-  if (word) waits.push(word.t - now, word.t - now - SIZE_LEAD_MS);
-  // Only moments still in the future count (an early wake that has already passed is skipped).
-  const future = waits.filter((wait) => wait > 5);
+  if (word) waits.push(word.t - now);
   // Wake up for whichever comes first.
-  if (future.length) lyricTimer = window.setTimeout(refresh, Math.max(20, Math.min(...future) / (shown.rate || 1)));
+  if (waits.length) lyricTimer = window.setTimeout(refresh, Math.max(20, Math.min(...waits) / (shown.rate || 1)));
 }
 
 // The text of the pill: the sung line when there is one, else the song name.
-function label(session: Session, ahead = 0): string {
-  const sung = currentLine(session, ahead);
+function label(session: Session): string {
+  const sung = currentLine(session);
   if (sung) return sung;
   // Leave out an empty artist.
   return session.artist.trim() ? `${session.title} · ${session.artist}` : session.title;
@@ -281,12 +276,8 @@ function textWidth(): number {
   if (!shown || !measurer) return 0;
   // Use the same font as the text on screen.
   measurer.font = TEXT_FONT;
-  // The real width of the text on show now, and of the text that will show soon (the pill must be wide enough for BOTH, so it is already wide when a new word or line appears and never narrower than what is on screen).
-  const now = Math.ceil(measurer.measureText(visibleText(shown)).width);
-  // The text SIZE_LEAD_MS into the future.
-  const soon = Math.ceil(measurer.measureText(visibleText(shown, SIZE_LEAD_MS)).width);
-  // The bigger of the two, plus 2 px so the last letter is never clipped.
-  return Math.min(wantsLyrics() ? LYRIC_MAX : TEXT_MAX, Math.max(now, soon) + 2);
+  // The real width, rounded up, plus 2 px so the last letter is never clipped.
+  return Math.min(wantsLyrics() ? LYRIC_MAX : TEXT_MAX, Math.ceil(measurer.measureText(visibleText(shown)).width) + 2);
 }
 // The width one place needs: its parts side by side with a gap between them.
 function slotWidth(place: string): number {
@@ -410,7 +401,7 @@ function refresh(): void {
   // The picture that belongs to this song (its length is enough to tell "has / has not / another picture").
   const art = arts.get(shown.app);
   // Everything that changes what is drawn: the song, play / pause, the picture, and where the three parts are.
-  const key = [label(shown), visibleText(shown), textWidth(), getSetting("musicLyricStyle"), shown.app, shown.title, shown.artist, shown.status, art && art.key === shown.art_key ? art.data.length : 0, ...parts.map(([, id]) => getSetting(id)), getSetting("musicArtStyle"), getSetting("musicWaveStyle")].join("|");
+  const key = [label(shown), visibleText(shown), getSetting("musicLyricStyle"), shown.app, shown.title, shown.artist, shown.status, art && art.key === shown.art_key ? art.data.length : 0, ...parts.map(([, id]) => getSetting(id)), getSetting("musicArtStyle"), getSetting("musicWaveStyle")].join("|");
   // Nothing new to draw: leave the pill (and its running wave) alone.
   if (key === lastKey) {
     // Same line: only light the next word (and keep a sliding line in step).
