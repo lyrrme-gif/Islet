@@ -84,7 +84,7 @@ function makeControl(setting: Setting): HTMLElement {
     // Create the box.
     const input = make("input");
     // It is a plain text box.
-    input.type = "text";
+    input.type = setting.secret ? "password" : "text";
     // Show the current value.
     input.value = String(getSetting(setting.id));
     // Do not let the browser guess or fill things in (ids and secrets are not words).

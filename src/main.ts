@@ -44,12 +44,14 @@ import { timerTab } from "./tabs/timer";
 import { todoTab } from "./tabs/todo";
 // The Clipboard tab (cards of what you copied; the engine is src-tauri/src/clipboard.rs).
 import { clipboardTab } from "./tabs/clipboard";
+// The Record tab (remote control of OBS Studio; its helper is src-tauri/src/record.rs).
+import { recordTab } from "./tabs/record";
 // invoke = call a Rust command (used to tell the clipboard engine about the "keep" setting).
 import { invoke } from "@tauri-apps/api/core";
 // The Music tab.
 import { musicTab } from "./tabs/music";
 // Every tab, in the order of the dock. It is defined HERE, above the settings code, because applySetting (below) already needs it while the saved settings are applied. A new tab = add it to this list and give it a "tabOn_<id>" switch in settings.ts.
-const allTabs = [homeTab, musicTab, timerTab, todoTab, clipboardTab];
+const allTabs = [homeTab, musicTab, timerTab, todoTab, clipboardTab, recordTab];
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";

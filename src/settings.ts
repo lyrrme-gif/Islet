@@ -32,6 +32,8 @@ export type Setting = {
   unit?: string;
   // For choices: the allowed values with the text to show for each one (optional, only choices have it).
   options?: { value: string; label: string }[];
+  // For text settings: true = the box hides what is typed (a password).
+  secret?: boolean;
   // A short plain explanation shown under the control (optional).
   help?: string;
 };
@@ -192,8 +194,18 @@ export const SETTINGS: Setting[] = [
   { id: "tabOn_clipboard", section: "tabs", label: "Clipboard tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // Keep the copied things after the app is closed. Off (the default) = the list starts empty every time and the saved copies of files and pictures are deleted at the start.
   { id: "clipboardKeep", section: "tabs", label: "Clipboard: keep after restart", kind: "choice", default: "off", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "Off: the Clipboard tab starts empty every time. On: copied text, files and pictures are kept on this PC until you remove them. Copies from password managers are never kept." },
+  // Whether the Record tab exists in the open island (remote control of OBS Studio).
+  { id: "tabOn_record", section: "tabs", label: "Record tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Needs OBS Studio 28 or newer with its WebSocket server switched on (OBS: Tools > WebSocket Server Settings > Enable)." },
+  // Where OBS is. Almost always this PC.
+  { id: "obsHost", section: "tabs", label: "OBS address", kind: "text", default: "127.0.0.1", help: "127.0.0.1 = OBS on this PC." },
+  // The port of OBS' WebSocket server (OBS shows it in its settings).
+  { id: "obsPort", section: "tabs", label: "OBS port", kind: "number", default: 4455, min: 1, max: 65535, step: 1 },
+  // The password of OBS' WebSocket server, if it has one. Saved on this PC only.
+  { id: "obsPassword", section: "tabs", label: "OBS password", kind: "text", secret: true, default: "", help: "Only needed if OBS asks for one. Kept on this PC." },
+  // The folder the recordings are listed from. Empty = the folder OBS itself records into.
+  { id: "recordFolder", section: "tabs", label: "Recordings folder", kind: "text", default: "", help: "Leave empty to use the folder OBS records into." },
   // Which tab is shown when the app starts.
-  { id: "tabStart", section: "tabs", label: "Start tab", kind: "choice", default: "home", options: [{ value: "home", label: "Home" }, { value: "music", label: "Music" }, { value: "timer", label: "Timer" }, { value: "todo", label: "To-do" }, { value: "clipboard", label: "Clipboard" }], help: "The tab shown when the app starts. If that tab is switched off, the first tab that is on is shown." },
+  { id: "tabStart", section: "tabs", label: "Start tab", kind: "choice", default: "home", options: [{ value: "home", label: "Home" }, { value: "music", label: "Music" }, { value: "timer", label: "Timer" }, { value: "todo", label: "To-do" }, { value: "clipboard", label: "Clipboard" }, { value: "record", label: "Record" }], help: "The tab shown when the app starts. If that tab is switched off, the first tab that is on is shown." },
   // Clock widgets (on the Home tab): 24-hour or 12-hour (with AM / PM).
   { id: "clockFormat", section: "home", label: "Clock: time format", kind: "choice", default: "24", options: [{ value: "24", label: "24-hour" }, { value: "12", label: "12-hour (AM / PM)" }] },
   // Clock widget: show the seconds (the digits and the second hand) or not.
