@@ -3,23 +3,33 @@
 .music-tab[data-active="true"] { display: flex; } /* only while this tab is chosen */
 .mt-player { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; } /* left side */
 .mt-head { display: flex; align-items: center; gap: 12px; } /* cover next to names */
-.mt-art { width: 64px; height: 64px; flex: none; border-radius: 14px; overflow: hidden; background: #222; } /* cover box */
-.mt-art img { width: 100%; height: 100%; object-fit: cover; } /* fill the box */
-.mt-art img:not([src]) { display: none; } /* no broken picture */
-[data-art="record"] .mt-art { border-radius: 50%; animation: mt-spin 8s linear infinite; } /* round, turning */
-[data-art="record"][data-playing="false"] .mt-art { animation-play-state: paused; } /* rests when paused */
-[data-art="glow"] .mt-art { box-shadow: 0 0 22px rgba(120, 170, 255, 0.55); } /* soft light around */
-@keyframes mt-spin { to { transform: rotate(360deg); } } /* one full turn */
+.mt-art { position: relative; width: 68px; height: 68px; flex: none; cursor: grab; touch-action: none; } /* art box */
+.mt-art img { position: relative; width: 100%; height: 100%; object-fit: cover; border-radius: 14px; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.5); } /* cover */
+.mt-art img:not([src]) { background: #222; visibility: hidden; } /* no broken picture */
+.mt-disc { display: none; position: absolute; inset: 2px; border-radius: 50%; background: repeating-radial-gradient(circle, #111 0 2px, #2a2a2a 2px 3px); } /* grooved record */
+[data-art="sleeve"] .mt-art { margin-right: 20px; } /* room for the record */
+[data-art="sleeve"] .mt-disc { display: block; left: 24px; right: -20px; } /* peeks out */
+[data-art="sleeve"][data-playing="false"] .mt-disc { translate: -18px; } /* slides in when paused */
+.mt-disc { transition: translate .3s; } /* smooth slide */
+[data-art="label"] .mt-disc { display: block; inset: 0; } /* full record */
+[data-art="label"] .mt-art img { position: absolute; inset: 17px; width: 34px; height: 34px; border-radius: 50%; } /* cover as its label */
+.mt-glow { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(36px) saturate(1.8); opacity: .38; pointer-events: none; z-index: -1; } /* cover colours behind */
+.music-tab { isolation: isolate; overflow: hidden; border-radius: inherit; } /* keeps the glow inside */
+.mt-wave { margin-left: auto; display: flex; align-items: center; gap: 2px; height: 18px; } /* little wave */
+.mt-wave i { width: 3px; height: 100%; border-radius: 2px; background: #fff; animation: mt-wave .8s ease-in-out infinite alternate; } /* bar */
+.mt-wave i:nth-child(2n) { animation-delay: -.5s; } .mt-wave i:nth-child(3n) { animation-delay: -.25s; } /* out of step */
+[data-playing="false"] .mt-wave i { animation: none; height: 3px; } /* rests */
+@keyframes mt-wave { from { transform: scaleY(.2); } } /* up and down */
 .mt-names { min-width: 0; display: flex; flex-direction: column; font: 13px system-ui, sans-serif; } /* two text rows */
 .mt-names b, .mt-names span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* cut long names */
-.mt-names span, .mt-times { opacity: 0.6; } /* quieter text */
+.mt-names span, .mt-seek > span { opacity: 0.6; } /* quieter text */
 .mt-line { position: relative; height: 12px; cursor: pointer; } /* tall enough to click */
 .mt-line::before, .mt-line i { content: ""; position: absolute; left: 0; top: 4px; height: 4px; border-radius: 2px; } /* track and fill share a shape */
 .mt-line::before { width: 100%; background: rgba(255, 255, 255, 0.2); } /* empty track */
 .mt-line i { width: var(--done, 0%); background: #fff; } /* played part */
 [data-line="wavy"] .mt-line i { top: 1px; height: 10px; border-radius: 0; -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='10'><path d='M0 5Q4 0 8 5T16 5' fill='none' stroke='black' stroke-width='2.500'/></svg>") repeat-x; } /* wave cut out of the fill */
 [data-line="dot"] .mt-line i::after { content: ""; position: absolute; right: -5px; top: -3px; width: 10px; height: 10px; border-radius: 50%; background: #fff; } /* round knob */
-.mt-times { display: flex; justify-content: space-between; font: 11px system-ui, sans-serif; } /* time at both ends */
+.mt-seek { display: flex; align-items: center; gap: 8px; font: 11px system-ui, sans-serif; } .mt-seek .mt-line { flex: 1; } /* time, line, time left */
 .mt-buttons { display: flex; justify-content: center; align-items: center; gap: 18px; } /* row of buttons */
 .mt-buttons button { width: 34px; height: 34px; padding: 7px; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; } /* plain button */
 .mt-buttons svg { width: 100%; height: 100%; filter: drop-shadow(0 0 0.500px currentColor); } /* soft icon edge */
@@ -30,3 +40,7 @@
 [data-lyrics="true"] .mt-lyrics { display: block; } /* shown by the button */
 .mt-lyrics p { margin: 0 0 10px; opacity: 0.35; transition: opacity 0.300s; } /* dim lines */
 .mt-lyrics p.sung { opacity: 1; } /* the current one */
+.mt-buttons button { transition: scale .15s, background .15s; } .mt-buttons button:hover { background: rgba(255,255,255,.12); } .mt-buttons button:active { scale: .82; } /* hover and squish */
+.mt-buttons [data-do] { width: 44px; height: 44px; padding: 8px; } .mt-buttons > b { width: 34px; } /* big transport buttons */
+.mt-lyrics p { cursor: pointer; } .mt-lyrics p.sung span { opacity: .35; transition: opacity .15s; } .mt-lyrics p.sung span.on { opacity: 1; } /* word by word, whole line dim */
+.mt-lyrics[data-style="grow"] p.sung span:not(.on) { opacity: 0; } /* words appear as sung */

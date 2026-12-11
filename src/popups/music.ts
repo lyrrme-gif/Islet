@@ -486,6 +486,6 @@ export function musicNow(wantLines: boolean) {
   const key = `${s.title}|${s.artist}`; // names this song
   if (wantLines && tabAsked !== key) { tabAsked = key; askLyrics(s); } // ask once per song
   const art = arts.get(s.app); // its cover, if it arrived
-  return { app: s.app, title: s.title, artist: s.artist, playing: s.status === "playing", duration: s.duration_ms, position: positionNow(s), art: art && art.key === s.art_key ? art.data : "", lines: lyricsKey === key ? lyricLines : [] };
+  return { app: s.app, title: s.title, artist: s.artist, playing: s.status === "playing", duration: s.duration_ms, position: positionNow(s), art: art && art.key === s.art_key ? art.data : "", lines: (lyricsKey === key ? lyricLines : []).map((l, i, all) => ({ t: l.t, text: l.text, words: l.words ?? (getSetting("musicLyricGuess") === "on" ? guessWords(l.text, l.t, all[i + 1]?.t ?? null) : undefined) })) };
 }
 let tabAsked = ""; // the last song the tab asked lyrics for

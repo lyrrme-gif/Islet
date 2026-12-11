@@ -156,8 +156,6 @@ export const SETTINGS: Setting[] = [
   { id: "musicOnly", section: "music", label: "Music only", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Hides anything the app reports as a video. Some browsers report videos as music: switch browsers off below if that happens." },
   // Allow or ignore all web browsers at once.
   { id: "musicBrowsers", section: "music", label: "Show browsers", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Off = nothing playing in a web browser reaches the music pill." },
-  // Music tab: album art style.
-  { id: "tabMusicArt", section: "music", label: "Music tab: album art", kind: "choice", default: "rounded", options: [{ value: "rounded", label: "Rounded cover" }, { value: "record", label: "Turning record" }, { value: "glow", label: "Glowing cover" }] },
   // Music tab: button style.
   { id: "tabMusicButtons", section: "music", label: "Music tab: buttons", kind: "choice", default: "plain", options: [{ value: "plain", label: "Plain" }, { value: "circle", label: "Circles" }, { value: "solid", label: "White play button" }] },
   // Music tab: time line style.
