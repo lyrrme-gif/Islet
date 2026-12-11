@@ -9,6 +9,8 @@ const HILL = 36; // the tallest hill can reach this many pixels above the bottom
 const CANVAS_H = 64; // the canvas is taller than the hills: the extra room is for the water, so a peak is never cut flat at the top
 const EXTRA = 20; // extra canvas room BELOW the bottom edge, for the swelling glass edge (it swells at most 16 px)
 const STEP = 2; // the outline is measured every 2 pixels, so the curve looks smooth and not like straight pieces
+const BAND = 4; // the white is this thick (pixels) where the flat bottom edge meets a rounded corner, then it thins out to a point round the corner (task 53)
+const TAIL = 0.5; // the thin tail reaches this share of the way round each corner (0.5 = halfway), never up the side (user, task 51)
 const COLOUR = "#fff"; // the wave is plain white (like the user's screenshot)
 
 // ---- the water (a row of little springs side by side, each one pulls on its neighbours). Kept SMALL on purpose: the user found it moved too much ----
@@ -131,16 +133,27 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
     const y1 = nr.bottom - cr0.top; // the island's bottom edge, in canvas pixels
     const swell = glassSwell(); // where the edge swells right now (window pixels), null = nothing swells
     const pts: { x: number; y: number; nx: number; ny: number; t: number; f: number }[] = []; // the outline points: place, outward direction, thickness, and how much of the white is kept (1 = all, 0 = nothing: the band thins out near the top of each corner)
+    const arcSteps = Math.max(2, Math.ceil((Math.PI / 2) * rad * TAIL / STEP)); // how many points on one tail
+    const soft = (v: number) => v * v * (3 - 2 * v); // an S-shaped ease from 0 to 1 (no sharp start or end)
+    for (let k = 0; k <= arcSteps; k++) { // left tail, from its thin tip (halfway round the corner) back to where the flat edge starts
+      const e = TAIL * (1 - k / arcSteps); // how far round the corner: TAIL at the tip, 0 at the flat part
+      const th = Math.PI / 2 + e * (Math.PI / 2); // the angle on the corner arc
+      pts.push({ x: a + rad + Math.cos(th) * rad, y: y1 - rad + Math.sin(th) * rad, nx: Math.cos(th), ny: Math.sin(th), t: BAND * (1 - soft(e / TAIL)), f: 1 }); // one point: thick at the flat part, a point at the tip
+    }
     for (let x = a + rad + STEP; x < b - rad; x += STEP) { // the flat part, left to right
       const col = Math.min(n - 1, Math.max(0, Math.round(x / STEP))); // the water column here
       const d = Math.min(x - (a + rad), b - rad - x); // distance to the nearest corner
       const k = Math.min(1, Math.max(0, d / (rad * 1.2 + 1))); // 0 at the corner, 1 a little way along
-      const edge = 0.6 * k; // no band up the corners (user, task 51: keep it flat): only a hair-thin floor that fades out toward each corner
+      const edge = Math.max(0.6, BAND * (1 - soft(k))); // next to a corner the thickness is the tail's BAND and eases into the hills, so there is no step
       const tapering = Math.pow(Math.sin(Math.PI * inner(x)), 0.5); // the water fades to nothing at the corners
       const t = Math.min(CANVAS_H - 1.5, Math.max(edge, hill[col] + water[col] * tapering)); // the thickness: hills plus water, a hair-thin floor so the line never vanishes on the flat part
       pts.push({ x, y: y1, nx: 0, ny: 1, t, f: 1 }); // one point
     }
-    const pushAt = (p: { x: number; y: number }) => { // how far the edge swells out at this outline point (0 when nothing swells)
+    for (let k = 0; k <= arcSteps; k++) { // right tail, from where the flat edge ends out to its thin tip
+      const e = TAIL * (k / arcSteps); // how far round the corner
+      const th = Math.PI / 2 - e * (Math.PI / 2); // the angle on the corner arc
+      pts.push({ x: b - rad + Math.cos(th) * rad, y: y1 - rad + Math.sin(th) * rad, nx: Math.cos(th), ny: Math.sin(th), t: BAND * (1 - soft(e / TAIL)), f: 1 }); // one point
+    }    const pushAt = (p: { x: number; y: number }) => { // how far the edge swells out at this outline point (0 when nothing swells)
       if (!swell) return 0; // flat edge
       const dx = cr0.left + p.x - swell.x; // sideways distance to the swell's middle (window pixels)
       const dy = cr0.top + p.y - swell.y; // vertical distance
@@ -160,8 +173,5 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
     ctx.closePath(); // back to the start
     ctx.fillStyle = COLOUR; // white
     ctx.fill(); // fill the band
-    ctx.lineWidth = 0.8; // a hair-thin extra line
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)"; // see-through white: it softens the edge (nothing may look pixelated)
-    ctx.stroke(); // draw it
   };
 }
