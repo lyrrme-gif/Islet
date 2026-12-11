@@ -85,3 +85,9 @@
 .music-tab[data-lyrics="true"] .mt-lyrics { transition-delay: 0s, 0s, .06s; } /* the lyrics fade in sooner */
 .mt-seek { transition: gap var(--notch-time) var(--notch-ease); } /* the small times change size at once: gliding text size makes it shiver */
 @media (prefers-reduced-motion: reduce) { .music-tab .mt-player, .mt-seek { transition: none; } } /* no motion wanted: switch at once */
+
+/* ---- bigger song and artist while the lyrics are hidden (task 29, user: lots of empty space) ---- */
+.music-tab:not([data-lyrics="true"]) .mt-names b { font-size: 22px; } /* big song name */
+.music-tab:not([data-lyrics="true"]) .mt-names span { font-size: 16px; } /* bigger artist name */
+.mt-names b, .mt-names span { line-height: 1.3; transition: font-size var(--notch-time) var(--notch-ease); } /* room for letter tails, and the size glides when the lyrics open */
+@media (prefers-reduced-motion: reduce) { .mt-names b, .mt-names span { transition: none; } } /* no motion wanted: switch at once */
