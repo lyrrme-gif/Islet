@@ -41,6 +41,7 @@ let open = false; // are the lyrics shown
 let active = false; // is the tab on screen
 let timer = 0; // the repeating redraw
 let drawnLyrics = ""; // which lyrics are already built
+let sungIndex = -1; // the line being sung (only moves forward, except for a real seek, see drawLyrics)
 let shownLines: { t: number; words?: { t: number }[] | null }[] = []; // timed lines from the last redraw (the frame loop reads these instead of asking again)
 
 const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`; // 83000 -> 1:23
@@ -81,6 +82,7 @@ function drawLyrics(now: ReturnType<typeof musicNow>): void { // build and follo
   if (key !== drawnLyrics) { // rebuild only then
     fresh = true; // just built
     drawnLyrics = key; // remember
+    sungIndex = -1; // the new paragraphs have no sung line yet
     lyricsBox.replaceChildren(...(lines.length ? lines.map((l) => { // one paragraph per line
       const p = document.createElement("p"); // the line
       if (style !== "line" && l.words) p.append(...l.words.map((w) => Object.assign(document.createElement("span"), { textContent: w.text }))); // one box per word
@@ -90,7 +92,10 @@ function drawLyrics(now: ReturnType<typeof musicNow>): void { // build and follo
     }) : [Object.assign(document.createElement("p"), { textContent: "No lyrics yet" })]));
     lyricsBox.scrollTop = 0; // start at the top
   }
-  const index = lines.filter((l) => l.t <= (now?.position ?? 0) + 150).length - 1; // the line being sung
+  const pos = now?.position ?? 0; // where the song is
+  const raw = lines.filter((l) => l.t <= pos + 150).length - 1; // the line the position points at right now
+  if (raw > sungIndex || (raw < sungIndex && pos < (lines[sungIndex]?.t ?? 0) - 800)) sungIndex = raw; // go forward at once; go back only for a real seek (more than 0.8 s before the line), because the reported position wobbles a little around a line change and used to light the old line up again (the flash)
+  const index = sungIndex; // the line being sung
   const sung = lyricsBox.children[index] as HTMLElement | undefined; // its paragraph
   if (!sung || sung.classList.contains("sung")) return; // unchanged
   const finished = lyricsBox.querySelector(".sung"); // the line that was being sung
@@ -209,7 +214,7 @@ function animate(time: number): void { // every frame while the tab is seen
   turning.style.rotate = `${angle}deg`; // apply
   tiltStep(dt); // lean toward the mouse
   drawLine({ progress: now?.duration ? Math.min(now.position, now.duration) / now.duration : 0, playing: now?.playing ?? false, style: String(getSetting("tabMusicLine")), seed: now?.title ?? "", time }); // redraw the time line (60 times a second, so it flows)
-  const words = shownLines.filter((l) => l.t <= (now?.position ?? 0) + 150).pop()?.words; // words of the sung line
+  const words = shownLines[sungIndex]?.words; // words of the sung line (the same line drawLyrics chose, so a wobble in the position cannot light words of the wrong line)
   if (open && words) { // light the words one by one
     const spans = lyricsBox.querySelectorAll(".sung span"); // the word boxes of the sung line
     let newest = -1; // index of the newest word that is already sung
