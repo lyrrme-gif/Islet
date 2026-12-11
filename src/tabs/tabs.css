@@ -127,7 +127,7 @@ html[data-theme="frost"] #dock {
 }
 
 /* The dock is switched off in the settings (or fewer than two tabs are on): tabs.ts writes data-dock="off" on the page's top element. The dock becomes invisible and takes no clicks. "!important" is needed because the rule that shows the dock while the island is open is more specific than this one. */
-html[data-dock="off"] #dock {
+html[data-dock="off"]:not([data-home-edit="on"]) #dock {
   opacity: 0 !important;
   pointer-events: none !important;
 }

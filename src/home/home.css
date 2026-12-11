@@ -332,22 +332,19 @@
   font-weight: 500;
   color: rgb(255 255 255 / 0.6);
 }
-/* ---- Edit mode ---- */
+/* ---- Edit mode (Droppy style) ---- */
 
-/* The buttons at the top right: "Edit" first, and "+ Add widget" to its right once edit mode is on. They lie in the empty strip above the tiles (the page has 30 pixels of padding at the top, see .home above), so they never cover a widget. */
+/* The Edit button at the top right. It lies in the empty strip above the tiles (the page has 30 pixels of padding at the top, see .home above), so it never covers a widget. home.ts hides it while editing. */
 .home-bar {
   /* Placed freely inside the page (the page is the tab page, which is positioned). */
   position: absolute;
   top: 4px;
   right: 22px;
-  /* Side by side with a clear gap. */
-  display: flex;
-  gap: 10px;
-  /* Above the tiles and the list. */
+  /* Above the tiles. */
   z-index: 5;
 }
 
-/* One button: a soft pill with easy-to-read text (22 pixels high, was 15). */
+/* The Edit button: a soft pill with easy-to-read text (22 pixels high). */
 .home-btn {
   /* A 22 pixel high pill with room left and right of the text. */
   height: 22px;
@@ -357,14 +354,14 @@
   /* Faint light plate, dim text. */
   background: rgb(255 255 255 / 0.12);
   color: rgb(255 255 255 / 0.7);
-  /* Bold text in the island's font, 12 pixels (was 9.5). */
+  /* Bold text in the island's font, 12 pixels. */
   font: 600 12px/22px system-ui, "Segoe UI", sans-serif;
   /* One line. */
   white-space: nowrap;
   cursor: pointer;
 }
 
-/* A button with the [hidden] attribute (the Add button before edit mode) must really disappear: this wins over the display rule above. */
+/* A button with the [hidden] attribute (the Edit button while editing) must really disappear: this wins over the display rule of the button. */
 .home-btn[hidden] {
   display: none;
 }
@@ -375,18 +372,40 @@
   color: #fff;
 }
 
-/* A button that is "on" (Done while editing, Cancel while placing, the open list): the blue accent of the dock. */
-.home-btn[data-on="true"] {
+/* The "Live Widgets" pill at the top left: only shown while editing. It is a label, not a button, so it takes no clicks. */
+.home-title {
+  /* Placed freely inside the page, the same height and distance from the top as the Edit button. */
+  position: absolute;
+  top: 4px;
+  left: 22px;
+  z-index: 5;
+  /* A 22 pixel high pill. */
+  height: 22px;
+  padding: 0 14px;
+  border-radius: 11px;
+  /* The blue accent, so it reads as "this mode is on". */
   background: #0a84ff;
   color: #fff;
+  font: 600 12px/22px system-ui, "Segoe UI", sans-serif;
+  white-space: nowrap;
+  /* Soft edge: a tiny shadow in its own colour hides pixel steps on the round ends. */
+  filter: drop-shadow(0 0 0.5px #0a84ff);
+  /* Not shown (and not pressable) until edit mode. */
+  display: none;
+  pointer-events: none;
 }
 
-/* The dashed cells are shown while editing or adding. */
+/* Edit mode on: the pill shows. */
+.home[data-edit="on"] .home-title {
+  display: block;
+}
+
+/* The dashed cells are shown while editing. */
 .home[data-edit="on"] .home-cells {
   display: grid;
 }
 
-/* One dashed cell: a faint dashed outline with the same round corners as a tile. Normally it does not take the pointer. */
+/* One dashed cell: a faint dashed outline with the same round corners as a tile. It never takes the pointer. */
 .home-cell {
   border: 1px dashed rgb(255 255 255 / 0.28);
   border-radius: 14px;
@@ -398,15 +417,7 @@
   border-color: transparent;
 }
 
-/* A free cell (a widget is being added and fits here): blue dashed outline and a faint blue fill, and it takes the click. */
-.home-cell[data-free="true"] {
-  border-color: #0a84ff;
-  background: rgb(10 132 255 / 0.12);
-  pointer-events: auto;
-  cursor: pointer;
-}
-
-/* The ghost: a see-through blue box over the cells where the widget would land. It never takes the pointer. */
+/* The ghost: a see-through blue box over the cells where the dragged widget would land. It never takes the pointer. */
 .home-ghost {
   border-radius: 14px;
   background: rgb(10 132 255 / 0.28);
@@ -415,9 +426,8 @@
   pointer-events: none;
 }
 
-/* The [hidden] attribute must win over the display rules above. */
-.home-ghost[hidden],
-.home-picker[hidden] {
+/* The [hidden] attribute must win over the display rule of the ghost. */
+.home-ghost[hidden] {
   display: none;
 }
 
@@ -431,22 +441,22 @@
   outline-offset: -1px;
 }
 
-.home[data-edit="on"] .home-tile > :not(.home-remove):not(.home-size) {
+.home[data-edit="on"] .home-tile > :not(.home-remove) {
   pointer-events: none;
 }
 
-/* A tile that is being dragged: above the others, a little see-through, no glide. */
+/* A tile that is being dragged: above the others, a little see-through. */
 .home-tile.dragging {
   z-index: 3;
   opacity: 0.85;
   cursor: grabbing;
 }
 
-/* The red minus on a tile (edit mode only): a small round button in the tile's top-left corner. */
+/* The red minus on a tile (edit mode only): a small round button in the tile's top-right corner. */
 .home-remove {
   position: absolute;
   top: 4px;
-  left: 4px;
+  right: 4px;
   width: 18px;
   height: 18px;
   /* No default button look. */
@@ -467,37 +477,7 @@
   height: 100%;
 }
 
-/* The size button on a tile (edit mode only): a small round button with one letter (S, M or B) in the tile's top-right corner. A click gives the tile its next size. */
-.home-size {
-  /* In the top-right corner, the same distance from the edge as the red minus on the left. */
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  /* A round 18 pixel button. */
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 0;
-  border-radius: 9px;
-  /* Blue like the other "on" things, with a white letter. */
-  background: #0a84ff;
-  color: #fff;
-  /* One bold letter, centred. */
-  font: 700 10px/18px system-ui, "Segoe UI", sans-serif;
-  text-align: center;
-  cursor: pointer;
-  /* Soft edge: a tiny shadow in its own colour hides pixel steps on the round edge. */
-  filter: drop-shadow(0 0 0.5px #0a84ff);
-  /* Above the widget's own content. */
-  z-index: 2;
-}
-
-/* A little brighter under the pointer. */
-.home-size:hover {
-  background: #409cff;
-}
-
-/* "No room for another size": the tile shakes sideways for a moment (home.ts adds this class and takes it off when the shake is over). */
+/* "No room for this widget": the shelf icon shakes sideways for a moment (home.ts adds this class and takes it off when the shake is over). */
 .home-nope {
   animation: home-nope 0.3s ease;
 }
@@ -510,91 +490,162 @@
   80% { translate: 3px 0; }
 }
 
-/* The "Add widget" list: a dark card over the whole grid, with one card per widget in it (as many side by side as fit). */
-.home-picker {
-  /* Over the grid. */
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  /* Cards side by side, as many as fit (each at least 170 pixels wide), wrapping to more lines. */
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  align-content: start;
-  gap: 8px;
-  padding: 8px;
-  box-sizing: border-box;
-  /* A dark plate, fully solid so the widgets below never show through, with the same round corners as the tiles. */
-  background: #0a0a0a;
-  border-radius: 14px;
-  /* The list can scroll if there are many widgets. */
-  overflow: auto;
+/* ---- The shelf (lives inside the dock while editing) ---- */
+
+/* The shelf is not shown normally; the dock's own items are. */
+#home-shelf {
+  display: none;
 }
 
-/* One widget in the list: its name on top, its three size buttons under it. */
-.home-card {
-  /* A faint light plate with soft corners. */
-  background: rgb(255 255 255 / 0.06);
-  border-radius: 10px;
-  padding: 7px 8px 8px;
+/* Edit mode on (home.ts writes data-home-edit on the page's top element): the dock's own items and its lens go away, and the shelf takes their place. */
+html[data-home-edit="on"] .dock-row,
+html[data-home-edit="on"] .dock-pill,
+html[data-home-edit="on"] #dock-lens {
+  display: none;
 }
 
-/* The widget's name. */
-.home-card-name {
-  font: 600 12px/1 system-ui, "Segoe UI", sans-serif;
-  color: #fff;
-  /* Space under the name. */
-  margin-bottom: 6px;
-}
-
-/* The row with the three size buttons. */
-.home-card-sizes {
+html[data-home-edit="on"] #home-shelf {
+  /* Icons on the left, the X and the check on the right, all centred up and down. */
   display: flex;
-  gap: 5px;
+  align-items: center;
+  gap: 12px;
 }
 
-/* One size button: the size name on top and its cells ("2 x 1") under it, the three share the card's width. */
-.home-pick {
-  /* The three buttons are equally wide. */
-  flex: 1;
-  /* Name above, cells below, both centred. */
+/* The dock while it holds the shelf: taller, as wide as the shelf needs (but never wider than the island), and with room around the icons. The round ends stay (a capsule), the glass drawing in glass.ts follows its size by itself. */
+html[data-home-edit="on"] #dock {
+  width: max-content;
+  max-width: calc(var(--notch-open-w) + var(--notch-open-extra) - 16px);
+  padding: 7px 12px;
+}
+
+/* The row of widget icons: side by side; if there are more than fit, it scrolls sideways (the scroll bar is hidden). */
+.shelf-items {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* One shelf item: the round icon with its name under it. */
+.shelf-item {
+  /* Remove the browser's grey button look. */
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  /* A fixed width, so the names line up. The badge is placed against this box. */
+  position: relative;
+  flex: 0 0 auto;
+  width: 50px;
+  /* Icon above name, both centred. */
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
-  height: 34px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: rgb(255 255 255 / 0.1);
-  color: #fff;
-  font: 600 11px/1 system-ui, "Segoe UI", sans-serif;
+  gap: 4px;
+  color: rgb(255 255 255 / 0.92);
   cursor: pointer;
+  font-family: system-ui, "Segoe UI", sans-serif;
 }
 
-.home-pick:hover:not(:disabled) {
+/* The round icon: a faint light disc with the widget's picture in it. */
+.shelf-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  /* Picture centred. */
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 0.16);
+  /* Soft edge: a tiny see-through shadow in its own colour (the rule for small icons). */
+  filter: drop-shadow(0 0 0.5px currentColor);
+  transition: background 0.15s ease;
+}
+
+/* The picture (or the first letter) inside the disc. */
+.shelf-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.shelf-icon b {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Under the pointer the disc gets brighter. */
+.shelf-item:hover .shelf-icon {
+  background: rgb(255 255 255 / 0.3);
+}
+
+/* The little blue check on the top-right of the disc, for a widget that is already on Home. */
+.shelf-badge {
+  position: absolute;
+  top: -2px;
+  right: 7px;
+  width: 12px;
+  height: 12px;
+  /* Soft edge for the round badge. */
+  filter: drop-shadow(0 0 0.5px #0a84ff);
+  pointer-events: none;
+}
+
+.shelf-badge svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The widget's name under the disc: small, one line, cut with dots if it is too long. */
+.shelf-name {
+  max-width: 100%;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The X and the check at the right end of the shelf. */
+.shelf-end {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+/* One round button: a disc with a white picture. */
+.shelf-round {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+  cursor: pointer;
+  /* Soft edge, like the icons. */
+  filter: drop-shadow(0 0 0.5px currentColor);
+  transition: background 0.15s ease;
+}
+
+.shelf-round svg {
+  width: 16px;
+  height: 16px;
+}
+
+.shelf-round:hover {
+  background: rgb(255 255 255 / 0.3);
+}
+
+/* The check (save) is the blue one. */
+.shelf-round[data-primary="true"] {
   background: #0a84ff;
 }
 
-/* A size that fits nowhere (no free space): dim and not clickable. */
-.home-pick:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-/* The cells ("2 x 1") under the size name: small and dim. */
-.home-pick-size {
-  font-weight: 500;
-  font-size: 9.5px;
-  color: rgb(255 255 255 / 0.5);
-}
-/* The text shown when every widget is already on Home. */
-.home-empty {
-  /* In the card grid it takes the whole row. */
-  grid-column: 1 / -1;
-  align-self: center;
-  width: 100%;
-  text-align: center;
-  font: 500 12px/1 system-ui, "Segoe UI", sans-serif;
-  color: rgb(255 255 255 / 0.55);
+.shelf-round[data-primary="true"]:hover {
+  background: #409cff;
 }

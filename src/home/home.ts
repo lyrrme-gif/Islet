@@ -1,10 +1,10 @@
 // home.ts: the Home tab. It is a grid of widget tiles: always 2 rows, and as many columns as the widgets need (at least 4 = the normal open island, at most 8). When a widget is put further right, the island glides WIDER; when the right-most widget goes away, it glides back. Which widget sits where, and how big it is (small, medium or big), is the LAYOUT (layout.ts), saved in the browser storage. Every widget lives in its own file in this folder; a new widget = one new line in WIDGETS below. The look is in home.css.
-// EDIT MODE: the "Edit" button (top right) turns it on. Then "+ Add widget" appears next to it, the empty cells show as dashed boxes, a tile can be dragged to a free spot, a red minus on a tile removes it and a small letter button (S / M / B) on a tile changes its size. "+ Add widget" opens a list of the widgets that are not on Home, each with a Small / Medium / Big choice; picking one highlights the free spots where it fits (the island widens to show room at the right), and clicking a spot places it.
+// EDIT MODE (Droppy style): the "Edit" button (top right) turns it on. Then the pill "Live Widgets" shows top left, every tile gets a dashed outline and a red minus, and the SHELF takes the place of the dock under the island: one round icon per widget (a blue check on the ones already on Home), a round X (throw the changes away) and a round check (save). Tapping a shelf icon puts that widget at the right end of the grid and the island glides wider. A tile can be dragged to a free spot. NOTHING is saved until the check is pressed.
 
 // Bring in the Tab type (what a tab must have) from the tab system.
 import type { Tab } from "../tabs/tabs";
-// Bring in the Widget type (what a widget must have), the size names and the helper that finds one size of a widget.
-import { SIZE_IDS, SIZE_LABELS, sizeOf, type SizeId, type Widget } from "./widgets";
+// Bring in the Widget type (what a widget must have), the size names (to try big to small) and the helper that finds one size of a widget.
+import { sizeOf, type SizeId, type Widget } from "./widgets";
 // Bring in the widgets.
 import { clockAnalogWidget, clockDigitalWidget } from "./clock";
 import { dateWidget } from "./date";
@@ -16,7 +16,7 @@ import { state } from "../state";
 import { setOpenExtraWidth } from "../notch";
 import { getSetting, onSettingChange } from "../settingsStore";
 
-// Every widget that exists, in the order they are listed in the "Add widget" list.
+// Every widget that exists, in the order they are shown on the shelf.
 const WIDGETS: Widget[] = [clockAnalogWidget, clockDigitalWidget, dateWidget, calendarWidget];
 
 // The space between two tiles, in pixels. It must be the same number as "gap" in home.css.
@@ -26,20 +26,34 @@ const SIDE_PADDING = 44;
 
 // The small red circle with a white minus (the remove button on a tile in edit mode). Drawn as SVG, so its edge is smooth.
 const MINUS_ICON = `<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#ff453a"/><path d="M5 9h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`;
+// The small white X (cancel button on the shelf) and the small white check (save button on the shelf), also SVG.
+const CANCEL_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+const SAVE_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.4 3.4L15 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+// The tiny blue check on a shelf icon whose widget is already on Home.
+const BADGE_ICON = `<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="6" fill="#0a84ff"/><path d="M3.3 6.2l1.8 1.8 3.6-3.8" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+// The picture on the round shelf icon of each widget (20 x 20 outline pictures; "currentColor" = the text colour). A widget that has no entry here gets the first letter of its name.
+const SHELF_ICONS: Record<string, string> = {
+  // A ring with two hands.
+  "clock-analog": `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 6v4l2.6 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+  // A rounded box with two dots (the colon of 12:30).
+  "clock-digital": `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="5.5" width="15" height="9" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="8.6" r="0.9" fill="currentColor"/><circle cx="10" cy="11.4" r="0.9" fill="currentColor"/></svg>`,
+  // A calendar sheet with a bar on top and one day marked.
+  date: `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 8.2h13" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="12.4" r="1.4" fill="currentColor"/></svg>`,
+  // A calendar sheet with a grid of dots.
+  calendar: `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 8.2h13" stroke="currentColor" stroke-width="1.6"/><g fill="currentColor"><circle cx="7" cy="11" r="0.9"/><circle cx="10" cy="11" r="0.9"/><circle cx="13" cy="11" r="0.9"/><circle cx="7" cy="13.8" r="0.9"/><circle cx="10" cy="13.8" r="0.9"/></g></svg>`,
+};
 
 // ---- State ----
 // The boxes of the widgets. A widget is built ONE time, when it is first placed, and the box is kept (so removing and adding a widget again never builds it twice).
 const boxes = new Map<string, HTMLElement>();
 // Where each widget sits now, and in which size (filled in build()).
 let layout: Placement[] = [];
+// The layout as it was when edit mode started (null = not editing). The X button and leaving Home put this back; the check button saves the new layout instead.
+let snapshot: Placement[] | null = null;
 // True while the Home tab is on screen (the island is open AND Home is chosen).
 let homeOn = false;
-// True while edit mode is on (dashed cells, drag, red minus, size buttons, the Add button).
+// True while edit mode is on (dashed cells, drag, red minus, the shelf in the dock's place).
 let editing = false;
-// The widget and size the user picked in the list and now wants to place (null = none).
-let adding: { id: string; size: SizeId } | null = null;
-// True while the "Add widget" list is open.
-let pickerOpen = false;
 
 // ---- The page parts (found once, in build()) ----
 // The whole page (tabs.ts adds the class "tab-view" to it). It carries data-attributes that home.css reads.
@@ -48,12 +62,11 @@ let page: HTMLElement;
 let cellsLayer: HTMLElement;
 // The grid element that holds the tiles.
 let grid: HTMLElement;
-// The list of widgets that can be added.
-let picker: HTMLElement;
-// The two buttons at the top right.
-let addButton: HTMLElement;
+// The Edit button at the top right (it hides while editing, because the shelf has the X and the check then).
 let editButton: HTMLElement;
-// The "ghost": a see-through box that shows where a widget would land (while adding or dragging).
+// The shelf: a box that is put INTO the dock the first time edit mode starts (null until then). The dock's glass, its place under the island and its click-through already work, so the shelf only has to fill it.
+let shelf: HTMLElement | null = null;
+// The "ghost": a see-through box that shows where a widget would land (while dragging).
 const ghost = document.createElement("div");
 
 // Find one element inside the page by its CSS selector. If it is missing the page was built wrong, so say so clearly.
@@ -83,40 +96,19 @@ function widgetById(id: string): Widget | undefined {
   return WIDGETS.find((w) => w.id === id);
 }
 
-// How many columns Home shows right now: the columns the placed widgets use, plus (while a widget is being added) room for the widget that is coming, never fewer than MIN_COLS and never more than MAX_COLS.
+// How many columns Home shows right now: the columns the placed widgets use, never fewer than MIN_COLS and never more than MAX_COLS.
 function viewCols(): number {
-  // The columns the placed widgets need.
-  let wanted = usedColumns(layout, WIDGETS);
-  // A widget is being added: leave room for it at the right.
-  if (adding) {
-    // The widget being added (if it still exists).
-    const widget = widgetById(adding.id);
-    if (widget) wanted += sizeOf(widget, adding.size).cols;
-  }
-  // Keep it between the smallest and the biggest grid.
-  return Math.min(MAX_COLS, Math.max(MIN_COLS, wanted));
+  // Keep the used columns between the smallest and the biggest grid.
+  return Math.min(MAX_COLS, Math.max(MIN_COLS, usedColumns(layout, WIDGETS)));
 }
 
-// Can this widget (in this size) be put with its top-left corner at (col, row) AND lie completely inside the columns that are on screen now? (The plain rule in layout.ts allows the whole 8-column grid, but a click or a drop can only reach what is visible.)
+// Can this widget (in this size) be put with its top-left corner at (col, row) AND lie completely inside the columns that are on screen now? (Used while dragging: a drop can only reach what is visible.)
 function canPlaceHere(id: string, size: SizeId, col: number, row: number): boolean {
   // The widget, to know how many columns this size covers.
   const widget = widgetById(id);
   if (!widget) return false;
   // Inside the visible columns, and free.
   return col + sizeOf(widget, size).cols <= viewCols() && canPlace(layout, WIDGETS, id, size, col, row);
-}
-
-// Does this widget fit anywhere on the whole grid in this size? (Used to grey out the size choices in the list.)
-function fitsSomewhere(widget: Widget, size: SizeId): boolean {
-  // Try every cell as the top-left corner.
-  for (let row = 0; row < ROWS; row++) {
-    for (let col = 0; col < MAX_COLS; col++) {
-      // One free place is enough.
-      if (canPlace(layout, WIDGETS, widget.id, size, col, row)) return true;
-    }
-  }
-  // No place found.
-  return false;
 }
 
 // Make the island as wide as the columns need. The extra width is how many columns beyond the normal four are shown, times the width of one column plus its gap. Only the Home tab being CHOSEN counts (not "on screen"), so the island already has the right width when it opens; any other tab chosen = back to the normal width.
@@ -142,48 +134,62 @@ function showGhost(widget: Widget, size: SizeId, col: number, row: number): void
   ghost.hidden = false;
 }
 
-// Put the widget that is being added at (col, row), if it fits there. Then leave "adding".
-function placeAdded(col: number, row: number): void {
-  // Nothing is being added, or it does not fit here: do nothing.
-  if (adding === null || !canPlaceHere(adding.id, adding.size, col, row)) return;
-  // Add it to the layout and save.
-  layout.push({ id: adding.id, col, row, size: adding.size });
-  saveLayout(layout);
-  // Adding is finished.
-  adding = null;
-  // Draw again (the island takes the width it needs now).
-  render();
+// Put a widget from the shelf on Home: at the RIGHT END of the grid (right behind the widgets that are there). It tries the medium size first, then the small one, then the big one. When there is no room at the right end (the grid is full to the right) it takes the first free spot anywhere. When nothing fits, the shelf icon shakes. Nothing is saved here (the check button saves).
+function addFromShelf(widget: Widget, icon: HTMLElement): void {
+  // Already on Home: nothing to add.
+  if (layout.some((p) => p.id === widget.id)) return;
+  // The first free column at the right end.
+  const rightEnd = usedColumns(layout, WIDGETS);
+  // The sizes to try, in this order.
+  const order: SizeId[] = ["medium", "small", "big"];
+  // First pass: the right end (top row, then bottom row). Second pass: any free cell, left to right.
+  for (const anywhere of [false, true]) {
+    for (const size of order) {
+      // Go through the cells that this pass allows.
+      for (let col = anywhere ? 0 : rightEnd; col < MAX_COLS; col++) {
+        for (let row = 0; row < ROWS; row++) {
+          // A free spot: put it there, draw again (the island glides wider if needed) and stop.
+          if (canPlace(layout, WIDGETS, widget.id, size, col, row)) {
+            layout.push({ id: widget.id, col, row, size });
+            render();
+            return;
+          }
+        }
+      }
+    }
+  }
+  // No room at all: a short shake on the shelf icon says "no". The class is taken off when the shake is over.
+  icon.classList.add("home-nope");
+  icon.addEventListener("animationend", () => icon.classList.remove("home-nope"), { once: true });
 }
 
-// Remove the widget with this id from Home (its box is kept, in case it is added again).
+// Remove the widget with this id from Home (its box is kept, in case it is added again). Not saved until the check.
 function removeWidget(id: string): void {
   // Keep every placement except this one.
   layout = layout.filter((p) => p.id !== id);
-  // Save and draw again (render also tells the widget it is no longer on screen, and the island may get narrower).
-  saveLayout(layout);
+  // Draw again (render also tells the widget it is no longer on screen, and the island may get narrower).
   render();
 }
 
-// Give a placed widget its next size (small, medium, big, small ...). A size that does not fit at its place (something is in the way) is skipped. When no other size fits, the tile shakes a little and nothing changes.
-function resizeWidget(place: Placement, tile: HTMLElement): void {
-  // Where the current size is in the list of sizes.
-  const here = SIZE_IDS.indexOf(place.size);
-  // Try the other two sizes, the next one first.
-  for (let step = 1; step < SIZE_IDS.length; step++) {
-    // The size to try (the list wraps around: after big comes small).
-    const next = SIZE_IDS[(here + step) % SIZE_IDS.length];
-    // It fits at the same place: use it.
-    if (canPlace(layout, WIDGETS, place.id, next, place.col, place.row)) {
-      place.size = next;
-      // Save and draw again (the island may get wider).
-      saveLayout(layout);
-      render();
-      return;
-    }
-  }
-  // Nothing fits: a short shake tells the user "no room". The class is taken off when the shake is over, so it can shake again next time.
-  tile.classList.add("home-nope");
-  tile.addEventListener("animationend", () => tile.classList.remove("home-nope"), { once: true });
+// Start edit mode: remember the layout as it is now (a copy, so later changes cannot touch it).
+function startEditing(): void {
+  // Copy every placement.
+  snapshot = layout.map((p) => ({ ...p }));
+  editing = true;
+  render();
+}
+
+// End edit mode. With save = true the new layout is kept (and stored); with save = false the old layout comes back.
+function stopEditing(save: boolean): void {
+  // Not editing: nothing to end.
+  if (!editing) return;
+  // Save the new layout, or go back to the copy made at the start.
+  if (save) saveLayout(layout);
+  else if (snapshot) layout = snapshot;
+  // Edit mode is over; the copy is not needed any more.
+  snapshot = null;
+  editing = false;
+  render();
 }
 
 // Start dragging a tile. The tile follows the pointer; the ghost shows the spot it would land on; when the pointer is released on a free spot the widget moves there, otherwise it jumps back.
@@ -232,11 +238,10 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
     tile.removeEventListener("pointercancel", onCancel);
     // Hide the ghost.
     ghost.hidden = true;
-    // Moved to a free spot that is different from the old one: store the new place and save.
+    // Moved to a free spot that is different from the old one: store the new place (saved only with the check button).
     if (!cancelled && target && (target.col !== place.col || target.row !== place.row)) {
       place.col = target.col;
       place.row = target.row;
-      saveLayout(layout);
     }
     // Draw everything again: the tile appears at its place (new or old) and the temporary movement is gone.
     render();
@@ -250,13 +255,11 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
   tile.addEventListener("pointercancel", onCancel);
 }
 
-// Draw the dashed cells (and the ghost): ROWS rows and as many columns as are on screen. While a widget is being added, the cells where it fits are marked "free" and can be clicked.
+// Draw the dashed cells (and the ghost): ROWS rows and as many columns as are on screen. A cell that lies under a tile draws no line, because the tile has its own dashed outline.
 function renderCells(cols: number): void {
   // The new cells, collected here and put into the layer in one go.
   const nodes: HTMLElement[] = [];
-  // The widget being added (if any), to show its ghost when the pointer is over a free cell.
-  const addingWidget = adding === null ? undefined : widgetById(adding.id);
-  // Which cells are covered by a tile (written as "col,row"). Those cells draw no dashed line of their own, because the tile draws its own dashed outline in edit mode.
+  // Which cells are covered by a tile (written as "col,row").
   const used = new Set<string>();
   for (const place of layout) {
     // The widget's size tells how many cells it covers.
@@ -276,20 +279,8 @@ function renderCells(cols: number): void {
       // Its place in the grid (lines count from 1).
       cell.style.gridColumn = String(col + 1);
       cell.style.gridRow = String(row + 1);
-      // Free = a widget is being added and its top-left corner may be put here.
-      const free = adding !== null && canPlaceHere(adding.id, adding.size, col, row);
-      // home.css highlights free cells.
-      cell.dataset.free = free ? "true" : "false";
       // home.css hides the dashed line of a cell that lies under a tile.
       cell.dataset.used = used.has(`${col},${row}`) ? "true" : "false";
-      // A free cell reacts: the ghost shows the footprint on hover, a click places the widget.
-      if (free && addingWidget && adding) {
-        // The size being added (copied, because "adding" can change before the pointer arrives).
-        const addingSize = adding.size;
-        cell.addEventListener("pointerenter", () => showGhost(addingWidget, addingSize, col, row));
-        cell.addEventListener("pointerleave", () => (ghost.hidden = true));
-        cell.addEventListener("click", () => placeAdded(col, row));
-      }
       // Collect the cell.
       nodes.push(cell);
     }
@@ -299,32 +290,49 @@ function renderCells(cols: number): void {
   cellsLayer.replaceChildren(...nodes, ghost);
 }
 
-// Draw the "Add widget" list: one card per widget that is not on Home yet, with a Small / Medium / Big choice on it.
-function renderPicker(): void {
-  // Closed: hide it and stop here.
-  picker.hidden = !pickerOpen;
-  if (!pickerOpen) return;
-  // The widgets that are not placed.
-  const free = WIDGETS.filter((w) => !layout.some((p) => p.id === w.id));
-  // None left: say so.
-  if (free.length === 0) {
-    picker.innerHTML = `<div class="home-empty">All widgets are on Home.</div>`;
-    return;
+// Put the shelf into the dock (the first time it is needed) and fill it: one round icon per widget, then the X and the check.
+function renderShelf(): void {
+  // Not editing: nothing to draw (home.css hides the shelf and shows the dock again).
+  if (!editing) return;
+  // First time: make the shelf box and put it into the dock. A press on the shelf must not reach the dock's own press code (it would start the glass lens), so pointerdown stops here.
+  if (!shelf) {
+    const dock = document.getElementById("dock");
+    // No dock in this page (should not happen): nothing to do.
+    if (!dock) return;
+    shelf = document.createElement("div");
+    shelf.id = "home-shelf";
+    shelf.addEventListener("pointerdown", (e) => e.stopPropagation());
+    // One listener for all shelf buttons: it looks at which button was pressed.
+    shelf.addEventListener("click", onShelfClick);
+    dock.appendChild(shelf);
   }
-  // One card per widget: its name, and one button per size (name and cells). A size that fits nowhere (no free space, even in the widest grid) is greyed out (disabled).
-  picker.innerHTML = free
-    .map((w) => {
-      // The three size buttons of this widget.
-      const chips = w.sizes
-        .map((s) => `<button type="button" class="home-pick" data-pick="${w.id}" data-size="${s.id}"${fitsSomewhere(w, s.id) ? "" : " disabled"}>${SIZE_LABELS[s.id]}<span class="home-pick-size">${s.cols} x ${s.rows}</span></button>`)
-        .join("");
-      // The card: the name on top, the three size buttons under it.
-      return `<div class="home-card"><div class="home-card-name">${w.label}</div><div class="home-card-sizes">${chips}</div></div>`;
-    })
-    .join("");
+  // One round icon per widget: its picture, its name under it, and the blue check badge when it is already on Home.
+  const items = WIDGETS.map((w) => {
+    // Already on Home?
+    const placed = layout.some((p) => p.id === w.id);
+    // The picture (or the first letter when the widget has none).
+    const picture = SHELF_ICONS[w.id] ?? `<b>${w.label.charAt(0)}</b>`;
+    // The button: round icon, optional badge, name.
+    return `<button type="button" class="shelf-item" data-widget="${w.id}" data-placed="${placed}" title="${w.label}"><span class="shelf-icon">${picture}</span>${placed ? `<span class="shelf-badge">${BADGE_ICON}</span>` : ""}<span class="shelf-name">${w.label}</span></button>`;
+  }).join("");
+  // The shelf: the icons (they scroll sideways when there are many), then the X and the check.
+  shelf.innerHTML = `<div class="shelf-items">${items}</div><div class="shelf-end"><button type="button" class="shelf-round" data-act="cancel" aria-label="Cancel and throw the changes away">${CANCEL_ICON}</button><button type="button" class="shelf-round" data-act="save" data-primary="true" aria-label="Save the changes">${SAVE_ICON}</button></div>`;
 }
 
-// Draw everything: the tiles, the cells, the buttons, the list, and the width of the island. Also tell every widget whether it is on screen now.
+// A click somewhere on the shelf: the X, the check, or a widget icon.
+function onShelfClick(event: Event): void {
+  // The button that was pressed (the picture inside can be the click target, so look for the button around it).
+  const button = (event.target as Element).closest<HTMLElement>("button");
+  if (!button) return;
+  // X = back to the old layout, check = keep the new one.
+  if (button.dataset.act === "cancel") return stopEditing(false);
+  if (button.dataset.act === "save") return stopEditing(true);
+  // A widget icon: add that widget (it shakes when there is no room).
+  const widget = widgetById(button.dataset.widget ?? "");
+  if (widget) addFromShelf(widget, button);
+}
+
+// Draw everything: the tiles, the cells, the shelf, and the width of the island. Also tell every widget whether it is on screen now.
 function render(): void {
   // How many columns are on screen now.
   const cols = viewCols();
@@ -354,7 +362,7 @@ function render(): void {
     const box = boxFor(widget);
     box.dataset.size = size.id;
     tile.appendChild(box);
-    // In edit mode the tile gets a remove button, a size button and can be dragged.
+    // In edit mode the tile gets a remove button and can be dragged.
     if (editing) {
       // The red minus button.
       const remove = document.createElement("button");
@@ -366,16 +374,6 @@ function render(): void {
       remove.addEventListener("click", () => removeWidget(widget.id));
       remove.addEventListener("pointerdown", (e) => e.stopPropagation());
       tile.appendChild(remove);
-      // The size button: one letter (S, M or B) for the size it has now; a click gives the next size.
-      const resize = document.createElement("button");
-      resize.type = "button";
-      resize.className = "home-size";
-      resize.textContent = SIZE_LABELS[size.id].charAt(0);
-      resize.title = `${SIZE_LABELS[size.id]} (${size.cols} x ${size.rows}). Click for the next size.`;
-      resize.setAttribute("aria-label", `Change the size of ${widget.label}`);
-      resize.addEventListener("click", () => resizeWidget(place, tile));
-      resize.addEventListener("pointerdown", (e) => e.stopPropagation());
-      tile.appendChild(resize);
       // Pressing anywhere else on the tile starts a drag.
       tile.addEventListener("pointerdown", (e) => startDrag(e, place, widget, tile));
     }
@@ -384,21 +382,24 @@ function render(): void {
   }
   // Replace everything in the grid with the new tiles.
   grid.replaceChildren(...tiles);
-  // Tell home.css what is going on: edit look (dashed cells) is on while editing or adding.
-  page.dataset.edit = editing || adding !== null ? "on" : "off";
-  // Adding mode (the free cells are clickable).
-  page.dataset.adding = adding !== null ? "true" : "false";
-  // While editing, a click inside the page must not close the island (tabs.ts looks for this attribute).
-  page.toggleAttribute("data-keep-open", editing || adding !== null || pickerOpen);
-  // The buttons: their text and whether they look "pressed". The Add button exists only in edit mode.
-  editButton.textContent = editing ? "Done" : "Edit";
-  editButton.dataset.on = editing ? "true" : "false";
-  addButton.hidden = !editing;
-  addButton.textContent = adding !== null ? "Cancel" : "+ Add widget";
-  addButton.dataset.on = adding !== null || pickerOpen ? "true" : "false";
-  // The cells and the list.
+  // Tell home.css what is going on: the edit look (dashed cells, "Live Widgets" pill) is on while editing.
+  page.dataset.edit = editing ? "on" : "off";
+  // A click inside the page must not close the island while editing (tabs.ts looks for this attribute).
+  page.toggleAttribute("data-keep-open", editing);
+  // The Edit button only shows when not editing.
+  editButton.hidden = editing;
+  // Tell the whole page (home.css and clickthrough.ts read it) whether the shelf has taken the dock's place. Only while Home is really on screen.
+  const shelfOn = editing && homeOn;
+  const root = document.documentElement;
+  // Only touch the page when the value really changes, so the click-through watcher is woken exactly once per change.
+  if ((root.dataset.homeEdit === "on") !== shelfOn) {
+    root.dataset.homeEdit = shelfOn ? "on" : "off";
+    // The dock changed its size and content: tell clickthrough.ts to look at the dock's box again.
+    window.dispatchEvent(new Event("notch-reshaped"));
+  }
+  // The cells and the shelf.
   renderCells(cols);
-  renderPicker();
+  renderShelf();
   // Tell every built widget: on screen (Home is on and it is placed) or not.
   for (const widget of WIDGETS) {
     // A widget that was never built has nothing running, so it is skipped.
@@ -406,42 +407,6 @@ function render(): void {
     // True only when Home is on screen AND this widget has a place.
     widget.setActive?.(homeOn && layout.some((p) => p.id === widget.id));
   }
-}
-
-// A click on one of the two buttons at the top right.
-function onBarClick(event: Event): void {
-  // Which button was it? (The text inside the button can be the click target, so look for the button around it.)
-  const button = (event.target as Element).closest<HTMLElement>("[data-act]");
-  if (!button) return;
-  if (button.dataset.act === "add") {
-    // While placing a widget this button says "Cancel": stop placing. Otherwise open or close the list.
-    if (adding !== null) {
-      adding = null;
-      pickerOpen = false;
-    } else {
-      pickerOpen = !pickerOpen;
-    }
-  } else if (button.dataset.act === "edit") {
-    // Edit / Done: switch edit mode, and drop anything half done.
-    editing = !editing;
-    adding = null;
-    pickerOpen = false;
-  }
-  // Draw again.
-  render();
-}
-
-// A click inside the "Add widget" list: the user picked a widget and a size. Close the list and wait for a click on a free spot.
-function onPickerClick(event: Event): void {
-  // Which size button was it?
-  const pick = (event.target as Element).closest<HTMLButtonElement>("[data-pick]");
-  // Not a size button, or a greyed-out one: ignore.
-  if (!pick || pick.disabled) return;
-  // Remember the choice (the widget and its size), close the list.
-  adding = { id: pick.dataset.pick ?? "", size: (pick.dataset.size as SizeId) ?? "medium" };
-  pickerOpen = false;
-  // Draw again: the island widens and the free spots are highlighted now.
-  render();
 }
 
 // The Home tab: its id, its name, its icon (a house, on a 20 x 20 grid) and the functions that build and run its page.
@@ -458,28 +423,24 @@ export const homeTab: Tab = {
     page = document.createElement("div");
     // Its class, so home.css can style it.
     page.className = "home";
-    // The parts: a stage (a box the other layers are laid over exactly) holding the dashed cells (behind), the tile grid and the (hidden) widget list, and the buttons at the top right (the Add button is hidden until edit mode).
+    // The parts: a stage (a box the other layers are laid over exactly) holding the dashed cells (behind) and the tile grid, the "Live Widgets" pill at the top left (only visible while editing), and the Edit button at the top right.
     page.innerHTML = `
       <div class="home-stage">
         <div class="home-cells"></div>
         <div class="home-grid"></div>
-        <div class="home-picker" hidden></div>
       </div>
+      <div class="home-title">Live Widgets</div>
       <div class="home-bar">
         <button type="button" class="home-btn" data-act="edit">Edit</button>
-        <button type="button" class="home-btn" data-act="add" hidden>+ Add widget</button>
       </div>`;
     // Find the parts and remember them.
     cellsLayer = find(".home-cells");
     grid = find(".home-grid");
-    picker = find(".home-picker");
-    addButton = find('[data-act="add"]');
     editButton = find('[data-act="edit"]');
     // The ghost's class (it is put into the cells layer by renderCells).
     ghost.className = "home-ghost";
-    // Listen to the buttons and to the list.
-    find(".home-bar").addEventListener("click", onBarClick);
-    picker.addEventListener("click", onPickerClick);
+    // The Edit button starts edit mode.
+    editButton.addEventListener("click", startEditing);
     // The open width setting decides how wide one column is, so when it changes the island width must be worked out again.
     onSettingChange((id) => {
       if (id === "openWidth") render();
@@ -490,17 +451,17 @@ export const homeTab: Tab = {
     // Give the page back to tabs.ts.
     return page;
   },
-  // Called by tabs.ts: true = Home is on screen, false = it is not. When it goes away, edit mode ends (so it never stays on by accident).
+  // Called by tabs.ts: true = Home is on screen, false = it is not. When it goes away, edit mode ends and the changes are thrown away (so edit mode never stays on by accident, and a half-done edit is never saved without the check).
   setActive: (on) => {
     // Remember it.
     homeOn = on;
     // Not built yet: nothing to update.
     if (!grid) return;
-    // Leaving Home (or closing the island): drop edit mode and anything half done.
-    if (!on) {
+    // Leaving Home (or closing the island) while editing: back to the saved layout.
+    if (!on && editing) {
+      if (snapshot) layout = snapshot;
+      snapshot = null;
       editing = false;
-      adding = null;
-      pickerOpen = false;
     }
     // Draw again, which also tells the widgets and gives the island the right width (the normal width when another tab is chosen).
     render();
