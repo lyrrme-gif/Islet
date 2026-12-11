@@ -1,8 +1,20 @@
 /* home.css: the look of the Home tab (src/home/home.ts): a grid of widget tiles, and the look of the Date and Calendar widgets. (The clock widgets are in clock.css.) */
 
-/* The grid of tiles: 4 equal columns and 2 equal rows with a small gap. It fills the page (the page itself is the tab page: tabs.css hides it with :not([data-active]) when it is not the chosen tab, so no display rule on .home fights with that). */
-.home-grid {
-  /* A grid: tiles are placed in cells. */
+/* The stage: the box the dashed cells, the tile grid and the widget list are laid over. It fills the page's inside (inside the padding that tabs.css gives every tab page). */
+.home-stage {
+  /* The layers inside are placed relative to this box. */
+  position: relative;
+  /* As tall as the page's inside. */
+  height: 100%;
+}
+
+/* The grid of tiles: 4 equal columns and 2 equal rows with a small gap. It fills the stage (the page itself is the tab page: tabs.css hides it with :not([data-active]) when it is not the chosen tab, so no display rule on .home fights with that). */
+.home-grid,
+.home-cells {
+  /* Lay the layer exactly over the stage. */
+  position: absolute;
+  inset: 0;
+  /* A grid: tiles (or cells) are placed in grid cells. */
   display: grid;
   /* 4 columns of the same width. */
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -10,8 +22,18 @@
   grid-template-rows: repeat(2, minmax(0, 1fr));
   /* Space between tiles. */
   gap: 10px;
-  /* As tall as the page's inside. */
-  height: 100%;
+}
+
+/* The tile grid is above the dashed cells, but empty parts of it must not catch the pointer (the free cells below have to be clickable). Only the tiles themselves take it (see .home-tile). */
+.home-grid {
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* The dashed cells: behind the tiles, hidden until edit mode. */
+.home-cells {
+  z-index: 0;
+  display: none;
 }
 
 /* One tile: holds one widget. */
@@ -26,6 +48,10 @@
   border-radius: 14px;
   /* The tile is a SIZE CONTAINER: widgets inside can size their text from the tile's height with "cqh" (1cqh = 1 percent of the tile's height). */
   container-type: size;
+  /* The grid lets the pointer through its empty parts, so a tile takes it back for itself. */
+  pointer-events: auto;
+  /* A tile lies in the stacking order of the grid; this is only needed so the "dragging" rule below can lift it. */
+  position: relative;
 }
 
 /* ---- Date widget ---- */
@@ -135,4 +161,196 @@
   font-weight: 700;
   /* A 16 pixel circle centred in its cell: a radial gradient is drawn with soft edges (a plain box with border-radius also works but this keeps the edge smooth). */
   background: radial-gradient(circle at center, #ff9f0a 0 7.2px, transparent 8px) center / 16px 16px no-repeat;
+}
+
+/* ---- Edit mode ---- */
+
+/* The two buttons at the top right: laid in the empty strip above the tiles (the page has 18 pixels of padding at the top), so they never cover a widget. */
+.home-bar {
+  /* Placed freely inside the page (the page is the tab page, which is positioned). */
+  position: absolute;
+  top: 2px;
+  right: 18px;
+  /* Side by side with a small gap. */
+  display: flex;
+  gap: 6px;
+  /* Above the tiles and the list. */
+  z-index: 5;
+}
+
+/* One small button: a soft pill with tiny text. */
+.home-btn {
+  /* A 15 pixel high pill. */
+  height: 15px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  /* Faint light plate, dim text. */
+  background: rgb(255 255 255 / 0.12);
+  color: rgb(255 255 255 / 0.7);
+  /* Tiny, bold text in the island's font. */
+  font: 600 9.5px/15px system-ui, "Segoe UI", sans-serif;
+  /* One line. */
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Hover: a little brighter. */
+.home-btn:hover {
+  background: rgb(255 255 255 / 0.2);
+  color: #fff;
+}
+
+/* A button that is "on" (Done while editing, Cancel while placing, the open list): the blue accent of the dock. */
+.home-btn[data-on="true"] {
+  background: #0a84ff;
+  color: #fff;
+}
+
+/* The dashed cells are shown while editing or adding. */
+.home[data-edit="on"] .home-cells {
+  display: grid;
+}
+
+/* One dashed cell: a faint dashed outline with the same round corners as a tile. Normally it does not take the pointer. */
+.home-cell {
+  border: 1px dashed rgb(255 255 255 / 0.28);
+  border-radius: 14px;
+  pointer-events: none;
+}
+
+/* A cell that lies under a tile: no dashed line of its own (the tile draws its dashed outline, see below), so no lines cut across a widget. */
+.home-cell[data-used="true"] {
+  border-color: transparent;
+}
+
+/* A free cell (a widget is being added and fits here): blue dashed outline and a faint blue fill, and it takes the click. */
+.home-cell[data-free="true"] {
+  border-color: #0a84ff;
+  background: rgb(10 132 255 / 0.12);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* The ghost: a see-through blue box over the cells where the widget would land. It never takes the pointer. */
+.home-ghost {
+  border-radius: 14px;
+  background: rgb(10 132 255 / 0.28);
+  outline: 1.5px solid #0a84ff;
+  outline-offset: -1.5px;
+  pointer-events: none;
+}
+
+/* The [hidden] attribute must win over the display rules above. */
+.home-ghost[hidden],
+.home-picker[hidden] {
+  display: none;
+}
+
+/* In edit mode a tile can be dragged: a grab hand, and everything inside it ignores the pointer, so a press always lands on the tile itself. */
+.home[data-edit="on"] .home-tile {
+  cursor: grab;
+  /* The browser must not scroll or zoom while a finger drags. */
+  touch-action: none;
+  /* The tile's own dashed outline (drawn inside its edge, with the same round corners), the same look as the empty cells. */
+  outline: 1px dashed rgb(255 255 255 / 0.28);
+  outline-offset: -1px;
+}
+
+.home[data-edit="on"] .home-tile > :not(.home-remove) {
+  pointer-events: none;
+}
+
+/* A tile that is being dragged: above the others, a little see-through, no glide. */
+.home-tile.dragging {
+  z-index: 3;
+  opacity: 0.85;
+  cursor: grabbing;
+}
+
+/* The red minus on a tile (edit mode only): a small round button in the tile's top-left corner. */
+.home-remove {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 18px;
+  height: 18px;
+  /* No default button look. */
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  /* Soft edge: a tiny shadow in its own colour hides pixel steps on the round edge. */
+  filter: drop-shadow(0 0 0.5px #ff453a);
+  /* Above the widget's own content. */
+  z-index: 2;
+}
+
+/* The icon fills its button. */
+.home-remove svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The "Add widget" list: a dark card over the whole grid, with the entries in a row that wraps. */
+.home-picker {
+  /* Over the grid. */
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  /* Entries side by side, wrapping to a second line. */
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 8px;
+  padding: 12px;
+  box-sizing: border-box;
+  /* A dark plate, fully solid so the widgets below never show through, with the same round corners as the tiles. */
+  background: #0a0a0a;
+  border-radius: 14px;
+  /* The list can scroll if there are many entries. */
+  overflow: auto;
+}
+
+/* One entry in the list: the widget's name and its size. */
+.home-pick {
+  /* Name on the left, size on the right, in one row. */
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+  font: 600 12px/1 system-ui, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+
+.home-pick:hover:not(:disabled) {
+  background: #0a84ff;
+}
+
+/* An entry that fits nowhere (no free space): dim and not clickable. */
+.home-pick:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* The size ("2 x 2") next to the name: small and dim. */
+.home-pick-size {
+  font-weight: 500;
+  font-size: 10px;
+  color: rgb(255 255 255 / 0.5);
+}
+
+/* The text shown when every widget is already on Home. */
+.home-empty {
+  align-self: center;
+  width: 100%;
+  text-align: center;
+  font: 500 12px/1 system-ui, "Segoe UI", sans-serif;
+  color: rgb(255 255 255 / 0.55);
 }
