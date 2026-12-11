@@ -28,6 +28,9 @@ let island: HTMLElement | null = null;
 // The size of the pop-up that is on the island right now (a volume bar, a notification ...), or null when there is none. activities.ts writes it with setActivitySize. While it is not null, a closed, mini or hidden island takes this size instead of its own.
 let activitySize: { width: number; height: number } | null = null;
 
+// The width the CLOSED pill must have to hold what is on it (clock, date, battery, weather), in pixels, or null = not known yet (then the start width from style.css is used). idle.ts writes it with setClosedAutoWidth.
+let closedAutoWidth: number | null = null;
+
 // The path of the black shape picture (see index.html). It is filled in initNotch. Before that it is null.
 let shape: SVGPathElement | null = null;
 
@@ -62,8 +65,8 @@ function sizeOf(mode: Mode): Size {
     // The corner is half of the smaller side, so the ends are half circles (a small pill).
     return { width: miniWidth, height: miniHeight, radius: Math.min(miniWidth, miniHeight) / 2, shoulder: cssPx("--notch-mini-shoulder") };
   }
-  // The closed pill: its width and height.
-  const width = cssPx("--notch-w");
+  // The closed pill: its width (the width its content needs when idle.ts has measured it, else the start width) and its height.
+  const width = closedAutoWidth ?? cssPx("--notch-w");
   const height = cssPx("--notch-h");
   // The closed corner is half of the smaller side, so the short ends are half circles (a pill).
   return { width, height, radius: Math.min(width, height) / 2, shoulder: cssPx("--notch-shoulder") };
@@ -197,6 +200,28 @@ export function setSize(mode: Mode, width: number, height: number): void {
   document.documentElement.style.setProperty(widthName, `${width}px`);
   document.documentElement.style.setProperty(heightName, `${height}px`);
   // Write the size again. If the island is in the mode that changed, it glides to the new size (even in the middle of another movement). If not, nothing visible happens now.
+  applyMode(state.mode);
+}
+
+// Give the CLOSED pill the width its content needs (idle.ts measures it: clock, date, battery, weather), or null to go back to the start width. The pill glides to the new width. Only idle.ts calls this.
+export function setClosedAutoWidth(width: number | null): void {
+  // Refuse widths that make no sense (not a number, infinite, or too small), with a clear message.
+  if (width !== null && (!Number.isFinite(width) || width < MIN_SIZE)) throw new Error(`setClosedAutoWidth needs a width of at least ${MIN_SIZE}px or null, got ${width}`);
+  // Nothing changed: do nothing (so no needless glide).
+  if (width === closedAutoWidth) return;
+  // Remember it.
+  closedAutoWidth = width;
+  // Write the size again: a closed island glides to the new width, any other mode just remembers it for later.
+  applyMode(state.mode);
+}
+
+// Change how tall the CLOSED pill is (the "Closed height" setting). The width is automatic, so only the height is written. The pill glides to the new height.
+export function setClosedHeight(height: number): void {
+  // Refuse numbers that make no sense (not a number, infinite, or too small), with a clear message.
+  if (!Number.isFinite(height) || height < MIN_SIZE) throw new Error(`setClosedHeight needs at least ${MIN_SIZE}px, got ${height}`);
+  // Write the height on the page root (the closed size reads it).
+  document.documentElement.style.setProperty("--notch-h", `${height}px`);
+  // Write the size again so a closed island glides to it.
   applyMode(state.mode);
 }
 

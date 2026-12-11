@@ -46,24 +46,55 @@
       <div id="notch">
         <!-- The idle-full row: holds the three parts side by side. It is hidden by CSS when the island is open. -->
         <div id="idle">
-          <!-- LEFT: a small clock icon drawn as an SVG picture (a picture made of shapes, it stays sharp at any size). viewBox="0 0 20 20" means we draw on a 20 x 20 grid. It has NO ring, only the two hands. -->
-          <svg id="idle-clock" viewBox="0 0 20 20" aria-hidden="true">
-            <!-- The short hand (hour): a line from the middle (10, 10) up to (10, 4), so 6 units long (before: 5). It starts pointing at 12 and idle.ts turns it to the real hour. -->
-            <line id="idle-hour" class="hand" x1="10" y1="10" x2="10" y2="4" />
-            <!-- The long hand (minute): a longer line from the middle (10, 10) up to (10, 1.5), so 8.5 units long (before: 8). With no ring around it, it reaches almost to the edge of the 20 x 20 grid (the round tip still fits inside). It also starts pointing at 12 and idle.ts turns it to the real minute. -->
-            <line id="idle-minute" class="hand" x1="10" y1="10" x2="10" y2="1.5" />
-          <!-- End of the clock icon. -->
-          </svg>
-          <!-- MIDDLE: the date as text. idle.ts replaces it with the real date. -->
-          <span id="idle-date">Wed 9 Dec</span>
-          <!-- RIGHT: the battery ring, also an SVG on a 20 x 20 grid. -->
-          <svg id="idle-battery" viewBox="0 0 20 20" aria-hidden="true">
-            <!-- The faint full ring behind (the empty part of the battery). -->
-            <circle class="ring track" cx="10" cy="10" r="8" />
-            <!-- The bright arc on top (the charged part). pathLength="100" says the whole ring counts as 100, so stroke-dasharray "70 100" draws 70 percent of it. 70 is only the start value, idle.ts sets the real level. -->
-            <circle class="ring level" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="70 100" />
-          <!-- End of the battery ring. -->
-          </svg>
+          <!-- The four PARTS of the closed pill. idle.ts moves each one into a left / middle / right holder (or takes it out) by the settings, and measures them so the pill is as wide as what is on it. -->
+          <!-- CLOCK: a small picture with two hands (and an optional ring), or the digital time. On a 20 x 20 grid, so it stays sharp at any size. -->
+          <div class="idle-part" id="idle-part-clock">
+            <svg id="idle-clock" viewBox="0 0 20 20" aria-hidden="true">
+              <!-- The thin ring around the hands: only shown in the style "Hands in a ring" (style.css). -->
+              <circle class="ring face" cx="10" cy="10" r="8.6" />
+              <!-- The short hand (hour): a line from the middle (10, 10) up to (10, 4). idle.ts turns it to the real hour. -->
+              <line id="idle-hour" class="hand" x1="10" y1="10" x2="10" y2="4" />
+              <!-- The long hand (minute): a line from the middle up to (10, 1.5). idle.ts turns it to the real minute. -->
+              <line id="idle-minute" class="hand" x1="10" y1="10" x2="10" y2="1.5" />
+            <!-- End of the clock picture. -->
+            </svg>
+            <!-- The digital time (only shown in the style "Digital time"). idle.ts writes it. -->
+            <span id="idle-time"></span>
+          <!-- End of the clock part. -->
+          </div>
+          <!-- DATE: the date as text. idle.ts writes it in the chosen format. -->
+          <div class="idle-part" id="idle-part-date">
+            <span id="idle-date"></span>
+          </div>
+          <!-- BATTERY: a ring, a bar or a number (one of them is shown, chosen by the style). -->
+          <div class="idle-part" id="idle-part-battery">
+            <!-- The ring, on a 20 x 20 grid. -->
+            <svg id="idle-battery" viewBox="0 0 20 20" aria-hidden="true">
+              <!-- The faint full ring behind (the empty part of the battery). -->
+              <circle class="ring track" cx="10" cy="10" r="8" />
+              <!-- The bright arc on top (the charged part). pathLength="100" says the whole ring counts as 100, so stroke-dasharray "70 100" draws 70 percent of it. idle.ts sets the real level. -->
+              <circle class="ring level" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="70 100" />
+            <!-- End of the ring. -->
+            </svg>
+            <!-- The bar (a small battery shape), on a 28 x 14 grid. The fill rectangle is the charged part, idle.ts sets its width (0 to 22). -->
+            <svg id="idle-bar" viewBox="0 0 28 14" aria-hidden="true">
+              <!-- The outline of the battery. -->
+              <rect class="bar-frame" x="1" y="1" width="23" height="12" rx="3.5" />
+              <!-- The little knob on the right end. -->
+              <rect class="bar-nub" x="25" y="5" width="2" height="4" rx="1" />
+              <!-- The charged part. -->
+              <rect id="idle-bar-fill" class="bar-fill" x="3" y="3" width="19" height="8" rx="2" />
+            <!-- End of the bar. -->
+            </svg>
+            <!-- The number, for example "87%". idle.ts writes it. -->
+            <span id="idle-percent"></span>
+          <!-- End of the battery part. -->
+          </div>
+          <!-- WEATHER: the picture of the weather and the temperature. idle.ts fills both from src/home/weather.ts. -->
+          <div class="idle-part" id="idle-part-weather">
+            <span id="idle-wicon"></span>
+            <span id="idle-wtemp"></span>
+          </div>
         <!-- End of the idle-full row. -->
         </div>
         <!-- The tab area: the pages of the tabs (Clock, Timer ...) go in here. src/tabs/tabs.ts fills it, src/tabs/tabs.css shows it only while the island is open. -->

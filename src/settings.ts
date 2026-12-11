@@ -70,9 +70,7 @@ export const SETTINGS: Setting[] = [
   { id: "openHeight", section: "island", label: "Open height", kind: "number", default: 180, min: 60, max: 600, step: 10, unit: "px" },
   // How round the bottom corners of the open island are.
   { id: "openRadius", section: "island", label: "Open corner roundness", kind: "number", default: 32, min: 0, max: 100, step: 1, unit: "px" },
-  // How wide the closed pill is.
-  { id: "closedWidth", section: "island", label: "Closed width", kind: "number", default: 200, min: 60, max: 600, step: 10, unit: "px" },
-  // How tall the closed pill is.
+  // How tall the closed pill is. (Its WIDTH is automatic, task 60: it is as wide as the parts on it, see the Idle section.)
   { id: "closedHeight", section: "island", label: "Closed height", kind: "number", default: 36, min: 20, max: 120, step: 2, unit: "px" },
   // How wide the tiny empty pill is (the one after some idle minutes).
   { id: "miniWidth", section: "island", label: "Mini width", kind: "number", default: 70, min: 30, max: 300, step: 5, unit: "px" },
@@ -88,6 +86,22 @@ export const SETTINGS: Setting[] = [
   { id: "idleLook", section: "idle", label: "Idle look", kind: "choice", default: "mini", options: [{ value: "mini", label: "Small pill (mini)" }, { value: "hidden", label: "Hidden" }], help: "Hidden: hold the cursor on the top edge of the screen (middle) to bring the island back." },
   // How long the cursor must rest on the top edge before a hidden island slides out.
   { id: "hiddenWakeSeconds", section: "idle", label: "Hold time to bring it out", kind: "number", default: 0.6, min: 0.1, max: 10, step: 0.1, unit: "sec", help: "Only for the Hidden look: how long the cursor must stay on the top edge before the island comes out." },
+  // The four parts of the closed pill (task 60). Each one sits left, in the middle, right, or is off; the pill gets exactly as wide as what is on it.
+  { id: "idleClockPlace", section: "idle", label: "Clock", kind: "choice", default: "left", options: [{ value: "left", label: "Left" }, { value: "middle", label: "Middle" }, { value: "right", label: "Right" }, { value: "off", label: "Off" }], help: "Where the clock sits on the closed pill. The pill is as wide as the parts on it." },
+  // How the clock looks.
+  { id: "idleClockStyle", section: "idle", label: "Clock style", kind: "choice", default: "hands", options: [{ value: "hands", label: "Two hands" }, { value: "face", label: "Hands in a ring" }, { value: "digital", label: "Digital time" }], help: "The digital time follows 24-hour / 12-hour in Settings > Home." },
+  // Where the date sits.
+  { id: "idleDatePlace", section: "idle", label: "Date", kind: "choice", default: "middle", options: [{ value: "left", label: "Left" }, { value: "middle", label: "Middle" }, { value: "right", label: "Right" }, { value: "off", label: "Off" }] },
+  // How the date is written.
+  { id: "idleDateFormat", section: "idle", label: "Date format", kind: "choice", default: "wdm", options: [{ value: "wdm", label: "Wed 9 Dec" }, { value: "dm", label: "9 Dec" }, { value: "wd", label: "Wed 9" }, { value: "num", label: "09/12" }] },
+  // Where the battery sits.
+  { id: "idleBatteryPlace", section: "idle", label: "Battery", kind: "choice", default: "right", options: [{ value: "left", label: "Left" }, { value: "middle", label: "Middle" }, { value: "right", label: "Right" }, { value: "off", label: "Off" }], help: "A PC without a battery shows nothing here, and takes no room." },
+  // How the battery looks.
+  { id: "idleBatteryStyle", section: "idle", label: "Battery style", kind: "choice", default: "ring", options: [{ value: "ring", label: "Ring" }, { value: "bar", label: "Bar" }, { value: "percent", label: "Number (87%)" }] },
+  // Where the weather sits (off by default).
+  { id: "idleWeatherPlace", section: "idle", label: "Weather", kind: "choice", default: "off", options: [{ value: "left", label: "Left" }, { value: "middle", label: "Middle" }, { value: "right", label: "Right" }, { value: "off", label: "Off" }], help: "The temperature of the city set in Settings > Home (Weather: city). It takes no room until the weather is known." },
+  // How the weather looks.
+  { id: "idleWeatherStyle", section: "idle", label: "Weather style", kind: "choice", default: "both", options: [{ value: "both", label: "Picture + temperature" }, { value: "temp", label: "Temperature only" }, { value: "icon", label: "Picture only" }] },
 
   // ---- Pop-ups section ----
   // Whether changing the speaker volume (or mute) shows a pop-up on the island.

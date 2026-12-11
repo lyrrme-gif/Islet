@@ -1,7 +1,7 @@
 // Bring in initNotch (makes the island work) and the functions that change its size, roundness, gap, idle delay and look, from notch.ts.
 // Bring in setGlassTheme (draws the Glass and Frost themes, or stops them) from glass.ts.
 import { setGlassTheme } from "./glass/glass";
-import { initNotch, setSize, setIdleDelay, setLook, setOpenRadius, setFloatingGap, setIdleLook, setEdgeTouch, setWakeDwell, islandTapFromRust } from "./notch";
+import { initNotch, setSize, setClosedHeight, setIdleDelay, setLook, setOpenRadius, setFloatingGap, setIdleLook, setEdgeTouch, setWakeDwell, islandTapFromRust } from "./notch";
 // Bring in the list of every setting, so applyAllSettings can walk through all of them.
 import { SETTINGS } from "./settings";
 // Bring in the settings store: load the saved values, read one, change one, and hear about changes (also the ones made in the settings window).
@@ -102,8 +102,8 @@ function applySetting(id: string): void {
   else if (id === "openWidth" || id === "openHeight") setSize("open", num("openWidth"), num("openHeight"));
   // Open corner roundness.
   else if (id === "openRadius") setOpenRadius(num("openRadius"));
-  // Closed width or height: both together, like the open ones.
-  else if (id === "closedWidth" || id === "closedHeight") setSize("closed", num("closedWidth"), num("closedHeight"));
+  // Closed height. (The closed WIDTH is automatic: idle.ts measures the parts on the pill and gives the width to the island.)
+  else if (id === "closedHeight") setClosedHeight(num("closedHeight"));
   // Mini width or height: both together.
   else if (id === "miniWidth" || id === "miniHeight") setSize("mini", num("miniWidth"), num("miniHeight"));
   // The floating gap from the top edge.
@@ -131,6 +131,8 @@ function applyAllSettings(): void {
 
 // Use all saved settings right now, BEFORE the island is started: the sizes are then already in place when it draws for the first time, so it does not glide from the default size at start.
 applyAllSettings();
+// Start the parts of the closed pill (clock, date, battery, weather) BEFORE the island, so the pill already knows its automatic width when it is drawn for the first time (no glide at start).
+initIdle();
 // Start the island: from now on a click opens and closes it.
 initNotch(notch);
 // Whenever a setting changes later (in the settings window, by the tray, or by the L key), apply just that one.
@@ -143,8 +145,6 @@ listen<string>("theme-changed", (event) => setSetting("theme", event.payload)).c
 listen<boolean>("edge-touch", (event) => setEdgeTouch(event.payload)).catch(() => {});
 // Rust sends "island-tap" when it saw a mouse press on the island that the page may have missed (the window was still letting clicks fall through for a moment). A closed island then opens, unless the normal click arrived after all.
 listen("island-tap", () => islandTapFromRust()).catch(() => {});
-// Start the idle look: from now on the date, the clock hands and the battery ring show real values.
-initIdle();
 // Start the tabs: builds the pages of the Clock and Timer tabs and the dock buttons under the island. They only show while the island is open.
 // Choose the tab to start on (the "Start tab" setting). tabs.ts falls back to the first tab if this id does not exist.
 state.tab = String(getSetting("tabStart"));

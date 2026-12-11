@@ -98,25 +98,53 @@ html, body {
   overflow: hidden;
 }
 
-/* The idle-full row (the div with id "idle" in index.html): clock icon, date, battery ring. */
+/* The idle-full row (the div with id "idle" in index.html): the parts of the closed pill (clock, date, battery, weather). idle.ts puts the parts into the holders below and writes --idle-w (the width they need). */
 #idle {
-  /* Lay the three parts out in a row. */
+  /* Lay the holders out in a row. */
   display: flex;
   /* Centre them vertically inside the pill. */
   align-items: center;
-  /* Push the first part to the left, the last to the right, and the middle one in the centre. */
-  justify-content: space-between;
-  /* Fill the whole pill, so the row knows how much room it has. */
-  width: 100%;
+  /* The holders sit side by side in the middle of the row (the row is exactly as wide as they need, so nothing is spread out). */
+  justify-content: center;
+  /* The space between the holders (idle.ts uses the same 10 to measure). */
+  gap: 10px;
+  /* Fixed to the middle of the pill: the row is as wide as its parts need (the pill is made as wide as the row), and while the pill glides wider or narrower the row stays centred and the pill only cuts its ends. */
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  /* The width idle.ts measured. 200px is only the start value before it ran. */
+  width: var(--idle-w, 200px);
   height: 100%;
-  /* Keep the parts away from the round ends: 0 up and down, 12 pixels on the left and right. */
+  /* Keep the parts away from the round ends: 12 pixels on the left and right (idle.ts uses the same 12). */
   padding: 0 12px;
-  /* Never let the row get narrower than the closed pill (so nothing wraps while the island moves). */
-  min-width: 200px;
   /* White text and white icons, because the pill is black. */
   color: #fff;
 }
 
+/* One holder (left, middle or right) of the idle row. The parts that belong to this place sit side by side in it. An empty holder is removed by idle.ts, so it takes no room. */
+.idle-slot {
+  /* Parts side by side. */
+  display: flex;
+  /* Centre them vertically. */
+  align-items: center;
+  /* The space between two parts in the same holder (idle.ts uses the same 10 to measure). */
+  gap: 10px;
+  /* Never squeezed. */
+  flex: none;
+}
+
+/* One part (clock, date, battery or weather). Its inside pieces (picture, text) sit side by side. */
+.idle-part {
+  /* Pieces side by side. */
+  display: flex;
+  /* Centre them vertically. */
+  align-items: center;
+  /* The space between a picture and its text (weather: picture + temperature). idle.ts uses the same 4 to measure. */
+  gap: 4px;
+  /* Never squeezed. */
+  flex: none;
+}
 /* When the island is open the idle row is not shown (the tabs will take its place later). The attribute data-mode is written by notch.ts. */
 #notch[data-mode="open"] #idle {
   /* "none" removes the row completely. */
@@ -172,14 +200,67 @@ html, body {
   filter: drop-shadow(0 0 0.5px rgb(48 209 88 / 0.55));
 }
 
-/* The date text in the middle. */
-#idle-date {
-  /* A small, clear size that fits in a 36 pixel pill. */
+/* All the little texts of the idle pill: the date, the digital time, the battery number and the temperature. */
+#idle-date,
+#idle-time,
+#idle-percent,
+#idle-wtemp {
+  /* A small, clear size that fits in a 36 pixel pill. (idle.ts measures with the same font, so the width is exact.) */
   font: 600 13px/1 system-ui, "Segoe UI", sans-serif;
-  /* Never wrap the date on two lines. */
+  /* Never wrap on two lines. */
   white-space: nowrap;
 }
 
+/* ---- The styles of each part: idle.ts writes data-style on the part, these rules show only the pieces that style needs. ---- */
+/* Clock: "hands" = only the picture, "face" = the picture with a thin ring, "digital" = only the time text. */
+#idle-part-clock[data-style="hands"] #idle-time,
+#idle-part-clock[data-style="face"] #idle-time { display: none; }
+#idle-part-clock[data-style="digital"] #idle-clock { display: none; }
+#idle-part-clock:not([data-style="face"]) .face { display: none; }
+/* The thin ring of the "face" style: thinner and softer than the hands. */
+#idle .face {
+  /* Thin line. */
+  stroke-width: 1.4;
+  /* Half see-through white. */
+  opacity: 0.5;
+}
+/* Battery: "ring" = the ring, "bar" = the small battery shape, "percent" = the number. */
+#idle-part-battery[data-style="ring"] #idle-bar,
+#idle-part-battery[data-style="ring"] #idle-percent,
+#idle-part-battery[data-style="bar"] #idle-battery,
+#idle-part-battery[data-style="bar"] #idle-percent,
+#idle-part-battery[data-style="percent"] #idle-battery,
+#idle-part-battery[data-style="percent"] #idle-bar { display: none; }
+/* Weather: "both" = picture + temperature, "temp" = only the temperature, "icon" = only the picture. */
+#idle-part-weather[data-style="temp"] #idle-wicon,
+#idle-part-weather[data-style="icon"] #idle-wtemp { display: none; }
+/* The picture of the weather (an svg from weather.ts) is as big as the other little icons. */
+#idle-wicon { display: flex; }
+
+/* The battery BAR: a thin frame with a knob and a green charged part. */
+#idle #idle-bar {
+  /* 28 x 14, as wide as its drawing grid. */
+  width: 28px;
+  height: 14px;
+  /* The same soft green edge as the ring. */
+  filter: drop-shadow(0 0 0.5px rgb(48 209 88 / 0.55));
+}
+#idle .bar-frame {
+  /* Only the outline, in the text colour but dim. */
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  opacity: 0.45;
+}
+#idle .bar-nub {
+  /* The knob: dim like the frame. */
+  fill: currentColor;
+  opacity: 0.45;
+}
+#idle .bar-fill {
+  /* The charged part: green like the ring. */
+  fill: #30d158;
+}
 /* The empty (faint) part of the battery ring. */
 #idle .track {
   /* A bit bolder ring: 2.6 grid units thick (before: 1.8). The bright arc below uses the same thickness so they line up. */
