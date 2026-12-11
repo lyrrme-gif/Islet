@@ -231,6 +231,8 @@ async function refresh(force = false): Promise<void> {
   } finally {
     loading = false;
     paint();
+    // Tell the idle pill (and anyone else listening) that the data may have changed.
+    notify();
   }
 }
 
@@ -289,14 +291,9 @@ export const weatherWidget: Widget = {
     hoursEl = box.querySelector<HTMLElement>(".wwx-hours") ?? undefined;
     // A click asks again (after a failure this is the "try again").
     box.addEventListener("click", () => { void refresh(true); });
-    // Show the saved answer at once.
-    loadSaved();
+    // Read the saved answer and start listening to the settings (once), then show what we have.
+    ensureInit();
     paint();
-    // A changed setting (city, unit, clock format): the city asks again, the others only redraw.
-    onSettingChange((id) => {
-      if (id === "weatherCity") { data = null; lastTry = 0; paint(); if (active) void refresh(true); }
-      else if (id === "weatherUnit" || id === "clockFormat") paint();
-    });
     // Give the box back to home.ts.
     return box;
   },
@@ -314,3 +311,92 @@ export const weatherWidget: Widget = {
     timer = window.setInterval(() => { void refresh(); }, 60_000);
   },
 };
+
+// ---- Shared with the idle pill (src/idle.ts): the weather can also be shown on the CLOSED pill, even when no Weather widget is on Home. ----
+// The weather a listener may read (temperature in Celsius, the kind of picture, day or night, the city), or null when there is none yet.
+export type WeatherNow = { temp: number; kind: string; night: boolean; city: string };
+
+// The functions that want to hear when the weather (or how it is shown) changed.
+const listeners = new Set<() => void>();
+// Does the idle pill want weather right now? Then this file keeps it fresh by itself (see setWeatherWanted).
+let pillWanted = false;
+// The repeating timer of the pill's own refresh. 0 = none.
+let pillTimer = 0;
+// Has ensureInit run? (It only runs once.)
+let started = false;
+
+// Tell every listener.
+function notify(): void {
+  // Call each one.
+  for (const fn of listeners) fn();
+}
+
+// Once: read the saved answer and listen to the settings. Called by whoever needs the weather first (the widget or the pill).
+function ensureInit(): void {
+  // Already done.
+  if (started) return;
+  started = true;
+  // Show the saved answer at once.
+  loadSaved();
+  // A changed setting (city, unit, clock format): the city asks again, the others only redraw.
+  onSettingChange((id) => {
+    if (id === "weatherCity") {
+      // The old data belongs to another city.
+      data = null;
+      lastTry = 0;
+      paint();
+      notify();
+      // Ask again when somebody is looking at it (the widget or the pill).
+      if (active || pillWanted) void refresh(true);
+    } else if (id === "weatherUnit" || id === "clockFormat") {
+      // Same data, other way of writing it.
+      paint();
+      notify();
+    }
+  });
+}
+
+// The weather now (or null when there is none).
+export function getWeatherNow(): WeatherNow | null {
+  // Make sure the saved answer was read.
+  ensureInit();
+  // Nothing yet.
+  if (!data) return null;
+  // The parts a listener needs.
+  return { temp: data.temp, kind: data.kind, night: data.night, city: data.city };
+}
+
+// Ask to be told when the weather changes. Gives back a function that stops the listening.
+export function onWeather(fn: () => void): () => void {
+  // Remember it.
+  listeners.add(fn);
+  // The stop function.
+  return () => listeners.delete(fn);
+}
+
+// A temperature in the unit chosen in the settings, for example "14°".
+export function formatTemp(celsius: number): string {
+  // The same writing as the widget.
+  return deg(celsius);
+}
+
+// The picture for one kind of weather (an svg text on a 24 x 24 grid).
+export function weatherIcon(kind: string, night: boolean): string {
+  // The same pictures as the widget.
+  return icon(kind as Kind, night);
+}
+
+// The idle pill says whether it wants weather. true = keep the weather fresh (check every minute, it only asks the internet when the data is older than 15 minutes); false = stop.
+export function setWeatherWanted(on: boolean): void {
+  // Make sure the saved answer was read.
+  ensureInit();
+  // Remember it, and stop an old timer first.
+  pillWanted = on;
+  window.clearInterval(pillTimer);
+  pillTimer = 0;
+  // Not wanted: nothing more to do.
+  if (!on) return;
+  // Ask now if the data is old, and look again every minute.
+  void refresh();
+  pillTimer = window.setInterval(() => { void refresh(); }, 60_000);
+}
