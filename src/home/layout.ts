@@ -1,97 +1,149 @@
-// layout.ts: WHERE each widget sits on the Home grid, how big it is, and the rules for placing one. The layout is saved in the browser storage, so it is the same next start.
+// layout.ts: WHERE each widget sits on the Home page and HOW BIG it is. There is NO grid any more: every widget has its own free place (x, y) and its own free size (w, h), all in pixels, measured from the top-left corner of the Home page. The layout is saved in the browser storage, so it is the same next start.
 
 // Bring in the widget types: the Widget itself, the size names and the helper that finds one size of a widget.
 import { SIZE_IDS, sizeOf, type SizeId, type Widget } from "./widgets";
 
-// The Home grid always has 2 rows. The number of columns is NOT fixed: Home shows at least MIN_COLS (the normal open island) and grows column by column, up to MAX_COLS, when widgets are put further right.
-export const ROWS = 2;
+// How many "normal" columns the open island shows (the normal island is 4 columns wide). It is only used to work out the reference sizes below, and to know how wide Home may grow.
 export const MIN_COLS = 4;
+// The widest Home may become, counted in the same columns (the island can grow up to this).
 export const MAX_COLS = 8;
+// The space between two columns / rows of the reference sizes, in pixels (the same space the widgets had when there was a grid).
+export const GAP = 10;
+// The smallest a widget may be made, in pixels (so it never disappears).
+export const MIN_W = 50;
+export const MIN_H = 40;
 
-// One placed widget: which widget, the cell of its top-left corner (col 0 to 7, row 0 to 1) and which of its three sizes it has.
-export type Placement = { id: string; col: number; row: number; size: SizeId };
+// One placed widget: which widget, its top-left corner (x, y) and its size (w, h), all in pixels.
+export type Placement = { id: string; x: number; y: number; w: number; h: number };
+
+// The numbers the page measures and hands in: the width and height of one reference cell, and the biggest width and height a widget may use. (Reference cells are only used for the "natural" size of a widget; nothing snaps to them.)
+export type Metrics = { cellW: number; cellH: number; maxW: number; maxH: number };
 
 // The name under which the layout is saved in the browser storage.
 const KEY = "lyrrs-notch-home-layout";
 
-// Can the widget with this id and this size be put with its top-left corner at (col, row)? It must fit inside the biggest possible grid (MAX_COLS x ROWS) and must not cover another placed widget. The widget's own old place is ignored (so a move or a resize may overlap where it is now).
-export function canPlace(list: Placement[], catalog: Widget[], id: string, size: SizeId, col: number, row: number): boolean {
-  // Find the widget to get its size. An unknown id cannot be placed.
-  const widget = catalog.find((w) => w.id === id);
-  if (!widget) return false;
-  // How many columns and rows this size covers.
-  const { cols, rows } = sizeOf(widget, size);
-  // Outside the grid: no.
-  if (col < 0 || row < 0 || col + cols > MAX_COLS || row + rows > ROWS) return false;
-  // Check every other placed widget for overlap.
-  for (const other of list) {
-    // Not against itself.
-    if (other.id === id) continue;
-    // The other widget's size (a widget that no longer exists is ignored).
-    const otherWidget = catalog.find((w) => w.id === other.id);
-    if (!otherWidget) continue;
-    const otherSize = sizeOf(otherWidget, other.size);
-    // Two rectangles overlap when each starts before the other one ends, both sideways and up-down.
-    const overlap = col < other.col + otherSize.cols && other.col < col + cols && row < other.row + otherSize.rows && other.row < row + rows;
-    // Overlap: this spot is taken.
-    if (overlap) return false;
-  }
-  // Fits and is free.
-  return true;
+// Keep a number between a low and a high value. When high is smaller than low (a tiny page), low wins.
+function clamp(value: number, low: number, high: number): number {
+  return Math.max(low, Math.min(high, value));
 }
 
-// How many columns the placed widgets use (the right edge of the rightmost one). 0 when nothing is placed.
-export function usedColumns(list: Placement[], catalog: Widget[]): number {
-  // Start with nothing used.
-  let used = 0;
-  for (const place of list) {
-    // A widget that no longer exists is ignored.
-    const widget = catalog.find((w) => w.id === place.id);
-    if (!widget) continue;
-    // Its right edge is its first column plus its width; keep the biggest one.
-    used = Math.max(used, place.col + sizeOf(widget, place.size).cols);
+// The natural size of one of a widget's three looks, in pixels: its columns and rows (from the widget file) times the reference cell, plus the gaps between them.
+export function footprint(widget: Widget, size: SizeId, m: Metrics): { w: number; h: number } {
+  // The widget's columns and rows for this size.
+  const s = sizeOf(widget, size);
+  // Width and height, rounded to whole pixels.
+  return { w: Math.round(s.cols * m.cellW + (s.cols - 1) * GAP), h: Math.round(s.rows * m.cellH + (s.rows - 1) * GAP) };
+}
+
+// Which of the widget's three looks (small, medium, big) fits a box of this width and height best? The look whose natural size is NEAREST wins (the distance is measured in ratios, so "twice as wide" is as far as "half as wide"). This is how a widget changes its look by itself when it is made smaller or bigger.
+export function lookFor(widget: Widget, w: number, h: number, m: Metrics): SizeId {
+  // Start with the middle look as the answer.
+  let best: SizeId = "medium";
+  let bestScore = Infinity;
+  for (const id of SIZE_IDS) {
+    // The natural size of this look.
+    const ref = footprint(widget, id, m);
+    // How far the box is from it: the width ratio and the height ratio, as distances on a log scale.
+    const score = Math.abs(Math.log(w / ref.w)) + Math.abs(Math.log(h / ref.h));
+    // Closer than the best so far: take it (the first one wins a tie).
+    if (score < bestScore) {
+      bestScore = score;
+      best = id;
+    }
   }
+  return best;
+}
+
+// Put a placement inside the allowed area: not smaller than the minimum, not bigger than the maximum, and with its whole box inside the area. Whole pixels only, so edges never land between two screen dots. It changes the placement itself.
+export function fit(p: Placement, m: Metrics): void {
+  // Size first (the position limits depend on it).
+  p.w = clamp(Math.round(p.w), MIN_W, m.maxW);
+  p.h = clamp(Math.round(p.h), MIN_H, m.maxH);
+  // Then the position: the left / top edge is at 0 or more, the right / bottom edge is inside the area.
+  p.x = clamp(Math.round(p.x), 0, m.maxW - p.w);
+  p.y = clamp(Math.round(p.y), 0, m.maxH - p.h);
+}
+
+// Do two boxes cover some of the same space?
+export function overlaps(a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }): boolean {
+  // Two rectangles overlap when each starts before the other one ends, both sideways and up-down.
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+// How many pixels the placed widgets use from the left: the right edge of the rightmost one. 0 when nothing is placed.
+export function usedWidth(list: Placement[]): number {
+  // Start with nothing used, then keep the biggest right edge.
+  let used = 0;
+  for (const place of list) used = Math.max(used, place.x + place.w);
   return used;
 }
 
-// The layout used the first time (and when the saved one is broken): the analog clock on the left, the digital clock and the date on the right (all medium).
-export function defaultLayout(): Placement[] {
-  return [
-    { id: "clock-analog", col: 0, row: 0, size: "medium" },
-    { id: "clock-digital", col: 2, row: 0, size: "medium" },
-    { id: "date", col: 2, row: 1, size: "medium" },
+// The layout used the first time (and when the saved one is broken): the analog clock on the left, the digital clock and the date on the right (all medium size, where the old grid had them).
+export function defaultLayout(catalog: Widget[], m: Metrics): Placement[] {
+  // One step from a column to the next, and from a row to the next.
+  const stepX = m.cellW + GAP;
+  const stepY = m.cellH + GAP;
+  // The wanted spots: widget id, column, row (in reference cells).
+  const wanted: Array<[string, number, number]> = [
+    ["clock-analog", 0, 0],
+    ["clock-digital", 2, 0],
+    ["date", 2, 1],
   ];
+  const list: Placement[] = [];
+  for (const [id, col, row] of wanted) {
+    // Skip a widget that does not exist (should not happen).
+    const widget = catalog.find((w) => w.id === id);
+    if (!widget) continue;
+    // Its medium size, at its spot.
+    const { w, h } = footprint(widget, "medium", m);
+    const place: Placement = { id, x: col * stepX, y: row * stepY, w, h };
+    fit(place, m);
+    list.push(place);
+  }
+  return list;
 }
 
-// Read the saved layout. Nothing saved or unreadable = the default. A saved list is checked widget by widget (known id, no duplicate, fits, no overlap) and bad entries are dropped, so a broken file can never break Home. An entry from the old version (no size) becomes "medium", the size it had then. An empty saved list is allowed (the user removed everything).
-export function loadLayout(catalog: Widget[]): Placement[] {
+// Read the saved layout. Nothing saved or unreadable = the default. A saved list is checked widget by widget (known id, no duplicate, real numbers) and bad entries are dropped, so a broken file can never break Home. An entry from the old GRID version (col, row and a size name) is turned into pixels, so nobody loses their layout. An empty saved list is allowed (the user removed everything).
+export function loadLayout(catalog: Widget[], m: Metrics): Placement[] {
   try {
     // The saved text, if any.
     const text = localStorage.getItem(KEY);
     // Nothing saved yet: the default.
-    if (text === null) return defaultLayout();
+    if (text === null) return defaultLayout(catalog, m);
     // Turn the text back into data.
     const data: unknown = JSON.parse(text);
     // Not a list: the default.
-    if (!Array.isArray(data)) return defaultLayout();
+    if (!Array.isArray(data)) return defaultLayout(catalog, m);
     // Build the good list one entry at a time.
     const good: Placement[] = [];
     for (const item of data) {
-      // Each entry must be an object with an id and two whole numbers (the size is optional).
-      const p = item as Partial<Placement> | null;
-      if (!p || typeof p.id !== "string" || !Number.isInteger(p.col) || !Number.isInteger(p.row)) continue;
-      // The size: a known name, otherwise medium.
-      const size: SizeId = SIZE_IDS.includes(p.size as SizeId) ? (p.size as SizeId) : "medium";
-      // A widget may only be placed once.
-      if (good.some((g) => g.id === p.id)) continue;
-      // Only keep it when it fits next to the ones already kept.
-      if (canPlace(good, catalog, p.id, size, p.col as number, p.row as number)) good.push({ id: p.id, col: p.col as number, row: p.row as number, size });
+      // Each entry must be an object with an id.
+      const p = item as Record<string, unknown> | null;
+      if (!p || typeof p.id !== "string") continue;
+      // The widget must exist, and may only be placed once.
+      const widget = catalog.find((w) => w.id === p.id);
+      if (!widget || good.some((g) => g.id === p.id)) continue;
+      let place: Placement | null = null;
+      if ([p.x, p.y, p.w, p.h].every((n) => typeof n === "number" && Number.isFinite(n))) {
+        // The new format: pixels.
+        place = { id: p.id, x: p.x as number, y: p.y as number, w: p.w as number, h: p.h as number };
+      } else if (Number.isInteger(p.col) && Number.isInteger(p.row)) {
+        // The old grid format: column, row and a size name (no name = medium, as it was then). The pixel spot is the same spot the grid had.
+        const size: SizeId = SIZE_IDS.includes(p.size as SizeId) ? (p.size as SizeId) : "medium";
+        const { w, h } = footprint(widget, size, m);
+        place = { id: p.id, x: (p.col as number) * (m.cellW + GAP), y: (p.row as number) * (m.cellH + GAP), w, h };
+      }
+      // Not readable in either format: drop it.
+      if (!place) continue;
+      // Put it inside the allowed area and keep it.
+      fit(place, m);
+      good.push(place);
     }
     // The checked list.
     return good;
   } catch {
     // Storage blocked or the text is broken: the default.
-    return defaultLayout();
+    return defaultLayout(catalog, m);
   }
 }
 

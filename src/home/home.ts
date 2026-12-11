@@ -1,16 +1,16 @@
-// home.ts: the Home tab. It is a grid of widget tiles: always 2 rows, and as many columns as the widgets need (at least 4 = the normal open island, at most 8). When a widget is put further right, the island glides WIDER; when the right-most widget goes away, it glides back. Which widget sits where, and how big it is (small, medium or big), is the LAYOUT (layout.ts), saved in the browser storage. Every widget lives in its own file in this folder; a new widget = one new line in WIDGETS below. The look is in home.css.
-// EDIT MODE (Droppy style): the "Edit" button (top right) turns it on. Then the pill "Live Widgets" shows top left, every tile gets a dashed outline and a red minus, and the SHELF takes the place of the dock under the island: one round icon per widget (a blue check on the ones already on Home), a round X (throw the changes away) and a round check (save). Tapping a shelf icon puts that widget at the right end of the grid and the island glides wider. A tile can be dragged to a free spot. NOTHING is saved until the check is pressed.
+// home.ts: the Home tab. It is a FREE board of widget tiles: there is no grid. Every widget has its own place (x, y) and its own size (w, h) in pixels, so it can sit anywhere and be any size (layout.ts holds the numbers and saves them). The island grows wider when a widget reaches further right than the normal island, and glides back when it leaves. While a widget is resized its LOOK (small, medium or big) switches to the nearest one by itself (the widget's own CSS reads data-size). Every widget lives in its own file in this folder; a new widget = one new line in WIDGETS below. The look is in home.css.
+// EDIT MODE (Droppy style): the "Edit" button (top right) turns it on. Then the pill "Live Widgets" shows top left, every tile gets a dashed outline and a red minus, and the SHELF takes the place of the dock under the island: one round icon per widget (a blue check on the ones already on Home), a round X (throw the changes away) and a round check (save). Tapping a shelf icon puts that widget at the right end and the island glides wider. A tile can be dragged ANYWHERE, and resized by its right edge, its bottom edge or its bottom-right corner. Tiles may overlap (the one you touch comes to the front). NOTHING is saved until the check is pressed.
 
 // Bring in the Tab type (what a tab must have) from the tab system.
 import type { Tab } from "../tabs/tabs";
-// Bring in the Widget type (what a widget must have), the size names (to try big to small) and the helper that finds one size of a widget.
-import { sizeOf, type SizeId, type Widget } from "./widgets";
+// Bring in the Widget type (what a widget must have) from the widget file.
+import type { Widget } from "./widgets";
 // Bring in the widgets.
 import { clockAnalogWidget, clockDigitalWidget } from "./clock";
 import { dateWidget } from "./date";
 import { calendarWidget } from "./calendar";
-// Bring in the layout tools: the grid limits, the "does it fit here" check, the used-columns count, loading and saving, and the Placement type.
-import { MAX_COLS, MIN_COLS, ROWS, canPlace, loadLayout, saveLayout, usedColumns, type Placement } from "./layout";
+// Bring in the layout tools: the limits, the natural size of a widget, the look chooser, the "fit inside" rule, the overlap check, the used-width count, loading and saving, and the types.
+import { GAP, MAX_COLS, MIN_COLS, MIN_H, MIN_W, fit, footprint, loadLayout, lookFor, overlaps, saveLayout, usedWidth, type Metrics, type Placement } from "./layout";
 // Bring in the island state (which tab is chosen), the function that makes the open island wider, and the settings reader.
 import { state } from "../state";
 import { setOpenExtraWidth } from "../notch";
@@ -19,10 +19,10 @@ import { getSetting, onSettingChange } from "../settingsStore";
 // Every widget that exists, in the order they are shown on the shelf.
 const WIDGETS: Widget[] = [clockAnalogWidget, clockDigitalWidget, dateWidget, calendarWidget];
 
-// The space between two tiles, in pixels. It must be the same number as "gap" in home.css.
-const GAP = 10;
-// The space the tab page leaves left and right of the grid, in pixels (22 on each side, see tabs.css).
+// The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
 const SIDE_PADDING = 44;
+// The space the tab page leaves above and below the widget area, in pixels (30 on top and 16 at the bottom, see home.css).
+const STAGE_VERTICAL = 36;
 
 // The small red circle with a white minus (the remove button on a tile in edit mode). Drawn as SVG, so its edge is smooth.
 const MINUS_ICON = `<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#ff453a"/><path d="M5 9h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`;
@@ -46,28 +46,24 @@ const SHELF_ICONS: Record<string, string> = {
 // ---- State ----
 // The boxes of the widgets. A widget is built ONE time, when it is first placed, and the box is kept (so removing and adding a widget again never builds it twice).
 const boxes = new Map<string, HTMLElement>();
-// Where each widget sits now, and in which size (filled in build()).
+// Where each widget sits now and how big it is (filled in build()). The LAST one in the list is drawn on top.
 let layout: Placement[] = [];
 // The layout as it was when edit mode started (null = not editing). The X button and leaving Home put this back; the check button saves the new layout instead.
 let snapshot: Placement[] | null = null;
 // True while the Home tab is on screen (the island is open AND Home is chosen).
 let homeOn = false;
-// True while edit mode is on (dashed cells, drag, red minus, the shelf in the dock's place).
+// True while edit mode is on (dashed outlines, drag, resize, red minus, the shelf in the dock's place).
 let editing = false;
 
 // ---- The page parts (found once, in build()) ----
 // The whole page (tabs.ts adds the class "tab-view" to it). It carries data-attributes that home.css reads.
 let page: HTMLElement;
-// The layer with the dashed cells (and the ghost), behind the tiles.
-let cellsLayer: HTMLElement;
-// The grid element that holds the tiles.
+// The layer that holds the tiles (it covers the whole widget area).
 let grid: HTMLElement;
 // The Edit button at the top right (it hides while editing, because the shelf has the X and the check then).
 let editButton: HTMLElement;
 // The shelf: a box that is put INTO the dock the first time edit mode starts (null until then). The dock's glass, its place under the island and its click-through already work, so the shelf only has to fill it.
 let shelf: HTMLElement | null = null;
-// The "ghost": a see-through box that shows where a widget would land (while dragging).
-const ghost = document.createElement("div");
 
 // Find one element inside the page by its CSS selector. If it is missing the page was built wrong, so say so clearly.
 function find<T extends Element>(selector: string): T {
@@ -96,71 +92,80 @@ function widgetById(id: string): Widget | undefined {
   return WIDGETS.find((w) => w.id === id);
 }
 
-// How many columns Home shows right now: the columns the placed widgets use, never fewer than MIN_COLS and never more than MAX_COLS.
-function viewCols(): number {
-  // Keep the used columns between the smallest and the biggest grid.
-  return Math.min(MAX_COLS, Math.max(MIN_COLS, usedColumns(layout, WIDGETS)));
+// The numbers the layout tools need, worked out from the island size settings (NOT measured on screen, because the island is gliding while it opens and a measure then would be wrong). One reference cell is a quarter of the normal width and half of the normal height; the limits are the widest Home may become and the height of the widget area.
+function metrics(): Metrics {
+  // The width of one reference column at the normal island size: the open width, minus the page padding and the three gaps, divided by the four columns.
+  const cellW = (Number(getSetting("openWidth")) - SIDE_PADDING - (MIN_COLS - 1) * GAP) / MIN_COLS;
+  // The height of the widget area, and from it the height of one of the two reference rows.
+  const maxH = Number(getSetting("openHeight")) - STAGE_VERTICAL;
+  const cellH = (maxH - GAP) / 2;
+  // The widest area: MAX_COLS columns with their gaps. Whole pixels.
+  return { cellW, cellH, maxW: Math.round(MAX_COLS * cellW + (MAX_COLS - 1) * GAP), maxH: Math.round(maxH) };
 }
 
-// Can this widget (in this size) be put with its top-left corner at (col, row) AND lie completely inside the columns that are on screen now? (Used while dragging: a drop can only reach what is visible.)
-function canPlaceHere(id: string, size: SizeId, col: number, row: number): boolean {
-  // The widget, to know how many columns this size covers.
-  const widget = widgetById(id);
-  if (!widget) return false;
-  // Inside the visible columns, and free.
-  return col + sizeOf(widget, size).cols <= viewCols() && canPlace(layout, WIDGETS, id, size, col, row);
-}
-
-// Make the island as wide as the columns need. The extra width is how many columns beyond the normal four are shown, times the width of one column plus its gap. Only the Home tab being CHOSEN counts (not "on screen"), so the island already has the right width when it opens; any other tab chosen = back to the normal width.
-function applyWidth(cols: number): void {
-  // Tell home.css how many columns the grid has.
-  page.style.setProperty("--home-cols", String(cols));
-  // The width of one column at the normal island size: the open width, minus the page padding and the three gaps, divided by the four columns.
-  const cell = (Number(getSetting("openWidth")) - SIDE_PADDING - 3 * GAP) / MIN_COLS;
-  // Each extra column adds one cell and one gap. Rounded to whole pixels, so the island's edge never lands between two screen dots.
-  const extra = state.tab === "home" ? Math.round((cols - MIN_COLS) * (cell + GAP)) : 0;
+// Make the island as wide as the widgets need: the widest right edge of any widget, minus the width the normal island already has. Only the Home tab being CHOSEN counts (not "on screen"), so the island already has the right width when it opens; any other tab chosen = back to the normal width.
+function applyWidth(): void {
+  // The width of the widget area at the normal island size.
+  const base = Number(getSetting("openWidth")) - SIDE_PADDING;
+  // The extra width, in whole pixels (so the island's edge never lands between two screen dots). Never negative.
+  const extra = state.tab === "home" ? Math.max(0, Math.round(usedWidth(layout) - base)) : 0;
   // Ask the island for this extra width (it glides there).
-  setOpenExtraWidth(Math.max(0, extra));
+  setOpenExtraWidth(extra);
 }
 
-// Show the ghost box over the cells where the widget would land when its top-left corner is at (col, row).
-function showGhost(widget: Widget, size: SizeId, col: number, row: number): void {
-  // How many columns and rows this size covers.
-  const { cols, rows } = sizeOf(widget, size);
-  // Same placing rule as the tiles: start at this line and cover N columns / rows.
-  ghost.style.gridColumn = `${col + 1} / span ${cols}`;
-  ghost.style.gridRow = `${row + 1} / span ${rows}`;
-  // Make it visible.
-  ghost.hidden = false;
+// Put a tile where its placement says (left, top, width, height) and give it and its widget box the look that fits its size (small, medium or big).
+function positionTile(tile: HTMLElement, place: Placement, widget: Widget): void {
+  // The place and size in pixels.
+  tile.style.left = `${place.x}px`;
+  tile.style.top = `${place.y}px`;
+  tile.style.width = `${place.w}px`;
+  tile.style.height = `${place.h}px`;
+  // The look that is nearest to this size. It goes on the tile and on the widget's box (the widget's CSS reads it from its own box).
+  const look = lookFor(widget, place.w, place.h, metrics());
+  tile.dataset.size = look;
+  boxFor(widget).dataset.size = look;
 }
 
-// Put a widget from the shelf on Home: at the RIGHT END of the grid (right behind the widgets that are there). It tries the medium size first, then the small one, then the big one. When there is no room at the right end (the grid is full to the right) it takes the first free spot anywhere. When nothing fits, the shelf icon shakes. Nothing is saved here (the check button saves).
-function addFromShelf(widget: Widget, icon: HTMLElement): void {
+// Put a widget from the shelf on Home: at the RIGHT END of the widgets (right behind the one that reaches furthest right), in its medium size, in the middle up-down. When that does not fit inside the widest area, it takes the first free spot anywhere (scanning from the top-left). When there is no free spot at all, it goes to the right end anyway and overlaps (tiles may overlap). Nothing is saved here (the check button saves).
+function addFromShelf(widget: Widget): void {
   // Already on Home: nothing to add.
   if (layout.some((p) => p.id === widget.id)) return;
-  // The first free column at the right end.
-  const rightEnd = usedColumns(layout, WIDGETS);
-  // The sizes to try, in this order.
-  const order: SizeId[] = ["medium", "small", "big"];
-  // First pass: the right end (top row, then bottom row). Second pass: any free cell, left to right.
-  for (const anywhere of [false, true]) {
-    for (const size of order) {
-      // Go through the cells that this pass allows.
-      for (let col = anywhere ? 0 : rightEnd; col < MAX_COLS; col++) {
-        for (let row = 0; row < ROWS; row++) {
-          // A free spot: put it there, draw again (the island glides wider if needed) and stop.
-          if (canPlace(layout, WIDGETS, widget.id, size, col, row)) {
-            layout.push({ id: widget.id, col, row, size });
-            render();
-            return;
-          }
+  // The limits, and the medium size of this widget (kept inside the limits).
+  const m = metrics();
+  const size = footprint(widget, "medium", m);
+  const place: Placement = { id: widget.id, x: 0, y: 0, w: size.w, h: size.h };
+  fit(place, m);
+  // Is a box of this widget's size at (x, y) free of every placed widget?
+  const free = (x: number, y: number): boolean => !layout.some((other) => overlaps({ x, y, w: place.w, h: place.h }, other));
+  // The first try: right behind the rightmost widget (or at the left edge when Home is empty), centred up-down.
+  const rightEnd = usedWidth(layout);
+  const x0 = rightEnd > 0 ? rightEnd + GAP : 0;
+  const y0 = Math.round((m.maxH - place.h) / 2);
+  if (x0 + place.w <= m.maxW && free(x0, y0)) {
+    place.x = x0;
+    place.y = y0;
+  } else {
+    // The second try: scan the whole area in 10 pixel steps (rows first, then left to right) for the first free spot.
+    let found = false;
+    for (let y = 0; y <= m.maxH - place.h && !found; y += 10) {
+      for (let x = 0; x <= m.maxW - place.w && !found; x += 10) {
+        if (free(x, y)) {
+          place.x = x;
+          place.y = y;
+          found = true;
         }
       }
     }
+    // The last try: no free spot, so go to the right end and overlap (fit pulls it inside the area).
+    if (!found) {
+      place.x = x0;
+      place.y = y0;
+      fit(place, m);
+    }
   }
-  // No room at all: a short shake on the shelf icon says "no". The class is taken off when the shake is over.
-  icon.classList.add("home-nope");
-  icon.addEventListener("animationend", () => icon.classList.remove("home-nope"), { once: true });
+  // Add it and draw again (the island glides wider if needed).
+  layout.push(place);
+  render();
 }
 
 // Remove the widget with this id from Home (its box is kept, in case it is added again). Not saved until the check.
@@ -192,100 +197,71 @@ function stopEditing(save: boolean): void {
   render();
 }
 
-// Start dragging a tile. The tile follows the pointer; the ghost shows the spot it would land on; when the pointer is released on a free spot the widget moves there, otherwise it jumps back.
+// Bring a tile to the front: its placement goes to the end of the list (so it stays in front after the next draw) and its box goes to the end of the layer (so it is in front right now).
+function bringToFront(place: Placement, tile: HTMLElement): void {
+  // Same list without this placement, then this placement at the end.
+  layout = layout.filter((p) => p !== place);
+  layout.push(place);
+  // Moving a box to the end of its parent puts it on top of its brothers.
+  grid.appendChild(tile);
+}
+
+// Start dragging a tile. The tile follows the pointer exactly, wherever it goes (kept inside the widest area). The island glides wider while the tile is pushed to the right. Nothing is saved here (the check button saves).
 function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: HTMLElement): void {
   // Only the main (left) button drags.
   if (down.button !== 0) return;
-  // The grid's size on screen, the number of columns it has now, and the distance from one cell to the next (a cell plus a gap).
-  const rect = grid.getBoundingClientRect();
-  const cols = viewCols();
-  const strideX = (rect.width + GAP) / cols;
-  const strideY = (rect.height + GAP) / ROWS;
-  // Which cell a screen position is over (can be outside the grid: then the placing check says no).
-  const cellAt = (x: number, y: number) => ({ col: Math.floor((x - rect.left) / strideX), row: Math.floor((y - rect.top) / strideY) });
-  // Which cell of the tile was grabbed, as a distance from the tile's top-left cell (so a tile grabbed in its lower right keeps that grip).
-  const grab = cellAt(down.clientX, down.clientY);
-  const gripCol = grab.col - place.col;
-  const gripRow = grab.row - place.row;
-  // The spot the widget would land on now (null = the pointer is over a place where it does not fit).
-  let target: { col: number; row: number } | null = null;
-  // Keep getting the pointer's events on this tile, even when the pointer leaves it.
-  tile.setPointerCapture(down.pointerId);
-  // The tile looks "lifted" (home.css).
+  // Do not let the press start a text selection.
+  down.preventDefault();
+  // The limits, the place where the tile was and where the pointer was when it was pressed.
+  const m = metrics();
+  const startX = place.x;
+  const startY = place.y;
+  const pointerX = down.clientX;
+  const pointerY = down.clientY;
+  // The touched tile comes to the front and looks "lifted" (home.css).
+  bringToFront(place, tile);
   tile.classList.add("dragging");
-  // While the pointer moves: slide the tile with it and update the ghost.
+  // While the pointer moves: the tile is at its start place plus how far the pointer travelled, kept inside the area; the island width follows.
   const onMove = (move: PointerEvent): void => {
-    // Move the tile by how far the pointer travelled since the press.
-    tile.style.transform = `translate(${move.clientX - down.clientX}px, ${move.clientY - down.clientY}px)`;
-    // The cell under the pointer, and from it the cell where the tile's top-left corner would be.
-    const here = cellAt(move.clientX, move.clientY);
-    const col = here.col - gripCol;
-    const row = here.row - gripRow;
-    // Fits: remember it and show the ghost. Does not fit: forget it and hide the ghost.
-    if (canPlaceHere(widget.id, place.size, col, row)) {
-      target = { col, row };
-      showGhost(widget, place.size, col, row);
-    } else {
-      target = null;
-      ghost.hidden = true;
-    }
+    place.x = startX + (move.clientX - pointerX);
+    place.y = startY + (move.clientY - pointerY);
+    fit(place, m);
+    positionTile(tile, place, widget);
+    applyWidth();
   };
-  // When the drag ends (released or cancelled): stop listening, move the widget if it may, draw again.
-  const finish = (cancelled: boolean): void => {
-    // Stop listening to this drag.
-    tile.removeEventListener("pointermove", onMove);
-    tile.removeEventListener("pointerup", onUp);
-    tile.removeEventListener("pointercancel", onCancel);
-    // Hide the ghost.
-    ghost.hidden = true;
-    // Moved to a free spot that is different from the old one: store the new place (saved only with the check button).
-    if (!cancelled && target && (target.col !== place.col || target.row !== place.row)) {
-      place.col = target.col;
-      place.row = target.row;
-    }
-    // Draw everything again: the tile appears at its place (new or old) and the temporary movement is gone.
-    render();
+  // The pointer is released or the press is cancelled: stop listening and drop the "lifted" look.
+  const onEnd = (): void => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onEnd);
+    window.removeEventListener("pointercancel", onEnd);
+    tile.classList.remove("dragging");
   };
-  // The two ways a drag ends.
-  const onUp = (): void => finish(false);
-  const onCancel = (): void => finish(true);
-  // Start listening.
-  tile.addEventListener("pointermove", onMove);
-  tile.addEventListener("pointerup", onUp);
-  tile.addEventListener("pointercancel", onCancel);
+  // The listeners sit on the window, so they live on while the pointer leaves the tile.
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onEnd);
+  window.addEventListener("pointercancel", onEnd);
 }
 
-// Start resizing a tile by its right edge. While the pointer moves left / right, the tile takes the size (of its own three) whose width in columns is closest to where the pointer is, as long as that size fits at its place (or, failing that, in the top row). The island grows or shrinks with it, because every change draws again. Nothing is saved here (the check button saves).
-function startResize(down: PointerEvent, place: Placement, widget: Widget): void {
+// Start resizing a tile by one of its edges. axis "x" = the right edge (width only), "y" = the bottom edge (height only), "xy" = the bottom-right corner (both). The size follows the pointer exactly (in whole pixels), not smaller than the minimum and not past the edge of the widest area. While it changes, the widget switches its look to the nearest one, and the island grows or shrinks with it. Nothing is saved here (the check button saves).
+function startResize(down: PointerEvent, place: Placement, widget: Widget, tile: HTMLElement, axis: "x" | "y" | "xy"): void {
   // Only the main (left) button resizes.
   if (down.button !== 0) return;
-  // Do not let the press start the text selection or a tile drag.
+  // Do not let the press start a text selection or a tile drag.
   down.preventDefault();
-  // While the pointer moves: find the wanted width in columns and switch to the closest size that fits.
+  // The limits, the size the tile had and where the pointer was when it was pressed.
+  const m = metrics();
+  const startW = place.w;
+  const startH = place.h;
+  const pointerX = down.clientX;
+  const pointerY = down.clientY;
+  // The touched tile comes to the front.
+  bringToFront(place, tile);
+  // While the pointer moves: the new width and / or height, kept between the minimum and the room that is left to the edge of the area.
   const onMove = (move: PointerEvent): void => {
-    // The grid's place on screen RIGHT NOW (the island may still be gliding, so it is measured again every time) and the distance from one column to the next (a column plus a gap).
-    const rect = grid.getBoundingClientRect();
-    const strideX = (rect.width + GAP) / viewCols();
-    // The column line the pointer is nearest to, minus the tile's first column = the wanted width in columns (at least 1).
-    const wanted = Math.max(1, Math.round((move.clientX - rect.left + GAP) / strideX) - place.col);
-    // Walk through the widget's sizes and keep the one whose width is closest to the wanted width (the first one wins a tie) and that fits: first at the tile's own row, otherwise in the top row.
-    let best: { size: SizeId; row: number; gap: number } | null = null;
-    for (const option of widget.sizes) {
-      // How far this size's width is from the wanted width.
-      const gap = Math.abs(option.cols - wanted);
-      // Not better than the one we already have: skip.
-      if (best && gap >= best.gap) continue;
-      // Does it fit at the tile's row? Otherwise try the top row.
-      const row = canPlace(layout, WIDGETS, widget.id, option.id, place.col, place.row) ? place.row : canPlace(layout, WIDGETS, widget.id, option.id, place.col, 0) ? 0 : -1;
-      // It fits somewhere: it is the best so far.
-      if (row >= 0) best = { size: option.id, row, gap };
-    }
-    // A different size than now: store it and draw again (the island glides to the new width).
-    if (best && (best.size !== place.size || best.row !== place.row)) {
-      place.size = best.size;
-      place.row = best.row;
-      render();
-    }
+    if (axis !== "y") place.w = Math.round(Math.max(MIN_W, Math.min(m.maxW - place.x, startW + (move.clientX - pointerX))));
+    if (axis !== "x") place.h = Math.round(Math.max(MIN_H, Math.min(m.maxH - place.y, startH + (move.clientY - pointerY))));
+    positionTile(tile, place, widget);
+    applyWidth();
   };
   // The pointer is released or the press is cancelled: stop listening.
   const onEnd = (): void => {
@@ -293,45 +269,10 @@ function startResize(down: PointerEvent, place: Placement, widget: Widget): void
     window.removeEventListener("pointerup", onEnd);
     window.removeEventListener("pointercancel", onEnd);
   };
-  // The tiles are rebuilt on every change, so the listeners sit on the window (they live on while the tile under the pointer is replaced).
+  // The listeners sit on the window, so they live on while the pointer is outside the tile.
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onEnd);
   window.addEventListener("pointercancel", onEnd);
-}
-
-// Draw the dashed cells (and the ghost): ROWS rows and as many columns as are on screen. A cell that lies under a tile draws no line, because the tile has its own dashed outline.
-function renderCells(cols: number): void {
-  // The new cells, collected here and put into the layer in one go.
-  const nodes: HTMLElement[] = [];
-  // Which cells are covered by a tile (written as "col,row").
-  const used = new Set<string>();
-  for (const place of layout) {
-    // The widget's size tells how many cells it covers.
-    const widget = widgetById(place.id);
-    if (!widget) continue;
-    const size = sizeOf(widget, place.size);
-    // Mark every cell inside its rectangle.
-    for (let r = 0; r < size.rows; r++) for (let c = 0; c < size.cols; c++) used.add(`${place.col + c},${place.row + r}`);
-  }
-  // Walk through all cells, row by row.
-  for (let row = 0; row < ROWS; row++) {
-    for (let col = 0; col < cols; col++) {
-      // One cell box.
-      const cell = document.createElement("div");
-      // Its class, so home.css can draw it dashed.
-      cell.className = "home-cell";
-      // Its place in the grid (lines count from 1).
-      cell.style.gridColumn = String(col + 1);
-      cell.style.gridRow = String(row + 1);
-      // home.css hides the dashed line of a cell that lies under a tile.
-      cell.dataset.used = used.has(`${col},${row}`) ? "true" : "false";
-      // Collect the cell.
-      nodes.push(cell);
-    }
-  }
-  // Put the cells and the ghost (last, so it is drawn on top) into the layer. The ghost starts hidden.
-  ghost.hidden = true;
-  cellsLayer.replaceChildren(...nodes, ghost);
 }
 
 // Put the shelf into the dock (the first time it is needed) and fill it: one round icon per widget, then the X and the check.
@@ -371,42 +312,48 @@ function onShelfClick(event: Event): void {
   // X = back to the old layout, check = keep the new one.
   if (button.dataset.act === "cancel") return stopEditing(false);
   if (button.dataset.act === "save") return stopEditing(true);
-  // A widget icon: add that widget (it shakes when there is no room).
+  // A widget icon: add that widget.
   const widget = widgetById(button.dataset.widget ?? "");
-  if (widget) addFromShelf(widget, button);
+  if (widget) addFromShelf(widget);
 }
 
-// Draw everything: the tiles, the cells, the shelf, and the width of the island. Also tell every widget whether it is on screen now.
+// Make one resize handle (a thin strip on an edge of the tile, or the corner). Pressing it starts a resize on that axis (stopPropagation: the press must not also start a tile drag).
+function makeHandle(className: string, axis: "x" | "y" | "xy", place: Placement, widget: Widget, tile: HTMLElement): HTMLElement {
+  // The strip, with its class (home.css gives it the cursor and the place).
+  const handle = document.createElement("div");
+  handle.className = className;
+  handle.addEventListener("pointerdown", (e) => {
+    e.stopPropagation();
+    startResize(e, place, widget, tile, axis);
+  });
+  return handle;
+}
+
+// Draw everything: the tiles, the shelf, and the width of the island. Also tell every widget whether it is on screen now.
 function render(): void {
-  // How many columns are on screen now.
-  const cols = viewCols();
-  // The grid gets that many columns and the island gets the width for them.
-  applyWidth(cols);
-  // The new tiles, collected here and put into the grid in one go.
+  // The limits. Every placement is put inside them (they change when the island size setting changes).
+  const m = metrics();
+  for (const place of layout) fit(place, m);
+  // The island gets the width the widgets need.
+  applyWidth();
+  // The new tiles, collected here and put into the layer in one go.
   const tiles: HTMLElement[] = [];
-  // Walk through the placed widgets.
+  // Walk through the placed widgets (the last one is drawn on top).
   for (const place of layout) {
     // The widget with this id (a widget that no longer exists is skipped).
     const widget = widgetById(place.id);
     if (!widget) continue;
-    // Its size in cells.
-    const size = sizeOf(widget, place.size);
     // The tile.
     const tile = document.createElement("div");
     // Its class, so home.css can style it.
     tile.className = "home-tile";
     // The widget's id as a data-attribute (handy for the CSS and for tests).
     tile.dataset.widget = widget.id;
-    // The size name (small, medium or big) as a data-attribute.
-    tile.dataset.size = size.id;
-    // Where the tile sits: "start / span N" = begin at this line and cover N columns / rows (grid lines count from 1).
-    tile.style.gridColumn = `${place.col + 1} / span ${size.cols}`;
-    tile.style.gridRow = `${place.row + 1} / span ${size.rows}`;
-    // Put the widget's own box into the tile, and tell the box its size name (the widget's CSS reads it to change its look).
-    const box = boxFor(widget);
-    box.dataset.size = size.id;
-    tile.appendChild(box);
-    // In edit mode the tile gets a remove button and can be dragged.
+    // Put the widget's own box into the tile.
+    tile.appendChild(boxFor(widget));
+    // Its place, its size and the look that fits it (also written on the box, the widget's CSS reads it from there).
+    positionTile(tile, place, widget);
+    // In edit mode the tile gets a remove button, the resize handles, and can be dragged.
     if (editing) {
       // The red minus button.
       const remove = document.createElement("button");
@@ -418,23 +365,19 @@ function render(): void {
       remove.addEventListener("click", () => removeWidget(widget.id));
       remove.addEventListener("pointerdown", (e) => e.stopPropagation());
       tile.appendChild(remove);
-      // The resize handle: a thin strip along the right edge. Pressing it starts a resize (stopPropagation: the press must not also start a tile drag).
-      const handle = document.createElement("div");
-      handle.className = "home-resize";
-      handle.addEventListener("pointerdown", (e) => {
-        e.stopPropagation();
-        startResize(e, place, widget);
-      });
-      tile.appendChild(handle);
+      // The three resize handles: the right edge (width), the bottom edge (height) and the corner (both).
+      tile.appendChild(makeHandle("home-resize", "x", place, widget, tile));
+      tile.appendChild(makeHandle("home-resize-b", "y", place, widget, tile));
+      tile.appendChild(makeHandle("home-resize-c", "xy", place, widget, tile));
       // Pressing anywhere else on the tile starts a drag.
       tile.addEventListener("pointerdown", (e) => startDrag(e, place, widget, tile));
     }
     // Collect the tile.
     tiles.push(tile);
   }
-  // Replace everything in the grid with the new tiles.
+  // Replace everything in the layer with the new tiles.
   grid.replaceChildren(...tiles);
-  // Tell home.css what is going on: the edit look (dashed cells, "Live Widgets" pill) is on while editing.
+  // Tell home.css what is going on: the edit look (dashed outlines, "Live Widgets" pill) is on while editing.
   page.dataset.edit = editing ? "on" : "off";
   // A click inside the page must not close the island while editing (tabs.ts looks for this attribute).
   page.toggleAttribute("data-keep-open", editing);
@@ -449,8 +392,7 @@ function render(): void {
     // The dock changed its size and content: tell clickthrough.ts to look at the dock's box again.
     window.dispatchEvent(new Event("notch-reshaped"));
   }
-  // The cells and the shelf.
-  renderCells(cols);
+  // The shelf.
   renderShelf();
   // Tell every built widget: on screen (Home is on and it is placed) or not.
   for (const widget of WIDGETS) {
@@ -475,10 +417,9 @@ export const homeTab: Tab = {
     page = document.createElement("div");
     // Its class, so home.css can style it.
     page.className = "home";
-    // The parts: a stage (a box the other layers are laid over exactly) holding the dashed cells (behind) and the tile grid, the "Live Widgets" pill at the top left (only visible while editing), and the Edit button at the top right.
+    // The parts: a stage (the widget area; the tile layer lies exactly over it), the "Live Widgets" pill at the top left (only visible while editing), and the Edit button at the top right.
     page.innerHTML = `
       <div class="home-stage">
-        <div class="home-cells"></div>
         <div class="home-grid"></div>
       </div>
       <div class="home-title">Live Widgets</div>
@@ -486,19 +427,16 @@ export const homeTab: Tab = {
         <button type="button" class="home-btn" data-act="edit">Edit</button>
       </div>`;
     // Find the parts and remember them.
-    cellsLayer = find(".home-cells");
     grid = find(".home-grid");
     editButton = find('[data-act="edit"]');
-    // The ghost's class (it is put into the cells layer by renderCells).
-    ghost.className = "home-ghost";
     // The Edit button starts edit mode.
     editButton.addEventListener("click", startEditing);
-    // The open width setting decides how wide one column is, so when it changes the island width must be worked out again.
+    // The open width and height settings decide the limits and the width of one reference column, so when one changes everything is worked out again.
     onSettingChange((id) => {
-      if (id === "openWidth") render();
+      if (id === "openWidth" || id === "openHeight") render();
     });
     // Load the saved layout (or the default one) and draw it.
-    layout = loadLayout(WIDGETS);
+    layout = loadLayout(WIDGETS, metrics());
     render();
     // Give the page back to tabs.ts.
     return page;
