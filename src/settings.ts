@@ -180,6 +180,9 @@ export const SETTINGS: Setting[] = [
   { id: "clockFormat", section: "home", label: "Clock: time format", kind: "choice", default: "24", options: [{ value: "24", label: "24-hour" }, { value: "12", label: "12-hour (AM / PM)" }] },
   // Clock widget: show the seconds (the digits and the second hand) or not.
   { id: "clockSeconds", section: "home", label: "Clock: seconds", kind: "choice", default: "on", options: [{ value: "on", label: "Show" }, { value: "off", label: "Hide" }] },
+  // Weather widget (on the Home tab): the city (empty = found by the internet address, like Lyra) and the unit.
+  { id: "weatherCity", section: "home", label: "Weather: city", kind: "text", default: "", help: "The city the Weather widget shows, for example Casablanca. Leave it empty to find the place automatically." },
+  { id: "weatherUnit", section: "home", label: "Weather: unit", kind: "choice", default: "C", options: [{ value: "C", label: "Celsius (°C)" }, { value: "F", label: "Fahrenheit (°F)" }] },
   // Timer tab: the length the timer starts with, and the length its round button goes back to. A timer you pick by hand (quick minutes or scroll) is not changed by this.
   { id: "timerMinutes", section: "tabs", label: "Timer: default length", kind: "number", default: 25, min: 1, max: 180, step: 1, unit: "min", help: "The length the Timer starts with, and the length its round button goes back to." },
 ];
