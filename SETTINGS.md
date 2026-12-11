@@ -43,14 +43,18 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Start tab (the tab shown when the app starts; if it is off, the first tab that is on). "Last used" is not built | choice | home | NOW (tabStart; applied in main.ts before initTabs) |
 | What the closed pill shows (nothing / time / active tab icon) | choice | to decide | PLANNED |
 
-## Home tab: Clock widget (there is no Clock tab; the clock is a tile on Home, settings in Settings > Home)
+## Home tab: widgets (there is no Clock tab; the clocks are tiles on Home, settings in Settings > Home)
 | Setting | Type | Default | Status |
 |---|---|---|---|
-| 12-hour / 24-hour | choice | 24 | NOW (clockFormat; the Timer's "Rings at" follows it) |
-| Show seconds | on / off | on | NOW (clockSeconds) |
-| Style: digits and face / digits only / face only | choice | digits and face | NOW (clockStyle) |
-| Show the date | on / off | on | PLANNED |
+| 12-hour / 24-hour (digital clock widget; the Timer's "Rings at" follows it) | choice | 24 | NOW (clockFormat) |
+| Show seconds (digital clock digits and analog second hand) | on / off | on | NOW (clockSeconds) |
+| Clock style (digits and face / digits only / face only) | - | - | REMOVED 2026-12-11: the analog and the digital clock are now two separate widgets, the user places the one(s) wanted |
+| Which widgets are on Home and where (4 x 2 grid; Edit button: drag, red minus; "+ Add widget" list) | layout | analog clock, digital clock, date | NOW (saved in localStorage "lyrrs-notch-home-layout", src/home/layout.ts; not a settings-window entry on purpose, it is edited on Home itself) |
+| Widgets so far: Analog clock 2x2, Digital clock 2x1, Date 2x1, Calendar (month, Monday first) 2x2 | - | - | NOW |
+| Calendar: week starts on Monday / Sunday | choice | Monday | IDEA |
+| Date widget: format (weekday + day month) | choice | long | IDEA |
 | Time zone | choice | this PC | IDEA |
+| Reset Home layout to the default | button | - | IDEA |
 
 ## Timer tab
 | Setting | Type | Default | Status |
