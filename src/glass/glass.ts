@@ -151,7 +151,7 @@ vec3 lensColor(vec2 p, float d) {
   // How close to the edge this dot is (within 18 px), curved.
   float rim = pow(smoothstep(-18.0, 0.0, d), 1.4);
   // Magnify around the middle, then push the look toward the middle near the edge.
-  vec2 base = c + (p - c) / 1.22;
+  vec2 base = c + (p - c) / 1.18;
   vec2 sh = -g * rim * 14.0;
   // Each colour bends a different amount, so the edge shows a thin rainbow.
   vec3 col;

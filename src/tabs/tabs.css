@@ -73,12 +73,12 @@
   /* In the middle, and the translate below pulls it back by half its own width. */
   left: 50%;
   /* 10 pixels below the bottom of the OPEN island (gap + open height + 10). */
-  top: calc(var(--notch-gap) + var(--notch-open-h) + 10px);
+  top: calc(var(--notch-gap) + var(--notch-open-h) + 14px);
   /* Centre it, and start 8 pixels higher and slightly smaller (it slides down and grows when it appears). */
   translate: -50% 0;
   transform: translateY(-8px) scale(0.96);
   /* Room between the capsule's edge and the items. */
-  padding: 5px;
+  padding: 4px;
   /* Padding and border count inside the size. */
   box-sizing: border-box;
   /* Fully round ends (a capsule). */
@@ -132,10 +132,10 @@ html[data-theme="frost"] #dock {
 .dock-pill {
   /* Placed inside the dock, at the top-left of the item row. */
   position: absolute;
-  top: 5px;
+  top: 4px;
   left: 0;
   /* As tall as an item, round ends. */
-  height: 50px;
+  height: 32px;
   border-radius: 999px;
   /* Darker and see-through, with a faint light line on top. */
   background: rgb(14 16 24 / 0.34);
@@ -154,8 +154,8 @@ html[data-theme="frost"] #dock {
   background: transparent;
   padding: 0;
   /* A fixed size, so tabs.ts can compute the positions. */
-  width: 64px;
-  height: 50px;
+  width: 40px;
+  height: 32px;
   box-sizing: border-box;
   /* Icon above name, both centred. */
   display: flex;
@@ -187,9 +187,9 @@ html[data-theme="frost"] #dock {
 
 /* The icon picture. */
 .dock-icon svg {
-  /* 22 pixels, like a system tab icon. */
-  width: 22px;
-  height: 22px;
+  /* 18 pixels. */
+  width: 18px;
+  height: 18px;
   /* Soft edge: a tiny see-through shadow in its own colour (0.5 pixel blur), so no pixel steps show. */
   filter: drop-shadow(0 0 0.5px currentColor);
 }
@@ -267,7 +267,7 @@ html[data-theme="frost"] #dock-lens::after {
   left: 0;
   top: 0;
   /* The same room around the items as the real dock has. */
-  padding: 5px;
+  padding: 4px;
   box-sizing: border-box;
   /* Scaling starts from the top-left corner (the formula in tabs.ts expects that). */
   transform-origin: 0 0;
