@@ -40,10 +40,12 @@ import { initBlackSwell } from "./glass/blackSwell";
 import { initTabs, setTabOptions } from "./tabs/tabs";
 import { homeTab } from "./home/home";
 import { timerTab } from "./tabs/timer";
+// The To-do tab (a list with ticks; its list is kept in src/tabs/todoStore.ts).
+import { todoTab } from "./tabs/todo";
 // The Music tab.
 import { musicTab } from "./tabs/music";
 // Every tab, in the order of the dock. It is defined HERE, above the settings code, because applySetting (below) already needs it while the saved settings are applied. A new tab = add it to this list and give it a "tabOn_<id>" switch in settings.ts.
-const allTabs = [homeTab, musicTab, timerTab];
+const allTabs = [homeTab, musicTab, timerTab, todoTab];
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";
@@ -182,6 +184,9 @@ initMusic();
 
 // TEMPORARY look switch (Phase 6): pressing the L key flips the island between the attached notch and the floating pill. It now goes through the setting (so it is saved and the settings window follows); the real switch is the tray menu and the settings window.
 window.addEventListener("keydown", (event) => {
+  // Typing in a text field (the To-do tab's add field) must never trigger it: "l" is just a letter there.
+  const target = event.target as HTMLElement | null;
+  if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
   // Only react to the plain L key (any case), not to L together with Ctrl or Alt (those belong to the browser or Windows).
   if (event.key.toLowerCase() === "l" && !event.ctrlKey && !event.altKey && !event.metaKey) setSetting("look", state.look === "attached" ? "floating" : "attached");
 });
