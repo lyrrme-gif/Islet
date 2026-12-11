@@ -1,0 +1,22 @@
+/* home.css: the look of the Home tab (src/home/home.ts): a grid of widget tiles. */
+
+/* The Home page: 4 equal columns and 2 equal rows with a small gap. (tabs.css hides it with :not([data-active]) when it is not the chosen tab, so no display rule fights with that.) */
+.home {
+  /* A grid: tiles are placed in cells. */
+  display: grid;
+  /* 4 columns of the same width. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* 2 rows of the same height. */
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  /* Space between tiles. */
+  gap: 10px;
+}
+
+/* One tile: holds one widget. */
+.home-tile {
+  /* A tile may shrink below its content instead of pushing the grid wider. */
+  min-width: 0;
+  min-height: 0;
+  /* Anything that is too big is cut at the tile's edge. */
+  overflow: hidden;
+}

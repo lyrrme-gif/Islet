@@ -1,7 +1,7 @@
-// clock.ts: the Clock tab. Left: the time in big digits (with seconds and AM / PM when wanted) and the date. Right: an analog face with a smooth second hand. It only does work while it is on screen (the island is open AND this tab is chosen). Its look is in clock.css, its settings are in the "Tabs" section (settings.ts).
+// clock.ts: the Clock WIDGET (a tile on the Home tab; there is no Clock tab any more). Left: the time in big digits (with seconds and AM / PM when wanted) and the date. Right: an analog face with a smooth second hand. It only does work while it is on screen (the island is open AND this tab is chosen). Its look is in clock.css, its settings are in the "Tabs" section (settings.ts).
 
-// Bring in the Tab type, so the checker knows what a tab must have.
-import type { Tab } from "./tabs";
+// Bring in the Widget type, so the checker knows what a Home widget must have.
+import type { Widget } from "./widgets";
 // Bring in getSetting (read one setting) and onSettingChange (hear when a setting changes) from the settings store.
 import { getSetting, onSettingChange } from "../settingsStore";
 
@@ -107,14 +107,15 @@ function loop(): void {
   paint(new Date());
 }
 
-// The Clock tab: its id, its name, its icon (a ring with two hands, on a 20 x 20 grid) and the functions that build and run its page.
-export const clockTab: Tab = {
+// The Clock widget: its id, its name, its size on the Home grid (4 columns x 2 rows = the whole page for now) and the functions that build and run its page.
+export const clockWidget: Widget = {
   // The name for the code.
   id: "clock",
   // The name people read.
   label: "Clock",
-  // The icon: a circle and two hands. "currentColor" means "use the text colour", so the dock can make it white or dim.
-  icon: `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 5.8V10l2.8 1.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  // Size on the Home grid: columns and rows.
+  cols: 4,
+  rows: 2,
   // Builds the page once, at start.
   build: () => {
     // Make the box of the page.

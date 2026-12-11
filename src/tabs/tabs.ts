@@ -11,7 +11,7 @@ import { state } from "../state";
 
 // What a tab is: a name for the code, a name for people, an icon, a function that builds its page once, and an optional switch that says "you are on screen now" or "you are not".
 export type Tab = {
-  // A short name for the code, for example "clock". It must be different for every tab.
+  // A short name for the code, for example "home". It must be different for every tab.
   id: string;
   // The name people read (shown as a tooltip on the dock icon).
   label: string;

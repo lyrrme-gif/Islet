@@ -5,12 +5,12 @@ export type Mode = "closed" | "open" | "mini" | "hidden";
 export type Look = "attached" | "floating";
 
 // The ONE place that remembers what the island is doing right now. Every other file reads it from here.
-// (tab = the id of the chosen tab in the open island, for example "clock".)
+// (tab = the id of the chosen tab in the open island, for example "home".)
 export const state: { mode: Mode; look: Look; tab: string } = {
   // When the app starts, the island is closed.
   mode: "closed",
   // When the app starts, the island is attached (the notch shape the user chose).
   look: "attached",
-  // When the app starts, the Clock tab is chosen (tabs.ts falls back to the first tab if this id does not exist).
-  tab: "clock",
+  // When the app starts, the Home tab is chosen (tabs.ts falls back to the first tab if this id does not exist).
+  tab: "home",
 };

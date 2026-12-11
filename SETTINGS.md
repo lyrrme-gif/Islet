@@ -37,13 +37,13 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 ## Tabs
 | Setting | Type | Default | Status |
 |---|---|---|---|
-| Which tabs are on (one switch per tab; at least one always stays on) | on / off each | all on | NOW (tabOn_clock, tabOn_timer; setTabOptions in tabs.ts) |
+| Which tabs are on (one switch per tab; at least one always stays on) | on / off each | all on | NOW (tabOn_home, tabOn_timer; setTabOptions in tabs.ts) |
 | Dock on / off (it also hides by itself when fewer than two tabs are on) | choice | on | NOW (tabsDock; html data-dock in tabs.css, clickthrough.ts stops reporting its rectangle) |
 | Tab order | order | Clock, Timer | IDEA |
-| Start tab (the tab shown when the app starts; if it is off, the first tab that is on). "Last used" is not built | choice | clock | NOW (tabStart; applied in main.ts before initTabs) |
+| Start tab (the tab shown when the app starts; if it is off, the first tab that is on). "Last used" is not built | choice | home | NOW (tabStart; applied in main.ts before initTabs) |
 | What the closed pill shows (nothing / time / active tab icon) | choice | to decide | PLANNED |
 
-## Clock tab
+## Home tab: Clock widget (there is no Clock tab; the clock is a tile on Home, settings in Settings > Home)
 | Setting | Type | Default | Status |
 |---|---|---|---|
 | 12-hour / 24-hour | choice | 24 | NOW (clockFormat; the Timer's "Rings at" follows it) |

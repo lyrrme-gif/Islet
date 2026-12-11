@@ -34,12 +34,12 @@ import { initDiscord, testDiscord } from "./popups/discord";
 // Bring in the music part: initMusic listens to what every app plays (Rust media.rs) and shows the music pill.
 import { initMusic, testMusic } from "./popups/music";
 
-// Bring in the tab system (initTabs) and the tabs themselves (Clock, Timer). New tabs are added to the list in the initTabs call below.
+// Bring in the tab system (initTabs) and the tabs themselves (Home, Timer). New tabs are added to the list in the initTabs call below.
 import { initTabs, setTabOptions } from "./tabs/tabs";
-import { clockTab } from "./tabs/clock";
+import { homeTab } from "./home/home";
 import { timerTab } from "./tabs/timer";
 // Every tab, in the order of the dock. It is defined HERE, above the settings code, because applySetting (below) already needs it while the saved settings are applied. A new tab = add it to this list and give it a "tabOn_<id>" switch in settings.ts.
-const allTabs = [clockTab, timerTab];
+const allTabs = [homeTab, timerTab];
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";
@@ -102,7 +102,7 @@ function applySetting(id: string): void {
   else if (id === "miniWidth" || id === "miniHeight") setSize("mini", num("miniWidth"), num("miniHeight"));
   // The floating gap from the top edge.
   else if (id === "floatingGap") setFloatingGap(num("floatingGap"));
-  // The dock switch or one of the tab switches ("tabOn_clock", "tabOn_timer" ...): work out again which tabs are on and whether the dock shows.
+  // The dock switch or one of the tab switches ("tabOn_home", "tabOn_timer" ...): work out again which tabs are on and whether the dock shows.
   else if (id === "tabsDock" || id.startsWith("tabOn_")) applyTabs();
   // The idle delay: the setting is in seconds, setIdleDelay wants milliseconds (1 second = 1000 ms).
   // The hold time at the top edge: the setting is in seconds, setWakeDwell wants milliseconds.
