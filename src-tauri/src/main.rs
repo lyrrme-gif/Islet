@@ -207,8 +207,8 @@ fn main() {
                     let cursor_x = (cursor.x - origin.x as f64) / scale;
                     // Same for the vertical position.
                     let cursor_y = (cursor.y - origin.y as f64) / scale;
-                    // GLASS: while a glass theme is on, tell the page where the cursor is (window CSS pixels), so the glass can swell toward it. Only sent when the cursor moved.
-                    if glassdxgi::is_enabled() && last_glass_cursor != (cursor_x, cursor_y) {
+                    // GLASS: while a glass theme is on, tell the page where the cursor is (window CSS pixels), so the glass can swell toward it. Only sent when the cursor moved. TEMPORARY (task 50): also sent in the black theme, for the water effect demo in src/glass/blackSwell.ts; when that demo is removed, put back "glassdxgi::is_enabled() &&" here.
+                    if last_glass_cursor != (cursor_x, cursor_y) {
                         last_glass_cursor = (cursor_x, cursor_y);
                         let _ = handle.emit("cursor-pos", (cursor_x, cursor_y));
                     }

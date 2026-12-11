@@ -278,10 +278,13 @@ export const SWELL_SPREAD = 40;
 
 // Where the island's edge is swelling toward the cursor right now, in WINDOW CSS pixels (x, y of the cursor spot) and how strong it is (k, 0 to 1). null = no glass theme is drawn or nothing swells. Only reads numbers, changes nothing.
 export function glassSwell(): { x: number; y: number; k: number } | null {
-  if (!active || !hasPicture || bulgeK <= 0) return null; // no glass, no picture yet, or no swell: nothing to follow
+  if (!active) return demoSwell(); // no glass theme: the TEMPORARY black-theme demo (task 50, blackSwell.ts) may be swelling; remove with that file
+  if (!hasPicture || bulgeK <= 0) return null; // no picture yet, or no swell: nothing to follow
   return { x: bulgeX + (window.innerWidth - regionW) / 2, y: bulgeY, k: bulgeK }; // bulgeX is measured from the canvas' left side, so the canvas offset is added back to get window pixels
 }
 
+// TEMPORARY (task 50): the black theme's demo of the water effect, so the wave can be tested there. Remove together with blackSwell.ts.
+import { demoSwell } from "./blackSwell";
 // Make one shader (a program part) from its text, or null when it fails to compile.
 function compile(type: number, source: string): WebGLShader | null {
   const shader = gl!.createShader(type)!;

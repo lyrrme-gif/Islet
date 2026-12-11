@@ -33,6 +33,8 @@ import { initGameMode, testGameMode } from "./popups/gamemode";
 import { initDiscord, testDiscord } from "./popups/discord";
 // Bring in the music part: initMusic listens to what every app plays (Rust media.rs) and shows the music pill.
 import { initMusic, testMusic } from "./popups/music";
+// TEMPORARY (task 50): the water effect in the black theme, only to record the wave bug. Remove with blackSwell.ts.
+import { initBlackSwell } from "./glass/blackSwell";
 
 // Bring in the tab system (initTabs) and the tabs themselves (Home, Timer). New tabs are added to the list in the initTabs call below.
 import { initTabs, setTabOptions } from "./tabs/tabs";
@@ -176,6 +178,7 @@ initGameMode();
 initDiscord();
 // Start the music pill (it shows by itself while any app plays something).
 initMusic();
+  initBlackSwell(); // TEMPORARY (task 50)
 
 // TEMPORARY look switch (Phase 6): pressing the L key flips the island between the attached notch and the floating pill. It now goes through the setting (so it is saved and the settings window follows); the real switch is the tray menu and the settings window.
 window.addEventListener("keydown", (event) => {
