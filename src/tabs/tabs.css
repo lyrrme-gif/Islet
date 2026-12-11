@@ -42,6 +42,8 @@
   padding: 18px 22px;
   /* Padding counts inside the size above. */
   box-sizing: border-box;
+  /* The same font as the rest of the island. */
+  font-family: system-ui, "Segoe UI", sans-serif;
 }
 
 /* The chosen page. */

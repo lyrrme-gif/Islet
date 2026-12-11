@@ -50,6 +50,8 @@ export const SECTIONS: Section[] = [
   { id: "discord", label: "Discord" },
   // The music pill (what is playing: album picture, title, wave; placement and styles come later).
   { id: "music", label: "Music" },
+  // The tabs of the open island (Clock, Timer ...) and the dock under it.
+  { id: "tabs", label: "Tabs" },
 ];
 
 // Every setting, in the order they appear on their page (top to bottom). The defaults are the same numbers as the start values in style.css.
@@ -152,6 +154,13 @@ export const SETTINGS: Setting[] = [
   { id: "musicOnly", section: "music", label: "Music only", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Hides anything the app reports as a video. Some browsers report videos as music: switch browsers off below if that happens." },
   // Allow or ignore all web browsers at once.
   { id: "musicBrowsers", section: "music", label: "Show browsers", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Off = nothing playing in a web browser reaches the music pill." },
+  // ---- Tabs section ----
+  // Clock tab: 24-hour or 12-hour (with AM / PM).
+  { id: "clockFormat", section: "tabs", label: "Clock: time format", kind: "choice", default: "24", options: [{ value: "24", label: "24-hour" }, { value: "12", label: "12-hour (AM / PM)" }] },
+  // Clock tab: show the seconds (the digits and the second hand) or not.
+  { id: "clockSeconds", section: "tabs", label: "Clock: seconds", kind: "choice", default: "on", options: [{ value: "on", label: "Show" }, { value: "off", label: "Hide" }] },
+  // Clock tab: what it shows: digits and face, only the digits, or only the face.
+  { id: "clockStyle", section: "tabs", label: "Clock: style", kind: "choice", default: "both", options: [{ value: "both", label: "Digits and face" }, { value: "digital", label: "Digits only" }, { value: "analog", label: "Face only" }] },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.
