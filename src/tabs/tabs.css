@@ -285,3 +285,37 @@ html[data-theme="frost"] #dock-lens::after {
   /* Only a picture. */
   pointer-events: none;
 }
+/* ---- the dock follows the theme (task 29, user 2026-12-11: "black should be black") ---- */
+/* Default (black) theme: the dock is a solid black capsule like the island, not grey glass. */
+html[data-theme="default"] #dock {
+  /* Solid black, the same black as the island. */
+  background: #000;
+  /* A very faint edge so the capsule still has a soft outline on a black window behind it. */
+  border-color: rgb(255 255 255 / 0.08);
+  /* No light glass lines on top; only the soft shadow below stays. */
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.45);
+  /* Nothing to blur behind a solid fill (also saves work every frame). */
+  backdrop-filter: none;
+}
+/* Default theme: the pill behind the chosen item is a dark grey instead of see-through glass. */
+html[data-theme="default"] .dock-pill {
+  /* Dark grey that shows on black. */
+  background: rgb(255 255 255 / 0.12);
+  /* No light glass line on top. */
+  box-shadow: none;
+}
+/* Default theme: the lens that comes out when the dock is pressed is black too, with a thin grey edge and no rainbow. */
+html[data-theme="default"] #dock-lens {
+  /* Black with the same faint grey as the pill. */
+  background: #1a1a1a;
+  /* A thin grey edge. */
+  border-color: rgb(255 255 255 / 0.18);
+  /* Only the soft shadow below. */
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  /* No bending of the page behind. */
+  backdrop-filter: none;
+}
+/* Default theme: no rainbow ring on the lens (that belongs to glass). */
+html[data-theme="default"] #dock-lens::after {
+  display: none;
+}

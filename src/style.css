@@ -1608,3 +1608,20 @@ html[data-theme="frost"] #notch-shape path {
   fill: transparent;
   stroke: none;
 }
+
+/* ---- no selecting on the island (task 29, user 2026-12-11) ---- */
+/* Nothing on the island can be selected (no blue highlight when you drag over lyrics or names). */
+html, body, body * {
+  /* No text selection, also in WebView2's older engine name. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Typing fields still work normally (you can select what you typed). */
+input, textarea, [contenteditable="true"] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+/* Pictures (album art) cannot be dragged out as a ghost image. */
+img {
+  -webkit-user-drag: none;
+}
