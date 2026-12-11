@@ -1,0 +1,32 @@
+/* music.css: the look of the Music tab (src/tabs/music.ts). */
+.music-tab { gap: 14px; padding: 14px 20px; box-sizing: border-box; color: #fff; } /* player and lyrics side by side */
+.music-tab[data-active="true"] { display: flex; } /* only while this tab is chosen */
+.mt-player { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; } /* left side */
+.mt-head { display: flex; align-items: center; gap: 12px; } /* cover next to names */
+.mt-art { width: 64px; height: 64px; flex: none; border-radius: 14px; overflow: hidden; background: #222; } /* cover box */
+.mt-art img { width: 100%; height: 100%; object-fit: cover; } /* fill the box */
+.mt-art img:not([src]) { display: none; } /* no broken picture */
+[data-art="record"] .mt-art { border-radius: 50%; animation: mt-spin 8s linear infinite; } /* round, turning */
+[data-art="record"][data-playing="false"] .mt-art { animation-play-state: paused; } /* rests when paused */
+[data-art="glow"] .mt-art { box-shadow: 0 0 22px rgba(120, 170, 255, 0.55); } /* soft light around */
+@keyframes mt-spin { to { transform: rotate(360deg); } } /* one full turn */
+.mt-names { min-width: 0; display: flex; flex-direction: column; font: 13px system-ui, sans-serif; } /* two text rows */
+.mt-names b, .mt-names span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* cut long names */
+.mt-names span, .mt-times { opacity: 0.6; } /* quieter text */
+.mt-line { position: relative; height: 12px; cursor: pointer; } /* tall enough to click */
+.mt-line::before, .mt-line i { content: ""; position: absolute; left: 0; top: 4px; height: 4px; border-radius: 2px; } /* track and fill share a shape */
+.mt-line::before { width: 100%; background: rgba(255, 255, 255, 0.2); } /* empty track */
+.mt-line i { width: var(--done, 0%); background: #fff; } /* played part */
+[data-line="wavy"] .mt-line i { top: 1px; height: 10px; border-radius: 0; -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='10'><path d='M0 5Q4 0 8 5T16 5' fill='none' stroke='black' stroke-width='2.500'/></svg>") repeat-x; } /* wave cut out of the fill */
+[data-line="dot"] .mt-line i::after { content: ""; position: absolute; right: -5px; top: -3px; width: 10px; height: 10px; border-radius: 50%; background: #fff; } /* round knob */
+.mt-times { display: flex; justify-content: space-between; font: 11px system-ui, sans-serif; } /* time at both ends */
+.mt-buttons { display: flex; justify-content: center; align-items: center; gap: 18px; } /* row of buttons */
+.mt-buttons button { width: 34px; height: 34px; padding: 7px; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; } /* plain button */
+.mt-buttons svg { width: 100%; height: 100%; filter: drop-shadow(0 0 0.500px currentColor); } /* soft icon edge */
+[data-buttons="circle"] .mt-buttons button { background: rgba(255, 255, 255, 0.14); } /* grey circles */
+[data-buttons="solid"] .mt-buttons [data-do="toggle"] { background: #fff; color: #000; } /* white play button */
+[data-lyrics="true"] .mt-lyrics-button { background: rgba(255, 255, 255, 0.22) !important; } /* lit while lyrics show */
+.mt-lyrics { display: none; position: relative; width: 246px; overflow: hidden; font: 600 14px system-ui, sans-serif; } /* right column */
+[data-lyrics="true"] .mt-lyrics { display: block; } /* shown by the button */
+.mt-lyrics p { margin: 0 0 10px; opacity: 0.35; transition: opacity 0.300s; } /* dim lines */
+.mt-lyrics p.sung { opacity: 1; } /* the current one */

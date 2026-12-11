@@ -156,15 +156,23 @@ export const SETTINGS: Setting[] = [
   { id: "musicOnly", section: "music", label: "Music only", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Hides anything the app reports as a video. Some browsers report videos as music: switch browsers off below if that happens." },
   // Allow or ignore all web browsers at once.
   { id: "musicBrowsers", section: "music", label: "Show browsers", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Off = nothing playing in a web browser reaches the music pill." },
+  // Music tab: album art style.
+  { id: "tabMusicArt", section: "music", label: "Music tab: album art", kind: "choice", default: "rounded", options: [{ value: "rounded", label: "Rounded cover" }, { value: "record", label: "Turning record" }, { value: "glow", label: "Glowing cover" }] },
+  // Music tab: button style.
+  { id: "tabMusicButtons", section: "music", label: "Music tab: buttons", kind: "choice", default: "plain", options: [{ value: "plain", label: "Plain" }, { value: "circle", label: "Circles" }, { value: "solid", label: "White play button" }] },
+  // Music tab: time line style.
+  { id: "tabMusicLine", section: "music", label: "Music tab: time line", kind: "choice", default: "bar", options: [{ value: "bar", label: "Bar" }, { value: "wavy", label: "Wavy" }, { value: "dot", label: "Bar with knob" }] },
   // ---- Tabs section ----
   // Show the dock (the bar of icons under the open island that switches tabs) or hide it. It also hides by itself when fewer than two tabs are on, because one tab needs no bar to choose from.
   { id: "tabsDock", section: "tabs", label: "Dock", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "The bar of icons under the open island. It hides by itself when only one tab is on." },
   // Whether the Home tab exists in the open island. (The id is "tabOn_" + the tab's id: main.ts finds the switch of every tab by that name, so a new tab = one new entry like this one.)
   { id: "tabOn_home", section: "tabs", label: "Home tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "At least one tab always stays on." },
+  // Whether the Music tab exists.
+  { id: "tabOn_music", section: "tabs", label: "Music tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // Whether the Timer tab exists in the open island.
   { id: "tabOn_timer", section: "tabs", label: "Timer tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // Which tab is shown when the app starts.
-  { id: "tabStart", section: "tabs", label: "Start tab", kind: "choice", default: "home", options: [{ value: "home", label: "Home" }, { value: "timer", label: "Timer" }], help: "The tab shown when the app starts. If that tab is switched off, the first tab that is on is shown." },
+  { id: "tabStart", section: "tabs", label: "Start tab", kind: "choice", default: "home", options: [{ value: "home", label: "Home" }, { value: "music", label: "Music" }, { value: "timer", label: "Timer" }], help: "The tab shown when the app starts. If that tab is switched off, the first tab that is on is shown." },
   // Clock widgets (on the Home tab): 24-hour or 12-hour (with AM / PM).
   { id: "clockFormat", section: "home", label: "Clock: time format", kind: "choice", default: "24", options: [{ value: "24", label: "24-hour" }, { value: "12", label: "12-hour (AM / PM)" }] },
   // Clock widget: show the seconds (the digits and the second hand) or not.

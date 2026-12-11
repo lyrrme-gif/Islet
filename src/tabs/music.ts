@@ -1,0 +1,108 @@
+// music.ts: the Music tab. Player on the left; the Lyrics button widens the island and shows the lyrics on the right.
+import type { Tab } from "./tabs"; // what a tab must provide
+import { musicNow } from "../popups/music"; // the song playing now (shared with the music pill)
+import { invoke } from "@tauri-apps/api/core"; // calls a Rust function
+import { setOpenExtraWidth } from "../notch"; // makes the open island wider
+import { getSetting } from "../settingsStore"; // reads a saved setting
+
+const LYRICS_WIDTH = 260; // extra pixels while the lyrics are shown
+const svg = (d: string) => `<svg viewBox="0 0 20 20" fill="currentColor"><path d="${d}"/></svg>`; // one icon from one path
+const PLAY = svg("M6 4l10 6-10 6z"); // triangle
+const PAUSE = svg("M5 4h3.5v12H5zM11.500 4H15v12h-3.500z"); // two bars
+const PREV = svg("M10 5v10l-7-5zM17 5v10l-7-5z"); // two triangles left
+const NEXT = svg("M3 5l7 5-7 5zM10 5l7 5-7 5z"); // two triangles right
+const LYRICS = svg("M3 4h14v2H3zM3 9h10v2H3zM3 14h12v2H3z"); // three text lines
+
+const page = document.createElement("div"); // the tab's page
+page.className = "music-tab"; // for music.css
+page.innerHTML = `<div class="mt-player">
+<div class="mt-head"><div class="mt-art"><img alt=""></div><div class="mt-names"><b></b><span></span></div></div>
+<div class="mt-line" data-keep-open><i></i></div>
+<div class="mt-times"><span></span><span></span></div>
+<div class="mt-buttons"><button data-do="previous" title="Previous">${PREV}</button><button data-do="toggle" title="Play or pause"></button><button data-do="next" title="Next">${NEXT}</button><button class="mt-lyrics-button" title="Lyrics">${LYRICS}</button></div>
+</div><div class="mt-lyrics"></div>`; // art and names, seek line, times, buttons, then the lyrics column
+const find = <T extends HTMLElement = HTMLElement>(q: string) => page.querySelector<T>(q)!; // shortcut to find a part
+const art = find<HTMLImageElement>(".mt-art img"); // the cover
+const title = find(".mt-names b"); // song name
+const artist = find(".mt-names span"); // artist name
+const line = find(".mt-line"); // the seek line
+const times = page.querySelectorAll<HTMLElement>(".mt-times span"); // passed and total time
+const toggle = find('[data-do="toggle"]'); // play / pause button
+const lyricsBox = find(".mt-lyrics"); // lyrics column
+
+let open = false; // are the lyrics shown
+let active = false; // is the tab on screen
+let timer = 0; // the repeating redraw
+let drawnLyrics = ""; // which lyrics are already built
+
+const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`; // 83000 -> 1:23
+
+function draw(): void { // copy the current song onto the page
+  const now = musicNow(open); // ask for lyrics only while they are shown
+  page.dataset.art = String(getSetting("tabMusicArt")); // chosen art style
+  page.dataset.buttons = String(getSetting("tabMusicButtons")); // chosen button style
+  page.dataset.line = String(getSetting("tabMusicLine")); // chosen line style
+  page.dataset.playing = String(now?.playing ?? false); // stops the spinning when paused
+  title.textContent = now?.title ?? "Nothing is playing"; // song name or a hint
+  artist.textContent = now?.artist ?? ""; // artist
+  if (art.getAttribute("src") !== (now?.art || null)) { // only touch the picture when it changes
+    if (now?.art) art.src = now.art; else art.removeAttribute("src"); // new cover or none
+  }
+  const toggleIcon = now?.playing ? "pause" : "play"; // which icon fits
+  if (toggle.dataset.icon !== toggleIcon) { toggle.dataset.icon = toggleIcon; toggle.innerHTML = now?.playing ? PAUSE : PLAY; } // swap only on change
+  const position = now ? Math.min(now.position, now.duration) : 0; // never past the end
+  line.style.setProperty("--done", `${now?.duration ? (position / now.duration) * 100 : 0}%`); // filled part
+  times[0].textContent = clock(position); // passed
+  times[1].textContent = clock(now?.duration ?? 0); // total
+  drawLyrics(now); // right column
+}
+
+function drawLyrics(now: ReturnType<typeof musicNow>): void { // build and follow the lyrics
+  if (!open) return; // hidden, nothing to do
+  const lines = now?.lines ?? []; // timed lines
+  const key = `${now?.title}|${lines.length}`; // changes with the song or when lyrics arrive
+  if (key !== drawnLyrics) { // rebuild only then
+    drawnLyrics = key; // remember
+    lyricsBox.replaceChildren(...(lines.length ? lines.map((l) => Object.assign(document.createElement("p"), { textContent: l.text })) : [Object.assign(document.createElement("p"), { textContent: "No lyrics yet" })])); // one paragraph per line
+    lyricsBox.scrollTop = 0; // start at the top
+  }
+  const index = lines.filter((l) => l.t <= (now?.position ?? 0) + 150).length - 1; // the line being sung
+  const sung = lyricsBox.children[index] as HTMLElement | undefined; // its paragraph
+  if (!sung || sung.classList.contains("sung")) return; // unchanged
+  lyricsBox.querySelector(".sung")?.classList.remove("sung"); // dim the old one
+  sung.classList.add("sung"); // light the new one
+  lyricsBox.scrollTo({ top: sung.offsetTop - lyricsBox.clientHeight / 2 + sung.offsetHeight / 2, behavior: "smooth" }); // keep it in the middle
+}
+
+function send(action: string, positionMs = 0): void { // tell the player what to do
+  const now = musicNow(false); // which app is playing
+  if (now) invoke("media_control", { app: now.app, action, positionMs }).catch(() => {}); // ignored in a plain browser
+}
+
+page.querySelectorAll<HTMLElement>("[data-do]").forEach((b) => b.addEventListener("click", () => send(b.dataset.do!))); // previous, toggle, next
+line.addEventListener("click", (event) => { // click the line to jump
+  const now = musicNow(false); // need the length
+  const box = line.getBoundingClientRect(); // where the line is
+  if (now?.duration) send("seek", Math.round(((event.clientX - box.left) / box.width) * now.duration)); // share of the length
+});
+find(".mt-lyrics-button").addEventListener("click", () => { // show or hide the lyrics
+  open = !open; // flip
+  page.dataset.lyrics = String(open); // music.css shows the column
+  drawnLyrics = ""; // build them again
+  setOpenExtraWidth(open ? LYRICS_WIDTH : 0); // the island glides
+  draw(); // do not wait for the next tick
+});
+
+export const musicTab: Tab = { // what the tab system gets
+  id: "music", // code name
+  label: "Music", // tooltip
+  icon: svg("M8 3h9v11a3 3 0 11-2-2.800V7h-5v9a3 3 0 11-2-2.800z"), // a note
+  build: () => page, // the page made above
+  setActive: (on) => { // shown or hidden
+    if (on === active) return; // nothing changed
+    active = on; // remember
+    window.clearInterval(timer); // stop the old redraw
+    if (open) setOpenExtraWidth(on ? LYRICS_WIDTH : 0); // wide only while this tab shows
+    if (on) { draw(); timer = window.setInterval(draw, 200); } // redraw 5 times a second, only while seen
+  },
+};

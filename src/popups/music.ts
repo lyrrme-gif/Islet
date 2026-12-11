@@ -478,3 +478,14 @@ export function initMusic(): void {
     refresh();
   }).catch(() => {});
 }
+
+// The song for the Music tab (src/tabs/music.ts). wantLines = also fetch the lyrics.
+export function musicNow(wantLines: boolean) {
+  const s = pick(); // same filters as the pill
+  if (!s) return null; // nothing playing
+  const key = `${s.title}|${s.artist}`; // names this song
+  if (wantLines && tabAsked !== key) { tabAsked = key; askLyrics(s); } // ask once per song
+  const art = arts.get(s.app); // its cover, if it arrived
+  return { app: s.app, title: s.title, artist: s.artist, playing: s.status === "playing", duration: s.duration_ms, position: positionNow(s), art: art && art.key === s.art_key ? art.data : "", lines: lyricsKey === key ? lyricLines : [] };
+}
+let tabAsked = ""; // the last song the tab asked lyrics for

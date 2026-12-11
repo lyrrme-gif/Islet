@@ -38,8 +38,10 @@ import { initMusic, testMusic } from "./popups/music";
 import { initTabs, setTabOptions } from "./tabs/tabs";
 import { homeTab } from "./home/home";
 import { timerTab } from "./tabs/timer";
+// The Music tab.
+import { musicTab } from "./tabs/music";
 // Every tab, in the order of the dock. It is defined HERE, above the settings code, because applySetting (below) already needs it while the saved settings are applied. A new tab = add it to this list and give it a "tabOn_<id>" switch in settings.ts.
-const allTabs = [homeTab, timerTab];
+const allTabs = [homeTab, musicTab, timerTab];
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";

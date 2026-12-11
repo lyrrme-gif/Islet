@@ -375,3 +375,34 @@ pub fn start(handle: AppHandle) {
         }
     });
 }
+
+// The Music tab's buttons: tell the app that is playing to pause, skip or jump. "async" keeps it off the window's own thread.
+#[tauri::command]
+pub async fn media_control(app: String, action: String, position_ms: f64) {
+    // Do the work and ignore a failure (the player may have just closed).
+    let _ = control(&app, &action, position_ms);
+}
+
+// Find the session of that app and send it the order.
+fn control(app: &str, action: &str, position_ms: f64) -> Result<()> {
+    // Windows' list of everything that plays.
+    let manager = windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager::RequestAsync()?.get()?;
+    // Look through the sessions.
+    for session in manager.GetSessions()? {
+        // Skip every other app.
+        if session.SourceAppUserModelId()?.to_string() != app {
+            continue;
+        }
+        // Send the order. A position is counted in steps of 100 nanoseconds (10000 per millisecond).
+        match action {
+            "toggle" => session.TryTogglePlayPauseAsync()?.get()?,
+            "next" => session.TrySkipNextAsync()?.get()?,
+            "previous" => session.TrySkipPreviousAsync()?.get()?,
+            "seek" => session.TryChangePlaybackPositionAsync((position_ms * 10000.0) as i64)?.get()?,
+            _ => false,
+        };
+        // Done.
+        break;
+    }
+    Ok(())
+}

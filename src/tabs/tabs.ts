@@ -76,7 +76,9 @@ function syncActive(): void {
   // Is the island open? Only then can anyone see a tab.
   const open = state.mode === "open";
   // Walk through the tabs and tell each one (tabs without a setActive are skipped by the "?.").
-  for (const tab of list) tab.setActive?.(open && tab.id === state.tab);
+  for (const tab of list) if (!(open && tab.id === state.tab)) tab.setActive?.(false);
+  // Then the one tab that is on screen.
+  if (open) list.find((tab) => tab.id === state.tab)?.setActive?.(true);
 }
 
 // Put the dark pill behind the chosen item (it slides there, the CSS gives it the glide).
