@@ -177,8 +177,8 @@ fn main() {
                 let mut last_glass_cursor = (f64::MIN, f64::MIN);
                 // Repeat forever, as long as the app lives.
                 loop {
-                    // Wait a little (about 60 checks per second) so we do not burn the processor.
-                    std::thread::sleep(Duration::from_millis(16));
+                    // Wait a little (about 120 checks per second, the window stops ignoring clicks sooner when the cursor lands on the island) so we do not burn the processor.
+                    std::thread::sleep(Duration::from_millis(8));
                     // Take a copy of the newest island rectangle out of the lock.
                     let rect = *handle.state::<IslandRect>().0.lock().unwrap();
                     // Take a copy of the newest dock rectangle too.

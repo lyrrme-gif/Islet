@@ -291,6 +291,64 @@ export function setEdgeTouch(touching: boolean): void {
   wakeTimer = window.setTimeout(wake, wakeDwellMs);
 }
 
+// A browser "click" only happens when the press and the release land on the SAME element (or the browser finds a shared parent). With a tiny wobble of the mouse, or a press on the shoulder (outside the island box), the click can be lost and the closed pill does not open. This safety net watches the raw press and release instead, and opens the pill when the normal click did not.
+function initTapFallback(el: HTMLElement): void {
+  // How many normal clicks the island box has seen so far. The safety net compares this number before and after a tap.
+  let clicks = 0;
+  // Count every normal click on the island box.
+  el.addEventListener("click", () => clicks++);
+  // The press we are following: where it started and when, and the click count at that moment. null = no press that counts is going on.
+  let press: { x: number; y: number; time: number; clicks: number } | null = null;
+  // The biggest wobble (in pixels) between press and release that still counts as a tap and not as a drag.
+  const MAX_WOBBLE = 12;
+  // The longest press (in milliseconds) that still counts as a tap.
+  const MAX_TAP_MS = 600;
+  // A press on the page: decide if it could be a tap on the CLOSED island.
+  window.addEventListener(
+    "pointerdown",
+    (event) => {
+      // Forget any old press first.
+      press = null;
+      // Only the left mouse button (or a touch) counts, and only while the island is closed (the other modes have their own rules).
+      if (event.button !== 0 || state.mode !== "closed") return;
+      // Where the island's black shape is right now (it includes the shoulders). If the shape is missing, use the island box.
+      const box = (shape ?? el).getBoundingClientRect();
+      // Was the press inside that rectangle? If not, it is not ours.
+      const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+      // Not on the island: nothing to follow.
+      if (!inside) return;
+      // Something you press or type in keeps its own behaviour, so leave it alone.
+      if ((event.target as HTMLElement).closest?.("button, input, select, textarea, a, [data-keep-open]")) return;
+      // Remember this press.
+      press = { x: event.clientX, y: event.clientY, time: performance.now(), clicks };
+    },
+    // "true" = listen before the other handlers, so a handler that stops the event cannot hide it from us.
+    true,
+  );
+  // The release: check if it finishes a tap and if the normal click did its work.
+  window.addEventListener(
+    "pointerup",
+    (event) => {
+      // Take the press we followed and clear it, so one press is used only once.
+      const start = press;
+      press = null;
+      // No press that counts: stop.
+      if (!start) return;
+      // Too much movement or too long: it was a drag or a hold, not a tap.
+      if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > MAX_WOBBLE || performance.now() - start.time > MAX_TAP_MS) return;
+      // Wait a moment: the normal click (if it comes) arrives right after the release. If it did not come and the island is still closed, open it ourselves.
+      window.setTimeout(() => {
+        // The normal click came (the count went up), so it already did the work: stop.
+        if (clicks !== start.clicks) return;
+        // Open it now (toggle itself checks the mode, so a closed island opens).
+        if (state.mode === "closed") toggle();
+      }, 60);
+    },
+    // Listen before the other handlers, same reason as above.
+    true,
+  );
+}
+
 // Get the island ready. main.ts calls this once, with the pill's box.
 export function initNotch(el: HTMLElement): void {
   // Remember the box so the other functions can reach it.
@@ -303,6 +361,8 @@ export function initNotch(el: HTMLElement): void {
   restartIdleTimer();
   // Every click on the island flips it between closed and open.
   el.addEventListener("click", toggle);
+  // Safety net for a click the browser loses (see initTapFallback below).
+  initTapFallback(el);
   // When the cursor touches the island (hover, no click needed), a mini island wakes up.
   // (Only the MINI pill wakes by touch. A hidden island has its own rule: the cursor must rest on the top edge, so its thin line does not pop out the moment the cursor passes over it.)
   el.addEventListener("mouseenter", () => {
