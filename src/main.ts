@@ -131,6 +131,8 @@ initNotch(notch);
 onSettingChange((id) => applySetting(id));
 // The tray menu (Attached look / Floating look) sends the message "look-changed" with the word attached or floating. Save it as the setting, which also updates the island and the settings window. The ".catch" keeps a plain browser tab (no Tauri) from showing an error: there is simply no tray there.
 listen<string>("look-changed", (event) => setSetting("look", event.payload)).catch(() => {});
+// The tray menu's theme lines (Black / Glass / Frost) send "theme-changed" with the word default, glass or frost. Save it as the "theme" setting, which switches the island and updates the settings window. Same ".catch" reason as above.
+listen<string>("theme-changed", (event) => setSetting("theme", event.payload)).catch(() => {});
 // Rust sends "edge-touch" (true / false) when the cursor touches or leaves the middle of the top edge of the screen. A hidden island uses it: resting there brings it back. The ".catch" keeps a plain browser tab (no Tauri) from showing an error.
 listen<boolean>("edge-touch", (event) => setEdgeTouch(event.payload)).catch(() => {});
 // Start the idle look: from now on the date, the clock hands and the battery ring show real values.

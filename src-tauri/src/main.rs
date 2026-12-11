@@ -236,12 +236,20 @@ fn main() {
             let attached_item = MenuItem::with_id(app, "look-attached", "Attached look", true, None::<&str>)?;
             // The line that switches the island to the floating look (a small gap below the top edge).
             let floating_item = MenuItem::with_id(app, "look-floating", "Floating look", true, None::<&str>)?;
-            // A thin separator line between the look lines and Quit.
+            // A thin separator line between the look lines and the theme lines.
             let separator = PredefinedMenuItem::separator(app)?;
+            // The line that switches to the default theme (plain black island).
+            let theme_default_item = MenuItem::with_id(app, "theme-default", "Black theme", true, None::<&str>)?;
+            // The line that switches to the glass theme (the desktop behind the island bent like a lens).
+            let theme_glass_item = MenuItem::with_id(app, "theme-glass", "Glass theme", true, None::<&str>)?;
+            // The line that switches to the frost theme (black top, blurred glass bottom).
+            let theme_frost_item = MenuItem::with_id(app, "theme-frost", "Frost theme", true, None::<&str>)?;
+            // A second separator line between the theme lines and Quit.
+            let separator_two = PredefinedMenuItem::separator(app)?;
             // The line that closes the whole app.
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             // Put the lines together into one menu, in the order they should appear.
-            let menu = Menu::with_items(app, &[&settings_item, &attached_item, &floating_item, &separator, &quit_item])?;
+            let menu = Menu::with_items(app, &[&settings_item, &attached_item, &floating_item, &separator, &theme_default_item, &theme_glass_item, &theme_frost_item, &separator_two, &quit_item])?;
             // Build the tray icon (the little icon next to the Windows clock).
             TrayIconBuilder::new()
                 // Use the same icon as the window (from the icons folder in tauri.conf.json).
@@ -258,6 +266,10 @@ fn main() {
                     "look-attached" => { let _ = app.emit("look-changed", "attached"); }
                     // "Floating look": same message with the word "floating".
                     "look-floating" => { let _ = app.emit("look-changed", "floating"); }
+                    // The three theme lines: send the message "theme-changed" with the theme's word (default, glass or frost). The island page saves it as the "theme" setting.
+                    "theme-default" => { let _ = app.emit("theme-changed", "default"); }
+                    "theme-glass" => { let _ = app.emit("theme-changed", "glass"); }
+                    "theme-frost" => { let _ = app.emit("theme-changed", "frost"); }
                     // "Quit": close the whole app.
                     "quit" => app.exit(0),
                     // Any other id: do nothing.
