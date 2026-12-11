@@ -43,3 +43,20 @@
 [data-art="sleeve"] .mt-glare { right: 20px; } /* not over the record's room */
 [data-art="label"] .mt-glare { border-radius: 50%; } /* round record */
 @media (prefers-reduced-motion: reduce) { .mt-glare { display: none; } } /* no motion wanted */
+
+/* ---- lyrics open: small player on the left, big lyrics on the right (task 26) ---- */
+[data-lyrics="true"] .mt-player { flex: none; width: 200px; } /* the player stops growing and keeps a small fixed width */
+[data-lyrics="true"] .mt-head { gap: 10px; } /* cover and names sit closer */
+[data-lyrics="true"] .mt-art { width: 56px; height: 56px; } /* smaller cover */
+[data-lyrics="true"] .mt-names { font-size: 12px; } /* smaller song and artist text */
+[data-lyrics="true"] .mt-seek { gap: 5px; font-size: 10px; } /* smaller times, line gets the rest of the width */
+[data-lyrics="true"] .mt-buttons { gap: 4px; } /* buttons closer together so five fit in 200px */
+[data-lyrics="true"] .mt-buttons button { width: 28px; height: 28px; padding: 5px; } /* small side buttons */
+[data-lyrics="true"] .mt-buttons [data-do] { width: 36px; height: 36px; padding: 6px; } /* transport buttons a bit bigger */
+[data-lyrics="true"] .mt-buttons > b { width: 28px; } /* the empty balance box matches the lyrics button */
+[data-lyrics="true"] .mt-lyrics { flex: 1; width: auto; min-width: 0; font-size: 21px; font-weight: 700; line-height: 1.22; } /* lyrics take all the rest, bigger text */
+[data-lyrics="true"] .mt-lyrics p { margin: 0 0 12px; transition: opacity .3s, text-shadow .3s; } /* a little more air, glow can fade */
+.mt-lyrics p.sung { text-shadow: 0 0 14px rgba(255, 255, 255, .35); } /* the sung line glows softly (line style has no words) */
+.mt-lyrics p.sung span { text-shadow: none; transition: opacity .15s, text-shadow .2s; } /* words are dark until sung */
+.mt-lyrics p.sung span.now { text-shadow: 0 0 8px rgba(255, 255, 255, .9), 0 0 22px rgba(255, 255, 255, .55); } /* only the newest sung word glows */
+.mt-lyrics p.sung:has(span) { text-shadow: none; } /* when words exist only the words glow, not the whole line */

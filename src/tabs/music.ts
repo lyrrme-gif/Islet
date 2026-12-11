@@ -5,7 +5,7 @@ import { invoke } from "@tauri-apps/api/core"; // calls a Rust function
 import { setOpenExtraWidth } from "../notch"; // makes the open island wider
 import { getSetting } from "../settingsStore"; // reads a saved setting
 
-const LYRICS_WIDTH = 260; // extra pixels while the lyrics are shown
+const LYRICS_WIDTH = 230; // extra pixels while the lyrics are shown
 const svg = (d: string) => `<svg viewBox="0 0 20 20" fill="currentColor"><path d="${d}"/></svg>`; // one icon from one path
 const PLAY = svg("M6 4.500c0-1 1-1.500 1.800-1l8 5.400c.700.500.700 1.700 0 2.200l-8 5.400c-.800.500-1.800 0-1.800-1z"); // rounded triangle
 const PAUSE = svg("M6 3h1a1.500 1.500 0 011.500 1.500v11A1.500 1.500 0 017 17H6a1.500 1.500 0 01-1.500-1.500v-11A1.500 1.500 0 016 3zm7 0h1a1.500 1.500 0 011.500 1.500v11A1.500 1.500 0 0114 17h-1a1.500 1.500 0 01-1.500-1.500v-11A1.500 1.500 0 0113 3z"); // two soft bars
@@ -177,7 +177,12 @@ function animate(time: number): void { // every frame while the tab is seen
   turning.style.rotate = `${angle}deg`; // apply
   tiltStep(dt); // lean toward the mouse
   const words = shownLines.filter((l) => l.t <= (now?.position ?? 0) + 150).pop()?.words; // words of the sung line
-  if (open && words) lyricsBox.querySelectorAll(".sung span").forEach((s, i) => s.classList.toggle("on", words[i]?.t <= now!.position + 40)); // light them one by one
+  if (open && words) { // light the words one by one
+    const spans = lyricsBox.querySelectorAll(".sung span"); // the word boxes of the sung line
+    let newest = -1; // index of the newest word that is already sung
+    spans.forEach((s, i) => { const lit = words[i]?.t <= now!.position + 40; s.classList.toggle("on", lit); if (lit) newest = i; }); // light the sung words and remember the newest one
+    spans.forEach((s, i) => s.classList.toggle("now", i === newest)); // only the newest word gets the glow
+  }
   frame = requestAnimationFrame(animate); // again
 }
 
