@@ -50,7 +50,7 @@ export const SECTIONS: Section[] = [
   { id: "discord", label: "Discord" },
   // The music pill (what is playing: album picture, title, wave; placement and styles come later).
   { id: "music", label: "Music" },
-  // The Home tab: its widgets (the clock for now) and their settings.
+  // The Home tab: its widgets (clock, date, calendar ...) and their settings.
   { id: "home", label: "Home" },
   // The tabs of the open island (Home, Timer ...) and the dock under it.
   { id: "tabs", label: "Tabs" },
@@ -165,12 +165,10 @@ export const SETTINGS: Setting[] = [
   { id: "tabOn_timer", section: "tabs", label: "Timer tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // Which tab is shown when the app starts.
   { id: "tabStart", section: "tabs", label: "Start tab", kind: "choice", default: "home", options: [{ value: "home", label: "Home" }, { value: "timer", label: "Timer" }], help: "The tab shown when the app starts. If that tab is switched off, the first tab that is on is shown." },
-  // Clock widget (on the Home tab): 24-hour or 12-hour (with AM / PM).
+  // Clock widgets (on the Home tab): 24-hour or 12-hour (with AM / PM).
   { id: "clockFormat", section: "home", label: "Clock: time format", kind: "choice", default: "24", options: [{ value: "24", label: "24-hour" }, { value: "12", label: "12-hour (AM / PM)" }] },
   // Clock widget: show the seconds (the digits and the second hand) or not.
   { id: "clockSeconds", section: "home", label: "Clock: seconds", kind: "choice", default: "on", options: [{ value: "on", label: "Show" }, { value: "off", label: "Hide" }] },
-  // Clock widget: what it shows: digits and face, only the digits, or only the face.
-  { id: "clockStyle", section: "home", label: "Clock: style", kind: "choice", default: "both", options: [{ value: "both", label: "Digits and face" }, { value: "digital", label: "Digits only" }, { value: "analog", label: "Face only" }] },
   // Timer tab: the length the timer starts with, and the length its round button goes back to. A timer you pick by hand (quick minutes or scroll) is not changed by this.
   { id: "timerMinutes", section: "tabs", label: "Timer: default length", kind: "number", default: 25, min: 1, max: 180, step: 1, unit: "min", help: "The length the Timer starts with, and the length its round button goes back to." },
 ];

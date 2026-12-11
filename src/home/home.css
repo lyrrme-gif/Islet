@@ -1,7 +1,7 @@
-/* home.css: the look of the Home tab (src/home/home.ts): a grid of widget tiles. */
+/* home.css: the look of the Home tab (src/home/home.ts): a grid of widget tiles, and the look of the Date and Calendar widgets. (The clock widgets are in clock.css.) */
 
-/* The Home page: 4 equal columns and 2 equal rows with a small gap. (tabs.css hides it with :not([data-active]) when it is not the chosen tab, so no display rule fights with that.) */
-.home {
+/* The grid of tiles: 4 equal columns and 2 equal rows with a small gap. It fills the page (the page itself is the tab page: tabs.css hides it with :not([data-active]) when it is not the chosen tab, so no display rule on .home fights with that). */
+.home-grid {
   /* A grid: tiles are placed in cells. */
   display: grid;
   /* 4 columns of the same width. */
@@ -10,6 +10,8 @@
   grid-template-rows: repeat(2, minmax(0, 1fr));
   /* Space between tiles. */
   gap: 10px;
+  /* As tall as the page's inside. */
+  height: 100%;
 }
 
 /* One tile: holds one widget. */
@@ -19,4 +21,118 @@
   min-height: 0;
   /* Anything that is too big is cut at the tile's edge. */
   overflow: hidden;
+  /* A very faint light plate with soft round corners, so each widget reads as one card on the black island. */
+  background: rgb(255 255 255 / 0.05);
+  border-radius: 14px;
+  /* The tile is a SIZE CONTAINER: widgets inside can size their text from the tile's height with "cqh" (1cqh = 1 percent of the tile's height). */
+  container-type: size;
+}
+
+/* ---- Date widget ---- */
+
+/* The date box: the two lines stacked and centred in the tile. */
+.wdate {
+  /* Fill the tile. */
+  height: 100%;
+  /* Stack the two lines and centre them both ways. */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  /* A tiny space between the lines. */
+  gap: 2px;
+  /* The same font as the rest of the island. */
+  font-family: system-ui, "Segoe UI", sans-serif;
+  /* Never wrap. */
+  white-space: nowrap;
+}
+
+/* The weekday: small and dim (about 22 percent of the tile's height, between 11 and 15 pixels). */
+.wdate-weekday {
+  font-size: clamp(11px, 22cqh, 15px);
+  font-weight: 500;
+  /* Calm grey-white. */
+  color: rgb(255 255 255 / 0.6);
+}
+
+/* The day and month: big and bright (about 36 percent of the tile's height, between 15 and 24 pixels). */
+.wdate-day {
+  font-size: clamp(15px, 36cqh, 24px);
+  font-weight: 600;
+  color: #fff;
+}
+
+/* ---- Calendar widget ---- */
+
+/* The calendar box: the month title on top, the grid below. */
+.wcal {
+  /* Fill the tile. */
+  height: 100%;
+  /* Stack title and grid. */
+  display: flex;
+  flex-direction: column;
+  /* Room inside the card. */
+  padding: 8px 10px 6px;
+  box-sizing: border-box;
+  /* The same font as the rest of the island. */
+  font-family: system-ui, "Segoe UI", sans-serif;
+}
+
+/* The month title (for example "December 2026"). */
+.wcal-title {
+  /* Small and bold, with a little space under it. */
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  margin-bottom: 6px;
+  /* One line. */
+  white-space: nowrap;
+}
+
+/* The 7 x 7 grid: the weekday letters (1 row) and up to 6 weeks. */
+.wcal-grid {
+  /* A grid with 7 equal columns; the rows share the left-over height. */
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  /* The first row (the letters) is thin, the 6 week rows share the rest equally. */
+  grid-template-rows: auto repeat(6, 1fr);
+  /* Take all the height that is left under the title. */
+  flex: 1;
+  min-height: 0;
+}
+
+/* The weekday letters and the day numbers: small and centred. */
+.wcal-head,
+.wcal-day {
+  /* Centre the text both ways. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Small text. */
+  font-size: 10px;
+  line-height: 1;
+  /* Same width for every digit. */
+  font-variant-numeric: tabular-nums;
+}
+
+/* The weekday letters: dim. */
+.wcal-head {
+  color: rgb(255 255 255 / 0.4);
+  font-weight: 600;
+  /* A little space under them. */
+  padding-bottom: 3px;
+}
+
+/* The day numbers: soft white. */
+.wcal-day {
+  color: rgb(255 255 255 / 0.8);
+}
+
+/* Today: a round orange mark behind the number (the same orange as the clock's second hand). A fixed square with round corners keeps it a circle. */
+.wcal-day[data-today="true"] {
+  /* The number sits in white on the orange. */
+  color: #fff;
+  font-weight: 700;
+  /* A 16 pixel circle centred in its cell: a radial gradient is drawn with soft edges (a plain box with border-radius also works but this keeps the edge smooth). */
+  background: radial-gradient(circle at center, #ff9f0a 0 7.2px, transparent 8px) center / 16px 16px no-repeat;
 }
