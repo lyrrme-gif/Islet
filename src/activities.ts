@@ -134,6 +134,8 @@ function render(): void {
     // Give its box exactly that size, so its content never squeezes while the island glides (the island cuts off what sticks out).
     best.def.element.style.width = `${size.width}px`;
     best.def.element.style.height = `${size.height}px`;
+    // Also write the width as a CSS variable: style.css uses it to centre the box with plain layout maths (no transform), so the box does not jitter while the island glides.
+    best.def.element.style.setProperty("--activity-w", `${size.width}px`);
     // Show its box.
     best.def.element.classList.add("on");
     // Write its name on the island, so style.css can hide the idle row.
