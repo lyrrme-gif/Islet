@@ -18,7 +18,7 @@ const PARTS = [
 const PLACES = ["left", "middle", "right"];
 
 // Make a small element with a CSS class and some text.
-function make(tag: string, className = "", text = ""): HTMLElement {
+export function make(tag: string, className = "", text = ""): HTMLElement {
   // Create it.
   const element = document.createElement(tag);
   // Its class.
@@ -134,7 +134,7 @@ function zoneAt(x: number, y: number, zones: { element: HTMLElement; value: stri
 }
 
 // Drag one part: it follows the mouse as a copy, the zone under it lights up, and letting go saves the new place.
-function startDrag(down: PointerEvent, element: HTMLElement, setting: string, zones: { element: HTMLElement; value: string }[]): void {
+export function startDrag(down: PointerEvent, element: HTMLElement, setting: string, zones: { element: HTMLElement; value: string }[], onTap?: () => void): void {
   // Only the main (left) mouse button or a finger.
   if (down.button !== 0) return;
   // Do not select text while dragging.
@@ -149,8 +149,12 @@ function startDrag(down: PointerEvent, element: HTMLElement, setting: string, zo
   element.classList.add("mp-dragging");
   // The zone that is lit up now.
   let hot: { element: HTMLElement; value: string } | null = null;
+  // Did the mouse really travel (more than 4 px)? If not, letting go is a plain click (a "tap").
+  let moved = false;
   // Move the copy to the mouse and light up the zone below it.
   const move = (event: PointerEvent): void => {
+    // Remember when the mouse went further than a tiny wobble.
+    if (Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > 4) moved = true;
     // Centre the copy on the mouse.
     ghost.style.left = `${event.clientX - ghost.offsetWidth / 2}px`;
     // Slightly above the mouse tip.
@@ -183,6 +187,8 @@ function startDrag(down: PointerEvent, element: HTMLElement, setting: string, zo
     element.classList.remove("mp-dragging");
     // Switch the light off.
     hot?.element.classList.remove("mp-hot");
+    // A plain click (no real movement): tell the caller, if it wants to know (the idle preview cycles the style).
+    if (!moved && onTap) { onTap(); return; }
     // Dropped on a zone and it is a new place: save it. The settings window redraws itself when the store announces the change.
     if (hot && getSetting(setting) !== hot.value) setSetting(setting, hot.value);
   };

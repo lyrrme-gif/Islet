@@ -12,6 +12,8 @@ import { makeMusicPanel } from "./musicPanel";
 import { onAppsChange } from "./musicList";
 // Bring in the preview pill of the Music page (drag the parts of the music pill to their places).
 import { makeMusicPreview } from "./musicPreview";
+// Bring in the preview pill of the Idle page (drag the clock, date, battery and weather to their places) and the place settings it edits.
+import { makeIdlePreview, IDLE_PLACES } from "./idlePreview";
 // The settings that the preview pill edits, so the page shows no drop-down row for them.
 const MUSIC_PLACES = ["musicArtPlace", "musicTextPlace", "musicWavePlace"];
 // Bring in the store: read the current value, change one, reset one, reset all, and hear about changes.
@@ -180,6 +182,13 @@ function renderPage(): void {
   for (const setting of settingsOf(currentSection)) {
     // The three place settings of the music pill are edited in the preview pill, not with a drop-down: no row for them.
     if (MUSIC_PLACES.includes(setting.id)) continue;
+    // The four place settings of the idle pill are edited in its preview pill too: no row for them, and the preview comes where the first one was.
+    if (IDLE_PLACES.includes(setting.id)) {
+      // Once, at the place of the first one.
+      if (setting.id === IDLE_PLACES[0]) rows.append(makeIdlePreview());
+      // No drop-down row.
+      continue;
+    }
     // The normal row.
     rows.append(makeRow(setting));
     // The preview pill comes right under the on / off row of the music pill.

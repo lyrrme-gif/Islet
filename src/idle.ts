@@ -4,6 +4,8 @@
 import { getSetting, onSettingChange } from "./settingsStore";
 // Bring in the function that gives the closed pill its width.
 import { setClosedAutoWidth } from "./notch";
+// Bring in how the date and the time are written (shared with the preview pill in the settings window).
+import { dateText, timeText } from "./idleText";
 // Bring in the weather data (the same source as the Weather widget on Home).
 import { formatTemp, getWeatherNow, onWeather, setWeatherWanted, weatherIcon } from "./home/weather";
 
@@ -81,28 +83,6 @@ function turnHand(hand: Element, degrees: number): void {
   hand.setAttribute("transform", `rotate(${degrees} 10 10)`);
 }
 
-// The date written in the chosen format (Wed 9 Dec, 9 Dec, Wed 9 or 09/12).
-function dateText(now: Date): string {
-  // Which format the user chose.
-  const format = word("idleDateFormat");
-  // "9 Dec".
-  if (format === "dm") return now.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-  // "Wed 9".
-  if (format === "wd") return now.toLocaleDateString("en-GB", { weekday: "short", day: "numeric" }).replace(",", "");
-  // "09/12".
-  if (format === "num") return now.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" });
-  // Anything else = "Wed 9 Dec" (the weekday, the day number, the month; the comma en-GB may add is cut).
-  return now.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
-}
-
-// The time written for the digital clock, 24-hour or 12-hour like the "Clock: time format" setting of the Home tab.
-function timeText(now: Date): string {
-  // 12-hour: "3:05 PM".
-  if (word("clockFormat") === "12") return now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
-  // 24-hour: "15:05".
-  return now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
-}
-
 // Look up one element by selector inside the page, or stop with a clear message when index.html is wrong.
 function need<T extends Element>(selector: string): T {
   // Ask the page for it.
@@ -120,9 +100,9 @@ function updateTime(): void {
   // Not started yet.
   if (!pieces) return;
   // The date in its box.
-  pieces.date.textContent = dateText(now);
+  pieces.date.textContent = dateText(now, word("idleDateFormat"));
   // The digital time.
-  pieces.time.textContent = timeText(now);
+  pieces.time.textContent = timeText(now, word("clockFormat"));
   // The minute hand: 60 minutes = 360 degrees, so 6 degrees per minute.
   turnHand(pieces.minuteHand, now.getMinutes() * 6);
   // The hour hand: 12 hours = 360 degrees, so 30 degrees per hour ("% 12" turns 13:00 into 1:00), plus half a degree per minute so it creeps between the numbers like a real clock.
