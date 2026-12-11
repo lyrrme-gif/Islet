@@ -81,6 +81,40 @@
   transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* The top line of the list look: the title on the left, "Clear done" on the right. */
+.wtd-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* The small "Clear done" pill. The hidden attribute must win over display: flex. */
+.wtd-clear {
+  flex: none;
+  height: 18px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.1);
+  color: rgb(255 255 255 / 0.75);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.wtd-clear[hidden] {
+  display: none;
+}
+
+.wtd-clear:hover {
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+}
+
 /* The title line of the list look. */
 .wtd-title {
   flex: none;

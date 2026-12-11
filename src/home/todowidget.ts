@@ -3,7 +3,7 @@
 // Bring in the Widget type, so the checker knows what a Home widget must have.
 import type { Widget } from "./widgets";
 // Bring in the list and the things that change it (the same ones the To-do tab uses).
-import { addTodo, getTodos, onTodos, setTodoDone, todoCounts, TODO_MAX } from "../tabs/todoStore";
+import { addTodo, clearDone, getTodos, onTodos, setTodoDone, todoCounts, TODO_MAX } from "../tabs/todoStore";
 
 // The most rows the widget draws (the tile cuts off what does not fit, so more would only cost work).
 const MAX_ROWS = 8;
@@ -14,6 +14,8 @@ let bigNum: HTMLElement | undefined;
 let bigLab: HTMLElement | undefined;
 let barFill: HTMLElement | undefined;
 let title: HTMLElement | undefined;
+// The "Clear done" button next to the title (only there while something is ticked).
+let clearBtn: HTMLButtonElement | undefined;
 let listBox: HTMLElement | undefined;
 let input: HTMLInputElement | undefined;
 // Is the widget on screen right now? Only then does it paint (home.ts tells us).
@@ -28,7 +30,7 @@ function put(el: HTMLElement, text: string): void {
 // Show the list and the numbers in the widget.
 function paint(): void {
   // Nothing to paint before it is built or while it is hidden.
-  if (!box || !bigNum || !bigLab || !barFill || !title || !listBox || !active) return;
+  if (!box || !bigNum || !bigLab || !barFill || !title || !clearBtn || !listBox || !active) return;
   // The list in show order (open ones first) and the counts.
   const items = getTodos();
   const { open, total } = todoCounts();
@@ -37,6 +39,8 @@ function paint(): void {
   put(bigLab, total === 0 ? "to-dos" : open === 0 ? "all done" : "left");
   // The medium and big looks: the title line ("To-do" and how many are open).
   put(title, total === 0 ? "To-do" : `To-do · ${open} left`);
+  // "Clear done" only exists while something is ticked.
+  clearBtn.hidden = total - open === 0;
   // The progress bar: the share of ticked to-dos (nothing yet = empty).
   barFill.style.transform = `scaleX(${(total === 0 ? 0 : (total - open) / total).toFixed(4)})`;
   // A data-attribute so the CSS can colour the number when everything is done.
@@ -110,7 +114,10 @@ export const todoWidget: Widget = {
         <div class="wtd-bar"><b class="wtd-fill"></b></div>
       </div>
       <div class="wtd-main">
-        <div class="wtd-title"></div>
+        <div class="wtd-head">
+          <div class="wtd-title"></div>
+          <button class="wtd-clear" type="button" hidden>Clear done</button>
+        </div>
         <div class="wtd-list"></div>
         <div class="wtd-form" data-keep-open>
           <input class="wtd-in" type="text" maxlength="${TODO_MAX}" placeholder="Add a to-do…" spellcheck="false" autocomplete="off" />
@@ -121,6 +128,9 @@ export const todoWidget: Widget = {
     bigLab = box.querySelector<HTMLElement>(".wtd-lab") ?? undefined;
     barFill = box.querySelector<HTMLElement>(".wtd-fill") ?? undefined;
     title = box.querySelector<HTMLElement>(".wtd-title") ?? undefined;
+    clearBtn = box.querySelector<HTMLButtonElement>(".wtd-clear") ?? undefined;
+    // "Clear done" deletes every ticked to-do (the tab and the widget both update, they share the list).
+    clearBtn?.addEventListener("click", clearDone);
     listBox = box.querySelector<HTMLElement>(".wtd-list") ?? undefined;
     input = box.querySelector<HTMLInputElement>(".wtd-in") ?? undefined;
     // Enter adds. The key press stops here, so no other key handler on the page (for example the temporary "L" look switch) reacts to the typing.
