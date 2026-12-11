@@ -68,6 +68,10 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
     const w = canvas.clientWidth; // how wide the canvas is on screen right now (it changes while the island glides)
     const dpr = window.devicePixelRatio || 1; // screen pixel density (125 percent scaling = 1.25), so the edge stays sharp and soft
     if (w < 2) return; // not laid out yet (tab hidden): nothing to draw
+    const notch = document.getElementById("notch"); // the island box: it has the rounded bottom corners the wave must stay inside
+    const nr = notch?.getBoundingClientRect(); // where the island is on screen
+    const rad = notch && nr ? Math.max(0, Math.min(parseFloat(getComputedStyle(notch).borderBottomLeftRadius) || 0, nr.width / 2, nr.height / 2)) : 0; // the roundness of the bottom corners right now (it glides with the island)
+    const inner = (x: number) => Math.min(1, Math.max(0, (x - rad) / Math.max(1, w - 2 * rad))); // 0 over the whole rounded corner, then 0..1 along the flat part of the bottom edge: the wave grows only on the flat part, so the corner never slices a white sliver (that looked like a cut)
     if (w !== width || dpr !== scale) { // size changed: resize the canvas' real pixel grid
       width = w; // remember
       scale = dpr; // remember
@@ -83,7 +87,7 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
     const n = water.length; // number of columns
     for (let i = 0; i < n; i++) { // measure every hill height (without water yet)
       const u = Math.min(i * STEP, w) / w; // position across, 0 (left) to 1 (right)
-      const envelope = Math.pow(Math.sin(Math.PI * u), 1.3); // 0 at both ends and tall in the middle, so the wave never pokes out of the island's rounded corners
+      const envelope = Math.pow(Math.sin(Math.PI * inner(Math.min(i * STEP, w))), 1.3); // 0 over both rounded corners and tall in the middle, so the wave never pokes out of (or gets sliced by) the island's rounded corners
       const s = 0.5 * Math.sin(u * 7 + phase) + 0.3 * Math.sin(u * 13 - phase * 1.3 + 1.7) + 0.2 * Math.sin(u * 3 + phase * 0.7 + 0.5); // three slow sine waves added: the hills (between -1 and 1)
       hill[i] = HILL * envelope * (0.1 + 0.9 * amp * Math.pow(Math.min(1, Math.max(0, 0.5 + 0.9 * s)), 1.4)); // the hill height here, always a little above the edge (the sines rarely add up to their full height, so they are stretched by 0.9 and the power 1.4 makes the peaks stand out and the valleys deeper)
     }
@@ -97,7 +101,7 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
         const x = Math.min(i * STEP, w); // its place across the canvas
         const dx = box.left + x - swell.x; // sideways distance to the swell's middle
         const dy = edgeY - swell.y; // vertical distance to the swell's middle
-        const fade = Math.min(1, Math.sin(Math.PI * (x / w)) * 5); // 0 at both ends, so the white never pokes out of the island's rounded corners
+        const fade = Math.min(1, Math.sin(Math.PI * inner(x)) * 5); // 0 over both corners, so the white never pokes out of the island's rounded corners
         drop[i] = swell.k * SWELL_PX * Math.exp(-(dx * dx + dy * dy) / (2 * SWELL_SPREAD * SWELL_SPREAD)) * fade; // the same bell shape the glass uses for its edge (glass.ts, sdBent)
       }
     } else if (drop[0] !== 0 || drop[n >> 1] !== 0) drop.fill(0); // nothing swells any more: back to the flat edge
@@ -135,11 +139,8 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
     ctx.setTransform(scale, 0, 0, scale, 0, 0); // from here on we draw in CSS pixels
     ctx.clearRect(0, 0, w, CANVAS_H + EXTRA); // wipe the last frame
     ctx.save(); // remember the pen settings, the cut-out below is only for this frame
-    const notch = document.getElementById("notch"); // the island box: it has the rounded bottom corners the wave must stay inside
-    if (notch) { // cut the drawing to the island's rounded shape (the black theme does this by itself with overflow: hidden, but the glass themes let the island show a few pixels outside its box so the wave can follow the swelling edge, and there the corners would otherwise show the white sticking out)
+    if (notch && nr) { // cut the drawing to the island's rounded shape (the black theme does this by itself with overflow: hidden, but the glass themes let the island show a few pixels outside its box so the wave can follow the swelling edge, and there the corners would otherwise show the white sticking out)
       const cr = canvas.getBoundingClientRect(); // where the canvas is on screen
-      const nr = notch.getBoundingClientRect(); // where the island is on screen
-      const rad = Math.max(0, Math.min(parseFloat(getComputedStyle(notch).borderBottomLeftRadius) || 0, nr.width / 2, nr.height / 2)); // the roundness of the bottom corners right now (it glides with the island)
       const x0 = nr.left - cr.left; // the island's left side, in canvas pixels
       const x1 = nr.right - cr.left; // its right side
       const y1 = nr.bottom - cr.top; // its bottom edge
@@ -151,8 +152,8 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
     ctx.beginPath(); // start the outline
     for (let i = 0; i < n; i++) { // walk along the top of the wave, left to right
       const x = Math.min(i * STEP, w); // never past the right edge
-      const taper = Math.pow(Math.sin(Math.PI * (x / w)), 0.5); // the water fades to nothing at both ends, so it never pokes out of the island's rounded corners
-      const h = Math.min(CANVAS_H - 1.5, Math.max(0.6, hill[i] + water[i] * taper)); // hill plus water, kept inside the canvas (the room above the hills is why a splash is not cut flat)
+      const taper = Math.pow(Math.sin(Math.PI * inner(x)), 0.5); // the water fades to nothing over both rounded corners, so it never pokes out of the island's rounded corners
+      const h = Math.min(CANVAS_H - 1.5, Math.max(0.6 * Math.min(1, taper * 4), hill[i] + water[i] * taper)); // hill plus water, kept inside the canvas (the room above the hills is why a splash is not cut flat); the 0.6 px floor fades out over the corners too, so no hairline is left there
       if (i === 0) ctx.moveTo(x, CANVAS_H - h); else ctx.lineTo(x, CANVAS_H - h); // the outline goes up to this height
     }
     for (let i = n - 1; i >= 0; i--) ctx.lineTo(Math.min(i * STEP, w), CANVAS_H + drop[i]); // then back along the bottom, right to left: it is the tab's bottom edge, lowered where the glass edge swells

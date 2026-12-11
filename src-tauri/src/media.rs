@@ -32,7 +32,7 @@ use base64::Engine;
 const WINDOWS_TO_UNIX_MS: i64 = 11_644_473_600_000;
 
 // How many times we look for the picture of one song before we give up (a song that really has no picture must not keep us busy forever).
-const MAX_ART_TRIES: u32 = 10;
+const MAX_ART_TRIES: u32 = 25;
 // How long we wait between two looks for a missing picture, in milliseconds.
 const ART_RETRY_MS: u64 = 700;
 
@@ -101,6 +101,8 @@ struct Shared {
     art_tries: Mutex<HashMap<String, (String, u32)>>,
     // true = a picture is still missing or not sure, so the worker must look again soon (even without news from Windows).
     art_retry: Mutex<bool>,
+    // The picture of the song BEFORE the current one, per app: app id -> picture. A player often sends the new title while it still hands out the old cover; knowing the old cover lets us see that the picture has not really changed yet.
+    art_old: Mutex<HashMap<String, String>>,
 }
 
 // The one shared box, so the command below (called by the page) can reach it.
@@ -222,8 +224,16 @@ fn read_session(shared: &Shared, session: &Session, current_id: &str) -> Option<
     let art_key = format!("{}|{}|{}", title, artist, album);
     // The picture we stored for this app: (song key, picture).
     let stored = shared.arts.lock().unwrap().get(&app).cloned();
-    // Do we already have a real picture for THIS song?
-    let have = stored.as_ref().map(|(key, data)| key == &art_key && !data.is_empty()).unwrap_or(false);
+    // The song changed since we stored the picture: remember the picture of the song before (a player may still hand out that old cover for a moment).
+    if let Some((old_key, old_data)) = stored.as_ref() {
+        if old_key != &art_key {
+            shared.art_old.lock().unwrap().insert(app.clone(), old_data.clone());
+        }
+    }
+    // The picture of the song before this one (empty when there was none).
+    let old_data = shared.art_old.lock().unwrap().get(&app).cloned().unwrap_or_default();
+    // Do we already have a real picture for THIS song? A picture that is exactly the old song's picture does NOT count yet (that was the bug: the old cover was kept for the new song forever); it counts again when the looks run out (the same album really has the same cover).
+    let have = stored.as_ref().map(|(key, data)| key == &art_key && !data.is_empty() && data != &old_data).unwrap_or(false);
     // Is there anything to look at? A session with no title yet has no song, so no picture either.
     if !have && !title.is_empty() {
         // How many times did we already look for this song's picture? (A new song starts again at 0.)
@@ -241,8 +251,7 @@ fn read_session(shared: &Shared, session: &Session, current_id: &str) -> Option<
             shared.art_tries.lock().unwrap().insert(app.clone(), (art_key.clone(), tries + 1));
             // Load the picture (this can take a moment, which is fine on the worker thread).
             let data = read_art(props.Thumbnail().ok());
-            // The picture of the song before (if the key changed): a player that has not yet swapped the picture still shows the OLD one.
-            let old_data = stored.as_ref().filter(|(key, _)| key != &art_key).map(|(_, data)| data.clone()).unwrap_or_default();
+            // (old_data, the picture of the song before, was worked out above and stays the same while this song plays.)
             // Not sure yet: no picture at all, or exactly the old song's picture (maybe the same album, maybe a late update). Look again soon; the tries cap stops it.
             if data.is_empty() || (!old_data.is_empty() && data == old_data) {
                 *shared.art_retry.lock().unwrap() = true;
@@ -339,7 +348,7 @@ fn run(handle: AppHandle) -> Result<()> {
     // The channel the handlers use to wake the worker: "nudge" sends, "wake" receives.
     let (nudge, wake): (Sender<()>, Receiver<()>) = channel();
     // The shared box.
-    let shared = Arc::new(Shared { handle, hooked: Mutex::new(HashMap::new()), last: Mutex::new(Vec::new()), arts: Mutex::new(HashMap::new()), art_tries: Mutex::new(HashMap::new()), art_retry: Mutex::new(false) });
+    let shared = Arc::new(Shared { handle, hooked: Mutex::new(HashMap::new()), last: Mutex::new(Vec::new()), arts: Mutex::new(HashMap::new()), art_tries: Mutex::new(HashMap::new()), art_retry: Mutex::new(false), art_old: Mutex::new(HashMap::new()) });
     // Let the command reach it.
     let _ = SHARED.set(shared.clone());
     // Ask Windows for the manager of all media sessions and wait for it.
