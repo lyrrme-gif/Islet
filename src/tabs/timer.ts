@@ -3,13 +3,21 @@
 
 // Bring in the Tab type, so the checker knows what a tab must have.
 import type { Tab } from "./tabs";
-// Bring in getSetting (read one setting), so "Rings at" uses the same 12 / 24-hour format as the Clock tab.
-import { getSetting } from "../settingsStore";
+// Bring in getSetting (read one setting), so "Rings at" uses the same 12 / 24-hour format as the Clock tab and the default length comes from the settings, and onSettingChange (hear when a setting changes).
+import { getSetting, onSettingChange } from "../settingsStore";
 
 // The quick choices on the right, in minutes.
 const PRESETS = [5, 10, 25, 45, 60];
 // The longest timer that can be set (3 hours), in minutes.
 const MAX_MIN = 180;
+
+// The default length from the settings (Tabs > "Timer: default length"), as a whole number of minutes between 1 and the longest timer. It is what the timer starts with and what the round button goes back to in setup.
+function defaultMinutes(): number {
+  // Number() turns the stored value into a number, round() makes it whole, and a missing value falls back to 25.
+  const wanted = Math.round(Number(getSetting("timerMinutes")) || 25);
+  // Keep it between 1 minute and 3 hours.
+  return Math.min(MAX_MIN, Math.max(1, wanted));
+}
 
 // The four faces of the timer: "setup" = waiting to start, "run" = counting down, "paused" = stopped in the middle, "done" = reached zero.
 type Face = "setup" | "run" | "paused" | "done";
@@ -130,8 +138,8 @@ function paint(): void {
     put(statText, "Time's up");
     put(goBtn, "Again");
   }
-  // Screen readers read the button's word as its name, and the Reset button's job changes: it cancels a timer, or puts the length back to 25 in setup.
-  resetBtn.setAttribute("aria-label", face === "setup" ? "Back to 25 minutes" : "Cancel timer");
+  // Screen readers read the button's word as its name, and the Reset button's job changes: it cancels a timer, or puts the length back to the default in setup.
+  resetBtn.setAttribute("aria-label", face === "setup" ? `Back to ${defaultMinutes()} minutes` : "Cancel timer");
   // Light up the quick choice that matches the chosen length (only in setup, where they can be clicked).
   presetBtns.forEach((btn, i) => {
     // This choice is "on" when its minutes are the chosen length.
@@ -204,10 +212,10 @@ function pressGo(): void {
   syncLoop();
 }
 
-// The Reset button: cancel a timer (back to setup with the same length), or in setup put the length back to 25 minutes.
+// The Reset button: cancel a timer (back to setup with the same length), or in setup put the length back to the default length from the settings.
 function pressReset(): void {
   // In setup there is no timer to cancel: put the length back to the start value.
-  if (face === "setup") minutes = 25;
+  if (face === "setup") minutes = defaultMinutes();
   // Cancel the alarm (harmless if there is none).
   window.clearTimeout(doneTimer);
   doneTimer = 0;
@@ -299,6 +307,17 @@ export const timerTab: Tab = {
       },
       { passive: false },
     );
+    // Start with the default length from the settings.
+    minutes = defaultMinutes();
+    // When the default length is changed in the settings window, use it at once. Only in setup (where the length is chosen): a running, paused or finished timer keeps its own length.
+    onSettingChange((id) => {
+      // Only the default length setting matters here, and only while waiting to start.
+      if (id !== "timerMinutes" || face !== "setup") return;
+      // Take the new default.
+      minutes = defaultMinutes();
+      // Show it (the page paints only while it is on screen).
+      syncLoop();
+    });
     // Show the starting look once, so the page is never empty.
     paint();
     // Give the page back to tabs.ts.

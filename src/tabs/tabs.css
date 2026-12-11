@@ -121,6 +121,17 @@ html[data-theme="frost"] #dock {
   backdrop-filter: none;
 }
 
+/* A tab that is switched off in the settings has no item in the dock. tabs.ts (setTabOptions) writes data-off="true" on its item. This rule is more specific than .dock-item's own display rule below, so it wins. */
+.dock-item[data-off="true"] {
+  display: none;
+}
+
+/* The dock is switched off in the settings (or fewer than two tabs are on): tabs.ts writes data-dock="off" on the page's top element. The dock becomes invisible and takes no clicks. "!important" is needed because the rule that shows the dock while the island is open is more specific than this one. */
+html[data-dock="off"] #dock {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 /* A row of items (the real one, and the copy inside the lens). */
 .dock-row {
   /* Items side by side with a small space between. */

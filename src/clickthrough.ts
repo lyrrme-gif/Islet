@@ -34,8 +34,8 @@ function reportDock(island: HTMLElement): boolean {
   const dock = document.querySelector<HTMLElement>("#dock");
   // No dock: nothing was sent.
   if (!dock) return false;
-  // Open island: ask the browser where the dock is right now (CSS pixels from the top-left of the window, including its small slide and growth). Any other mode: an empty rectangle, so the dock takes no clicks.
-  const box = island.dataset.mode === "open" ? dock.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+  // Open island and dock not switched off: ask the browser where the dock is right now (CSS pixels from the top-left of the window, including its small slide and growth). Any other case (island not open, or the dock is off in the settings: tabs.ts writes data-dock="off" on the page's top element): an empty rectangle, so the dock takes no clicks.
+  const box = island.dataset.mode === "open" && document.documentElement.dataset.dock !== "off" ? dock.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
   // Turn the four numbers into one short text, so comparing with the last one is easy.
   const text = `${box.left},${box.top},${box.width},${box.height}`;
   // Same as last time: nothing to tell Rust.

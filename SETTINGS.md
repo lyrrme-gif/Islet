@@ -37,23 +37,25 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 ## Tabs
 | Setting | Type | Default | Status |
 |---|---|---|---|
-| Which tabs are on | on / off each | all | PLANNED |
+| Which tabs are on (one switch per tab; at least one always stays on) | on / off each | all on | NOW (tabOn_clock, tabOn_timer; setTabOptions in tabs.ts) |
+| Dock on / off (it also hides by itself when fewer than two tabs are on) | choice | on | NOW (tabsDock; html data-dock in tabs.css, clickthrough.ts stops reporting its rectangle) |
 | Tab order | order | Clock, Timer | IDEA |
-| Start on: first tab / last used tab | choice | last used | PLANNED |
+| Start tab (the tab shown when the app starts; if it is off, the first tab that is on). "Last used" is not built | choice | clock | NOW (tabStart; applied in main.ts before initTabs) |
 | What the closed pill shows (nothing / time / active tab icon) | choice | to decide | PLANNED |
 
 ## Clock tab
 | Setting | Type | Default | Status |
 |---|---|---|---|
-| 12-hour / 24-hour | choice | 24 | PLANNED |
-| Show seconds | on / off | on | PLANNED |
+| 12-hour / 24-hour | choice | 24 | NOW (clockFormat; the Timer's "Rings at" follows it) |
+| Show seconds | on / off | on | NOW (clockSeconds) |
+| Style: digits and face / digits only / face only | choice | digits and face | NOW (clockStyle) |
 | Show the date | on / off | on | PLANNED |
 | Time zone | choice | this PC | IDEA |
 
 ## Timer tab
 | Setting | Type | Default | Status |
 |---|---|---|---|
-| Default duration | number | 5 min | PLANNED |
+| Default duration | number | 25 min | NOW (timerMinutes; the timer starts with it and the round button goes back to it) |
 | Sound when it ends (on / off, which sound) | choice | on | PLANNED |
 | Show a Windows notification when it ends | on / off | on | IDEA |
 | Show the countdown on the closed pill while it runs | on / off | on | PLANNED |

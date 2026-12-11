@@ -35,9 +35,11 @@ import { initDiscord, testDiscord } from "./popups/discord";
 import { initMusic, testMusic } from "./popups/music";
 
 // Bring in the tab system (initTabs) and the tabs themselves (Clock, Timer). New tabs are added to the list in the initTabs call below.
-import { initTabs } from "./tabs/tabs";
+import { initTabs, setTabOptions } from "./tabs/tabs";
 import { clockTab } from "./tabs/clock";
 import { timerTab } from "./tabs/timer";
+// Every tab, in the order of the dock. It is defined HERE, above the settings code, because applySetting (below) already needs it while the saved settings are applied. A new tab = add it to this list and give it a "tabOn_<id>" switch in settings.ts.
+const allTabs = [clockTab, timerTab];
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";
@@ -60,6 +62,14 @@ loadSettings();
 function num(id: string): number {
   // Number() turns the stored value into a number.
   return Number(getSetting(id));
+}
+
+// Tell the tab system which tabs are on and whether the dock shows, from the settings. A tab is on unless its switch ("tabOn_" + its id) says off. Before initTabs has run this does nothing (tabs.ts ignores it); main.ts calls it once more right after initTabs.
+function applyTabs(): void {
+  // The ids of the tabs whose switch is not "off".
+  const enabled = allTabs.filter((tab) => getSetting(`tabOn_${tab.id}`) !== "off").map((tab) => tab.id);
+  // Hand them over together with the dock switch.
+  setTabOptions(enabled, getSetting("tabsDock") !== "off");
 }
 
 // Make the island use ONE setting, by its id. This is the one place that knows which setting drives which part of the island.
@@ -92,6 +102,8 @@ function applySetting(id: string): void {
   else if (id === "miniWidth" || id === "miniHeight") setSize("mini", num("miniWidth"), num("miniHeight"));
   // The floating gap from the top edge.
   else if (id === "floatingGap") setFloatingGap(num("floatingGap"));
+  // The dock switch or one of the tab switches ("tabOn_clock", "tabOn_timer" ...): work out again which tabs are on and whether the dock shows.
+  else if (id === "tabsDock" || id.startsWith("tabOn_")) applyTabs();
   // The idle delay: the setting is in seconds, setIdleDelay wants milliseconds (1 second = 1000 ms).
   // The hold time at the top edge: the setting is in seconds, setWakeDwell wants milliseconds.
   else if (id === "hiddenWakeSeconds") setWakeDwell(num("hiddenWakeSeconds") * 1000);
@@ -124,7 +136,12 @@ listen<boolean>("edge-touch", (event) => setEdgeTouch(event.payload)).catch(() =
 // Start the idle look: from now on the date, the clock hands and the battery ring show real values.
 initIdle();
 // Start the tabs: builds the pages of the Clock and Timer tabs and the dock buttons under the island. They only show while the island is open.
-initTabs([clockTab, timerTab], tabArea, dock);
+// Choose the tab to start on (the "Start tab" setting). tabs.ts falls back to the first tab if this id does not exist.
+state.tab = String(getSetting("tabStart"));
+// Build all tabs and the dock.
+initTabs(allTabs, tabArea, dock);
+// Now switch off the tabs and the dock that the settings say are off (if the start tab is one of them, the first tab that is on is shown instead).
+applyTabs();
 // Start click-through: from now on Rust knows where the island is, and clicks next to it reach the apps below the window.
 initClickThrough(notch);
 // Start the activity manager: from now on pop-ups can take the island (each pop-up file registers itself with it).

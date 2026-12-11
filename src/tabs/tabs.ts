@@ -35,6 +35,8 @@ let list: Tab[] = [];
 const views = new Map<string, HTMLElement>();
 // The real dock button of every tab, found by the tab's id.
 const buttons = new Map<string, HTMLButtonElement>();
+// The ids of the tabs that are switched OFF in the settings. Their dock items are hidden and the dock never picks them (see setTabOptions).
+const off = new Set<string>();
 // The look-alike item of every tab inside the lens (the lens shows these, magnified), found by the tab's id.
 const ghosts = new Map<string, HTMLElement>();
 // The parts of the dock that the code moves: the dock box, the dark pill behind the chosen item, the lens, and the copy of the item row inside the lens.
@@ -94,6 +96,8 @@ function itemAt(x: number): string {
   let bestGap = Infinity;
   // Look at every item and keep the closest one.
   for (const [id, button] of buttons) {
+    // A tab that is switched off has no item on screen, so it can never be the closest one.
+    if (off.has(id)) continue;
     // The distance from the position to the middle of this item.
     const gap = Math.abs(button.offsetLeft + button.offsetWidth / 2 - x);
     // Closer than the best so far: remember it.
@@ -258,9 +262,10 @@ function press(event: PointerEvent): void {
 
 // Keep a position between the middle of the first item and the middle of the last item.
 function clampToItems(x: number): number {
-  // The middle of the first and of the last item.
-  const first = centerOf(list[0].id);
-  const lastCenter = centerOf(list[list.length - 1].id);
+  // The tabs that are on (switched-off ones have no item), then the middle of the first and of the last of them.
+  const on = list.filter((tab) => !off.has(tab.id));
+  const first = centerOf(on[0].id);
+  const lastCenter = centerOf(on[on.length - 1].id);
   // Pull the position into that range.
   return Math.min(lastCenter, Math.max(first, x));
 }
@@ -298,6 +303,35 @@ function release(event: PointerEvent, choose: boolean): void {
   paintLens(0);
   // Keep the loop running until the lens is gone.
   wake();
+}
+
+// Switch tabs on or off and the dock on or off (the Tabs settings). enabledIds = the tabs that stay on. The dock shows only when dockOn is true AND at least two tabs are on (one tab needs no bar to choose from). main.ts calls this once after initTabs and again whenever one of those settings changes.
+export function setTabOptions(enabledIds: string[], dockOn: boolean): void {
+  // Before initTabs there is nothing to switch, so do nothing.
+  if (list.length === 0) return;
+  // Keep only the ids that really are tabs, in the dock's order.
+  const keep = list.filter((tab) => enabledIds.includes(tab.id)).map((tab) => tab.id);
+  // If nothing is left, the first tab stays on, so there is always one tab to show.
+  if (keep.length === 0) keep.push(list[0].id);
+  // Forget the old "off" list and make it again from scratch.
+  off.clear();
+  // Walk through every tab: remember the ones that are off, and hide or show their dock items (the copy inside the lens too).
+  for (const tab of list) {
+    // Is this tab switched off?
+    const isOff = !keep.includes(tab.id);
+    // Remember it.
+    if (isOff) off.add(tab.id);
+    // tabs.css hides an item that carries data-off="true".
+    buttons.get(tab.id)!.dataset.off = String(isOff);
+    ghosts.get(tab.id)!.dataset.off = String(isOff);
+  }
+  // The dock bar itself: shown only with the setting on and two or more tabs on. It is written on the page's top element so tabs.css can hide the dock, and clickthrough.ts can stop reporting its rectangle.
+  document.documentElement.dataset.dock = dockOn && keep.length > 1 ? "on" : "off";
+  // If the chosen tab was switched off, go to the first tab that is on (setTab also puts the pill right). Otherwise only the pill needs a new place, because the items next to it may have moved.
+  if (off.has(state.tab)) setTab(keep[0]);
+  else placePill();
+  // Tell click-through that the dock may have changed (it watches this message and sends Rust the new dock rectangle).
+  window.dispatchEvent(new Event("notch-reshaped"));
 }
 
 // Build the tab system. main.ts calls this once with the list of tabs, the area inside the island (where the pages go) and the dock box (where the items go).

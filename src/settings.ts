@@ -155,12 +155,22 @@ export const SETTINGS: Setting[] = [
   // Allow or ignore all web browsers at once.
   { id: "musicBrowsers", section: "music", label: "Show browsers", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Off = nothing playing in a web browser reaches the music pill." },
   // ---- Tabs section ----
+  // Show the dock (the bar of icons under the open island that switches tabs) or hide it. It also hides by itself when fewer than two tabs are on, because one tab needs no bar to choose from.
+  { id: "tabsDock", section: "tabs", label: "Dock", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "The bar of icons under the open island. It hides by itself when only one tab is on." },
+  // Whether the Clock tab exists in the open island. (The id is "tabOn_" + the tab's id: main.ts finds the switch of every tab by that name, so a new tab = one new entry like this one.)
+  { id: "tabOn_clock", section: "tabs", label: "Clock tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "At least one tab always stays on." },
+  // Whether the Timer tab exists in the open island.
+  { id: "tabOn_timer", section: "tabs", label: "Timer tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+  // Which tab is shown when the app starts.
+  { id: "tabStart", section: "tabs", label: "Start tab", kind: "choice", default: "clock", options: [{ value: "clock", label: "Clock" }, { value: "timer", label: "Timer" }], help: "The tab shown when the app starts. If that tab is switched off, the first tab that is on is shown." },
   // Clock tab: 24-hour or 12-hour (with AM / PM).
   { id: "clockFormat", section: "tabs", label: "Clock: time format", kind: "choice", default: "24", options: [{ value: "24", label: "24-hour" }, { value: "12", label: "12-hour (AM / PM)" }] },
   // Clock tab: show the seconds (the digits and the second hand) or not.
   { id: "clockSeconds", section: "tabs", label: "Clock: seconds", kind: "choice", default: "on", options: [{ value: "on", label: "Show" }, { value: "off", label: "Hide" }] },
   // Clock tab: what it shows: digits and face, only the digits, or only the face.
   { id: "clockStyle", section: "tabs", label: "Clock: style", kind: "choice", default: "both", options: [{ value: "both", label: "Digits and face" }, { value: "digital", label: "Digits only" }, { value: "analog", label: "Face only" }] },
+  // Timer tab: the length the timer starts with, and the length its round button goes back to. A timer you pick by hand (quick minutes or scroll) is not changed by this.
+  { id: "timerMinutes", section: "tabs", label: "Timer: default length", kind: "number", default: 25, min: 1, max: 180, step: 1, unit: "min", help: "The length the Timer starts with, and the length its round button goes back to." },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.
