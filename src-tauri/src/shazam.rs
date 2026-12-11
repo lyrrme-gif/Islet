@@ -425,6 +425,14 @@ mod tests {
         // How many seconds to send (SHAZAM_TEST_SECONDS, default 8).
         let seconds = std::env::var("SHAZAM_TEST_SECONDS").ok().and_then(|s| s.parse::<usize>().ok()).unwrap_or(8);
         let piece = &all[start..(start + seconds * 16000).min(all.len())];
+        // OFFLINE COMPARISON: when SHAZAM_DUMP is set to a folder, also write the slice (raw 16-bit sound) and OUR fingerprint text there, so the reference program can fingerprint the very same sound and the two can be compared.
+        if let Ok(folder) = std::env::var("SHAZAM_DUMP") {
+            let raw: Vec<u8> = piece.iter().flat_map(|s| s.to_le_bytes()).collect();
+            std::fs::write(format!("{folder}\\slice.raw"), raw).unwrap();
+            std::fs::write(format!("{folder}\\ours.uri"), to_uri(&make_signature(piece))).unwrap();
+            println!("DUMPED {} samples to {folder}", piece.len());
+            return;
+        }
         let track = recognise(piece);
         println!("RESULT: ok={} title={:?} artist={:?} album={:?} cover={:?} spotify={:?} message={:?}", track.ok, track.title, track.artist, track.album, track.cover, track.spotify, track.message);
         assert!(track.ok, "{}", track.message);
