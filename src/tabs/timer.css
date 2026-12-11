@@ -26,18 +26,45 @@
   min-width: 0;
 }
 
-/* The small caption above the time ("Timer", "25 min timer"). */
-.tmr-cap {
-  /* Small and dim. */
-  font-size: 12px;
+/* The mode pill above the time: three small buttons (Timer, Pomodoro, Stopwatch) in one faint capsule. */
+.tmr-modes {
+  /* The three buttons side by side, only as wide as they need. */
+  display: inline-flex;
+  align-self: flex-start;
+  /* A little room between the capsule edge and the buttons. */
+  padding: 2px;
+  gap: 2px;
+  /* Faint white capsule. */
+  background: rgb(255 255 255 / 0.08);
+  border-radius: 999px;
+}
+
+/* One mode button. */
+.tmr-mode {
+  /* 20 pixels tall, fully rounded, with room left and right. */
+  height: 20px;
+  padding: 0 9px;
+  border-radius: 999px;
+  /* Transparent until it is the chosen one. */
+  background: transparent;
+  /* Small, dim label. */
+  font-size: 11px;
   font-weight: 600;
   color: rgb(255 255 255 / 0.5);
-  /* A little letter space for a small label. */
-  letter-spacing: 0.3px;
   /* One line. */
   white-space: nowrap;
 }
 
+/* A mode button under the cursor: a little brighter text. */
+.tmr-mode:hover {
+  color: rgb(255 255 255 / 0.8);
+}
+
+/* The chosen mode: a lighter capsule with white text. */
+.tmr-mode[data-on="true"] {
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+}
 /* The big time. */
 .tmr-time {
   /* Big and strong, like the Clock's digits. */
@@ -281,4 +308,95 @@
   50% {
     opacity: 0.45;
   }
+}
+
+/* ---- Modes (timer.ts writes data-mode and data-phase on the page) ---- */
+
+/* The quick choices belong to the plain Timer only. In Pomodoro they are gone (the dots take their place); in the Stopwatch they are only hidden, so the buttons above do not move. */
+.tmr[data-mode="pomodoro"] .tmr-presets {
+  display: none;
+}
+
+.tmr[data-mode="stopwatch"] .tmr-presets {
+  visibility: hidden;
+}
+
+/* The round dots of the Pomodoro: one per round, same height as the quick choices so the layout is the same. */
+.tmr-dots {
+  /* A row of dots, centred. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  /* The height of the quick choices. */
+  height: 28px;
+}
+
+/* The dots only exist in Pomodoro. */
+.tmr:not([data-mode="pomodoro"]) .tmr-dots {
+  display: none;
+}
+
+/* One dot: an empty faint circle. */
+.tmr-dots i {
+  /* 10 pixel circle. */
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  /* Faint white. */
+  background: rgb(255 255 255 / 0.14);
+  /* Soft edge: a tiny see-through glow in its own colour, so no pixel steps show. */
+  filter: drop-shadow(0 0 0.5px currentColor);
+  color: rgb(255 255 255 / 0.2);
+  /* The colour changes smoothly when a round is finished. */
+  transition: background-color 200ms ease, box-shadow 200ms ease;
+}
+
+/* A finished round: a full orange dot. */
+.tmr-dots i[data-on="true"] {
+  background: #ff9f0a;
+  color: #ff9f0a;
+}
+
+/* The round that is going on: a ring around its dot. */
+.tmr-dots i[data-now="true"] {
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.35);
+}
+
+/* The hint line is only faded away while a plain Timer runs; the Pomodoro's "Round 2 of 4" stays visible. */
+.tmr[data-mode="pomodoro"] .tmr-hint,
+.tmr[data-mode="stopwatch"] .tmr-hint {
+  opacity: 1;
+}
+
+/* A break (short or long) is green instead of orange: the bar, the main button, the time and status when it is over. */
+.tmr[data-mode="pomodoro"]:not([data-phase="focus"]) .tmr-fill {
+  background: #30d158;
+}
+
+.tmr[data-mode="pomodoro"]:not([data-phase="focus"]) .tmr-go {
+  background: #30d158;
+  color: #07210f;
+}
+
+.tmr[data-mode="pomodoro"]:not([data-phase="focus"]) .tmr-go:hover {
+  background: #5ce07f;
+}
+
+/* A running break: the calm see-through look, in green. */
+.tmr[data-mode="pomodoro"]:not([data-phase="focus"])[data-face="run"] .tmr-go {
+  background: rgb(48 209 88 / 0.18);
+  color: #5ce07f;
+}
+
+.tmr[data-mode="pomodoro"]:not([data-phase="focus"])[data-face="done"] .tmr-time {
+  color: #30d158;
+}
+
+.tmr[data-mode="pomodoro"]:not([data-phase="focus"])[data-face="done"] .tmr-stat {
+  color: #5ce07f;
+}
+
+.tmr[data-mode="pomodoro"]:not([data-phase="focus"])[data-face="paused"] .tmr-fill {
+  background: rgb(48 209 88 / 0.45);
 }
