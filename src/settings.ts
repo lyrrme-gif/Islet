@@ -63,6 +63,7 @@ export const SETTINGS: Setting[] = [
   { id: "look", section: "island", label: "Look", kind: "choice", default: "attached", options: [{ value: "attached", label: "Attached (notch)" }, { value: "floating", label: "Floating (pill)" }], help: "Attached sticks to the top edge. Floating hangs a little below it." },
   // The theme of the island: plain black (default), see-through glass that bends the desktop behind it, or frosted (only the bottom part bends the desktop). The glass pictures come from Rust (glassdxgi.rs).
   { id: "theme", section: "island", label: "Theme", kind: "choice", default: "default", options: [{ value: "default", label: "Default (black)" }, { value: "glass", label: "Glass" }, { value: "frost", label: "Frost" }], help: "Glass shows the desktop behind the island bent like a lens. Frost is blurred, and only its bottom part bends. While a glass theme is on, screen recorders do not see the island." },
+  { id: "blackSwell", section: "island", label: "Water edge (black theme)", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "The black island swells toward the cursor like a drop of water. Glass and Frost always do this by themselves." }, // task 50: kept on the user's request, can be switched off
   // How wide the open island is.
   { id: "openWidth", section: "island", label: "Open width", kind: "number", default: 420, min: 100, max: 1200, step: 10, unit: "px" },
   // How tall the open island is.

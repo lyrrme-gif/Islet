@@ -1,5 +1,6 @@
-// blackSwell.ts: TEMPORARY DEMO (task 50). It copies the glass themes' "water" effect to the black theme: the island's edge swells out toward the cursor like a drop, so the user can record how the white wave on the Music tab is cut off at the corners. When the bug is fixed this whole file is DELETED (with its call in main.ts, the fallback in glass.ts glassSwell and the black rule at the end of music.css).
+// blackSwell.ts: the "water" effect of the black theme (task 50, kept on the user's request): the island's edge swells out toward the cursor like a drop, the same way the glass themes do it. It can be switched off in Settings > Island ("Water edge").
 import { listen } from "@tauri-apps/api/event"; // hears the messages Rust sends (here the cursor place)
+import { getSetting } from "../settingsStore"; // the saved settings (here: is the water edge switched on)
 
 const SWELL_PX = 16; // how far the edge swells out at most, in pixels (the same number as glass.ts)
 const SWELL_SPREAD = 40; // how wide the swell is (the same bell shape as glass.ts)
@@ -16,10 +17,10 @@ let canvas: HTMLCanvasElement | null = null; // the black drawing behind the isl
 let ctx: CanvasRenderingContext2D | null = null; // its pen
 let drawn = false; // is something drawn on the canvas right now (so we clear it only once)
 
-// Is a glass theme drawing the real effect? Then this demo stays out of the way.
+// Should this black water stay out of the way? Yes when a glass theme draws the real effect, or when the person switched the water edge off.
 function glassOn(): boolean {
   const theme = document.documentElement.dataset.theme; // the theme word on the page
-  return theme === "glass" || theme === "frost"; // the real thing
+  return theme === "glass" || theme === "frost" || getSetting("blackSwell") === "off"; // glass has its own, or the setting is off
 }
 
 // Where the swell is now, for musicWave.ts (it uses the same numbers as for the glass). null = no swell.

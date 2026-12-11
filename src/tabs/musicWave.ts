@@ -9,6 +9,8 @@ const HILL = 36; // the tallest hill can reach this many pixels above the bottom
 const CANVAS_H = 64; // the canvas is taller than the hills: the extra room is for the water, so a peak is never cut flat at the top
 const EXTRA = 20; // extra canvas room BELOW the bottom edge, for the swelling glass edge (it swells at most 16 px)
 const STEP = 2; // the outline is measured every 2 pixels, so the curve looks smooth and not like straight pieces
+const BAND = 5; // the white band round the rounded corners is this many pixels thick
+const TAPER_FROM = 0.75; // round each corner the white keeps its full thickness up to this share of the way, then thins out to nothing at the island's side
 const COLOUR = "#fff"; // the wave is plain white (like the user's screenshot)
 
 // ---- the water (a row of little springs side by side, each one pulls on its neighbours). Kept SMALL on purpose: the user found it moved too much ----
@@ -44,7 +46,6 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
   let hill = new Float32Array(0); // the hill height of each column this frame (needed to know how far the pointer is from the surface)
   let bell = new Float32Array(0); // how strongly the pointer's bump reaches each column this frame, 0..1
   let scratch = new Float32Array(0); // a spare row used while smoothing the water
-  let drop = new Float32Array(0); // how far the glass edge has swollen BELOW the tab's bottom edge at each column this frame (0 in the black theme)
   let px = 0; // pointer position across the canvas, in CSS pixels
   let py = 0; // pointer position down the canvas, in CSS pixels (0 = top of the canvas)
   let inside = false; // is the pointer over the tab
@@ -71,14 +72,17 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
     const notch = document.getElementById("notch"); // the island box: it has the rounded bottom corners the wave must stay inside
     const nr = notch?.getBoundingClientRect(); // where the island is on screen
     const rad = notch && nr ? Math.max(0, Math.min(parseFloat(getComputedStyle(notch).borderBottomLeftRadius) || 0, nr.width / 2, nr.height / 2)) : 0; // the roundness of the bottom corners right now (it glides with the island)
-    const inner = (x: number) => Math.min(1, Math.max(0, (x - rad) / Math.max(1, w - 2 * rad))); // 0 over the whole rounded corner, then 0..1 along the flat part of the bottom edge: the wave grows only on the flat part, so the corner never slices a white sliver (that looked like a cut)
+    const cr0 = canvas.getBoundingClientRect(); // where the canvas is on screen
+    const a = nr ? nr.left - cr0.left : 0; // the island's left side, in canvas pixels (the canvas reaches 20 px past the island on both sides, so the swollen corners have room)
+    const b = nr ? nr.right - cr0.left : w; // its right side
+    const inner = (x: number) => Math.min(1, Math.max(0, (x - a - rad) / Math.max(1, b - a - 2 * rad))); // 0 over the whole rounded corner, then 0..1 along the flat part of the bottom edge: the hills grow on the flat part
     if (w !== width || dpr !== scale) { // size changed: resize the canvas' real pixel grid
       width = w; // remember
       scale = dpr; // remember
       canvas.width = Math.round(w * dpr); // real pixels across
       canvas.height = Math.round((CANVAS_H + EXTRA) * dpr); // real pixels high (the room above the bottom edge plus the room below it)
       const n = Math.floor(w / STEP) + 2; // how many columns of water fit across
-      if (n !== water.length) { water = new Float32Array(n); speed = new Float32Array(n); hill = new Float32Array(n); bell = new Float32Array(n); scratch = new Float32Array(n); drop = new Float32Array(n); } // new, still water (the island just changed width)
+      if (n !== water.length) { water = new Float32Array(n); speed = new Float32Array(n); hill = new Float32Array(n); bell = new Float32Array(n); scratch = new Float32Array(n) ; } // new, still water (the island just changed width)
     }
     const goal = playing ? 0.3 + 0.7 * Math.min(1, Math.max(0, level)) : 0.1; // the height we are heading for: grows with the sound, low when paused
     amp += (goal - amp) * (1 - Math.exp(-dt / (goal > amp ? 90 : 320))); // rise fast, fall slowly (like a level meter)
@@ -91,20 +95,6 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
       const s = 0.5 * Math.sin(u * 7 + phase) + 0.3 * Math.sin(u * 13 - phase * 1.3 + 1.7) + 0.2 * Math.sin(u * 3 + phase * 0.7 + 0.5); // three slow sine waves added: the hills (between -1 and 1)
       hill[i] = HILL * envelope * (0.1 + 0.9 * amp * Math.pow(Math.min(1, Math.max(0, 0.5 + 0.9 * s)), 1.4)); // the hill height here, always a little above the edge (the sines rarely add up to their full height, so they are stretched by 0.9 and the power 1.4 makes the peaks stand out and the valleys deeper)
     }
-
-    // ---- the glass edge: in Glass and Frost the island swells toward the cursor, and the white follows it ----
-    const swell = glassSwell(); // null in the black theme or when nothing swells
-    if (swell) { // follow the swelling edge
-      const box = canvas.getBoundingClientRect(); // where the canvas is in the window right now
-      const edgeY = box.top + CANVAS_H; // window height of the tab's bottom edge (the baseline of the wave)
-      for (let i = 0; i < n; i++) { // every column
-        const x = Math.min(i * STEP, w); // its place across the canvas
-        const dx = box.left + x - swell.x; // sideways distance to the swell's middle
-        const dy = edgeY - swell.y; // vertical distance to the swell's middle
-        const fade = Math.min(1, Math.sin(Math.PI * inner(x)) * 5); // 0 over both corners, so the white never pokes out of the island's rounded corners
-        drop[i] = swell.k * SWELL_PX * Math.exp(-(dx * dx + dy * dy) / (2 * SWELL_SPREAD * SWELL_SPREAD)) * fade; // the same bell shape the glass uses for its edge (glass.ts, sdBent)
-      }
-    } else if (drop[0] !== 0 || drop[n >> 1] !== 0) drop.fill(0); // nothing swells any more: back to the flat edge
 
     // ---- what the pointer does to the water ----
     const mouse = inside && !calm.matches; // the water reacts only while the pointer is over the tab and motion is wanted
@@ -135,53 +125,56 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
       for (let i = 1; i < n - 1; i++) scratch[i] = water[i] + SMOOTH * (water[i - 1] + water[i + 1] - 2 * water[i]); // every column leans a little toward the average of its two neighbours (into a copy, so the order does not matter): this melts tiny jagged ripples away and keeps the surface soft
       for (let i = 1; i < n - 1; i++) water[i] = scratch[i]; // take the smoothed heights back
     }
-
     ctx.setTransform(scale, 0, 0, scale, 0, 0); // from here on we draw in CSS pixels
     ctx.clearRect(0, 0, w, CANVAS_H + EXTRA); // wipe the last frame
-    ctx.save(); // remember the pen settings, the cut-out below is only for this frame
-    if (notch && nr) { // cut the drawing to the island's rounded shape (the black theme does this by itself with overflow: hidden, but the glass themes let the island show a few pixels outside its box so the wave can follow the swelling edge, and there the corners would otherwise show the white sticking out)
-      const cr = canvas.getBoundingClientRect(); // where the canvas is on screen
-      const x0 = nr.left - cr.left; // the island's left side, in canvas pixels
-      const x1 = nr.right - cr.left; // its right side
-      const y1 = nr.bottom - cr.top; // its bottom edge
-      ctx.beginPath(); // start the cut-out shape
-      ctx.roundRect(x0, 0, x1 - x0, y1, [0, 0, rad, rad]); // the island itself: flat on top, rounded at the bottom corners
-      ctx.rect(x0 + rad, y1 - 1, Math.max(0, x1 - x0 - 2 * rad), EXTRA + 1); // plus the strip below the flat part of the bottom edge, where the glass edge can swell out (not below the corners)
-      ctx.clip(); // from here on only this shape can show white
+    if (!notch || !nr) return; // no island box to follow
+    // ---- the white is a band along the island's OWN bottom outline (task 50, user recording: at a swollen corner the white was only a thin tail that ended before the bulge) ----
+    // Every point of the outline (round the left corner, along the flat bottom, round the right corner) has an outward direction. The OUTER edge of the white is the outline pushed out by the swell (the same bell the black island / the glass uses), so the white follows the swollen edge, corners included. The INNER edge is the outline pulled in by the thickness: the hills on the flat part, a thin band round the corners.
+    const y1 = nr.bottom - cr0.top; // the island's bottom edge, in canvas pixels
+    const swell = glassSwell(); // where the edge swells right now (window pixels), null = nothing swells
+    const pts: { x: number; y: number; nx: number; ny: number; t: number; f: number }[] = []; // the outline points: place, outward direction, thickness, and how much of the white is kept (1 = all, 0 = nothing: the band thins out near the top of each corner)
+    const taper = (e: number) => { const k = Math.min(1, Math.max(0, (e - TAPER_FROM) / (1 - TAPER_FROM))); return 1 - k * k * (3 - 2 * k); }; // e = how far round the corner (0 at the flat part, 1 at the island's side): full white first, then it thins out smoothly to nothing at the side
+    const arcSteps = Math.max(2, Math.ceil((Math.PI / 2) * rad / STEP)); // how many points round one corner
+    for (let k = 0; k <= arcSteps; k++) { // left corner, from the island's side (angle PI) to the flat bottom (angle PI / 2)
+      const th = Math.PI - (k / arcSteps) * (Math.PI / 2); // the angle
+      const e = 1 - k / arcSteps; // 1 at the side, 0 at the flat part
+      pts.push({ x: a + rad + Math.cos(th) * rad, y: y1 - rad + Math.sin(th) * rad, nx: Math.cos(th), ny: Math.sin(th), t: BAND, f: taper(e) }); // one point
     }
-    ctx.beginPath(); // start the outline
-    for (let i = 0; i < n; i++) { // walk along the top of the wave, left to right
-      const x = Math.min(i * STEP, w); // never past the right edge
-      const taper = Math.pow(Math.sin(Math.PI * inner(x)), 0.5); // the water fades to nothing over both rounded corners, so it never pokes out of the island's rounded corners
-      const h = Math.min(CANVAS_H - 1.5, Math.max(0.6 * Math.min(1, taper * 4), hill[i] + water[i] * taper)); // hill plus water, kept inside the canvas (the room above the hills is why a splash is not cut flat); the 0.6 px floor fades out over the corners too, so no hairline is left there
-      if (i === 0) ctx.moveTo(x, CANVAS_H - h); else ctx.lineTo(x, CANVAS_H - h); // the outline goes up to this height
+    for (let x = a + rad + STEP; x < b - rad; x += STEP) { // the flat part, left to right
+      const col = Math.min(n - 1, Math.max(0, Math.round(x / STEP))); // the water column here
+      const d = Math.min(x - (a + rad), b - rad - x); // distance to the nearest corner
+      const k = Math.min(1, Math.max(0, d / (rad * 1.2 + 1))); // 0 at the corner, 1 a little way along
+      const edge = BAND * (1 - k * k * (3 - 2 * k)); // the corner band eases out into the hills, so there is no step
+      const tapering = Math.pow(Math.sin(Math.PI * inner(x)), 0.5); // the water fades to nothing at the corners
+      const t = Math.min(CANVAS_H - 1.5, Math.max(edge, 0.6, hill[col] + water[col] * tapering)); // the thickness: hills plus water, never thinner than the corner band near the corners
+      pts.push({ x, y: y1, nx: 0, ny: 1, t, f: 1 }); // one point
     }
-    for (let i = n - 1; i >= 0; i--) ctx.lineTo(Math.min(i * STEP, w), CANVAS_H + drop[i]); // then back along the bottom, right to left: it is the tab's bottom edge, lowered where the glass edge swells
+    for (let k = 0; k <= arcSteps; k++) { // right corner, from the flat bottom (angle PI / 2) to the island's side (angle 0)
+      const th = Math.PI / 2 - (k / arcSteps) * (Math.PI / 2); // the angle
+      pts.push({ x: b - rad + Math.cos(th) * rad, y: y1 - rad + Math.sin(th) * rad, nx: Math.cos(th), ny: Math.sin(th), t: BAND, f: taper(k / arcSteps) }); // one point
+    }
+    const pushAt = (p: { x: number; y: number }) => { // how far the edge swells out at this outline point (0 when nothing swells)
+      if (!swell) return 0; // flat edge
+      const dx = cr0.left + p.x - swell.x; // sideways distance to the swell's middle (window pixels)
+      const dy = cr0.top + p.y - swell.y; // vertical distance
+      return swell.k * SWELL_PX * Math.exp(-(dx * dx + dy * dy) / (2 * SWELL_SPREAD * SWELL_SPREAD)); // the same bell shape the black island and the glass use
+    };
+    ctx.beginPath(); // start the white shape
+    pts.forEach((p, i) => { // the inner edge, left to right
+      const x = p.x - p.nx * p.t * p.f; // pulled in by the thickness
+      const y = p.y - p.ny * p.t * p.f;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    for (let i = pts.length - 1; i >= 0; i--) { // the outer edge, right to left: the outline pushed out by the swell (0.5 px less when nothing swells, so no white fringe shows outside the black)
+      const p = pts[i];
+      const out = (pushAt(p) - 0.5) * p.f; // how far out
+      ctx.lineTo(p.x + p.nx * out, p.y + p.ny * out);
+    }
     ctx.closePath(); // back to the start
     ctx.fillStyle = COLOUR; // white
-    ctx.fill(); // fill the mountain
+    ctx.fill(); // fill the band
     ctx.lineWidth = 0.8; // a hair-thin extra line
     ctx.strokeStyle = "rgba(255, 255, 255, 0.55)"; // see-through white: it softens the edge (nothing may look pixelated)
     ctx.stroke(); // draw it
-    ctx.restore(); // take the cut-out away again (the next frame starts fresh)
-    if (notch && nr) { // soft ends: the white fades to see-through over both rounded corners, so there is no hard chopped end at all (user photos, Frost: the ends looked cut)
-      const cr = canvas.getBoundingClientRect(); // where the canvas is on screen
-      const a = nr.left - cr.left; // the island's left side, in canvas pixels
-      const b = nr.right - cr.left; // its right side
-      const span = Math.max(1, b - a); // the island's width
-      const t0 = Math.min(0.2, (rad * 0.5) / span); // where the fade starts (still fully see-through here), as a share of the width
-      const t1 = Math.min(0.45, (rad + 44) / span); // where the white is fully there again
-      const fade = ctx.createLinearGradient(a, 0, b, 0); // a sideways ramp
-      fade.addColorStop(0, "rgba(0,0,0,0)"); // left end: nothing
-      fade.addColorStop(t0, "rgba(0,0,0,0)"); // still nothing
-      fade.addColorStop(t1, "rgba(0,0,0,1)"); // fully white from here
-      fade.addColorStop(1 - t1, "rgba(0,0,0,1)"); // fully white until here
-      fade.addColorStop(1 - t0, "rgba(0,0,0,0)"); // fading out again
-      fade.addColorStop(1, "rgba(0,0,0,0)"); // right end: nothing
-      ctx.globalCompositeOperation = "destination-in"; // keep the drawing only where the ramp is solid, and fade it where the ramp is see-through
-      ctx.fillStyle = fade; // the ramp is the mask
-      ctx.fillRect(0, 0, w, CANVAS_H + EXTRA); // apply it to the whole canvas
-      ctx.globalCompositeOperation = "source-over"; // back to normal drawing for the next frame
-    }
   };
 }
