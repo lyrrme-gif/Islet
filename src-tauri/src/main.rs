@@ -60,6 +60,8 @@ mod shazam;
 mod clipboard;
 // The Record tab's helper: lists the recordings folder, opens files, starts OBS. See record.rs.
 mod record;
+// The Controls tab: reads and flips brightness, volume, Wi-Fi, Bluetooth, night light, focus and the power mode.
+mod controls;
 // The live picture of the desktop behind the island (for the Glass and Frost themes) lives in glassdxgi.rs (Windows only). The page asks for it at http://glass.localhost/capture.
 mod glassdxgi;
 
@@ -143,7 +145,7 @@ fn main() {
         .manage(SideRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
         // Tell Tauri which commands the page is allowed to call.
         // set_island_rect: the island page reports where the island is. gamescan::scan_games: the settings page asks for the list of installed games. gamemode::set_games: the page hands game mode the list of games to react to.
-        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status])
+        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, controls::controls_get, controls::controls_set, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status])
         // The address http://glass.localhost/capture answers with the newest desktop picture (raw bytes), so the page can read it fast without going through JSON.
         .register_uri_scheme_protocol("glass", |_ctx, _request| glassdxgi::capture_response())
         // "setup" runs ONE time, right when the app starts and the window exists.
