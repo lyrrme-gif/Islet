@@ -195,6 +195,14 @@ export function openForDrop(): void {
   setMode("open");
 }
 
+// Open the island because a shortcut pill asked for it (src/shortcuts.ts). Same move as the drag open: any resting look opens, an open island stays as it is.
+export function openIsland(): void {
+  // Already open: nothing to do.
+  if (state.mode === "open") return;
+  // Open it.
+  setMode("open");
+}
+
 // Close the island again after a drag that left without dropping (src/dropOpen.ts).
 export function closeForDrop(): void {
   // Only an open island can be closed.

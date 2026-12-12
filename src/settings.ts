@@ -56,6 +56,8 @@ export const SECTIONS: Section[] = [
   { id: "home", label: "Home" },
   // The tabs of the open island (Home, Timer ...) and the dock under it.
   { id: "tabs", label: "Tabs" },
+  // The shortcut pills: small buttons left and right of the closed island (Shazam, tabs, Record, apps).
+  { id: "shortcuts", label: "Shortcuts" },
 ];
 
 // Every setting, in the order they appear on their page (top to bottom). The defaults are the same numbers as the start values in style.css.
@@ -264,6 +266,13 @@ export const SETTINGS: Setting[] = [
   { id: "pomodoroShort", section: "tabs", label: "Pomodoro: short break", kind: "number", default: 5, min: 1, max: 180, step: 1, unit: "min" },
   { id: "pomodoroLong", section: "tabs", label: "Pomodoro: long break", kind: "number", default: 15, min: 1, max: 180, step: 1, unit: "min" },
   { id: "pomodoroRounds", section: "tabs", label: "Pomodoro: rounds before the long break", kind: "number", default: 4, min: 1, max: 12, step: 1, help: "After this many focus rounds the break is the long one." },
+  // ---- Shortcuts section (task 91) ----
+  // When the shortcut pills show: only while the cursor touches the closed island (default), always while it is closed, or never.
+  { id: "shortcutsMode", section: "shortcuts", label: "Show shortcut pills", kind: "choice", default: "touch", options: [{ value: "touch", label: "When the cursor touches the island" }, { value: "always", label: "Always (while closed)" }, { value: "off", label: "Never" }], help: "Small round buttons on the left and right of the closed island. They are never shown while the island is open, mini or hidden." },
+  // The buttons on the right side, in order, separated by | .
+  { id: "shortcutsRight", section: "shortcuts", label: "Right side", kind: "text", default: "clipboard|record", help: "Separate with |. Words: shazam (find the song that plays), record (start / stop OBS), or a tab name: home, music, timer, todo, calendar, clipboard, controls (opens the island on that tab). Anything else is opened like a double click: a program path (C:\\Program Files\\App\\app.exe), a folder, a file or a web link (https://...)." },
+  // The buttons on the left side.
+  { id: "shortcutsLeft", section: "shortcuts", label: "Left side", kind: "text", default: "shazam", help: "Same as the right side. Leave empty for no buttons on this side." },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.

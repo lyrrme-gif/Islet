@@ -31,6 +31,9 @@ let lastClickAt = -1000;
 let lastSent = "";
 // True while the watching loop runs, so we never start two.
 let watching = false;
+// The two SHORTCUT groups (src/shortcuts.ts): small pills with round icon buttons. The left one sits beyond the last left side pill, the right one beyond the last right side pill. null = none. A group counts only while its data-show is "true".
+let shortcutLeft: HTMLElement | null = null;
+let shortcutRight: HTMLElement | null = null;
 
 // Find the black shape of the island (it is wider than the island box, because of the shoulders). We measure it to know where the main pill is right now.
 function shapeRect(): DOMRect | null {
@@ -78,6 +81,22 @@ function layout(): boolean {
     // It counts as shown.
     shown.push(box);
   });
+  // The shortcut groups go beyond the last side pill on their side (or right beside the main pill when there are no side pills).
+  for (const group of [shortcutRight, shortcutLeft]) {
+    // No group, or it is not shown now: skip it.
+    if (!group || group.dataset.show !== "true") continue;
+    // Its size (written by shortcuts.ts).
+    const width = parseFloat(group.dataset.w ?? "0");
+    const height = parseFloat(group.dataset.h ?? String(SIDE_HEIGHT));
+    // The right group starts after the right edge so far, the left group ends before the left edge so far.
+    const onRight = group === shortcutRight;
+    const left = onRight ? rightEdge + GAP : leftEdge - GAP - width;
+    const top = rect.top + (rect.height - height) / 2;
+    group.style.left = `${left.toFixed(2)}px`;
+    group.style.top = `${top.toFixed(2)}px`;
+    text += `|s${left.toFixed(1)},${top.toFixed(1)},${width},${height}`;
+    shown.push(group);
+  }
   // The click area for Rust: one rectangle around all shown pills, or an empty one when there are none (or the island is hidden at the top edge).
   const hidden = document.documentElement.dataset.hidden === "true";
   let area = { x: 0, y: 0, width: 0, height: 0 };
@@ -192,6 +211,21 @@ export function setSidePills(pills: SidePill[]): void {
   // The new order.
   order = pills.map((pill) => pill.id);
   // Place them now and keep them placed while the island glides.
+  layout();
+  watch();
+}
+
+// Give the layer the two shortcut groups (src/shortcuts.ts calls this once). They are put in the same layer, so they follow the island while it glides.
+export function setShortcutBoxes(left: HTMLElement | null, right: HTMLElement | null): void {
+  // Remember them and put them into the layer.
+  shortcutLeft = left;
+  shortcutRight = right;
+  if (left) layer?.append(left);
+  if (right) layer?.append(right);
+}
+
+// Place everything again now (shortcuts.ts calls this after it shows or hides a group, or changes its size).
+export function refreshSidePills(): void {
   layout();
   watch();
 }

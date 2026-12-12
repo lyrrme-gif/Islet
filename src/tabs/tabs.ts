@@ -195,6 +195,12 @@ function wake(): void {
   if (frame === 0) frame = requestAnimationFrame(loop);
 }
 
+// The icon (SVG text) of a tab, or null when there is no such tab. The shortcut pills use it so they look like the dock.
+export function tabIcon(id: string): string | null {
+  // Look the tab up in the list.
+  return list.find((tab) => tab.id === id)?.icon ?? null;
+}
+
 // Choose a tab by its id: show its page, light up its dock item, slide the pill, and tell the tabs who is on screen.
 export function setTab(id: string): void {
   // An id that is not in the list is a mistake in the code, so say so clearly instead of showing nothing.
