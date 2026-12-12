@@ -36,6 +36,8 @@ import { initShazamPill } from "./popups/shazam";
 import { initPower, showPower } from "./popups/power";
 // Bring in the Wi-Fi pop-up: initWifi starts listening to wifi.rs; showWifi is for the console tests.
 import { initWifi, showWifi } from "./popups/wifi";
+// Bring in the to-do reminder: initTodoReminder watches the due times; testTodoReminder is for the console.
+import { initTodoReminder, testTodoReminder } from "./popups/todoreminder";
 // Bring in the Copied chip: initCopied listens for new copies; showCopied is for the console test.
 import { initCopied, showCopied } from "./popups/copied";
 
@@ -207,6 +209,8 @@ initShazamPill();
 initPower();
 // Start the Wi-Fi pop-up: from now on joining or losing a Wi-Fi network shows on the island.
 initWifi();
+// Start the to-do reminder: from now on a to-do reaching its due time shows on the island.
+initTodoReminder();
 // Start the Copied chip: from now on every new copy shows a small chip on the island.
 initCopied();
 
@@ -239,6 +243,8 @@ window.addEventListener("keydown", (event) => {
 (window as unknown as { notch: Record<string, unknown> }).notch.power = showPower;
 // Console test for the Wi-Fi pop-up: notch.wifi("Home network", true) or notch.wifi("Home network", false).
 (window as unknown as { notch: Record<string, unknown> }).notch.wifi = showWifi;
+// Console test for the to-do reminder: notch.todoReminder("Call mum").
+(window as unknown as { notch: Record<string, unknown> }).notch.todoReminder = testTodoReminder;
 // Console test for the Copied chip: notch.copied("text"), notch.copied("files") or notch.copied("image").
 (window as unknown as { notch: Record<string, unknown> }).notch.copied = showCopied;
 // Console test for the Caps Lock pop-up: notch.lockkey(true) shows "Caps Lock On", notch.lockkey(false) shows "Caps Lock Off".

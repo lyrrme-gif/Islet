@@ -304,3 +304,11 @@
   background: rgb(255 255 255 / 0.16);
   color: #fff;
 }
+
+/* The due time (task 68 step 7d): the clock button next to +, the picker under the field, and the small label on a row. */
+.todo-due-btn { flex: none; width: 28px; height: 28px; margin-right: 4px; display: grid; place-items: center; border: 0; border-radius: 999px; background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.7); cursor: pointer; }
+.todo-due-btn svg { width: 14px; height: 14px; }
+.todo-due-btn.set { background: #0a84ff; color: #fff; }
+.todo-due-in { margin: 4px 0 0; height: 26px; padding: 0 8px; border: 0; border-radius: 8px; background: rgba(255,255,255,0.1); color: #fff; font: 500 12px/1 system-ui, "Segoe UI", sans-serif; color-scheme: dark; }
+.todo-due { flex: none; margin-left: 6px; font: 500 11px/1.3 system-ui, "Segoe UI", sans-serif; color: rgba(255,255,255,0.55); font-variant-numeric: tabular-nums; }
+.todo-due.late { color: #ff6b61; }

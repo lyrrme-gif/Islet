@@ -6,6 +6,8 @@ export interface Todo {
   text: string; // what the person typed
   done: boolean; // true = ticked
   at: number; // when it was added (used to keep the order)
+  due?: number; // optional: the moment it is due (milliseconds on the computer's clock)
+  reminded?: boolean; // true once the reminder pop-up was shown for it (so it shows only once)
 }
 
 // The name the list is saved under in the browser's storage.
@@ -30,7 +32,7 @@ function load(): Todo[] {
     // Keep only the entries that look right (so one broken entry cannot break the rest).
     return data
       .filter((it): it is Todo => !!it && typeof it.id === "string" && typeof it.text === "string" && typeof it.done === "boolean" && typeof it.at === "number")
-      .map((it) => ({ id: it.id, text: it.text.slice(0, TODO_MAX), done: it.done, at: it.at }));
+      .map((it) => ({ id: it.id, text: it.text.slice(0, TODO_MAX), done: it.done, at: it.at, ...(typeof it.due === "number" ? { due: it.due, reminded: it.reminded === true } : {}) }));
   } catch {
     // Storage is not available or the text was broken: start empty.
     return [];
@@ -63,14 +65,14 @@ export function todoCounts(): { open: number; total: number } {
 }
 
 // Add a to-do. Empty text is ignored. The same words twice are allowed (two "call mum" days apart are two things).
-export function addTodo(text: string): void {
+export function addTodo(text: string, due?: number): void {
   // Remove the spaces around the words and cut it to the longest allowed text.
   const clean = text.trim().slice(0, TODO_MAX);
   // Nothing typed: nothing to add.
   if (!clean) return;
   // The time doubles as the id; the random part keeps two quick adds apart.
   const now = Date.now();
-  items.push({ id: `${now}-${Math.random().toString(36).slice(2, 7)}`, text: clean, done: false, at: now });
+  items.push({ id: `${now}-${Math.random().toString(36).slice(2, 7)}`, text: clean, done: false, at: now, ...(typeof due === "number" && Number.isFinite(due) ? { due, reminded: false } : {}) });
   commit();
 }
 
@@ -110,4 +112,30 @@ export function onTodos(fn: () => void): () => void {
   listeners.add(fn);
   // The stop function.
   return () => listeners.delete(fn);
+}
+
+// Mark one to-do as reminded (the pop-up was shown), and save. Ticking it does not need this.
+export function markReminded(id: string): void {
+  // Find it.
+  const it = items.find((x) => x.id === id);
+  // Not there, or already marked: nothing to do.
+  if (!it || it.reminded) return;
+  it.reminded = true;
+  commit();
+}
+
+// The open to-dos that have a due time and were not reminded yet, soonest first. The reminder pop-up uses this.
+export function pendingReminders(): Todo[] {
+  return items.filter((x) => !x.done && typeof x.due === "number" && !x.reminded).sort((a, b) => (a.due as number) - (b.due as number));
+}
+
+// A short text for a due time: "18:30" for today, "Tomorrow 18:30", or "14 Dec 18:30".
+export function dueLabel(due: number): string {
+  const d = new Date(due);
+  const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - start.getTime()) / 86400000);
+  if (days === 0) return time;
+  if (days === 1) return `Tomorrow ${time}`;
+  return ` ${d.toLocaleString([], { month: "short" })} ${time}`;
 }

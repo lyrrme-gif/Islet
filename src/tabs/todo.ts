@@ -3,7 +3,7 @@
 // Bring in the Tab type, so the checker knows what a tab must have.
 import type { Tab } from "./tabs";
 // Bring in the list and the things that change it.
-import { addTodo, clearDone, getTodos, onTodos, removeTodo, setTodoDone, todoCounts, TODO_MAX } from "./todoStore";
+import { addTodo, clearDone, dueLabel, getTodos, onTodos, removeTodo, setTodoDone, todoCounts, TODO_MAX } from "./todoStore";
 
 // The page's parts. They are found once, in build().
 // The box of the whole page.
@@ -20,6 +20,9 @@ let clearBtn: HTMLButtonElement;
 let input: HTMLInputElement;
 // The box that holds the rows.
 let listBox: HTMLElement;
+// The date-and-time picker for the due time (hidden until the clock button is pressed), and the clock button itself.
+let dueInput: HTMLInputElement;
+let dueBtn: HTMLButtonElement;
 
 // Is the tab on screen right now? Only then does it paint (the list is still kept up to date by the store).
 let active = false;
@@ -74,6 +77,15 @@ function paint(): void {
     text.className = "todo-text";
     text.textContent = it.text;
     text.title = it.text;
+    // The due time (only for to-dos that have one): a small label, red when it is past and still open.
+    if (typeof it.due === "number") {
+      const due = document.createElement("span");
+      due.className = "todo-due" + (!it.done && it.due < Date.now() ? " late" : "");
+      due.textContent = dueLabel(it.due);
+      row.append(tick, text, due);
+    } else {
+      row.append(tick, text);
+    }
     // The delete x.
     const del = document.createElement("button");
     del.type = "button";
@@ -83,7 +95,7 @@ function paint(): void {
     // A click deletes it.
     del.addEventListener("click", () => removeTodo(it.id));
     // Put the parts in the row.
-    row.append(tick, text, del);
+    row.append(del);
     return row;
   });
   // Swap the old rows for the new ones.
@@ -101,8 +113,14 @@ function submit(): void {
     input.value = "";
     return;
   }
-  addTodo(text);
+  // The due time, if one was picked (the picker gives a local date and time as text).
+  const picked = dueInput.value ? new Date(dueInput.value).getTime() : NaN;
+  addTodo(text, Number.isNaN(picked) ? undefined : picked);
   input.value = "";
+  // Reset the picker for the next to-do.
+  dueInput.value = "";
+  dueInput.hidden = true;
+  dueBtn.classList.remove("set");
   // After adding, show the newest row (it is at the bottom of the open ones).
   listBox.scrollTop = listBox.scrollHeight;
 }
@@ -143,8 +161,10 @@ export const todoTab: Tab = {
       <div class="todo-right">
         <div class="todo-form">
           <input class="todo-in" type="text" maxlength="${TODO_MAX}" placeholder="Add a to-do…" spellcheck="false" autocomplete="off" />
+          <button class="todo-due-btn" type="button" aria-label="Set a due time"><svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 4v3.2l2 1.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
           <button class="todo-add" type="button" aria-label="Add"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
         </div>
+        <input class="todo-due-in" type="datetime-local" hidden />
         <div class="todo-list"></div>
       </div>`;
     // Find the parts and remember them.
@@ -154,6 +174,23 @@ export const todoTab: Tab = {
     clearBtn = find(".todo-clear");
     input = find(".todo-in");
     listBox = find(".todo-list");
+    dueInput = find(".todo-due-in");
+    dueBtn = find(".todo-due-btn");
+    // The clock button shows or hides the picker.
+    dueBtn.addEventListener("click", () => {
+      dueInput.hidden = !dueInput.hidden;
+      // Opening it with nothing picked: suggest the next full hour, so one click is enough.
+      if (!dueInput.hidden && !dueInput.value) {
+        const next = new Date(Date.now() + 3600000);
+        next.setMinutes(0, 0, 0);
+        const pad = (n: number) => String(n).padStart(2, "0");
+        dueInput.value = next.getFullYear() + "-" + pad(next.getMonth() + 1) + "-" + pad(next.getDate()) + "T" + pad(next.getHours()) + ":00";
+      }
+      // The button lights up while the picker is open.
+      dueBtn.classList.toggle("set", !dueInput.hidden);
+    });
+    // Typing in the picker must not reach other key handlers.
+    dueInput.addEventListener("keydown", (event) => event.stopPropagation());
     // "Clear done" deletes every ticked to-do.
     clearBtn.addEventListener("click", clearDone);
     // The + button adds what is typed.
