@@ -133,6 +133,39 @@ fn open_settings(app: &AppHandle) {
         .build();
 }
 
+// WINDOW SHAPE (task 82): cuts the transparent window down to the given boxes, so Windows (and the browsers behind us) no longer see one big window covering the whole screen. Each box is (left, top, right, bottom) in real screen dots, counted from the window's top-left corner. An EMPTY list gives the full window back (no cut at all).
+#[cfg(windows)]
+fn set_window_clip(window: &tauri::WebviewWindow, boxes: &[(i32, i32, i32, i32)]) {
+    // The Windows pieces this function needs: the window handle type, and the region (shape) functions.
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, RGN_OR};
+    // Ask Tauri for the real Windows handle of our window. If it cannot tell us, do nothing.
+    let Ok(raw) = window.hwnd() else { return };
+    // Turn it into the handle type of THIS file's windows library (the same thing, just spelled the same way as our other code).
+    let hwnd = HWND(raw.0 as *mut core::ffi::c_void);
+    // The shape functions of Windows are "unsafe" in Rust's eyes because they work on raw handles.
+    unsafe {
+        // No boxes: remove the shape, the whole window is there again (None = no shape; true = repaint).
+        if boxes.is_empty() {
+            let _ = SetWindowRgn(hwnd, None, true);
+            return;
+        }
+        // Start with an empty shape and add every box to it.
+        let whole = CreateRectRgn(0, 0, 0, 0);
+        // Go through the boxes one by one.
+        for &(left, top, right, bottom) in boxes {
+            // Make a shape that is just this one box.
+            let part = CreateRectRgn(left, top, right, bottom);
+            // Add the box to the big shape (RGN_OR = "this or that"; the result is stored back into "whole").
+            let _ = CombineRgn(Some(whole), Some(whole), Some(part), RGN_OR);
+            // The small shape has done its job: free it.
+            let _ = DeleteObject(part.into());
+        }
+        // Hand the finished shape to the window. After this call Windows owns the shape, so we must NOT free it ourselves.
+        let _ = SetWindowRgn(hwnd, Some(whole), true);
+    }
+}
+
 // Every Rust program starts at the function called "main".
 fn main() {
     // Make a new Tauri app with the default settings.
@@ -223,6 +256,8 @@ fn main() {
                 let mut drag_hold = false;
                 // TAP WATCH: when the window last started taking clicks (so a press right after it counts as blind).
                 let mut last_taking = std::time::Instant::now();
+                // WINDOW SHAPE (task 82): the boxes we last cut the window to (empty = the full window). We only call Windows when this changes. None = we have not set anything yet.
+                let mut last_clip: Option<Vec<(i32, i32, i32, i32)>> = None;
                 // Repeat forever, as long as the app lives.
                 loop {
                     // Wait a little (about 120 checks per second, the window stops ignoring clicks sooner when the cursor lands on the island) so we do not burn the processor.
@@ -300,6 +335,41 @@ fn main() {
                     }
                     // Remember the button state for the next round.
                     was_down = down;
+                    // WINDOW SHAPE (task 82): cut the window down to the island, the dock and the side pills (plus a little room around them for glow and the water swell), so browsers behind us do not think a full-screen window covers them and stop drawing their video. While a press is held (a drag may leave the island) the whole window is used, so nothing gets cut off mid-drag.
+                    #[cfg(windows)]
+                    {
+                        // The room around each part, in real dots (24 CSS pixels): the swell, the glow and a frame of growth while the island glides.
+                        let margin = 24.0 * scale;
+                        // The boxes to keep. Start empty.
+                        let mut clip: Vec<(i32, i32, i32, i32)> = Vec::new();
+                        // A held press keeps the full window; otherwise collect the three parts.
+                        if !drag_hold {
+                            // Look at the island, the dock and the side pills in turn.
+                            for part in [rect, dock, side] {
+                                // A part that is 0 x 0 is not there at the moment: skip it.
+                                if part.width <= 0.0 || part.height <= 0.0 {
+                                    continue;
+                                }
+                                // Corners in real dots, grown by the margin and rounded outward to a multiple of 8 (so tiny moves do not change the shape every round). The left and top never go below 0 (the window's own edge).
+                                let left = (((part.x * scale - margin) / 8.0).floor() * 8.0).max(0.0) as i32;
+                                // The top edge, the same way.
+                                let top = (((part.y * scale - margin) / 8.0).floor() * 8.0).max(0.0) as i32;
+                                // The right edge, rounded outward (up).
+                                let right = ((((part.x + part.width) * scale + margin) / 8.0).ceil() * 8.0) as i32;
+                                // The bottom edge, rounded outward (down).
+                                let bottom = ((((part.y + part.height) * scale + margin) / 8.0).ceil() * 8.0) as i32;
+                                // Keep this box.
+                                clip.push((left, top, right, bottom));
+                            }
+                        }
+                        // Only talk to Windows when the shape really changed.
+                        if last_clip.as_ref() != Some(&clip) {
+                            // Cut the window (an empty list gives the full window back).
+                            set_window_clip(&click_window, &clip);
+                            // Remember what we set.
+                            last_clip = Some(clip);
+                        }
+                    }
                     // Only talk to the window when the answer changed (so we do not repeat the same order 60 times a second).
                     if ignoring != Some(want_ignore) {
                         // Tell the window: true = clicks fall through to the apps below, false = the window takes clicks again.
