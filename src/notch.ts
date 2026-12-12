@@ -187,6 +187,20 @@ function toggle(): void {
   setMode(state.mode === "closed" ? "open" : "closed");
 }
 
+// Open the island because a file is being dragged over it (src/dropOpen.ts). Any resting look (closed, mini, hidden) opens: dragging a file over the pill is a clear wish. Does nothing when it is already open.
+export function openForDrop(): void {
+  // Already open: nothing to do.
+  if (state.mode === "open") return;
+  // Open it.
+  setMode("open");
+}
+
+// Close the island again after a drag that left without dropping (src/dropOpen.ts).
+export function closeForDrop(): void {
+  // Only an open island can be closed.
+  if (state.mode === "open") setMode("closed");
+}
+
 // Give the island a custom size. mode says WHICH size to change: "open" (the big one) or "closed" (the small one). Example: setSize("open", 600, 240).
 export function setSize(mode: Mode, width: number, height: number): void {
   // Refuse sizes that make no sense (not a number, infinite, or too small), with a clear message in the console.
