@@ -16,6 +16,8 @@ import { makeMusicPreview } from "./musicPreview";
 import { makeIdlePreview, IDLE_PLACES } from "./idlePreview";
 // Bring in the preview of the Edge docks page, and the "the user is dragging" flag it shares with the sliders.
 import { makeEdgePreview, live } from "./edgePreview";
+// Bring in how the settings are arranged in cards and which control each one gets.
+import { groupOf, controlOf } from "./settingsGroups";
 // The settings that the preview pill edits, so the page shows no drop-down row for them.
 const MUSIC_PLACES = ["musicArtPlace", "musicTextPlace", "musicWavePlace"];
 // Bring in the store: read the current value, change one, reset one, reset all, and hear about changes.
@@ -133,10 +135,11 @@ function makeSlider(setting: Setting): HTMLElement {
 
 // Build the control (number box, text box or choice list) for one setting.
 function makeControl(setting: Setting): HTMLElement {
-  // The special looks a setting can ask for.
-  if (setting.control === "segments") return makeSegments(setting);
-  if (setting.control === "toggle") return makeToggle(setting);
-  if (setting.control === "slider") return makeSlider(setting);
+  // The special looks: asked for by the setting itself, or chosen from its kind (settingsGroups.ts).
+  const look = controlOf(setting);
+  if (look === "segments") return makeSegments(setting);
+  if (look === "toggle") return makeToggle(setting);
+  if (look === "slider") return makeSlider(setting);
   // A number setting: a number box.
   if (setting.kind === "number") {
     // Create the box.
@@ -215,7 +218,7 @@ function makeRow(setting: Setting): HTMLElement {
   // The number box or the drop-down.
   control.append(makeControl(setting));
   // The unit (for example px), or an empty space so the reset buttons line up. A slider writes its unit itself.
-  if (!setting.control) control.append(make("span", "unit", setting.unit ?? ""));
+  if (!controlOf(setting)) control.append(make("span", "unit", setting.unit ?? ""));
   // The small reset button of this row.
   const reset = make("button", "reset", "Reset");
   // A button inside no form: say so, so it never tries to submit anything.
@@ -268,28 +271,38 @@ function renderPage(): void {
     syncers.push(preview.update);
     rows.append(preview.element);
   }
-  // The group heading written last.
-  let group = "";
+  // The cards made so far, by group name.
+  const cards = new Map<string, HTMLElement>();
+  // Give the card of a group; the first time, write its small heading and make the card.
+  const cardOf = (name: string): HTMLElement => {
+    // Already made?
+    let card = cards.get(name);
+    // No: heading, then an empty card, both at the end of the page.
+    if (!card) {
+      card = make("div", "card");
+      rows.append(make("h2", "group", name), card);
+      cards.set(name, card);
+    }
+    // Hand it back.
+    return card;
+  };
   // One row per setting of this section.
   for (const setting of settingsOf(currentSection)) {
-    // A new group: its small heading comes first.
-    if (setting.group && setting.group !== group) {
-      group = setting.group;
-      rows.append(make("h2", "group", group));
-    }
     // The three place settings of the music pill are edited in the preview pill, not with a drop-down: no row for them.
     if (MUSIC_PLACES.includes(setting.id)) continue;
     // The four place settings of the idle pill are edited in its preview pill too: no row for them, and the preview comes where the first one was.
     if (IDLE_PLACES.includes(setting.id)) {
-      // Once, at the place of the first one.
-      if (setting.id === IDLE_PLACES[0]) rows.append(makeIdlePreview());
+      // Once, at the place of the first one, inside its card.
+      if (setting.id === IDLE_PLACES[0]) cardOf(groupOf(setting)).append(makeIdlePreview());
       // No drop-down row.
       continue;
     }
+    // The card of this setting.
+    const card = cardOf(groupOf(setting));
     // The normal row.
-    rows.append(makeRow(setting));
+    card.append(makeRow(setting));
     // The preview pill comes right under the on / off row of the music pill.
-    if (setting.id === "musicPill") rows.append(makeMusicPreview());
+    if (setting.id === "musicPill") card.append(makeMusicPreview());
   }
   // The Game mode page also holds the list of games, under the settings (it redraws this page when it needs to show something new).
   if (currentSection === "gamemode") rows.append(makeGamesPanel(renderPage));

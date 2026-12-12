@@ -771,3 +771,101 @@ body {
   flex: 1;
   min-width: 0;
 }
+
+/* CARDS ON EVERY PAGE (task 95). */
+
+/* Keep the rows a readable width on a very wide window. */
+#rows {
+  max-width: 760px;
+}
+/* One card: the rows of one group, on a slightly lighter box with round corners. The game and app lists are cards too. */
+.card, .games {
+  background: #222222;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 16px;
+  margin-top: 8px;
+}
+/* The last thing in a card needs no line under it. */
+.card > :last-child, .games > .game-row:last-child {
+  border-bottom: 0;
+}
+/* The game and app lists: a bit more room, away from the card above. */
+.games {
+  padding: 14px 16px;
+  margin-top: 24px;
+}
+/* Boxes and small buttons inside a card: a little lighter than the card so they stand out. */
+.card .control input, .card .control select, .card .seg, .card .reset {
+  background: #2b2b2b;
+}
+/* The slider has no box of its own. */
+.card .control .slider input {
+  background: transparent;
+}
+/* The small reset button still lights up under the mouse. */
+.card .reset:hover {
+  background: #383838;
+}
+/* Text and password boxes are wider than number boxes, so paths and ids can be read. */
+.control input[type="text"], .control input[type="password"] {
+  width: 220px;
+}
+/* The checkboxes of the game and app lists look like the on / off switches. The track: */
+.game-row input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  border-radius: 999px;
+  background: #3a3a3a;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+/* The round knob. */
+.game-row input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 160ms ease;
+}
+/* On: coloured track, knob on the right. */
+.game-row input[type="checkbox"]:checked {
+  background: var(--accent);
+}
+.game-row input[type="checkbox"]:checked::after {
+  transform: translateX(18px);
+}
+/* Narrow window: the control drops under its label instead of being squeezed or cut off. */
+.card .row {
+  flex-wrap: wrap;
+}
+/* The label and help take the free room, and at least 200px before the control moves down. */
+.card .row > div:first-child {
+  flex: 1 1 200px;
+}
+/* The control stays at the right end, also on its own line. */
+.card .control {
+  margin-left: auto;
+}
+/* The control may shrink too, so a long drop-down or text box never pushes Reset out of the card. */
+.card .control {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+.card .control select, .card .control input[type="text"], .card .control input[type="password"] {
+  min-width: 0;
+  flex-shrink: 1;
+}
+/* A row of choice buttons that is still too long breaks onto a second line. */
+.card .seg {
+  flex-wrap: wrap;
+  min-width: 0;
+}
