@@ -187,7 +187,7 @@ function paint(): void {
   paintSide();
 }
 
-// The SMALL form of the Discord pill: the first TWO people of the channel as round faces (each with its own green ring while that person speaks, dim while muted) and your MICROPHONE button. While something stronger owns the main pill (music, a recording ...) Discord shows like this as a side pill beside it. A click on the microphone turns your microphone off / on; a click anywhere else on the pill makes Discord the main pill. The microphone is red with a slash while you are muted or deafened. style: src/popups/sides.css.
+// The SMALL form of the Discord pill: TWO round faces of the people who talk (the ones speaking now, then the ones who spoke last; each with its own green ring while that person speaks, dim while muted) and your MICROPHONE button. While something stronger owns the main pill (music, a recording ...) Discord shows like this as a side pill beside it. A click on the microphone turns your microphone off / on; a click anywhere else on the pill makes Discord the main pill. The microphone is red with a slash while you are muted or deafened. style: src/popups/sides.css.
 const sideBox = document.createElement("div");
 // Its class, so sides.css can style it.
 sideBox.className = "dc-side";
@@ -223,10 +223,30 @@ function sideHeight(): number {
 // Which people the small faces show now (ids and pictures), so the faces are only rebuilt when that changes.
 let sideKey = "";
 
-// Draw the small form from the newest picture Rust sent: the first two people with their rings, and the microphone.
+// When each person last spoke, in milliseconds (person id -> time). The small form uses it to show the people who talk now, then the ones who talked most recently.
+const lastSpoke = new Map<string, number>();
+
+// Pick the people the small form shows: everyone who speaks right now comes first, then the ones who spoke most recently, then the rest in the channel's own order. The chosen people are then put back into the channel's order, so two faces never swap places with each other, they only change when somebody new starts talking.
+function sidePeople(): Member[] {
+  // The people of the channel now.
+  const all = members();
+  // The time of this look.
+  const now = Date.now();
+  // Forget people who left the channel, so the list never grows.
+  for (const id of [...lastSpoke.keys()]) if (!all.some((m) => m.id === id)) lastSpoke.delete(id);
+  // Whoever speaks right now gets "now" as the time they last spoke.
+  for (const m of all) if (m.speaking) lastSpoke.set(m.id, now);
+  // Sort by last time spoken (newest first); equal times keep the channel's order (sort is stable). Nobody has spoken yet = everyone is 0 = the channel's order.
+  const ranked = [...all].sort((a, b) => (lastSpoke.get(b.id) ?? 0) - (lastSpoke.get(a.id) ?? 0));
+  // Keep the best few, and show them in the channel's own order.
+  const best = new Set(ranked.slice(0, SIDE_FACES).map((m) => m.id));
+  return all.filter((m) => best.has(m.id));
+}
+
+// Draw the small form from the newest picture Rust sent: the people who talk (or talked last) with their rings, and the microphone.
 function paintSide(): void {
-  // The first two people of the channel (a stable order, so the faces never swap places while someone speaks).
-  const shown = members().slice(0, SIDE_FACES);
+  // The people to show now (see sidePeople).
+  const shown = sidePeople();
   // The key of those people.
   const key = shown.map((m) => `${m.id}:${m.avatar ?? ""}`).join(",");
   // New people: build the faces again (they are the same round faces as the big pill, only smaller).
