@@ -343,3 +343,97 @@
 .cb[data-drop="true"] .cb-head {
   opacity: 0.25;
 }
+
+/* The ghost chip: hangs from the mouse while files are dragged over the Clipboard tab (src/tabs/clipboardGhost.ts). Its top-left corner is the mouse point and it turns around that point, so it swings like something held by one corner. It lives on the page body, so it needs its own colour variable. */
+.cb-ghost {
+  /* The orange of this tab. */
+  --cb-accent: 251 146 60;
+  /* Fixed on the screen, at the top-left; the script moves it with a transform. */
+  position: fixed;
+  left: 0;
+  top: 0;
+  /* The turn happens around the mouse point (the top-left corner of this box). */
+  transform-origin: 0 0;
+  /* Above everything of the island. */
+  z-index: 100000;
+  /* The mouse must never be blocked by the chip. */
+  pointer-events: none;
+  /* A quick fade in and out. */
+  transition: opacity 120ms ease-out;
+  /* The browser knows the transform will change a lot. */
+  will-change: transform, opacity;
+  font-family: system-ui, "Segoe UI", sans-serif;
+}
+
+/* The part that hangs below the mouse point, centred sideways. */
+.cb-ghost-hang {
+  position: absolute;
+  left: 0;
+  top: 8px;
+  /* Centred under the point. */
+  transform: translateX(-50%);
+}
+
+/* Every layer of the stack: a dark soft chip with an orange glow ring (soft edge, no hard line). */
+.cb-ghost-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 15px;
+  background: rgb(28 24 22 / 0.94);
+  box-shadow: 0 0 0 1.5px rgb(var(--cb-accent) / 0.55), 0 6px 18px rgb(0 0 0 / 0.45);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The front chip is on top and in normal flow, it sets the size of the stack. */
+.cb-ghost-front {
+  position: relative;
+  /* Never wider than a card, long names end with "...". */
+  max-width: 190px;
+}
+.cb-ghost-front svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: rgb(var(--cb-accent));
+  /* Small icons get a 0.5px glow in their own colour (the "nothing pixelated" rule). */
+  filter: drop-shadow(0 0 0.5px rgb(var(--cb-accent)));
+}
+.cb-ghost-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+/* "+2" for the other files. */
+.cb-ghost-more {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: rgb(var(--cb-accent) / 0.25);
+  color: rgb(var(--cb-accent));
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* The layers behind the front chip: the same size, turned a little and shifted, so it looks like a small stack. */
+.cb-ghost-back1,
+.cb-ghost-back2 {
+  position: absolute;
+  inset: 0;
+  /* They have no content, only the shape. */
+  padding: 0;
+  transform-origin: 50% 0;
+}
+.cb-ghost-back1 {
+  transform: translate(5px, 4px) rotate(4deg);
+  opacity: 0.8;
+}
+.cb-ghost-back2 {
+  transform: translate(-5px, 8px) rotate(-5deg);
+  opacity: 0.55;
+}

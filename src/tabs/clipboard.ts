@@ -9,6 +9,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 // The window's own drag-and-drop hook (Tauri hands us the real file paths of dropped files).
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+// The ghost chip that follows the mouse while files are dragged over the tab (all its looks and swinging live in clipboardGhost.ts).
+import { ghostFollow, ghostHide, ghostSettle, setGhostFiles } from "./clipboardGhost";
 
 // One card, as Rust sends it (the same names as ItemOut in clipboard.rs).
 type Card = {
@@ -280,10 +282,13 @@ function initDrop(): void {
     getCurrentWebview()
       .onDragDropEvent((event) => {
         const payload = event.payload;
+        // Remember what is dragged (the file paths come only with "enter"), even while the tab is hidden: the drag may enter over the pill and the tab opens afterwards.
+        if (payload.type === "enter") setGhostFiles(payload.paths);
         // Not on screen: ignore everything.
         if (!active) return;
         if (payload.type === "leave") {
-          // The files left the window.
+          // The files left the window: the ghost chip fades away.
+          ghostHide();
           page.dataset.drop = "false";
           return;
         }
@@ -293,10 +298,22 @@ function initDrop(): void {
         if (payload.type === "drop") {
           page.dataset.drop = "false";
           // Dropped on the tab: Rust copies the files into its own folder and makes cards.
-          if (over && payload.paths.length > 0) invoke("clipboard_add_files", { paths: payload.paths });
+          if (over && payload.paths.length > 0) {
+            invoke("clipboard_add_files", { paths: payload.paths });
+            // The ghost chip flies to where the new card appears (the left end of the row), shrinks and fades.
+            setGhostFiles(payload.paths);
+            const rowBox = row.getBoundingClientRect();
+            ghostSettle(rowBox.left + 70, rowBox.top + 8);
+          } else {
+            // Dropped beside the tab: the ghost just fades.
+            ghostHide();
+          }
         } else {
           // Still dragging (enter or over): light up the page while the files are above it.
           page.dataset.drop = String(over);
+          // The ghost chip hangs from the mouse while it is over the tab, and fades when it is beside it.
+          if (over) ghostFollow(payload.position.x / ratio, payload.position.y / ratio);
+          else ghostHide();
         }
       })
       .catch(() => {
@@ -376,6 +393,8 @@ export const clipboardTab: Tab = {
   setActive: (on) => {
     // Remember it.
     active = on;
+    // Leaving the tab in the middle of a drag: the ghost chip goes away.
+    if (!on) ghostHide();
     // Keep the "time ago" fresh only while someone looks.
     window.clearInterval(tick);
     tick = 0;
