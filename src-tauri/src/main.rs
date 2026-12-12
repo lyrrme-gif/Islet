@@ -23,6 +23,8 @@ mod audiolevel;
 mod brightness;
 // The Bluetooth watcher lives in its own file, bluetooth.rs (Windows only).
 mod bluetooth;
+// The Wi-Fi watcher lives in its own file, wifi.rs (Windows only).
+mod wifi;
 // The Caps Lock watcher lives in its own file, lockkeys.rs (Windows only).
 mod lockkeys;
 // The notification watcher lives in its own file, notifications.rs (Windows only).
@@ -174,6 +176,8 @@ fn main() {
 
             // BLUETOOTH: start watching paired Bluetooth devices. From now on the page gets the message "bluetooth-changed" (name + connected / disconnected) whenever one connects or disconnects.
             bluetooth::start(app.handle().clone());
+            // WI-FI: start watching the Wi-Fi. The page gets the message "wifi-state" (connected + network name) whenever it connects or is lost.
+            wifi::start(app.handle().clone());
             // Start the media watcher (what every app is playing) on its own thread.
             media::start(app.handle().clone());
 
