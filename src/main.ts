@@ -1,7 +1,7 @@
 // Bring in initNotch (makes the island work) and the functions that change its size, roundness, gap, idle delay and look, from notch.ts.
 // Bring in setGlassTheme (draws the Glass and Frost themes, or stops them) from glass.ts.
 import { setGlassTheme } from "./glass/glass";
-import { initNotch, setSize, setClosedHeight, setIdleDelay, setLook, setOpenRadius, setFloatingGap, setIdleLook, setEdgeTouch, setWakeDwell, islandTapFromRust } from "./notch";
+import { initNotch, setSize, setIdleDelay, setLook, setIdleLook, setEdgeTouch, setWakeDwell, islandTapFromRust } from "./notch";
 // Bring in the list of every setting, so applyAllSettings can walk through all of them.
 import { SETTINGS } from "./settings";
 // Bring in the settings store: load the saved values, read one, change one, and hear about changes (also the ones made in the settings window).
@@ -126,16 +126,6 @@ function applySetting(id: string): void {
       setGlassTheme(theme);
     }
   }
-  // Open width or height: give the open island both numbers together (setSize always takes a width AND a height).
-  else if (id === "openWidth" || id === "openHeight") setSize("open", num("openWidth"), num("openHeight"));
-  // Open corner roundness.
-  else if (id === "openRadius") setOpenRadius(num("openRadius"));
-  // Closed height. (The closed WIDTH is automatic: idle.ts measures the parts on the pill and gives the width to the island.)
-  else if (id === "closedHeight") setClosedHeight(num("closedHeight"));
-  // Mini width or height: both together.
-  else if (id === "miniWidth" || id === "miniHeight") setSize("mini", num("miniWidth"), num("miniHeight"));
-  // The floating gap from the top edge.
-  else if (id === "floatingGap") setFloatingGap(num("floatingGap"));
   // The dock switch or one of the tab switches ("tabOn_home", "tabOn_timer" ...): work out again which tabs are on and whether the dock shows.
   else if (id === "tabsDock" || id.startsWith("tabOn_")) applyTabs();
   // The Clipboard "keep" switch: tell the Rust clipboard engine (it saves the list to disk while this is on, and wipes it at the next start when it is off). If there is no Rust (a plain browser) the call fails, which is fine.

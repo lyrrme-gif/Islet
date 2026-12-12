@@ -66,6 +66,9 @@ export const SECTIONS: Section[] = [
   { id: "edge", label: "Edge docks" },
 ];
 
+// The size of the open island in pixels (the same numbers as --notch-open-w / -h in style.css). The Home tab uses them to work out its widget grid.
+export const OPEN_SIZE = { width: 420, height: 180 };
+
 // Every setting, in the order they appear on their page (top to bottom). The defaults are the same numbers as the start values in style.css.
 export const SETTINGS: Setting[] = [
   // ---- Island section ----
@@ -74,20 +77,7 @@ export const SETTINGS: Setting[] = [
   // The theme of the island: plain black (default), see-through glass that bends the desktop behind it, or frosted (only the bottom part bends the desktop). The glass pictures come from Rust (glassdxgi.rs).
   { id: "theme", section: "island", label: "Theme", kind: "choice", default: "default", options: [{ value: "default", label: "Default (black)" }, { value: "glass", label: "Glass" }, { value: "frost", label: "Frost" }], help: "Glass shows the desktop behind the island bent like a lens. Frost is blurred, and only its bottom part bends. While a glass theme is on, screen recorders do not see the island." },
   { id: "blackSwell", section: "island", label: "Water edge (black theme)", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "The black island swells toward the cursor like a drop of water. Glass and Frost always do this by themselves." }, // task 50: kept on the user's request, can be switched off
-  // How wide the open island is.
-  { id: "openWidth", section: "island", label: "Open width", kind: "number", default: 420, min: 100, max: 1200, step: 10, unit: "px" },
-  // How tall the open island is.
-  { id: "openHeight", section: "island", label: "Open height", kind: "number", default: 180, min: 60, max: 600, step: 10, unit: "px" },
-  // How round the bottom corners of the open island are.
-  { id: "openRadius", section: "island", label: "Open corner roundness", kind: "number", default: 32, min: 0, max: 100, step: 1, unit: "px" },
-  // How tall the closed pill is. (Its WIDTH is automatic, task 60: it is as wide as the parts on it, see the Idle section.)
-  { id: "closedHeight", section: "island", label: "Closed height", kind: "number", default: 36, min: 20, max: 120, step: 2, unit: "px" },
-  // How wide the tiny empty pill is (the one after some idle minutes).
-  { id: "miniWidth", section: "island", label: "Mini width", kind: "number", default: 70, min: 30, max: 300, step: 5, unit: "px" },
-  // How tall the tiny empty pill is.
-  { id: "miniHeight", section: "island", label: "Mini height", kind: "number", default: 30, min: 16, max: 100, step: 2, unit: "px" },
-  // The gap between the top edge of the screen and the island, only used by the floating look.
-  { id: "floatingGap", section: "island", label: "Gap from the top (floating)", kind: "number", default: 10, min: 0, max: 100, step: 1, unit: "px", help: "Only used when the look is Floating." },
+  // The island's sizes are NOT settings (user, 2026-12-12): they always stay at the defaults written in style.css.
 
   // ---- Idle section ----
   // How many minutes the closed island waits, untouched, before it shrinks to the mini pill.

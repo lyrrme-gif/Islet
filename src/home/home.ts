@@ -25,7 +25,8 @@ import { GAP, MAX_COLS, MIN_COLS, fit, footprint, limitsFor, loadLayout, lookFor
 // Bring in the island state (which tab is chosen), the function that makes the open island wider, and the settings reader.
 import { state } from "../state";
 import { setOpenExtraWidth } from "../notch";
-import { getSetting, onSettingChange } from "../settingsStore";
+// The fixed size of the open island.
+import { OPEN_SIZE } from "../settings";
 
 // Every widget that exists, in the order they are shown on the shelf.
 const WIDGETS: Widget[] = [clockWidget, calendarWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget, batteryWidget];
@@ -124,9 +125,9 @@ function limitsOf(id: string): Limits | undefined {
 // The numbers the layout tools need, worked out from the island size settings (NOT measured on screen, because the island is gliding while it opens and a measure then would be wrong). One reference cell is a quarter of the normal width and half of the normal height; the limits are the widest Home may become and the height of the widget area.
 function metrics(): Metrics {
   // The width of one reference column at the normal island size: the open width, minus the page padding and the three gaps, divided by the four columns.
-  const cellW = (Number(getSetting("openWidth")) - SIDE_PADDING - (MIN_COLS - 1) * GAP) / MIN_COLS;
+  const cellW = (OPEN_SIZE.width - SIDE_PADDING - (MIN_COLS - 1) * GAP) / MIN_COLS;
   // The height of the widget area, and from it the height of one of the two reference rows.
-  const maxH = Number(getSetting("openHeight")) - STAGE_VERTICAL;
+  const maxH = OPEN_SIZE.height - STAGE_VERTICAL;
   const cellH = (maxH - GAP) / 2;
   // The widest area: MAX_COLS columns with their gaps. Whole pixels.
   // Never wider than the screen (the screen, not the window: at start the window is still small). 120 px are left for the island's padding, shoulders and a margin.
@@ -137,7 +138,7 @@ function metrics(): Metrics {
 // Make the island as wide as the widgets need: the widest right edge of any widget, minus the width the normal island already has. Only the Home tab being CHOSEN counts (not "on screen"), so the island already has the right width when it opens; any other tab chosen = back to the normal width.
 function applyWidth(): void {
   // The width of the widget area at the normal island size.
-  const base = Number(getSetting("openWidth")) - SIDE_PADDING;
+  const base = OPEN_SIZE.width - SIDE_PADDING;
   // The extra width, in whole pixels (so the island's edge never lands between two screen dots). Never negative.
   const extra = state.tab === "home" ? Math.max(0, Math.round(usedWidth(layout) - base)) : 0;
   // Ask the island for this extra width (it glides there).
@@ -729,10 +730,6 @@ export const homeTab: Tab = {
     editButton = find('[data-act="edit"]');
     // The Edit button starts edit mode.
     editButton.addEventListener("click", startEditing);
-    // The open width and height settings decide the limits and the width of one reference column, so when one changes everything is worked out again.
-    onSettingChange((id) => {
-      if (id === "openWidth" || id === "openHeight") render();
-    });
     // Load the saved layout (or the default one) and draw it.
     layout = loadLayout(WIDGETS, metrics());
     render();
