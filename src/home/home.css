@@ -457,6 +457,9 @@ html[data-home-edit="on"] #dock {
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  /* Room above the icons for the blue check badges (they stick out 2 pixels over the top, and a sideways-scrolling box also cuts at the top); the negative margin takes the same room back, so nothing moves. */
+  padding-top: 4px;
+  margin-top: -4px;
 }
 
 /* One shelf item: the round icon with its name under it. */
