@@ -1,4 +1,4 @@
-// sidepills.ts: the SIDE PILLS. The island shows ONE main activity at a time. Every other running activity that has a small form is shown as a SIDE PILL: a small black pill that sits beside the main pill (the first one on the right, the second one on the left). Clicking a side pill makes that activity the main one (activities.ts does the switching, this file only draws the pills and tells who was clicked). The pills follow the island while it glides to a new size, and tell the Rust side where they are, so clicks on them are not lost.
+// sidepills.ts: the SIDE PILLS. The island shows ONE main activity at a time. Every other running activity that has a small form is shown as a SIDE PILL: a small black pill that sits beside the main pill (the first one on the right, the second on the left, the third on the right again, and so on, as many as there are). Clicking a side pill makes that activity the main one (activities.ts does the switching, this file only draws the pills and tells who was clicked). The pills follow the island while it glides to a new size, and tell the Rust side where they are, so clicks on them are not lost.
 
 // "invoke" calls a Rust function by its name; "listen" waits for a message from Rust.
 import { invoke } from "@tauri-apps/api/core";
@@ -50,7 +50,10 @@ function layout(): boolean {
   let text = `${rect.left},${rect.top},${rect.width},${rect.height}`;
   // The pills that are really shown (not the ones that are fading out).
   const shown: HTMLElement[] = [];
-  // Go through the order: index 0 = right side, index 1 = left side.
+  // Where the next pill on each side starts: the right ones line up outward from the main pill's right edge, the left ones from its left edge (so any number of pills fits).
+  let rightEdge = rect.right;
+  let leftEdge = rect.left;
+  // Go through the order: index 0 = first right, index 1 = first left, index 2 = second right, and so on (right, left, right, left ...).
   order.forEach((id, index) => {
     // The pill's box.
     const box = boxes.get(id);
@@ -59,8 +62,12 @@ function layout(): boolean {
     // Its width and height (written when it was set; the height is the usual one when the activity asked for none).
     const width = parseFloat(box.dataset.w ?? "0");
     const height = parseFloat(box.dataset.h ?? String(SIDE_HEIGHT));
-    // The right pill starts after the main pill's right edge; the left pill ends before its left edge.
-    const left = index === 0 ? rect.right + GAP : rect.left - GAP - width;
+    // Even index = right side, odd index = left side. A right pill starts after the last right pill's edge; a left pill ends before the last left pill's edge.
+    const onRight = index % 2 === 0;
+    const left = onRight ? rightEdge + GAP : leftEdge - GAP - width;
+    // The next pill on this side goes beyond this one.
+    if (onRight) rightEdge = left + width;
+    else leftEdge = left;
     // Centre it up and down on the main pill.
     const top = rect.top + (rect.height - height) / 2;
     // Write the place (left and top, not a transform, so the edges stay sharp).

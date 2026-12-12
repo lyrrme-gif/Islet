@@ -173,8 +173,8 @@ function render(): void {
     // Make the island glide back to its own size.
     setActivitySize(null);
   }
-  // The side pills: every other living activity that has a small form (the strongest first, at most two). None while the island is open or free.
-  const others = best ? [...live.values()].filter((item) => item !== best && item.def.side).sort((a, b) => rank(b) - rank(a) || b.stamp - a.stamp).slice(0, 2) : [];
+  // The side pills: every other living activity that has a small form (the strongest first, no limit: they line up right, left, right, left ...). None while the island is open or free.
+  const others = best ? [...live.values()].filter((item) => item !== best && item.def.side).sort((a, b) => rank(b) - rank(a) || b.stamp - a.stamp) : [];
   // A side pill's time keeps running while it waits beside the main pill (a 'No match' or a song chip must not stay for ever). Only the main pill's timer used to run, so a timed side pill never ended. arm() does nothing for ones with no limit or a timer that already runs.
   for (const item of others) arm(item);
   // Hand them to the side pills layer.
