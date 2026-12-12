@@ -154,6 +154,23 @@
 @keyframes cb-pop { from { opacity: 0; transform: scale(0.92); } }
 @keyframes cb-flash { from { background: rgb(var(--cb-accent) / 0.45); } }
 
+/* The card or folder a dragged card is held over lights up blue and grows a little. */
+.cb-card[data-over="true"] { box-shadow: 0 0 0 2px rgb(96 165 250); background: rgb(96 165 250 / 0.28); transform: scale(0.96); }
+/* The floating copy of a dragged card. It lives on the page body, so it needs its own colour, font and text colour. It lets the mouse through. */
+.cb-card.cb-drag {
+  --cb-accent: 251 146 60;
+  position: fixed;
+  z-index: 100000;
+  pointer-events: none;
+  opacity: 0.9;
+  transform: rotate(4deg);
+  background: rgb(34 34 36);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.5);
+  color: #fff;
+  font-family: system-ui, "Segoe UI", sans-serif;
+}
+.cb-drag .cb-tools { display: none; }
+
 /* The big press area: the strip on top, the content under it. */
 .cb-main {
   display: flex;

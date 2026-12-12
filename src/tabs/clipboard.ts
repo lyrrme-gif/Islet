@@ -497,6 +497,120 @@ function makeFolder(): void {
   note("Folder made.");
 }
 
+// ---------------------------------------------------------------- dragging a card inside the tab (mouse events, because Tauri's file drop takes over the browser's own drag and drop)
+
+// Put a card into a folder (taking it out of its old folder first).
+function addToFolder(folder: Folder, card: Card): void {
+  // The folder it is in now (if any).
+  const old = folders.find((item) => item.id === inFolder.get(card.id));
+  // Already there: nothing to do.
+  if (old === folder) return;
+  // Did this page pin it earlier? Then the new folder takes that over.
+  let ours = false;
+  if (old) {
+    ours = old.pinnedByUs.includes(card.id);
+    old.items = old.items.filter((ref) => ref.id !== card.id);
+    old.pinnedByUs = old.pinnedByUs.filter((id) => id !== card.id);
+    // An empty folder goes away.
+    if (old.items.length === 0) folders = folders.filter((item) => item !== old);
+  } else if (!card.pinned) {
+    // A loose card gets pinned, so Clear leaves it alone.
+    togglePin(card.id);
+    ours = true;
+  }
+  folder.items.push({ id: card.id, ts: card.ts });
+  if (ours) folder.pinnedByUs.push(card.id);
+  // Keep the table right for a next move.
+  rebuildIndex();
+}
+
+// A card was let go on another card or on a folder.
+function dropCard(sourceId: number, target: HTMLElement): void {
+  // The card that was dragged (it may be gone by now).
+  const source = cards.find((card) => card.id === sourceId);
+  if (!source) return;
+  // The folder under the mouse, or the folder of the card under the mouse.
+  const otherId = Number(target.dataset.card);
+  const folderId = target.dataset.folder ?? inFolder.get(otherId);
+  let folder = folders.find((item) => item.id === folderId);
+  if (folder) {
+    // Same folder already: nothing happens.
+    if (inFolder.get(sourceId) === folder.id) return;
+    addToFolder(folder, source);
+    note(`Moved to ${folder.name}.`);
+  } else {
+    // Two loose cards: make a new folder of them.
+    const other = cards.find((card) => card.id === otherId);
+    if (!other) return;
+    folder = { id: `f${Date.now()}`, name: `Folder ${folders.length + 1}`, ts: Date.now(), items: [], pinnedByUs: [] };
+    folders.push(folder);
+    addToFolder(folder, other);
+    addToFolder(folder, source);
+    note("Folder made.");
+  }
+  saveFolders();
+  rebuildIndex();
+  paint();
+}
+
+// The mouse went down on a file card: if it then moves, the card is being dragged.
+function startCardDrag(event: PointerEvent, box: HTMLElement, id: number): void {
+  // Left button only.
+  if (event.button !== 0) return;
+  // Where the press started, and where on the card.
+  const startX = event.clientX;
+  const startY = event.clientY;
+  const rect = box.getBoundingClientRect();
+  // The floating copy that follows the mouse (null until the mouse has really moved).
+  let ghost: HTMLElement | null = null;
+  // The card or folder under the mouse.
+  let target: HTMLElement | null = null;
+  const move = (e: PointerEvent) => {
+    if (!ghost) {
+      // A shaky click is not a drag.
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) < 6) return;
+      ghost = box.cloneNode(true) as HTMLElement;
+      ghost.classList.remove("new", "flash");
+      ghost.classList.add("cb-drag");
+      ghost.style.width = `${rect.width}px`;
+      ghost.style.height = `${rect.height}px`;
+      document.body.appendChild(ghost);
+    }
+    // Keep the copy under the same point of the mouse.
+    ghost.style.left = `${e.clientX - (startX - rect.left)}px`;
+    ghost.style.top = `${e.clientY - (startY - rect.top)}px`;
+    // Near an end of the row: scroll, so cards further away can be reached.
+    const edges = row.getBoundingClientRect();
+    if (e.clientX < edges.left + 24) row.scrollLeft -= 10;
+    if (e.clientX > edges.right - 24) row.scrollLeft += 10;
+    // What is under the mouse (the copy itself lets the mouse through).
+    const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(".cb-row .cb-card") ?? null;
+    // The card cannot be dropped on itself.
+    const next = hit && hit.dataset.card !== String(id) ? hit : null;
+    if (target !== next) {
+      if (target) delete target.dataset.over;
+      target = next;
+      if (target) target.dataset.over = "true";
+    }
+  };
+  const end = (e: PointerEvent) => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", end);
+    window.removeEventListener("pointercancel", end);
+    // It was only a click.
+    if (!ghost) return;
+    ghost.remove();
+    // The browser sends a click after letting go: swallow it, or it would copy the card or close the island.
+    const swallow = (click: Event) => click.stopPropagation();
+    window.addEventListener("click", swallow, true);
+    window.setTimeout(() => window.removeEventListener("click", swallow, true), 0);
+    if (target && e.type === "pointerup") dropCard(id, target);
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", end);
+}
+
 // Build the card of one file.
 function makeCard(card: Card, fresh: boolean): HTMLElement {
   // Which group it belongs to (it decides the strip's colour).
@@ -504,6 +618,10 @@ function makeCard(card: Card, fresh: boolean): HTMLElement {
   // The card box.
   const box = make("div", `cb-card${fresh ? " new" : ""}`);
   box.dataset.cat = category;
+  // Its id, so a drop can tell which card it landed on.
+  box.dataset.card = String(card.id);
+  // Dragging works in the normal row only (not while picking, not inside a folder).
+  if (!selecting && !currentFolder()) box.addEventListener("pointerdown", (event) => startCardDrag(event, box, card.id));
   box.dataset.thumb = String(!!card.thumb);
   // The folder it is in (if any).
   const folderId = inFolder.get(card.id);
@@ -560,6 +678,8 @@ function makeFolderCard(folder: Folder): HTMLElement {
   // The card box.
   const box = make("div", "cb-card");
   box.dataset.cat = "folder";
+  // Its id, so a dragged card can be dropped on it.
+  box.dataset.folder = folder.id;
   // A press opens the folder.
   const main = mainButton("Open the folder", () => {
     openFolder = folder.id;
