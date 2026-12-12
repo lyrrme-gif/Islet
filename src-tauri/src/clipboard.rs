@@ -770,6 +770,18 @@ fn insert_item(item: Item) {
     publish();
 }
 
+// Tell the page "something new was copied" (the 'Copied' chip on the pill listens). It only carries the kind, a short title and the program, never the full content.
+fn announce(item: &Item) {
+    // Without the app handle (it is set at start) there is nobody to tell.
+    if let Some(app) = APP.get() {
+        // One small JSON object: kind ("text", "files" or "image"), the card title and the program that copied.
+        let _ = app.emit(
+            "clipboard-copied",
+            serde_json::json!({ "kind": item.kind, "label": item.label, "app": item.app }),
+        );
+    }
+}
+
 // Handle one thing that was read from the clipboard: make it a card.
 fn add_captured(content: Captured, app: String) {
     // The hash of the content; if it is the same as the last thing we saw, there is nothing to do.
@@ -795,6 +807,8 @@ fn add_captured(content: Captured, app: String) {
             let mut item = new_item(id, "text", "clip", &app, sig);
             item.label = text.replace(['\r', '\n'], " ").trim().chars().take(100).collect();
             item.text = text;
+            // Tell the page a new text was copied (for the 'Copied' chip), then store the card.
+            announce(&item);
             insert_item(item);
         }
         Captured::Files(paths) => {
@@ -802,7 +816,10 @@ fn add_captured(content: Captured, app: String) {
             if paths.iter().all(|p| is_ours(p)) {
                 return;
             }
-            insert_item(files_item(id, &paths, "clip", &app, sig));
+            // Tell the page new files were copied, then store the card.
+            let item = files_item(id, &paths, "clip", &app, sig);
+            announce(&item);
+            insert_item(item);
         }
         Captured::Image { width, height, rgba } => {
             // Save the picture as a PNG file in the card's own folder.
@@ -830,6 +847,8 @@ fn add_captured(content: Captured, app: String) {
             item.width = width;
             item.height = height;
             item.label = format!("Picture {} x {}", width, height);
+            // Tell the page a picture was copied, then store the card.
+            announce(&item);
             insert_item(item);
         }
     }
