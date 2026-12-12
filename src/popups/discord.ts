@@ -183,10 +183,67 @@ function paint(): void {
   muteButton.classList.toggle("on", !!voice.mute);
   // Light the deafen button red while your sound is off (Discord tells us in "deaf").
   deafButton.classList.toggle("on", !!voice.deaf);
+  // The small form too.
+  paintSide();
 }
 
-// Tell the manager about this pill. priority 3: lower than the pop-ups and game mode (they must be able to cover it). waits: true = when something stronger takes the island the pill comes back afterwards. ms: null = it stays as long as you are in the voice channel.
-registerActivity({ id: "discord", priority: 3, waits: true, ms: null, element: box, size });
+// The SMALL form of the Discord pill: ONE round face (whoever speaks, else the first person) and how many people are in the channel. While something stronger owns the main pill (music, a recording ...) Discord shows like this as a side pill beside it. style: src/popups/sides.css.
+const sideBox = document.createElement("div");
+// Its class, so sides.css can style it.
+sideBox.className = "dc-side";
+// Its content: the round face and the head count.
+sideBox.innerHTML = '<span class="dc-s-face"></span><span class="dc-s-count"></span>';
+// The round face holder and the count text.
+const sideFace = sideBox.querySelector<HTMLElement>(".dc-s-face")!;
+const sideCount = sideBox.querySelector<HTMLElement>(".dc-s-count")!;
+// Which person the small face shows now (their id and picture), so the face is only rebuilt when that changes.
+let sideKey = "";
+
+// The width of the small form in pixels: 10 space, 16 face, 6 gap, the number (about 7 pixels per digit), 10 space; never narrower than 52. sides.css uses the same numbers.
+function sideWidth(): number {
+  // How many digits the head count has.
+  const digits = String(members().length).length;
+  // Add it up.
+  return Math.max(52, 10 + 16 + 6 + digits * 7 + 10);
+}
+
+// Draw the small form from the newest picture Rust sent: the face of whoever speaks (else the first person), a green ring while anybody speaks, and the head count.
+function paintSide(): void {
+  // The people in the channel.
+  const all = members();
+  // Whoever speaks now, else the first one.
+  const who = all.find((m) => m.speaking) ?? all[0];
+  // The key of that person.
+  const key = who ? `${who.id}:${who.avatar ?? ""}` : "";
+  // A new person: build the face again (the letter first, the picture on top, like the big faces).
+  if (key !== sideKey) {
+    sideKey = key;
+    // Throw the old face away.
+    sideFace.replaceChildren();
+    if (who) {
+      // The first letter of the name.
+      const letter = document.createElement("span");
+      letter.textContent = (who.name.trim()[0] ?? "?").toUpperCase();
+      sideFace.appendChild(letter);
+      // The picture, only for people who have one; when it cannot load the letter stays.
+      if (who.avatar) {
+        const image = document.createElement("img");
+        image.src = who.avatar;
+        image.alt = who.name;
+        image.onerror = () => image.remove();
+        sideFace.appendChild(image);
+      }
+    }
+  }
+  // Green ring while anybody speaks.
+  sideBox.dataset.speaking = all.some((m) => m.speaking) ? "yes" : "no";
+  // The head count.
+  const count = String(all.length);
+  if (sideCount.textContent !== count) sideCount.textContent = count;
+}
+
+// Tell the manager about this pill. priority 15: under music that plays (20), so music takes the main pill and Discord becomes a side pill beside it; above a plain timer (10) and a paused song (6). The pop-ups, game mode and downloads have no small form, so they still cover it. waits: true = it stays alive as a side pill and comes back afterwards. ms: null = it stays as long as you are in the voice channel.
+registerActivity({ id: "discord", priority: 15, waits: true, ms: null, element: box, size, side: { element: sideBox, width: sideWidth } });
 
 // Decide whether the pill should be on the island right now, and show or hide it.
 function refresh(): void {

@@ -374,10 +374,52 @@ function paint(): void {
   }
   // The class "has-art" tells style.css whether to show the image or the note.
   artBox.classList.toggle("has-art", data !== "");
+  // The small form: the same picture (only changed when it really changed), the title, and rest / move for the bars.
+  if (sideImage.getAttribute("src") !== (data || null)) {
+    // A picture: show it.
+    if (data) sideImage.src = data;
+    // None: remove it, so the grey frame shows.
+    else sideImage.removeAttribute("src");
+  }
+  // sides.css shows the image only when this class is on.
+  sideCover.classList.toggle("has-art", data !== "");
+  // The title (only written when it changed).
+  if (sideText.textContent !== shown.title) sideText.textContent = shown.title;
+  // The bars rest while paused.
+  sideBox.classList.toggle("paused", shown.status !== "playing");
 }
 
-// Tell the manager about this pill. priority 2: under the pop-ups, game mode and Discord for now (Discord as a side pill next to music comes later). waits: true = when something stronger takes the island, music comes back afterwards. ms: null = it stays while music plays.
-registerActivity({ id: "music", priority: 2, waits: true, ms: null, element: box, size });
+// The SMALL form of the music pill: a tiny cover, the song title and three tiny bars. While a stronger activity (record, Shazam ...) owns the main pill, music shows like this as a side pill beside it. style: src/popups/sides.css.
+const sideBox = document.createElement("div");
+// Its class, so sides.css can style it.
+sideBox.className = "mu-side";
+// Its content: the cover (with its picture inside), the title, the three bars.
+sideBox.innerHTML = '<span class="mu-s-cover"><img alt=""></span><span class="mu-s-text"></span><span class="mu-s-wave"><i></i><i></i><i></i></span>';
+// The small cover frame and its picture.
+const sideCover = sideBox.querySelector<HTMLElement>(".mu-s-cover")!;
+const sideImage = sideBox.querySelector<HTMLImageElement>(".mu-s-cover img")!;
+// The small title.
+const sideText = sideBox.querySelector<HTMLElement>(".mu-s-text")!;
+
+// The width of the small form in pixels: 10 space, 16 cover, 6 gap, the title (never wider than 76), 6 gap, 10 bars, 10 space. sides.css uses the same numbers.
+function sideWidth(): number {
+  // Measure the title in the font sides.css gives it.
+  if (measurer) measurer.font = "600 11px system-ui, sans-serif";
+  // The title's width (a rough guess of 6 pixels per letter when measuring is impossible).
+  const title = sideText.textContent ?? "";
+  const measured = measurer ? Math.ceil(measurer.measureText(title).width) : title.length * 6;
+  // Add everything up; never narrower than 70.
+  return Math.max(70, 10 + 16 + 6 + Math.min(76, measured) + 6 + 10 + 10);
+}
+
+// How strong the music pill is right now (the manager asks again every time it decides who is the main pill): a song that plays is 20, a paused one only 6 (so Discord, 15, takes the main pill then).
+function priorityNow(): number {
+  // Playing or not.
+  return shown && shown.status === "playing" ? 20 : 6;
+}
+
+// Tell the manager about this pill. priority is a FUNCTION (priorityNow). waits: true = when something stronger takes the island, music stays alive as a side pill (it has a small form) and comes back afterwards. ms: null = it stays while music plays.
+registerActivity({ id: "music", priority: priorityNow, waits: true, ms: null, element: box, size, side: { element: sideBox, width: sideWidth } });
 
 // What the pill looked like the last time it was drawn (a short text). When the next message would draw exactly the same, we do nothing at all: no redrawing, no new glide. Windows sends many messages (a position update every few seconds), and each useless redraw made the wave stutter.
 let lastKey = "";
