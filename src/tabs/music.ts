@@ -24,7 +24,7 @@ const REPEAT_ONE = loop('<path d="M9.200 8.800l1.300-.800v4.600"/>'); // the sam
 const page = document.createElement("div"); // the tab's page
 page.className = "music-tab"; // for music.css
 page.innerHTML = `<canvas class="mt-wave"></canvas><div class="mt-player">
-<div class="mt-head"><div class="mt-tilt"><div class="mt-art" data-keep-open><i class="mt-disc"></i><img alt=""></div><span class="mt-glare"></span></div><div class="mt-names"><b></b><span></span></div></div>
+<div class="mt-head"><div class="mt-tilt"><div class="mt-art" data-keep-open><i class="mt-disc"></i><img alt=""><i class="mt-arm"></i></div><span class="mt-glare"></span></div><div class="mt-names"><b></b><span></span></div></div>
 <div class="mt-seek"><span></span><div class="mt-line" data-keep-open><canvas></canvas></div><span></span></div>
 <div class="mt-buttons"><button class="mt-lyrics-button" title="Lyrics">${LYRICS}</button><button data-do="previous" title="Previous">${PREV}</button><button data-do="toggle" title="Play or pause"></button><button data-do="next" title="Next">${NEXT}</button><button class="mt-repeat-button" title="Repeat">${REPEAT}</button></div>
 </div><div class="mt-lyrics" data-keep-open></div>`; // background, header, seek row, buttons (lyrics on the left, repeat on the right), lyrics
@@ -46,6 +46,16 @@ let timer = 0; // the repeating redraw
 let drawnLyrics = ""; // which lyrics are already built
 let sungIndex = -1; // the line being sung (only moves forward, except for a real seek, see drawLyrics)
 let shownLines: { t: number; words?: { t: number }[] | null }[] = []; // timed lines from the last redraw (the frame loop reads these instead of asking again)
+let scratch: { a: number; pos: number } | null = null; // set while the record is held with the mouse: the pointer's last angle (degrees) and the song place it points at (ms)
+let scratchHold: { pos: number; since: number; until: number } | null = null; // after letting go: keep drawing the chosen place (since = when we let go) for a moment, until the player has really jumped there
+function shownPosition(position: number): number { // the song place to draw: the scratched place while the record is held (and just after), else the player's real place
+  if (scratch) return scratch.pos; // held: follow the hand
+  if (scratchHold) { // just let go
+    if (performance.now() > scratchHold.until || (position > scratchHold.pos - 1200 && position < scratchHold.pos + (performance.now() - scratchHold.since) + 1200)) scratchHold = null; // the player caught up (it is at the chosen place, a little further if time has passed) or it took too long: trust it again
+    else return scratchHold.pos; // still waiting for the jump: do not let the line fly back to the old place
+  }
+  return position; // normal
+}
 
 const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`; // 83000 -> 1:23
 
@@ -62,6 +72,7 @@ function draw(): void { // copy the current song onto the page
   artist.textContent = now?.artist ?? ""; // artist
   if (art.getAttribute("src") !== (now?.art || null)) { // only touch the picture when it changes
     if (now?.art) art.src = now.art; else art.removeAttribute("src"); // new cover or none
+    page.style.setProperty("--mt-cover", now?.art ? `url("${now.art.replace(/["\\]/g, "\\$&")}")` : "none"); // the same picture for the label in the middle of the record (music.css, record style); quotes in the address are escaped so the url() stays whole
   }
   const toggleIcon = now?.playing ? "pause" : "play"; // which icon fits
   if (toggle.dataset.icon !== toggleIcon) { toggle.dataset.icon = toggleIcon; toggle.innerHTML = now?.playing ? PAUSE : PLAY; } // swap only on change
@@ -71,7 +82,7 @@ function draw(): void { // copy the current song onto the page
     repeatButton.innerHTML = repeatMode === "one" ? REPEAT_ONE : REPEAT; // the loop with a 1 for "this song"
     repeatButton.title = repeatMode === "one" ? "Repeat: this song" : repeatMode === "all" ? "Repeat: all" : "Repeat"; // tooltip names the mode
   }
-  const position = now ? Math.min(now.position, now.duration) : 0; // never past the end
+  const position = now ? Math.min(shownPosition(now.position), now.duration) : 0; // never past the end (while the record is scratched this is the scratched place)
   times[0].textContent = clock(position); // passed
   times[1].textContent = "-" + clock((now?.duration ?? 0) - position); // time left
   drawLyrics(now); // right column
@@ -223,17 +234,60 @@ function tiltStep(dt: number): void { // move the pose a little toward the goal 
   writeTilt(); // show it
 }
 
+// ---- scratch: hold the record (only in the "cover with a record sliding out" style) and turn it to jump in the song (idea from Lyra's vinyl.ts) ----
+const armPart = find(".mt-arm"); // the needle arm (leans further in as the song goes on)
+const record = find(".mt-disc"); // the record that can be held
+const MS_PER_TURN = 12000; // one full turn of the record = 12 seconds of song (the same as Lyra)
+function pointerAngle(e: PointerEvent): number { // the angle (degrees) of the mouse as seen from the middle of the record
+  const r = record.getBoundingClientRect(); // where the record is now
+  return (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI; // -180..180
+}
+record.addEventListener("pointerdown", (e: PointerEvent) => { // the mouse went down on the record
+  if (page.dataset.art !== "sleeve") return; // only this art style can be scratched
+  const now = musicNow(false); // the song
+  if (!now?.duration) return; // nothing playing: nothing to jump in
+  e.stopPropagation(); // the island does not treat it as a click on the tab
+  record.setPointerCapture(e.pointerId); // keep hearing the mouse even when it leaves the record
+  scratch = { a: pointerAngle(e), pos: shownPosition(now.position) }; // start from where the song is
+  scratchHold = null; // forget an older jump
+  page.dataset.scratch = "true"; // music.css lets the arm follow faster
+});
+record.addEventListener("pointermove", (e: PointerEvent) => { // the mouse moved while holding
+  if (!scratch) return; // not holding
+  const now = musicNow(false); // the song (for its length)
+  const a = pointerAngle(e); // new angle
+  const turned = ((a - scratch.a + 540) % 360) - 180; // how far it turned since the last move, folded into -180..180 so crossing the left side does not jump a whole turn
+  scratch.a = a; // remember
+  angle += turned; // the record turns with the hand
+  scratch.pos = Math.max(0, Math.min(now?.duration ?? 0, scratch.pos + (turned * MS_PER_TURN) / 360)); // forward = later in the song, backward = earlier; never outside the song
+});
+function letGo(): void { // the mouse went up (or the touch was cancelled)
+  if (!scratch) return; // was not holding
+  const place = scratch.pos; // where the record points
+  scratch = null; // not holding any more
+  delete page.dataset.scratch; // the arm gets its normal speed back
+  scratchHold = { pos: place, since: performance.now(), until: performance.now() + 1500 }; // keep drawing this place until the player has jumped
+  send("seek", Math.round(place)); // tell the player
+}
+record.addEventListener("pointerup", letGo); // let go
+record.addEventListener("pointercancel", letGo); // interrupted
+
 function animate(time: number): void { // every frame while the tab is seen
   const now = musicNow(false); // song (cheap: no lyric lines)
   const style = page.dataset.art; // art style
   const dt = Math.min(50, time - last); // time since the last frame (capped)
-  if (now?.playing && style !== "rounded") angle += dt * 0.09; // records turn by themselves
+  if (now?.playing && style !== "rounded" && !scratch) angle += dt * 0.09; // records turn by themselves (not while a hand holds the record: then the hand turns it)
   if (style === "rounded") angle = 0; // a square cover stays upright
   last = time; // remember
   const turning = style === "sleeve" ? find(".mt-disc") : disc; // sleeve: only the record turns
   turning.style.rotate = `${angle}deg`; // apply
   tiltStep(dt); // lean toward the mouse
-  drawLine({ progress: now?.duration ? Math.min(now.position, now.duration) / now.duration : 0, playing: now?.playing ?? false, style: String(getSetting("tabMusicLine")), seed: now?.title ?? "", time }); // redraw the time line (60 times a second, so it flows)
+  drawLine({ progress: now?.duration ? Math.min(shownPosition(now.position), now.duration) / now.duration : 0, playing: now?.playing ?? false, style: String(getSetting("tabMusicLine")), seed: now?.title ?? "", time }); // redraw the time line (60 times a second, so it flows); while the record is scratched it shows the scratched place
+  if (style === "sleeve") { // the needle arm of the record style
+    const share = now?.duration ? Math.min(1, shownPosition(now.position) / now.duration) : 0; // how far into the song, 0..1
+    armPart.style.setProperty("--arm", `${(14 + share * 20).toFixed(2)}deg`); // leans from 14 to 34 degrees as the song goes on (music.css uses it while playing)
+    if (scratch) { times[0].textContent = clock(scratch.pos); times[1].textContent = "-" + clock((now?.duration ?? 0) - scratch.pos); } // the times follow the hand at once (draw() only runs 5 times a second)
+  }
   if (page.dataset.wave !== "off") drawWave({ time, playing: now?.playing ?? false, level: soundLevel }); // the bottom wave, only when it is switched on
   const words = shownLines[sungIndex]?.words; // words of the sung line (the same line drawLyrics chose, so a wobble in the position cannot light words of the wrong line)
   if (open && words) { // light the words one by one
@@ -256,6 +310,7 @@ export const musicTab: Tab = { // what the tab system gets
     window.clearInterval(timer); // stop the old redraw
     cancelAnimationFrame(frame); // stop the animation
     resetTilt(); // lie flat again, a stale lean must not show when the tab comes back
+    scratch = null; scratchHold = null; delete page.dataset.scratch; // a record that was held when the tab was left is let go (no jump)
     if (open) setOpenExtraWidth(on ? LYRICS_WIDTH : 0); // wide only while this tab shows
     if (on) { draw(); timer = window.setInterval(draw, 200); frame = requestAnimationFrame(animate); } // redraw 5 times a second, only while seen
     syncWatch(); // tab left: stop reading the sound level (shown: draw above already started it)

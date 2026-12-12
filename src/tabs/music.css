@@ -36,7 +36,7 @@
 
 .mt-tilt { position: relative; flex: none; transform: perspective(260px) rotateX(var(--ct-x, 0deg)) rotateY(var(--ct-y, 0deg)) scale(var(--ct-s, 1)); will-change: transform; } /* box that leans toward the mouse (music.ts writes the --ct variables) */
 .mt-glare { position: absolute; inset: 0; z-index: 1; border-radius: 14px; pointer-events: none; opacity: var(--ct-ga, 0); background: radial-gradient(circle at var(--ct-gx, 50%) var(--ct-gy, 50%), rgba(255,255,255,.85) 0%, rgba(255,255,255,.22) 38%, rgba(255,255,255,0) 70%); } /* soft white spot under the mouse, leans with the cover */
-[data-art="sleeve"] .mt-glare { right: 20px; } /* not over the record's room */
+[data-art="sleeve"] .mt-glare { right: 36px; } /* not over the record's room (task 73: the room is 36 px now) */
 [data-art="label"] .mt-glare { border-radius: 50%; } /* round record */
 @media (prefers-reduced-motion: reduce) { .mt-glare { display: none; } } /* no motion wanted */
 
@@ -106,3 +106,19 @@
 .music-tab { --mt-pad-t: 14px; --mt-pad-b: 14px; } /* the tab's top and bottom space (the lyrics reach into it) */
 .music-tab:not([data-wave="off"]) { --mt-pad-b: 34px; } /* with the wave there is more room at the bottom */
 .music-tab .mt-lyrics { margin-top: calc(-1 * var(--mt-pad-t)); margin-bottom: calc(-1 * var(--mt-pad-b)); padding-top: var(--mt-pad-t); padding-bottom: var(--mt-pad-b); box-sizing: border-box; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 34px, #000 calc(100% - 52px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 34px, #000 calc(100% - 52px), transparent 100%); } /* the column grows over the tab's padding to the very top and bottom, and the first and last lines melt away softly (a mask) instead of being cut off by a hard edge */
+
+
+/* ---- "Cover with a record sliding out" like Lyra's record player (task 73, user: same album art as Lyra, only for this art style) ---- */
+[data-art="sleeve"] .mt-art { margin-right: 36px; transition: width var(--notch-time) var(--notch-ease), height var(--notch-time) var(--notch-ease), margin-right var(--notch-time) var(--notch-ease); } /* room for the record: it is as big as the cover and sticks out about half; the room glides with the cover when the lyrics open */
+[data-lyrics="true"][data-art="sleeve"] .mt-art { margin-right: 32px; } /* the cover is 62 px then, so the record sticks out a little less */
+[data-art="sleeve"] .mt-disc { top: 0; bottom: 0; left: 51%; right: -51%; background: repeating-radial-gradient(circle, #0c0c0e 0 2px, #222228 3px); box-shadow: 0 0 0 1px rgba(255,255,255,.16); cursor: grab; touch-action: none; } /* the record: same size as the cover, half behind it, fine grooves (1 px soft step, no hard edge), a faint ring so its edge is soft; it can be grabbed */
+[data-art="sleeve"] .mt-disc:active { cursor: grabbing; } /* closed hand while it is held */
+[data-art="sleeve"] .mt-disc::before { content: ""; position: absolute; inset: 30%; border-radius: 50%; background-color: #3a3a42; background-image: var(--mt-cover, none); background-size: cover; background-position: center; } /* the label in the middle shows the album cover (music.ts writes --mt-cover) */
+[data-art="sleeve"] .mt-disc::after { content: ""; position: absolute; inset: 44%; border-radius: 50%; background: #000; } /* the small hole in the middle of the label */
+.mt-arm { display: none; } /* the needle arm exists only in the record style */
+[data-art="sleeve"] .mt-arm { display: block; position: absolute; z-index: 3; left: calc(151% - 4px); top: -3px; width: 3px; height: 40px; border-radius: 2px; background: linear-gradient(#eee, #888); transform-origin: top center; rotate: -12deg; transition: rotate .5s; pointer-events: none; filter: drop-shadow(0 0 .5px rgba(255,255,255,.6)); } /* the thin arm hangs from the top right of the record, tipped away (lifted) while nothing plays; the glow keeps its edge soft */
+[data-art="sleeve"] .mt-arm::after { content: ""; position: absolute; bottom: -3px; left: -2px; width: 7px; height: 9px; border-radius: 3px; background: #f2f2f2; } /* the needle head at the end of the arm */
+[data-art="sleeve"][data-playing="true"] .mt-arm { rotate: var(--arm, 14deg); } /* playing: the arm leans onto the record and moves toward the middle as the song goes on (music.ts writes --arm) */
+[data-scratch="true"] .mt-arm { transition-duration: .1s; } /* while the record is dragged the arm follows quickly */
+@media (prefers-reduced-motion: reduce) { [data-art="sleeve"] .mt-art, .mt-arm { transition: none; } } /* no motion wanted: switch at once */
+[data-lyrics="true"][data-art="sleeve"] .mt-glare { right: 32px; } /* lyrics open: the cover is 62 px with 32 px of record room */
