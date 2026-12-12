@@ -5,9 +5,13 @@ use std::os::windows::process::CommandExt;
 // Paths and folders.
 use std::path::{Path, PathBuf};
 // The Windows functions used to find the OBS window and minimize it: walk all windows, read who owns one and its title, is it visible, and change how it is shown.
-use windows::Win32::Foundation::{HWND, LPARAM};
+use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM};
+// To read which program a window belongs to.
+use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, ShowWindow, SW_SHOWMINNOACTIVE};
 
+// The Windows flag "start without showing a console window".
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 // The file endings we count as recordings (what OBS can save).
 const VIDEO_ENDINGS: [&str; 7] = ["mkv", "mp4", "mov", "flv", "ts", "webm", "m4v"];
 // Never send more than this many recordings to the page (the newest ones).
@@ -137,22 +141,37 @@ pub fn record_launch_obs() -> Result<String, String> {
     };
     // The folder the program sits in.
     let dir = exe.parent().map(|p| p.to_path_buf()).unwrap_or_default();
-    // Start it, then keep an eye out for its window so it can be minimized (the person wants OBS out of the way: the island is the controller). The OBS own start option --minimize-to-tray asks OBS itself to start out of the way; the window watcher below is the second net, because OBS can bring its window back after it has loaded the scenes.
-    let child = std::process::Command::new(&exe)
+    // Start it THROUGH "cmd /C start": cmd ends at once, so OBS is not a child of our app. This matters because "tauri dev" force-closes the app AND everything the app started on every rebuild, and OBS then reports that it did not shut down properly.
+    // "" is the window title "start" expects, /D is the folder to start in, --minimize-to-tray asks OBS itself to start out of the way.
+    std::process::Command::new("cmd")
+        .args(["/C", "start", "", "/D"])
+        .arg(dir)
+        .arg(&exe)
         .arg("--minimize-to-tray")
-        .current_dir(dir)
-        .spawn()
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()
         .map_err(|e| e.to_string())?;
-    let pid = child.id();
-    // A small thread waits for the window (OBS needs a few seconds to open it), minimizes it once, and ends.
-    std::thread::spawn(move || minimize_obs_window(pid));
+    // The window watcher is the second net, because OBS can bring its window back after it has loaded the scenes. A small thread does it and ends.
+    std::thread::spawn(minimize_obs_window);
     Ok("Starting OBS (minimized)...".to_string())
 }
 
+// Does this window belong to a running obs64.exe? (We no longer know its process number, so we ask for the program's file name.)
+unsafe fn is_obs_process(pid: u32) -> bool {
+    // Ask for the smallest right that still lets us read the program's path.
+    let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
+        return false;
+    };
+    // Room for the path.
+    let mut path = [0u16; 1024];
+    let mut len = path.len() as u32;
+    let found = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, windows::core::PWSTR(path.as_mut_ptr()), &mut len).is_ok();
+    // Give the handle back.
+    let _ = CloseHandle(process);
+    found && String::from_utf16_lossy(&path[..len as usize]).to_lowercase().ends_with("\\obs64.exe")
+}
 // What the window walk below fills in: who we look for, and whether we already minimized it.
 struct Hunt {
-    // The process number of the OBS we started.
-    pid: u32,
     // true once the OBS main window was found and minimized.
     done: bool,
 }
@@ -164,8 +183,8 @@ unsafe extern "system" fn look_at_window(hwnd: HWND, lparam: LPARAM) -> windows:
     // Which process owns this window?
     let mut owner: u32 = 0;
     GetWindowThreadProcessId(hwnd, Some(&mut owner));
-    // Not ours, or hidden: skip it.
-    if owner != hunt.pid || !IsWindowVisible(hwnd).as_bool() {
+    // Not OBS, or hidden: skip it.
+    if !is_obs_process(owner) || !IsWindowVisible(hwnd).as_bool() {
         return true.into();
     }
     // Read the title.
@@ -173,7 +192,7 @@ unsafe extern "system" fn look_at_window(hwnd: HWND, lparam: LPARAM) -> windows:
     let len = GetWindowTextW(hwnd, &mut title);
     let text = String::from_utf16_lossy(&title[..len.max(0) as usize]);
     // The main window is called "OBS 30.x ... - Profile: ... - Scenes: ...". Splash and dialogs have other titles and are left alone.
-    if text.starts_with("OBS") {
+    if text.starts_with("OBS") && !text.contains("Crash") {
         // Minimize it without taking the focus away from what the person is doing, but only when it is not minimized already (so we do not poke a window that is fine).
         if !IsIconic(hwnd).as_bool() {
             let _ = ShowWindow(hwnd, SW_SHOWMINNOACTIVE);
@@ -185,8 +204,8 @@ unsafe extern "system" fn look_at_window(hwnd: HWND, lparam: LPARAM) -> windows:
 }
 
 // Wait for the OBS main window (up to 45 seconds) and minimize it. Checks every 150 ms, so the window is only seen for a blink. OBS can show its window AGAIN after it has loaded its scenes, so after the window was first seen we keep watching for 12 more seconds and minimize it again whenever it comes back.
-fn minimize_obs_window(pid: u32) {
-    let mut hunt = Hunt { pid, done: false };
+fn minimize_obs_window() {
+    let mut hunt = Hunt { done: false };
     // The moment the window was first seen (None = not seen yet).
     let mut first_seen: Option<std::time::Instant> = None;
     for _ in 0..300 {
