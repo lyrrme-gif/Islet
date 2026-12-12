@@ -138,6 +138,22 @@ fn open_settings(app: &AppHandle) {
 }
 
 // Every Rust program starts at the function called "main".
+// Put the "layered" style back on the window with a see-through value of 254 (of 255), so browsers (Brave, Chrome) do not treat our full-screen window as a solid cover and stop drawing their video (task 89). Best effort: if anything fails the island works as before.
+fn keep_window_layered(window: &tauri::WebviewWindow) {
+    // The raw Windows handle of the window (nothing to do when we cannot get it).
+    let Ok(tauri_hwnd) = window.hwnd() else { return };
+    // Tauri uses another version of the windows library, so copy the handle's number into our own handle type.
+    let hwnd = windows::Win32::Foundation::HWND(tauri_hwnd.0 as _);
+    unsafe {
+        // The window's current extra styles.
+        let style = windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(hwnd, windows::Win32::UI::WindowsAndMessaging::GWL_EXSTYLE);
+        // Add the layered style (without touching the click-through bit, which tao manages).
+        windows::Win32::UI::WindowsAndMessaging::SetWindowLongPtrW(hwnd, windows::Win32::UI::WindowsAndMessaging::GWL_EXSTYLE, style | windows::Win32::UI::WindowsAndMessaging::WS_EX_LAYERED.0 as isize);
+        // 254 of 255 = one step see-through: not noticeable, but "not solid" for the browser.
+        let _ = windows::Win32::UI::WindowsAndMessaging::SetLayeredWindowAttributes(hwnd, windows::Win32::Foundation::COLORREF(0), 254, windows::Win32::UI::WindowsAndMessaging::LWA_ALPHA);
+    }
+}
+
 fn main() {
     // Make a new Tauri app with the default settings.
     tauri::Builder::default()
@@ -310,6 +326,10 @@ fn main() {
                         if click_window.set_ignore_cursor_events(want_ignore).is_ok() {
                             // Remember what we told it.
                             ignoring = Some(want_ignore);
+                            // BRAVE FREEZE FIX (task 89): while the window takes clicks, Windows (tao) strips its "layered" style and the full-screen window then looks like a solid cover to Chromium browsers, which stop drawing the video behind it. So put the layered style back with a tiny see-through value (254 of 255): Chromium then knows the window is not solid.
+                            if !want_ignore {
+                                keep_window_layered(&click_window);
+                            }
                             // The moment the window started taking clicks again (the tap watch uses it).
                             if !want_ignore {
                                 last_taking = std::time::Instant::now();
