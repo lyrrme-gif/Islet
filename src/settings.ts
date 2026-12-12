@@ -132,6 +132,10 @@ export const SETTINGS: Setting[] = [
   { id: "recordPillEnabled", section: "popups", label: "Recording on the pill", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Needs OBS with its WebSocket server on (OBS > Tools > WebSocket Server Settings). While this is On the app keeps a link to OBS open and tries again every few seconds when OBS is closed. The address and password are in Settings > Tabs." },
   // How many seconds the green "Saved" chip stays on the island after OBS has saved a recording.
   { id: "recordSavedSeconds", section: "popups", label: "Record: \"Saved\" stays for", kind: "number", default: 2.5, min: 1, max: 10, step: 0.5, unit: "s" },
+  // Whether a Shazam round shows on the closed island (dancing bars while listening, then a song chip with the cover, title and artist; a click opens the song in Spotify). The round itself is started by the Shazam widget on Home.
+  { id: "shazamPillEnabled", section: "popups", label: "Shazam on the pill", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Start a round with the Shazam widget on Home (button or automatic mode). While it listens the pill shows moving bars, then the song." },
+  // How many seconds the song chip stays on the island after Shazam found a song.
+  { id: "shazamPillSeconds", section: "popups", label: "Shazam: song chip stays for", kind: "number", default: 6, min: 2, max: 20, step: 1, unit: "s" },
   // Whether a notification from any app shows on the island.
   { id: "notificationsEnabled", section: "popups", label: "Notifications", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Needs the app's notifications to be allowed in Windows (Settings > System > Notifications)." },
   // How many seconds each notification stays on the island. Several waiting ones are shown one after another.
