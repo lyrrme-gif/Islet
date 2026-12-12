@@ -949,3 +949,42 @@ body {
   border-radius: 6px;
   padding: 5px 8px;
 }
+
+/* NO TITLE BAR: an invisible strip to drag the window, and our own close button. */
+#drag-strip {
+  /* Along the top, stopping before the close button. */
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 46px;
+  height: 32px;
+  z-index: 20;
+}
+#close {
+  /* The top right corner. */
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 46px;
+  height: 32px;
+  z-index: 20;
+  /* Just the cross until the mouse is on it. */
+  background: transparent;
+  color: inherit;
+  border: 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+#close:hover {
+  /* The usual Windows red. */
+  background: #c42b1c;
+  color: #fff;
+}
+/* The page starts below the strip, so nothing can scroll under it and become unclickable. */
+#page {
+  margin-top: 32px;
+  padding-top: 0;
+}
+#sidebar {
+  padding-top: 32px;
+}

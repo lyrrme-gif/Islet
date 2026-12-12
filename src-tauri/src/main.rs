@@ -139,10 +139,14 @@ fn open_settings(app: &AppHandle) {
         // Done, nothing more to build.
         return;
     }
-    // No settings window yet: build one. It loads settings.html (our second page), has a normal frame, and is NOT always on top or see-through, so it behaves like any normal Windows window.
+    // No settings window yet: build one. It loads settings.html (our second page), has no title bar, and is NOT always on top or see-through, so it behaves like any normal Windows window.
     let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
         // The text in the window's title bar.
         .title("Lyrrs Notch settings")
+        // No Windows title bar (so no minimize / maximize): the page draws its own close button.
+        .decorations(false)
+        // Double-clicking the drag strip must not maximize it either.
+        .maximizable(false)
         // The size when it opens, in CSS pixels: wide enough for a sidebar on the left and a page on the right.
         .inner_size(760.0, 520.0)
         // The smallest size the user can drag it to.

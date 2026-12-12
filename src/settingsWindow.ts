@@ -401,3 +401,9 @@ onGamesChange(() => renderPage());
 onAppsChange(() => renderPage());
 // "Reset all settings": put every setting back to its default.
 resetAllButton.addEventListener("click", () => resetAllSettings());
+
+// The close button (the window has no title bar). The import is here so a plain browser without Tauri can still draw the page.
+document.getElementById("close")?.addEventListener("click", () => {
+  // Ask Tauri to close this window; the tray menu opens a new one.
+  import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().close()).catch(() => {});
+});

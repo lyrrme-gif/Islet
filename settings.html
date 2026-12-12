@@ -17,6 +17,10 @@
   <!-- The body holds everything you see. -->
   <body>
     <!-- The whole window: sidebar on the left, page on the right. -->
+    <!-- There is no title bar: this empty strip along the top moves the window when dragged. -->
+    <div id="drag-strip" data-tauri-drag-region></div>
+    <!-- The only window button: close. -->
+    <button id="close" type="button" title="Close" aria-label="Close">&#x2715;</button>
     <div id="layout">
       <!-- The LEFT side: the list of sections. The code fills it from SECTIONS. -->
       <nav id="sidebar"></nav>
