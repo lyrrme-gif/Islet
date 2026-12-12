@@ -296,32 +296,39 @@ function bringToFront(place: Placement, tile: HTMLElement): void {
 }
 
 // Start dragging a tile. The tile follows the pointer exactly, wherever it goes (kept inside the widest area). The island glides wider while the tile is pushed to the right. Nothing is saved here (the check button saves).
-function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: HTMLElement): void {
+function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: HTMLElement, grab?: { x: number; y: number }): void {
   // Only the main (left) button drags.
   if (down.button !== 0) return;
   // Do not let the press start a text selection.
   down.preventDefault();
-  // The limits, the place where the tile was and where the pointer was when it was pressed.
+  // The limits of the widget area.
   const m = metrics();
   // This widget's own size limits (a drag keeps the size, but fit() still wants them).
   const lim = limitsFor(widget, m);
-  const startX = place.x;
-  const startY = place.y;
-  const pointerX = down.clientX;
-  const pointerY = down.clientY;
+  // Where the pointer holds the tile: the distance from the tile's top-left corner to the pointer. It is measured on the SCREEN against the widget area as it is right now. A tile dragged from the shelf passes its own grab point (its middle).
+  const area = grid.getBoundingClientRect();
+  const grabX = grab ? grab.x : down.clientX - (area.left + place.x);
+  const grabY = grab ? grab.y : down.clientY - (area.top + place.y);
+  // The last place of the pointer (it is moved by the pointer, and read again every frame while the island glides).
+  let lastX = down.clientX;
+  let lastY = down.clientY;
+  // The frame loop that keeps the tile under the pointer even when the pointer stands still but the island glides wider (the widget area moves on the screen then).
+  let frame = 0;
   // The touched tile comes to the front and looks "lifted" (home.css).
   bringToFront(place, tile);
   tile.classList.add("dragging");
   // Where EVERY widget was when the drag started. Each move is worked out from this (not from the last move), so the widgets that were pushed aside glide back when the tile leaves them.
   const base = layout.map((p) => ({ ...p }));
-  // While the pointer moves: the tile is at its start place plus how far the pointer travelled, kept inside the area; every widget it covers is pushed sideways; the island width follows.
-  const onMove = (move: PointerEvent): void => {
+  // Put the tile under the pointer (at the last pointer place), kept inside the area; every widget it covers is pushed sideways; the island width follows.
+  const follow = (): void => {
     // A fresh copy of the start layout, with the dragged tile at its new spot.
     const trial = base.map((p) => ({ ...p }));
     const me = trial.find((p) => p.id === place.id);
     if (!me) return;
-    me.x = startX + (move.clientX - pointerX);
-    me.y = startY + (move.clientY - pointerY);
+    // The widget area's place on the screen NOW (it moves when the island glides wider), so the tile stays under the pointer.
+    const now = grid.getBoundingClientRect();
+    me.x = lastX - now.left - grabX;
+    me.y = lastY - now.top - grabY;
     fit(me, m, lim);
     // Push the others away. When that is not possible (no room), the tile simply stays at its last good spot.
     if (!pushApart(trial, place.id, m)) return;
@@ -329,8 +336,21 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
     applyPlacements(trial);
     applyWidth();
   };
+  // The pointer moved: remember where it is and place the tile.
+  const onMove = (move: PointerEvent): void => {
+    lastX = move.clientX;
+    lastY = move.clientY;
+    follow();
+  };
+  // Every frame while the drag lasts, place the tile again (only matters while the island glides and the pointer stands still).
+  const loop = (): void => {
+    follow();
+    frame = requestAnimationFrame(loop);
+  };
+  frame = requestAnimationFrame(loop);
   // The pointer is released or the press is cancelled: stop listening and drop the "lifted" look.
   const onEnd = (): void => {
+    cancelAnimationFrame(frame);
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onEnd);
     window.removeEventListener("pointercancel", onEnd);
@@ -454,9 +474,9 @@ function onShelfDown(event: PointerEvent): void {
     shelfDragged = true;
     window.setTimeout(() => (shelfDragged = false), 400);
     if (!placed) return;
-    // The new tile exists now (render made it): carry on as a normal drag of that tile, from the pointer's place now.
+    // The new tile exists now (render made it): carry on as a normal drag of that tile. The pointer holds it by its middle (that is where addWidget put it), so the tile stays under the mouse even while the island glides wider.
     const tile = grid.querySelector<HTMLElement>(`[data-widget="${widget.id}"]`);
-    if (tile) startDrag({ button: 0, clientX: move.clientX, clientY: move.clientY, preventDefault: () => {} } as unknown as PointerEvent, placed, widget, tile);
+    if (tile) startDrag({ button: 0, clientX: move.clientX, clientY: move.clientY, preventDefault: () => {} } as unknown as PointerEvent, placed, widget, tile, { x: placed.w / 2, y: placed.h / 2 });
   };
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", cleanup);

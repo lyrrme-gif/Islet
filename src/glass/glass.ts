@@ -344,8 +344,8 @@ function build(): boolean {
 function placeRegion(): void {
   if (!canvas) return;
   const dpr = window.devicePixelRatio || 1;
-  // Wide enough for a big open island, tall enough for its height plus the gap.
-  regionW = Math.min(window.innerWidth, 1100);
+  // Wide enough for the widest island (Home can grow very wide with many widgets, a strip of only 1100 px cut the glass off at the sides), tall enough for its height plus the gap. The whole window width, but never more than 2600 px so a 4K screen does not copy too much every picture.
+  regionW = Math.min(window.innerWidth, 2600);
   regionH = Math.min(window.innerHeight, 480);
   // The canvas has one pixel per real screen dot, so the picture stays sharp.
   canvas.width = Math.round(regionW * dpr);
