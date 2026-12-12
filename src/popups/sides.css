@@ -37,7 +37,7 @@
 
 /* MUSIC: the song title, one line; a long one ends with "..." (music.ts counts at most 76 pixels). */
 .mu-s-text {
-  font: 600 11px/1 system-ui, "Segoe UI", sans-serif;
+  font: 600 11px/1.3 system-ui, "Segoe UI", sans-serif;
   color: #fff;
   white-space: nowrap;
   overflow: hidden;

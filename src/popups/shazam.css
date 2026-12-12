@@ -228,7 +228,7 @@
 
 /* The text of the side form: one short word or title, cut with "..." when long (shazam.ts counts at most 80 pixels). */
 .sz-stext {
-  font: 600 11px/1 system-ui, "Segoe UI", sans-serif;
+  font: 600 11px/1.3 system-ui, "Segoe UI", sans-serif;
   color: var(--sz-text);
   white-space: nowrap;
   overflow: hidden;
