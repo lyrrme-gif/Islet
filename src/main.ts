@@ -66,8 +66,10 @@ import { recordTab } from "./tabs/record";
 import { invoke } from "@tauri-apps/api/core";
 // The Music tab.
 import { musicTab } from "./tabs/music";
+// The Controls tab (brightness, volume, Wi-Fi, Bluetooth, night light, focus, power mode; its engine is src-tauri/src/controls.rs).
+import { controlsTab } from "./tabs/controls";
 // Every tab, in the order of the dock. It is defined HERE, above the settings code, because applySetting (below) already needs it while the saved settings are applied. A new tab = add it to this list and give it a "tabOn_<id>" switch in settings.ts.
-const allTabs = [homeTab, musicTab, timerTab, todoTab, clipboardTab, recordTab];
+const allTabs = [homeTab, musicTab, timerTab, todoTab, clipboardTab, recordTab, controlsTab];
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";

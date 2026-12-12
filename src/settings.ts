@@ -230,6 +230,8 @@ export const SETTINGS: Setting[] = [
   { id: "clipboardKeep", section: "tabs", label: "Clipboard: keep after restart", kind: "choice", default: "off", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "Off: the Clipboard tab starts empty every time. On: the files you dropped are kept on this PC until you remove them." },
   // Whether the Record tab exists in the open island (remote control of OBS Studio).
   { id: "tabOn_record", section: "tabs", label: "Record tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Needs OBS Studio 28 or newer with its WebSocket server switched on (OBS: Tools > WebSocket Server Settings > Enable)." },
+  // The Controls tab (brightness and volume sliders, Wi-Fi, Bluetooth, night light, focus, mute, power mode).
+  { id: "tabOn_controls", section: "tabs", label: "Controls tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Brightness and volume sliders, Wi-Fi, Bluetooth, night light, focus, mute and the power mode. A control this PC does not have is greyed out." },
   // Where OBS is. Almost always this PC.
   { id: "obsHost", section: "tabs", label: "OBS address", kind: "text", default: "127.0.0.1", help: "127.0.0.1 = OBS on this PC." },
   // The port of OBS' WebSocket server (OBS shows it in its settings).
@@ -239,7 +241,7 @@ export const SETTINGS: Setting[] = [
   // The folder the recordings are listed from. Empty = the folder OBS itself records into.
   { id: "recordFolder", section: "tabs", label: "Recordings folder", kind: "text", default: "", help: "Leave empty to use the folder OBS records into." },
   // Which tab is shown when the app starts.
-  { id: "tabStart", section: "tabs", label: "Start tab", kind: "choice", default: "home", options: [{ value: "home", label: "Home" }, { value: "music", label: "Music" }, { value: "timer", label: "Timer" }, { value: "todo", label: "To-do" }, { value: "clipboard", label: "Clipboard" }, { value: "record", label: "Record" }], help: "The tab shown when the app starts. If that tab is switched off, the first tab that is on is shown." },
+  { id: "tabStart", section: "tabs", label: "Start tab", kind: "choice", default: "home", options: [{ value: "home", label: "Home" }, { value: "music", label: "Music" }, { value: "timer", label: "Timer" }, { value: "todo", label: "To-do" }, { value: "clipboard", label: "Clipboard" }, { value: "record", label: "Record" }, { value: "controls", label: "Controls" }], help: "The tab shown when the app starts. If that tab is switched off, the first tab that is on is shown." },
   // Clock widgets (on the Home tab): 24-hour or 12-hour (with AM / PM).
   { id: "clockFormat", section: "home", label: "Clock: time format", kind: "choice", default: "24", options: [{ value: "24", label: "24-hour" }, { value: "12", label: "12-hour (AM / PM)" }] },
   // Clock widget: show the seconds (the digits and the second hand) or not.
