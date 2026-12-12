@@ -443,10 +443,10 @@ html[data-home-edit="on"] #home-shelf {
   gap: 12px;
 }
 
-/* The dock while it holds the shelf: taller, as wide as the shelf needs (but never wider than the island), and with room around the icons. The round ends stay (a capsule), the glass drawing in glass.ts follows its size by itself. */
+/* The dock while it holds the shelf: taller, as wide as the shelf needs, and with room around the icons. It may be WIDER than the island (task 87: with only two widgets on Home the island is narrow, and the icons after the fifth were hidden in a scroll row nobody could scroll); the only limit is the screen width. The round ends stay (a capsule), the glass drawing in glass.ts follows its size by itself. */
 html[data-home-edit="on"] #dock {
   width: max-content;
-  max-width: calc(var(--notch-open-w) + var(--notch-open-extra) - 16px);
+  max-width: calc(100vw - 32px);
   padding: 7px 12px;
 }
 
