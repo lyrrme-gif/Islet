@@ -252,3 +252,14 @@
 .wtm[data-mode="pomodoro"]:not([data-phase="focus"])[data-face="done"] .wtm-time {
   color: #5ce07f;
 }
+/* ---- The time always fits its ring (fix 2026-12-12: in the medium look the ring got small while the time stayed big). The dial is its own size container, so "cqmin" below is the ring's diameter. ---- */
+.wtm-dial { container-type: size; align-self: stretch; aspect-ratio: auto; }
+.wtm .wtm-dial .wtm-time { font-size: 22cqmin; }
+/* Big: a square dial as tall as the tile. */
+.wtm[data-size="big"] .wtm-dial { align-self: center; aspect-ratio: 1; }
+/* Medium: no status line (the time already says it), so the ring gets that room. */
+.wtm[data-size="medium"] { padding: 6px; gap: 5px; }
+.wtm[data-size="medium"] .wtm-side { gap: 5px; }
+.wtm[data-size="medium"] .wtm-stat { display: none; }
+/* A short medium tile also drops the mode chips. */
+@container (max-height: 125px) { .wtm[data-size="medium"] .wtm-chips { display: none; } }
