@@ -1730,7 +1730,8 @@ html[data-hidden="true"] #side-layer {
   position: absolute;
   /* 26 pixels tall, with half-circle ends. */
   height: 26px;
-  border-radius: 13px;
+  /* Always half-circle ends, whatever the height (a taller side pill, like the Discord mic, keeps the pill shape). */
+  border-radius: 999px;
   /* The island's black, with the same faint soft edge as the island itself (no pixel steps). */
   background: var(--notch-bg);
   box-shadow: 0 0 0 0.4px rgb(0 0 0 / 0.45);

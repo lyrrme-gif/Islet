@@ -25,7 +25,7 @@ export type ActivityDef = {
   // The size the island needs for it. It is asked again every time something changes, so it may depend on the content.
   size: () => ActivitySize;
   // Optional: the SMALL form of this activity. While another activity owns the island, this one is shown as a SIDE PILL beside it (the box and the width of the pill). An activity with a small form always waits (it is never dropped), and it can be picked by a click on its side pill. An activity without one behaves as before and always wins over the ones that have one.
-  side?: { element: HTMLElement; width: () => number };
+  side?: { element: HTMLElement; width: () => number; height?: () => number; tap?: () => void };
   // Optional: called when this activity ENDS (its time ran out, or endActivity was called). An activity that keeps a queue (notifications) uses it to show its next item. It is not called when the activity is only dropped because something stronger took the island.
   onEnd?: () => void;
 };
@@ -178,7 +178,7 @@ function render(): void {
   // A side pill's time keeps running while it waits beside the main pill (a 'No match' or a song chip must not stay for ever). Only the main pill's timer used to run, so a timed side pill never ended. arm() does nothing for ones with no limit or a timer that already runs.
   for (const item of others) arm(item);
   // Hand them to the side pills layer.
-  setSidePills(others.map((item) => ({ id: item.def.id, element: item.def.side!.element, width: item.def.side!.width() })));
+  setSidePills(others.map((item) => ({ id: item.def.id, element: item.def.side!.element, width: item.def.side!.width(), height: item.def.side!.height?.(), tap: item.def.side!.tap })));
 }
 
 // Tell the manager about a kind of activity. Every activity file calls this ONCE when it loads.

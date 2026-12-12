@@ -5,7 +5,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 // What activities.ts gives us for ONE side pill: which activity it is, the small box with its content, and how wide the pill must be.
-export type SidePill = { id: string; element: HTMLElement; width: number };
+// height: a taller pill than the usual one (optional). tap: what a click does instead of making this activity the main one (optional, e.g. a mute button).
+export type SidePill = { id: string; element: HTMLElement; width: number; height?: number; tap?: () => void };
 
 // How tall every side pill is, in pixels.
 export const SIDE_HEIGHT = 26;
@@ -18,6 +19,8 @@ const STILL_FRAMES = 5;
 let layer: HTMLElement | null = null;
 // The pill boxes that exist now, by the activity's name.
 const boxes = new Map<string, HTMLElement>();
+// What a click on a pill does when the activity wants its own action (by the activity's name). No entry = the click makes it the main pill.
+const taps = new Map<string, () => void>();
 // The order the pills have now: [right one, left one].
 let order: string[] = [];
 // What to do when a pill is clicked (activities.ts gives us this function).
@@ -53,17 +56,18 @@ function layout(): boolean {
     const box = boxes.get(id);
     // A pill without a box cannot be placed.
     if (!box) return;
-    // Its width (written when it was set).
+    // Its width and height (written when it was set; the height is the usual one when the activity asked for none).
     const width = parseFloat(box.dataset.w ?? "0");
+    const height = parseFloat(box.dataset.h ?? String(SIDE_HEIGHT));
     // The right pill starts after the main pill's right edge; the left pill ends before its left edge.
     const left = index === 0 ? rect.right + GAP : rect.left - GAP - width;
     // Centre it up and down on the main pill.
-    const top = rect.top + (rect.height - SIDE_HEIGHT) / 2;
+    const top = rect.top + (rect.height - height) / 2;
     // Write the place (left and top, not a transform, so the edges stay sharp).
     box.style.left = `${left.toFixed(2)}px`;
     box.style.top = `${top.toFixed(2)}px`;
     // Remember where it is, for the text and for Rust.
-    text += `|${left.toFixed(1)},${top.toFixed(1)},${width}`;
+    text += `|${left.toFixed(1)},${top.toFixed(1)},${width},${height}`;
     // It counts as shown.
     shown.push(box);
   });
@@ -130,8 +134,10 @@ function makeBox(pill: SidePill): HTMLElement {
   box.addEventListener("click", () => {
     // Remember when, so the Rust "side-tap" does not do it twice.
     lastClickAt = performance.now();
-    // Tell the manager.
-    onPick(pill.id);
+    // The activity has its own click action (a mute button): do that. Otherwise tell the manager.
+    const own = taps.get(pill.id);
+    if (own) own();
+    else onPick(pill.id);
   });
   // Put it in the layer.
   layer?.append(box);
@@ -150,6 +156,7 @@ export function setSidePills(pills: SidePill[]): void {
     if (wanted.has(id)) continue;
     // Forget it at once (so a new pill with this name gets a new box).
     boxes.delete(id);
+    taps.delete(id);
     // Fade out.
     box.classList.remove("in");
     // Give the activity its content back (it may become a side pill again later), then remove the empty box after the fade.
@@ -169,6 +176,13 @@ export function setSidePills(pills: SidePill[]): void {
     // Its width (also written as a style, so the pill really has that width).
     box.dataset.w = String(pill.width);
     box.style.width = `${pill.width}px`;
+    // Its height: the usual one unless the activity asked for a taller pill (an inline style wins over the 26 px in style.css).
+    const height = pill.height ?? SIDE_HEIGHT;
+    box.dataset.h = String(height);
+    box.style.height = `${height}px`;
+    // Its own click action (or none).
+    if (pill.tap) taps.set(pill.id, pill.tap);
+    else taps.delete(pill.id);
   }
   // The new order.
   order = pills.map((pill) => pill.id);
@@ -202,9 +216,11 @@ export function initSidePills(pick: (id: string) => void): void {
       for (const [id, box] of boxes) {
         const r = box.getBoundingClientRect();
         if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
-          // Treat it as a click.
+          // Treat it as a click (the pill's own action when it has one).
           lastClickAt = performance.now();
-          onPick(id);
+          const own = taps.get(id);
+          if (own) own();
+          else onPick(id);
           return;
         }
       }
