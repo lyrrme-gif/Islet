@@ -189,6 +189,7 @@ function paint(): void {
   }
   // The texts.
   put(tempEl, deg(data.temp));
+  // One line: "Sunny · London".
   put(cityEl, data.city || "Here");
   put(condEl, data.condition);
   put(rangeEl, `H ${deg(data.hi)}  L ${deg(data.lo)}`);

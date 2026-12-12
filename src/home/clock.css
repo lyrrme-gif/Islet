@@ -218,3 +218,13 @@
 .clk-wrap[data-size="small"] .clk-ampm {
   display: none;
 }
+
+/* ---- The card face: big time, weekday and date, second city. It is shown in medium and big when the face setting is "card". ---- */
+.clk-card { display: none; height: 100%; box-sizing: border-box; flex-direction: column; justify-content: center; gap: 2px; padding: 8px 14px; font-family: system-ui, "Segoe UI", sans-serif; color: #fff; white-space: nowrap; overflow: hidden; }
+.clk-wrap:not([data-size="small"])[data-face="card"] .clk-card { display: flex; }
+.clk-wrap[data-face="card"]:not([data-size="small"]) .clk-analog { display: none; }
+.clk-ctime { font-size: clamp(30px, min(36cqh, 25cqw), 58px); font-weight: 700; line-height: 1; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; }
+.clk-cday { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.clk-cworld { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 11.5px; font-weight: 600; color: rgb(255 255 255 / 0.6); font-variant-numeric: tabular-nums; }
+.clk-cworld[hidden] { display: none; }
+.clk-cworld svg { width: 12px; height: 12px; flex: none; filter: drop-shadow(0 0 0.5px currentColor); }

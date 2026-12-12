@@ -6,7 +6,7 @@ import { SIZE_IDS, sizeOf, type SizeId, type Widget } from "./widgets";
 // How many "normal" columns the open island shows (the normal island is 4 columns wide). It is only used to work out the reference sizes below, and to know how wide Home may grow.
 export const MIN_COLS = 4;
 // The widest Home may become, counted in the same columns (the island can grow up to this).
-export const MAX_COLS = 8;
+export const MAX_COLS = 12;
 // The space between two columns / rows of the reference sizes, in pixels (the same space the widgets had when there was a grid).
 export const GAP = 10;
 // The smallest a widget may be made, in pixels (so it never disappears).

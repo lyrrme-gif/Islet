@@ -33,8 +33,8 @@
   /* Anything that is too big is cut at the tile's edge. */
   overflow: hidden;
   /* A very faint light plate with soft round corners, so each widget reads as one card on the black island. */
-  background: rgb(255 255 255 / 0.05);
-  border-radius: 14px;
+  background: rgb(255 255 255 / 0.08);
+  border-radius: 18px;
   /* The tile is a SIZE CONTAINER: widgets inside can size their text from the tile's height with "cqh" (1cqh = 1 percent of the tile's height). */
   container-type: size;
   /* The layer lets the pointer through its empty parts, so a tile takes it back for itself. */

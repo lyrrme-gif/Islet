@@ -162,3 +162,20 @@
 .wwx[data-state="empty"] .wwx-temp {
   color: rgb(255 255 255 / 0.4);
 }
+
+/* ---- Warm card (task 75): orange gradient, big temperature, "Sunny · London" on one line, then high / low. ---- */
+.wwx { border-radius: inherit; background: linear-gradient(145deg, #f7a531, #e8632b 60%, #c9462f); }
+.wwx[data-state="empty"] { background: linear-gradient(145deg, #6b5a48, #4a3d36); }
+.wwx-cond, .wwx-range { color: rgb(255 255 255 / 0.88); }
+.wwx-temp { font-size: 40px; }
+.wwx[data-size="medium"] { justify-content: space-between; }
+.wwx[data-size="medium"] .wwx-info { flex: 1; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; }
+.wwx[data-size="medium"] .wwx-temp { grid-column: 1; grid-row: 1; }
+.wwx[data-size="medium"] .wwx-icon { grid-column: 2; grid-row: 1; width: 36px; height: 36px; }
+.wwx[data-size="medium"] .wwx-text { grid-row: 2; align-self: end; flex-direction: row; flex-wrap: wrap; column-gap: 5px; }
+.wwx[data-size="medium"] .wwx-cond { order: -1; font-size: 13px; font-weight: 700; color: #fff; }
+.wwx[data-size="medium"] .wwx-cond:not(:empty)::after { content: " ·"; }
+.wwx[data-size="medium"] .wwx-range { flex-basis: 100%; }
+.wwx[data-size="small"] .wwx-temp { font-size: 24px; }
+.wwx-hours { background: rgb(0 0 0 / 0.14); }
+.wwx-hour span { color: rgb(255 255 255 / 0.85); }

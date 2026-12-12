@@ -17,6 +17,8 @@ import { weatherWidget } from "./weather";
 import { shazamWidget } from "./shazamwidget";
 // The Timer widget (the same timer as the Timer tab) and the Record widget (remote control of OBS, like the Record tab).
 import { timerWidget } from "./timerwidget";
+// The Battery widget.
+import { batteryWidget } from "./batterywidget";
 import { recordWidget } from "./recordwidget";
 // Bring in the layout tools: the gap, the column counts, the "fit inside" rule, the natural size of a widget, the size limits of a widget, loading, the look chooser, the overlap check, the sideways pushing (one widget, and a whole layout), saving, the used-width count, and the types.
 import { GAP, MAX_COLS, MIN_COLS, fit, footprint, limitsFor, loadLayout, lookFor, overlaps, pushApart, saveLayout, separateAll, usedWidth, type Limits, type Metrics, type Placement } from "./layout";
@@ -26,7 +28,7 @@ import { setOpenExtraWidth } from "../notch";
 import { getSetting, onSettingChange } from "../settingsStore";
 
 // Every widget that exists, in the order they are shown on the shelf.
-const WIDGETS: Widget[] = [clockWidget, calendarWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget];
+const WIDGETS: Widget[] = [clockWidget, calendarWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget, batteryWidget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
 const SIDE_PADDING = 44;
@@ -56,6 +58,8 @@ const SHELF_ICONS: Record<string, string> = {
   record: `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.6" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="2.9" fill="currentColor"/></svg>`,
   // Sound-wave bars (Shazam).
   shazam: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 8.500v3M7 5.500v9M10.500 3v14M14 6.500v7M17 8.500v3" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg>`,
+  // A battery.
+  battery: `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="6" width="13" height="8" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M17.5 8.8v2.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="4.8" y="8.2" width="6" height="3.6" rx="1" fill="currentColor"/></svg>`,
   // A music note.
   music: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 14.5V5l7-1.5v9.500" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="14.800" r="2.200" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="13" r="2.200" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`,
 };
@@ -125,7 +129,9 @@ function metrics(): Metrics {
   const maxH = Number(getSetting("openHeight")) - STAGE_VERTICAL;
   const cellH = (maxH - GAP) / 2;
   // The widest area: MAX_COLS columns with their gaps. Whole pixels.
-  return { cellW, cellH, maxW: Math.round(MAX_COLS * cellW + (MAX_COLS - 1) * GAP), maxH: Math.round(maxH) };
+  // Never wider than the screen (the screen, not the window: at start the window is still small). 120 px are left for the island's padding, shoulders and a margin.
+  const widest = Math.round(MAX_COLS * cellW + (MAX_COLS - 1) * GAP);
+  return { cellW, cellH, maxW: Math.min(widest, window.screen.availWidth - 120), maxH: Math.round(maxH) };
 }
 
 // Make the island as wide as the widgets need: the widest right edge of any widget, minus the width the normal island already has. Only the Home tab being CHOSEN counts (not "on screen"), so the island already has the right width when it opens; any other tab chosen = back to the normal width.

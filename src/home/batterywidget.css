@@ -1,0 +1,15 @@
+/* batterywidget.css: the look of the Battery widget on Home (src/home/batterywidget.ts). */
+.wbt { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 8px 12px; font-family: system-ui, "Segoe UI", sans-serif; color: #fff; white-space: nowrap; overflow: hidden; --wbt-tone: #fff; }
+.wbt[data-state="charging"] { --wbt-tone: #34d399; }
+.wbt[data-state="low"] { --wbt-tone: #ff6b60; }
+.wbt-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 700; }
+.wbt-name { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+.wbt-pct { font-size: 18px; font-variant-numeric: tabular-nums; }
+.wbt-bar { flex: none; height: 8px; border-radius: 4px; background: rgb(255 255 255 / 0.16); overflow: hidden; }
+.wbt-fill { display: block; height: 100%; border-radius: 4px; background: var(--wbt-tone); transition: width 0.3s ease; }
+.wbt-state { font-size: 11px; font-weight: 600; color: rgb(255 255 255 / 0.55); overflow: hidden; text-overflow: ellipsis; }
+.wbt[data-size="small"] .wbt-name, .wbt[data-size="small"] .wbt-state { display: none; }
+.wbt[data-size="small"] .wbt-line { justify-content: center; }
+.wbt[data-size="big"] .wbt-pct { font-size: 28px; }
+.wbt[data-size="big"] .wbt-bar { height: 12px; border-radius: 6px; }
+.wbt:not([data-size=big]) .wbt-state { display: none; }

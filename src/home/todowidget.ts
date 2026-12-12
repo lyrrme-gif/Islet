@@ -38,7 +38,7 @@ function paint(): void {
   put(bigNum, String(open));
   put(bigLab, total === 0 ? "to-dos" : open === 0 ? "all done" : "left");
   // The medium and big looks: the title line ("To-do" and how many are open).
-  put(title, total === 0 ? "To-do" : `To-do · ${open} left`);
+  put(title, open === 0 ? "To do" : `To do ${open}`);
   // "Clear done" only exists while something is ticked.
   clearBtn.hidden = total - open === 0;
   // The progress bar: the share of ticked to-dos (nothing yet = empty).
@@ -117,6 +117,7 @@ export const todoWidget: Widget = {
         <div class="wtd-head">
           <div class="wtd-title"></div>
           <button class="wtd-clear" type="button" hidden>Clear done</button>
+          <button class="wtd-add" type="button" title="Add a to-do" aria-label="Add a to-do"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.2v7.600M2.200 6h7.600" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg></button>
         </div>
         <div class="wtd-list"></div>
         <div class="wtd-form" data-keep-open>
@@ -131,12 +132,20 @@ export const todoWidget: Widget = {
     clearBtn = box.querySelector<HTMLButtonElement>(".wtd-clear") ?? undefined;
     // "Clear done" deletes every ticked to-do (the tab and the widget both update, they share the list).
     clearBtn?.addEventListener("click", clearDone);
+    // The round + button: in the medium look it opens the typing field, then puts the cursor in it.
+    box.querySelector(".wtd-add")?.addEventListener("click", () => {
+      if (!box) return;
+      box.dataset.adding = box.dataset.adding === "true" ? "false" : "true";
+      input?.focus();
+    });
     listBox = box.querySelector<HTMLElement>(".wtd-list") ?? undefined;
     input = box.querySelector<HTMLInputElement>(".wtd-in") ?? undefined;
     // Enter adds. The key press stops here, so no other key handler on the page (for example the temporary "L" look switch) reacts to the typing.
     input?.addEventListener("keydown", (event) => {
       event.stopPropagation();
       if (event.key === "Enter") submit();
+      // Esc closes the field again.
+      if (event.key === "Escape" && box) box.dataset.adding = "false";
     });
     // Whenever the list changes (here, or in the To-do tab) paint it. paint() itself does nothing while the widget is hidden.
     onTodos(paint);

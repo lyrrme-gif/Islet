@@ -27,6 +27,45 @@ let ampmText: HTMLElement | undefined;
 let sideTimeText: HTMLElement | undefined;
 let sideDateText: HTMLElement | undefined;
 
+// ---- The card face (big time, weekday, second city) ----
+let cardBox: HTMLElement | undefined;
+// What the card shows now (write only when different).
+let lastCard = "";
+
+// The time, weekday and date on the card, and the time in the second city.
+function paintCard(now: Date): void {
+  // Not built yet.
+  if (!cardBox) return;
+  const time = hmOf(now);
+  const day = now.toLocaleDateString("en-GB", { weekday: "long" });
+  const date = now.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+  // The chosen second city ("off" = none).
+  const zone = String(getSetting("clockCity"));
+  let world = "";
+  if (zone !== "off") {
+    // The city's name is the last part of the zone name.
+    const city = zone.split("/")[1].replace("_", " ");
+    world = `${city} ${now.toLocaleTimeString("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: !format24 })}`;
+  }
+  // Nothing changed: leave the page alone.
+  const key = `${time}|${day}|${date}|${world}`;
+  if (key === lastCard) return;
+  lastCard = key;
+  find<HTMLElement>(cardBox, ".clk-ctime").textContent = time;
+  find<HTMLElement>(cardBox, ".clk-cday").textContent = `${day}, ${date}`;
+  find<HTMLElement>(cardBox, ".clk-ccity").textContent = world;
+  find<HTMLElement>(cardBox, ".clk-cworld").hidden = world === "";
+}
+
+// Build the card face.
+function buildCard(): HTMLElement {
+  cardBox = document.createElement("div");
+  cardBox.className = "clk-card";
+  // The big time, the day, and the second city behind a globe.
+  cardBox.innerHTML = `<div class="clk-ctime"></div><div class="clk-cday"></div><div class="clk-cworld"><svg viewBox="0 0 14 14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="7" cy="7" r="5.4"/><ellipse cx="7" cy="7" rx="2.4" ry="5.4"/><path d="M1.6 7h10.8"/></g></svg><span class="clk-ccity"></span></div>`;
+  return cardBox;
+}
+
 // ---- The settings, copied here so painting never has to ask the store 60 times a second ----
 // True = 24-hour clock, false = 12-hour clock with AM / PM.
 let format24 = true;
@@ -73,6 +112,8 @@ function readSettings(): void {
   // "on" = show seconds.
   showSeconds = getSetting("clockSeconds") !== "off";
   // For each box that exists: write whether seconds are shown and which hour format is used.
+  // Which face the medium and big sizes show (clock.css reads it).
+  if (analogBox?.parentElement) analogBox.parentElement.dataset.face = String(getSetting("clockFace"));
   for (const box of [analogBox, digitalBox]) {
     // A box that is not built yet is skipped.
     if (!box) continue;
@@ -82,7 +123,7 @@ function readSettings(): void {
     box.dataset.format = format24 ? "24" : "12";
   }
   // Forget what is written, so the next paint writes everything again.
-  lastHm = lastSec = lastAmpm = lastSide = "";
+  lastHm = lastSec = lastAmpm = lastSide = lastCard = "";
 }
 
 // The hours and minutes as text, for example "23:47", in the chosen hour format.
@@ -157,6 +198,7 @@ function loop(): void {
   // Paint the one(s) that are on screen.
   if (analogOn) paintAnalog(now);
   if (digitalOn) paintDigital(now);
+  if (analogOn) paintCard(now);
 }
 
 // Start the loop when a clock is on screen and stop it when none is (so the clocks cost nothing while hidden).
@@ -189,6 +231,7 @@ function listenOnce(): void {
     const now = new Date();
     paintAnalog(now);
     paintDigital(now);
+    paintCard(now);
   });
 }
 
@@ -255,13 +298,14 @@ export const clockWidget: Widget = {
     const wrap = document.createElement("div");
     wrap.className = "clk-wrap";
     // Both faces.
-    wrap.append(buildAnalog(), buildDigital());
+    wrap.append(buildAnalog(), buildDigital(), buildCard());
     // Listen for setting changes, read the settings and show the time once, so the box is never empty.
     listenOnce();
     readSettings();
     const now = new Date();
     paintAnalog(now);
     paintDigital(now);
+    paintCard(now);
     // Give the box back to home.ts.
     return wrap;
   },
@@ -275,6 +319,7 @@ export const clockWidget: Widget = {
       const now = new Date();
       paintAnalog(now);
       paintDigital(now);
+      paintCard(now);
     }
     // Start or stop the shared loop.
     refreshLoop();
