@@ -1,4 +1,4 @@
-/* EDGE DOCKS (src/edgedock.ts): a tall black pill stuck to the LEFT screen edge and another on the RIGHT edge. Hidden off-screen until the cursor rests on the edge. edgedock.ts writes the top position; this file is only the look. The numbers 46 / 200 / 34 match WIDTH / WIDTH_EDIT / BUTTON in edgedock.ts. */
+/* EDGE DOCKS (src/edgedock.ts): a tall black pill stuck to the LEFT screen edge and another on the RIGHT edge. Hidden off-screen until the cursor rests on the edge. edgedock.ts writes the top position; this file is only the look. Sizes, corners, strength and speed come from the settings as --ed-* variables (applyLook in edgedock.ts). 200px = EDIT_WIDTH and 28px = PENCIL_PX in edgeLook.ts. */
 
 /* One dock (the pill itself). */
 .ed-dock {
@@ -8,18 +8,18 @@
   top: 0;
   /* Above the island layers, below nothing of ours. */
   z-index: 60;
-  /* Normal width (WIDTH in edgedock.ts). */
-  width: 46px;
+  /* Normal width: a button plus the padding, or wider when names are always shown. */
+  width: var(--ed-width, 46px);
   box-sizing: border-box;
   /* A column: the buttons, the edit panel, the pencil. */
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  /* Room inside (PAD in edgedock.ts). */
+  /* Room inside (PAD_Y / PAD_X in edgeLook.ts). */
   padding: 8px 6px;
   /* The island's black with the same faint soft edge (no pixel steps). */
-  background: var(--notch-bg);
+  background: color-mix(in srgb, var(--notch-bg) var(--ed-alpha, 100%), transparent);
   box-shadow: 0 0 0 0.4px rgb(0 0 0 / 0.45);
   color: #fff;
   /* Hidden: no clicks and see-through until the class "show" is added. */
@@ -27,18 +27,18 @@
   opacity: 0;
   user-select: none;
   /* The slide, the fade and the width change (edit mode) use the island's own speed curve. */
-  transition: transform var(--notch-time, 400ms) var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)), opacity 200ms ease, width 260ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)), box-shadow 160ms ease;
+  transition: transform var(--ed-speed, 400ms) var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)), opacity 200ms ease, width 260ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)), box-shadow 160ms ease;
 }
 /* The left dock: flat on the left edge, round corners on the inner side. It waits one full width to the left, off the screen. */
 .ed-dock[data-side="left"] {
   left: 0;
-  border-radius: 0 18px 18px 0;
+  border-radius: 0 var(--ed-radius, 18px) var(--ed-radius, 18px) 0;
   transform: translateX(-100%);
 }
 /* The right dock: the mirror of the left one. */
 .ed-dock[data-side="right"] {
   right: 0;
-  border-radius: 18px 0 0 18px;
+  border-radius: var(--ed-radius, 18px) 0 0 var(--ed-radius, 18px);
   transform: translateX(100%);
 }
 /* Shown: it takes clicks, is solid and slides onto the screen. */
@@ -47,7 +47,7 @@
   opacity: 1;
   transform: translateX(0);
 }
-/* Edit mode: wider, to show the names (WIDTH_EDIT in edgedock.ts). */
+/* Edit mode: wider, to show the names (EDIT_WIDTH in edgeLook.ts). */
 .ed-dock.editing {
   width: 200px;
 }
@@ -66,7 +66,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* The space between rows (GAP in edgedock.ts). */
+  /* The space between rows (ROW_GAP in edgeLook.ts). */
   gap: 6px;
 }
 /* One row: a button, and in edit mode its name and its red minus. */
@@ -77,10 +77,10 @@
   justify-content: center;
   gap: 8px;
 }
-/* One round button (34 px, BUTTON in edgedock.ts). */
+/* One round button (its size is the "Button size" setting). */
 .ed-btn {
-  width: 34px;
-  height: 34px;
+  width: var(--ed-btn, 34px);
+  height: var(--ed-btn, 34px);
   flex: none;
   padding: 0;
   border: 0;
@@ -101,17 +101,17 @@
 .ed-btn:active {
   transform: scale(0.94);
 }
-/* A built-in icon: 20 px, with a very small glow in its own colour so the edges look soft (the "nothing pixelated" rule). */
+/* A built-in icon (grows with the button), with a very small glow in its own colour so the edges look soft (the "nothing pixelated" rule). */
 .ed-btn svg {
-  width: 20px;
-  height: 20px;
+  width: calc(var(--ed-btn, 34px) * 0.59);
+  height: calc(var(--ed-btn, 34px) * 0.59);
   overflow: visible;
   filter: drop-shadow(0 0 0.5px currentColor);
 }
 /* The real icon of an app. */
 .ed-icon {
-  width: 22px;
-  height: 22px;
+  width: calc(var(--ed-btn, 34px) * 0.65);
+  height: calc(var(--ed-btn, 34px) * 0.65);
   border-radius: 5px;
   /* A tiny shadow keeps its edge soft on the black. */
   filter: drop-shadow(0 0 0.5px rgb(255 255 255 / 0.5));
@@ -119,8 +119,8 @@
 }
 /* An app without a Windows icon (a folder, a link): its first letter in a soft grey circle. */
 .ed-letter {
-  width: 22px;
-  height: 22px;
+  width: calc(var(--ed-btn, 34px) * 0.65);
+  height: calc(var(--ed-btn, 34px) * 0.65);
   border-radius: 50%;
   background: rgb(255 255 255 / 0.18);
   display: flex;
@@ -267,4 +267,19 @@
 /* An edit panel with nothing in it (right dock, nothing missing) takes no space either. */
 .ed-dock[data-side="right"].editing .ed-panel:not(:has(.ed-chip)) {
   display: none;
+}
+
+/* "Show names: Always" (class "names"): the button on the left and its name beside it, also outside edit mode. */
+.ed-dock.names .ed-item {
+  justify-content: flex-start;
+}
+.ed-dock.names .ed-name {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  font: 500 13px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
 }

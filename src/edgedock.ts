@@ -9,6 +9,8 @@ import { listen as listenEvent } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 // The settings: read now, and hear about changes.
 import { getSetting, onSettingChange } from "./settingsStore";
+// The Edge docks settings turned into numbers (the preview in the settings window uses the same ones).
+import { readLook, dockWidth, dockTop, EDIT_WIDTH } from "./edgeLook";
 // Open the island, and choose a tab.
 import { openIsland } from "./notch";
 import { setTab, tabIcon } from "./tabs/tabs";
@@ -22,18 +24,8 @@ const SIDES: Side[] = ["left", "right"];
 // (Each kind is its own member of the union, so TypeScript knows that only an "app" has a target and a label.)
 type Item = { kind: "clipboard" } | { kind: "shazam" } | { kind: "record" } | { kind: "app"; target: string; label: string };
 
-// Measurements in pixels: the dock's width (normal and while editing), one button, the space between rows, the padding.
-const WIDTH = 46;
-const WIDTH_EDIT = 200;
-const BUTTON = 34;
-const GAP = 6;
-const PAD = 8;
-// The cursor must touch the very edge: within this many pixels of the screen side.
-const EDGE_PX = 2;
 // How far above and below the dock the cursor may be and still count as "at the dock" (pixels).
 const BAND = 24;
-// How long the dock stays after the cursor left it (milliseconds).
-const HIDE_DELAY = 500;
 
 // Built-in buttons: their names (tooltip and edit list) and the order they are offered in.
 const BUILTIN: { kind: "clipboard" | "shazam" | "record"; label: string }[] = [
@@ -133,15 +125,10 @@ function enabled(side: Side): boolean {
   return getSetting(side === "left" ? "edgeLeft" : "edgeRight") !== "off";
 }
 
-// How long the cursor must rest on the edge before the dock comes out (milliseconds).
-function dwellMs(): number {
-  const value = Number(getSetting("edgeDwell"));
-  return Number.isFinite(value) && value >= 0 ? value : 250;
-}
-
 // The dock's final place on screen (where it sits when it is shown), from its size.
 function placeOf(dock: Dock): { x: number; y: number; width: number; height: number } {
-  const width = dock.el.offsetWidth;
+  // The width it is GOING to have: offsetWidth would still be in the middle of the width animation right after edit mode starts.
+  const width = dock.editing ? EDIT_WIDTH : dockWidth(readLook());
   const height = dock.el.offsetHeight;
   return { x: dock.side === "left" ? 0 : window.innerWidth - width, y: parseFloat(dock.el.style.top || "0"), width, height };
 }
@@ -204,12 +191,25 @@ function run(dock: Dock, item: Item): void {
   } else if (item.kind === "shazam") startShazam();
   else if (item.kind === "record") void record();
   else invoke("shortcut_open", { target: item.target }).catch(() => {});
-  // The dock tucks away after an action.
-  hideNow(dock);
+  // The dock tucks away after an action (unless the setting says to stay).
+  if (readLook().closeAfter) hideNow(dock);
+}
+
+// Hand the look settings to the CSS (button size, corners, strength, slide time, width, names).
+function applyLook(dock: Dock): void {
+  const look = readLook();
+  const style = dock.el.style;
+  style.setProperty("--ed-btn", `${look.button}px`);
+  style.setProperty("--ed-radius", `${look.radius}px`);
+  style.setProperty("--ed-alpha", `${Math.round(look.alpha * 100)}%`);
+  style.setProperty("--ed-speed", `${look.speed}ms`);
+  style.setProperty("--ed-width", `${dockWidth(look)}px`);
+  dock.el.classList.toggle("names", look.names);
 }
 
 // Draw the whole dock again from its list: the buttons, the edit panel, the size and the place.
 function render(dock: Dock): void {
+  applyLook(dock);
   dock.el.classList.toggle("editing", dock.editing);
   // One row for each item.
   const rows = dock.items.map((item, index) => {
@@ -236,6 +236,10 @@ function render(dock: Dock): void {
     const name = document.createElement("span");
     name.className = "ed-name";
     name.textContent = labelOf(item);
+    // With names always shown, a click on the name runs the button too.
+    name.addEventListener("click", () => {
+      if (!dock.editing) run(dock, item);
+    });
     const minus = document.createElement("button");
     minus.type = "button";
     minus.className = "ed-minus";
@@ -269,16 +273,17 @@ function render(dock: Dock): void {
   // The pencil changes into a check while editing.
   dock.editBtn.innerHTML = dock.editing ? CHECK : PENCIL;
   dock.editBtn.title = dock.editing ? "Done" : "Edit";
-  // The size depends on the items, so measure after drawing and keep the dock in the middle of the screen height.
+  // The size depends on the items, so measure after drawing and put the dock at its height on the screen.
   layoutDock(dock);
 }
 
-// Put the dock in the vertical middle of the screen and tell Rust where it is.
+// Put the dock at the chosen height of the screen edge and tell Rust where it is.
 function layoutDock(dock: Dock): void {
   // Wait for the browser to apply the new width / content first.
   requestAnimationFrame(() => {
     const height = dock.el.offsetHeight;
-    dock.el.style.top = `${Math.max(8, Math.round((window.innerHeight - height) / 2))}px`;
+    const percent = Number(getSetting(dock.side === "left" ? "edgeLeftPos" : "edgeRightPos"));
+    dock.el.style.top = `${dockTop(percent, window.innerHeight, height)}px`;
     report(dock);
   });
 }
@@ -315,22 +320,24 @@ function hideNow(dock: Dock): void {
 // Slide the dock away a moment from now (unless the cursor comes back).
 function hideSoon(dock: Dock): void {
   if (dock.hide !== undefined) return;
-  dock.hide = window.setTimeout(() => hideNow(dock), HIDE_DELAY);
+  dock.hide = window.setTimeout(() => hideNow(dock), readLook().hide);
 }
 
 // The cursor moved (page pixels). Decide for each dock: come out, stay, or go.
 function pointer(x: number, y: number): void {
+  // The touch zone, the wait and "where on the edge", read once per move.
+  const look = readLook();
   for (const side of SIDES) {
     const dock = docks[side];
     if (!dock || !enabled(side)) continue;
     const r = placeOf(dock);
-    // In the dock's height band, and touching the screen edge on its side.
-    const inBand = y >= r.y - BAND && y <= r.y + r.height + BAND;
-    const atEdge = side === "left" ? x <= EDGE_PX : x >= window.innerWidth - EDGE_PX - 1;
+    // In the dock's height band (or anywhere, by setting), and touching the screen edge on its side.
+    const inBand = look.wholeEdge || (y >= r.y - BAND && y <= r.y + r.height + BAND);
+    const atEdge = side === "left" ? x <= look.zone : x >= window.innerWidth - look.zone - 1;
     if (!dock.shown) {
       // Resting on the edge long enough brings the dock out; leaving the spot cancels the wait.
       if (atEdge && inBand) {
-        if (dock.dwell === undefined) dock.dwell = window.setTimeout(() => show(dock), dwellMs());
+        if (dock.dwell === undefined) dock.dwell = window.setTimeout(() => show(dock), look.dwell);
       } else {
         window.clearTimeout(dock.dwell);
         dock.dwell = undefined;
@@ -389,7 +396,8 @@ function hookDrag(): void {
           const dock = docks[side];
           if (!dock || !enabled(side)) continue;
           const r = placeOf(dock);
-          const inBand = y >= r.y - BAND && y <= r.y + r.height + BAND;
+          const look = readLook();
+          const inBand = look.wholeEdge || (y >= r.y - BAND && y <= r.y + r.height + BAND);
           // Near the screen edge on this side (a little more room than for the mouse, a drag is less exact).
           const atEdge = side === "left" ? x <= 28 : x >= window.innerWidth - 29;
           const over = dock.shown && near(dock, x, y, 6);
@@ -413,7 +421,8 @@ function hookDrag(): void {
             continue;
           }
           // "enter" or "over": a file near the edge brings the dock out, and over the dock it lights up.
-          if (atEdge && inBand) {
+          // ("Come out when dragging a file" can be switched off.)
+          if (atEdge && inBand && look.dragShow) {
             dock.dragging = true;
             show(dock);
           }
@@ -476,6 +485,10 @@ function makeDock(side: Side): Dock {
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") submit();
   });
+  // When the width animation ends the height can be different (chips wrap), so place and report it once more.
+  el.addEventListener("transitionend", (event) => {
+    if (event.target === el && event.propertyName === "width") layoutDock(dock);
+  });
   // The dock keeps itself open while the cursor is on it (the cursor event does this too; this is a second way, for a browser without Rust).
   el.addEventListener("mouseenter", () => {
     window.clearTimeout(dock.hide);
@@ -497,15 +510,17 @@ export function initEdgeDock(): void {
     listenEvent<[number, number]>("cursor-pos", (event) => pointer(event.payload[0], event.payload[1])).catch(() => {});
   }
   hookDrag();
-  // A setting changed: a side switched off goes away at once.
+  // An Edge docks setting changed: redraw with it at once; a side switched off goes away.
   onSettingChange((id) => {
-    if (id !== "edgeLeft" && id !== "edgeRight") return;
+    if (!id.startsWith("edge")) return;
     for (const side of SIDES) {
       const dock = docks[side];
-      if (dock && !enabled(side)) hideNow(dock);
+      if (!dock) continue;
+      if (!enabled(side)) hideNow(dock);
+      else render(dock);
     }
   });
-  // The screen size changed: keep the docks in the middle.
+  // The screen size changed: keep the docks at their height.
   window.addEventListener("resize", () => {
     for (const side of SIDES) {
       const dock = docks[side];
@@ -515,6 +530,3 @@ export function initEdgeDock(): void {
   // For the test page and the console: the cursor logic can be driven without Rust.
   (window as unknown as { __edgePointer?: typeof pointer }).__edgePointer = pointer;
 }
-
-// The widths are used by the CSS file through these names (kept here so the numbers live in one place).
-export const EDGE_SIZES = { WIDTH, WIDTH_EDIT, BUTTON, GAP, PAD };
