@@ -3,7 +3,7 @@
 // Bring in the Widget type, so the checker knows what a Home widget must have.
 import type { Widget } from "./widgets";
 // Bring in the shared recording state and the OBS connection.
-import { holdObs, onRec, recLinkMessage, recSeconds, recState, togglePause, toggleRecord } from "../tabs/recordStore";
+import { holdObs, launchAndRecord, onRec, recLinkMessage, recSeconds, recState, togglePause } from "../tabs/recordStore";
 // invoke = call a Rust command (to start OBS).
 import { invoke } from "@tauri-apps/api/core";
 
@@ -43,23 +43,27 @@ function put(el: HTMLElement, text: string): void {
 // Show the recording: the button, the time, the status line, the other buttons.
 function paint(): void {
   if (!box || !bigBtn || !timeText || !statText || !pauseBtn || !obsBtn) return;
-  const { link, recording, paused, saving, busy } = recState();
+  const { link, recording, paused, saving, busy, launching } = recState();
   // The state for the CSS (red pulse while recording, quiet while paused ...).
   box.dataset.link = link;
   box.dataset.rec = String(recording);
   box.dataset.paused = String(paused);
-  // The big button only works with a ready link and when nothing is in flight.
-  bigBtn.disabled = link !== "ready" || busy || saving;
-  bigBtn.setAttribute("aria-label", recording ? "Stop recording" : "Start recording");
+  // The big button works with a ready link, or when OBS is off (then it starts OBS and a recording), and when nothing is in flight.
+  bigBtn.disabled = (link !== "ready" && link !== "offline") || busy || saving || launching;
+  bigBtn.setAttribute("aria-label", recording ? "Stop recording" : link === "offline" ? "Start OBS and record" : "Start recording");
   pauseBtn.hidden = !recording;
   pauseBtn.disabled = busy || saving;
   pauseBtn.innerHTML = paused ? PLAY : PAUSE;
   pauseBtn.title = paused ? "Resume" : "Pause";
   pauseBtn.setAttribute("aria-label", pauseBtn.title);
   // "Start OBS" is only offered when OBS is not there.
-  obsBtn.hidden = link !== "offline";
+  obsBtn.hidden = link !== "offline" || launching;
   // The time and the line under it.
-  if (link === "connecting") {
+  if (launching) {
+    // The red button was pressed while OBS was off: OBS is starting, the recording follows.
+    put(timeText, "Starting OBS");
+    put(statText, "Recording next");
+  } else if (link === "connecting") {
     put(timeText, "OBS");
     put(statText, "Connecting...");
   } else if (link === "offline") {
@@ -138,7 +142,7 @@ export const recordWidget: Widget = {
     pauseBtn = box.querySelector<HTMLButtonElement>(".wrc-pause") ?? undefined;
     obsBtn = box.querySelector<HTMLButtonElement>(".wrc-obs") ?? undefined;
     // Buttons.
-    bigBtn?.addEventListener("click", () => void press(toggleRecord));
+    bigBtn?.addEventListener("click", () => void press(launchAndRecord));
     pauseBtn?.addEventListener("click", () => void press(togglePause));
     obsBtn?.addEventListener("click", () => {
       invoke<string>("record_launch_obs").catch((reason) => {

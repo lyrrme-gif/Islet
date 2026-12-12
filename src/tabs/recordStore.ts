@@ -3,6 +3,8 @@
 
 // The OBS connection.
 import { ObsClient, type ObsLink } from "./obsClient";
+// Starting the OBS program (a Rust command).
+import { invoke } from "@tauri-apps/api/core";
 // Read the settings and hear when one changes.
 import { getSetting, onSettingChange } from "../settingsStore";
 
@@ -16,10 +18,12 @@ export type RecState = {
   saving: boolean;
   // Is a request to OBS in flight (so a double click does not send two)?
   busy: boolean;
+  // Is OBS being started by us right now (the red button was pressed while OBS was off), with a recording to start as soon as it answers?
+  launching: boolean;
 };
 
 // The state itself.
-const state: RecState = { link: "connecting", recording: false, paused: false, saving: false, busy: false };
+const state: RecState = { link: "connecting", recording: false, paused: false, saving: false, busy: false, launching: false };
 // The recorded time as OBS last told us (milliseconds) and the moment we heard it, so we can count on by ourselves.
 let baseMs = 0;
 let baseAt = 0;
@@ -175,6 +179,37 @@ export async function toggleRecord(): Promise<string> {
   state.busy = false;
   await syncRecStatus();
   return problem;
+}
+
+// The red button while OBS is off: start the OBS program, wait until it answers (the connection tries again every few seconds by itself), then start a recording. Gives back an error sentence, or "" when all went well. Pressing again while it waits does nothing.
+export async function launchAndRecord(): Promise<string> {
+  // Already connected: this is just the normal start / stop.
+  if (state.link === "ready") return toggleRecord();
+  // Only when OBS is really off (not while a password is missing), and not twice.
+  if (state.link !== "offline" || state.launching) return "";
+  state.launching = true;
+  emit();
+  try {
+    // Open OBS (Rust finds the program, see record.rs).
+    await invoke<string>("record_launch_obs");
+  } catch (reason) {
+    state.launching = false;
+    emit();
+    return String(reason);
+  }
+  // Wait for the link: OBS needs a few seconds to start, and our own tries come every 3 seconds. At most 60 seconds, and not when nobody looks at a record screen any more.
+  const started = performance.now();
+  while ((state.link as ObsLink) !== "ready" && holders.size > 0 && performance.now() - started < 60000) {
+    await new Promise((resolve) => window.setTimeout(resolve, 300));
+  }
+  state.launching = false;
+  emit();
+  // Nobody is looking any more: OBS is open, that is all.
+  if (holders.size === 0) return "";
+  if ((state.link as ObsLink) !== "ready") return "OBS did not answer in time. Is its WebSocket server on?";
+  // Linked: start the recording (when it is not running yet).
+  if (state.recording) return "";
+  return toggleRecord();
 }
 
 // Pause or resume. Gives back an error sentence, or "".

@@ -4,7 +4,7 @@
 // Bring in the Tab type.
 import type { Tab } from "./tabs";
 // The shared recording state and the OBS connection (also used by the Record widget on Home).
-import { askObs, holdObs, onRec, onRecSaved, recLinkMessage, recSeconds, recState, togglePause, toggleRecord } from "./recordStore";
+import { askObs, holdObs, onRec, onRecSaved, recLinkMessage, launchAndRecord, recSeconds, recState, togglePause } from "./recordStore";
 // Read one setting (the recordings folder).
 import { getSetting, onSettingChange } from "../settingsStore";
 // invoke = call a Rust command.
@@ -77,23 +77,27 @@ function note(text: string, bad = false): void {
 // Draw the big button, the clock and the lines, from the state variables.
 function paint(): void {
   if (!page) return;
-  const { link, recording, paused, saving, busy } = recState();
+  const { link, recording, paused, saving, busy, launching } = recState();
   // The page carries the state for the CSS (red pulse while recording, dim while paused ...).
   page.dataset.link = link;
   page.dataset.rec = String(recording);
   page.dataset.paused = String(paused);
   // The buttons only work with a ready link; the big one also not while a request or the saving is in flight.
-  bigBtn.disabled = link !== "ready" || busy || saving;
+  bigBtn.disabled = (link !== "ready" && link !== "offline") || busy || saving || launching;
   pauseBtn.hidden = !recording;
   pauseBtn.disabled = busy || saving;
   pauseBtn.innerHTML = paused ? ICONS.play : ICONS.pause;
   pauseBtn.title = paused ? "Resume" : "Pause";
   pauseBtn.setAttribute("aria-label", pauseBtn.title);
-  bigBtn.setAttribute("aria-label", recording ? "Stop recording" : "Start recording");
+  bigBtn.setAttribute("aria-label", recording ? "Stop recording" : link === "offline" ? "Start OBS and record" : "Start recording");
   // "Start OBS" is only offered when OBS is not there.
-  obsBtn.hidden = link !== "offline";
+  obsBtn.hidden = link !== "offline" || launching;
   // The clock and the line under it.
-  if (link === "connecting") {
+  if (launching) {
+    // The red button was pressed while OBS was off: OBS is starting, the recording follows.
+    timeText.textContent = "Starting OBS";
+    subText.textContent = "Recording next";
+  } else if (link === "connecting") {
     timeText.textContent = "OBS";
     subText.textContent = "Connecting...";
   } else if (link === "offline") {
@@ -267,7 +271,7 @@ export const recordTab: Tab = {
     noteText = get(".rc-note");
     folderBtn.innerHTML = ICONS.folder;
     // Button presses.
-    bigBtn.addEventListener("click", () => void press(toggleRecord));
+    bigBtn.addEventListener("click", () => void press(launchAndRecord));
     pauseBtn.addEventListener("click", () => void press(togglePause));
     folderBtn.addEventListener("click", () => {
       invoke<string>("record_open_folder", { folder }).catch((reason) => note(String(reason), true));
