@@ -29,24 +29,71 @@
   height: 22px;
 }
 
-/* The caption. */
-.cb-cap {
-  font-size: 12px;
-  font-weight: 600;
-  color: rgb(255 255 255 / 0.5);
-  letter-spacing: 0.3px;
-}
+/* The words shown while picking files. */
+.cb-cap { font-size: 12px; font-weight: 600; color: rgb(255 255 255 / 0.6); white-space: nowrap; }
 
-/* How many items. */
-.cb-count {
+/* The chips and the header buttons: small soft pills. */
+.cb-chip,
+.cb-btn,
+.cb-title {
+  flex: none;
+  height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 11px;
+  background: rgb(255 255 255 / 0.08);
+  color: rgb(255 255 255 / 0.65);
+  font: inherit;
   font-size: 11.5px;
   font-weight: 600;
-  color: rgb(255 255 255 / 0.32);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.cb-chip:hover,
+.cb-btn:hover,
+.cb-title:hover { background: rgb(255 255 255 / 0.18); color: #fff; }
+/* The chips sit a little closer together than the rest. */
+.cb-chip + .cb-chip { margin-left: -4px; }
+/* The chosen chip is white with dark words. */
+.cb-chip[data-on="true"] { background: #fff; color: #111; }
+/* "Make folder" is blue; grey while nothing is picked. */
+.cb-go { background: rgb(59 130 246); color: #fff; }
+.cb-go:hover { background: rgb(96 165 250); }
+.cb-go:disabled { background: rgb(255 255 255 / 0.08); color: rgb(255 255 255 / 0.35); cursor: default; }
+/* Back is a round button with an arrow. */
+.cb-back { width: 22px; padding: 0; display: grid; place-items: center; }
+.cb-back svg { width: 13px; height: 13px; filter: drop-shadow(0 0 0.5px currentColor); }
+/* The open folder's name, with a small pencil. */
+.cb-title { display: flex; align-items: center; gap: 5px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; color: #fff; }
+.cb-pencil { display: flex; opacity: 0.5; }
+.cb-pencil svg { width: 11px; height: 11px; filter: drop-shadow(0 0 0.5px currentColor); }
+/* The typing field for the name. */
+.cb-name {
+  width: 160px;
+  height: 22px;
+  padding: 0 9px;
+  border: 0;
+  outline: none;
+  border-radius: 11px;
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: 0 0 0 1.5px rgb(96 165 250 / 0.7);
+  color: #fff;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  /* The island blocks text selection; a typing field needs it back. */
+  user-select: text;
 }
 
 /* The short message after a button press; it fades in and out and sits in the free space, pushed to the right. */
 .cb-note {
-  margin-left: auto;
+  /* Takes the free space, so the buttons are pushed to the right. */
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
   font-size: 11.5px;
   font-weight: 600;
   color: rgb(var(--cb-accent));
@@ -60,30 +107,6 @@
 /* An error message is red. */
 .cb-note[data-bad="true"] {
   color: rgb(255 120 120);
-}
-
-/* The Clear button: a small soft pill. */
-.cb-clear {
-  flex: none;
-  height: 22px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 11px;
-  background: rgb(255 255 255 / 0.1);
-  color: rgb(255 255 255 / 0.8);
-  font: inherit;
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.cb-clear:hover {
-  background: rgb(255 255 255 / 0.18);
-  color: #fff;
-}
-/* The hidden attribute must win over the display rule above. */
-.cb-clear[hidden] {
-  display: none;
 }
 
 /* The row of cards: side by side, scrolls sideways, no scrollbar drawn. */
@@ -103,46 +126,35 @@
   display: none;
 }
 
-/* One card. A fixed width so every card looks the same; it may not shrink. */
+/* One card. A fixed width so every card looks the same. */
 .cb-card {
+  /* The colour of the strip; files are orange. */
+  --cb-tone: 234 126 38;
   position: relative;
   flex: none;
-  width: 120px;
+  width: 116px;
   height: 100%;
   border-radius: 14px;
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(255 255 255 / 0.09);
   overflow: hidden;
-  transition: background 0.15s ease, transform 0.15s ease;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
 }
-.cb-card:hover {
-  background: rgb(255 255 255 / 0.13);
-}
-/* A pinned card has a soft orange glow instead of a hard border. */
-.cb-card[data-pinned="true"] {
-  background: rgb(var(--cb-accent) / 0.16);
-  box-shadow: 0 0 0 1.5px rgb(var(--cb-accent) / 0.45);
-}
-/* A NEW card pops in. */
-.cb-card.new {
-  animation: cb-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-}
-/* A short flash after the card was copied. */
-.cb-card.flash {
-  animation: cb-flash 0.45s ease;
-}
-@keyframes cb-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.92);
-  }
-}
-@keyframes cb-flash {
-  from {
-    background: rgb(var(--cb-accent) / 0.4);
-  }
-}
+/* Pictures are green, folders blue, text grey. */
+.cb-card[data-cat="images"] { --cb-tone: 34 160 90; }
+.cb-card[data-cat="folder"] { --cb-tone: 45 122 230; }
+.cb-card[data-cat="text"] { --cb-tone: 110 116 130; }
+.cb-card:hover { background: rgb(255 255 255 / 0.14); }
+/* A pinned card has a soft orange ring. */
+.cb-card[data-pinned="true"] { box-shadow: 0 0 0 1.5px rgb(var(--cb-accent) / 0.7); }
+/* A picked card has a blue ring. */
+.cb-card[data-picked="true"] { box-shadow: 0 0 0 2px rgb(96 165 250); }
+/* A NEW card pops in; a copied card flashes. */
+.cb-card.new { animation: cb-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+.cb-card.flash { animation: cb-flash 0.45s ease; }
+@keyframes cb-pop { from { opacity: 0; transform: scale(0.92); } }
+@keyframes cb-flash { from { background: rgb(var(--cb-accent) / 0.45); } }
 
-/* The big press area of a card: the picture part on top, the foot under it. */
+/* The big press area: the strip on top, the content under it. */
 .cb-main {
   display: flex;
   flex-direction: column;
@@ -157,154 +169,89 @@
   cursor: pointer;
 }
 
-/* The picture part: takes the height that the foot leaves. */
+/* The coloured strip: icon, kind, time. */
+.cb-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 23px;
+  padding: 0 8px;
+  background: rgb(var(--cb-tone));
+  font-size: 11px;
+  font-weight: 700;
+}
+.cb-stripicon { display: flex; }
+.cb-stripicon svg { width: 13px; height: 13px; filter: drop-shadow(0 0 0.5px #fff); }
+.cb-when { margin-left: auto; font-size: 10px; font-weight: 600; opacity: 0.8; white-space: nowrap; }
+
+/* The content: centred icon, name and size. */
 .cb-preview {
   flex: 1;
   min-height: 0;
-  padding: 9px 10px 4px;
-  overflow: hidden;
-}
-
-/* A text card: the first lines of the text, cut with "..." after five lines. */
-.cb-text {
-  font-size: 11.5px;
-  line-height: 1.35;
-  color: rgb(255 255 255 / 0.88);
-  display: -webkit-box;
-  -webkit-line-clamp: 5;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  /* Long words (links) break instead of sticking out. */
-  overflow-wrap: anywhere;
-  /* Line breaks of the original text are kept as spaces, so the lines are filled. */
-  white-space: normal;
-}
-
-/* A picture card: the preview fills the whole part, cut to fit, with soft rounded corners. */
-.cb-card[data-kind="image"] .cb-preview {
-  padding: 0;
-}
-.cb-img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* A files card: a page icon, the name, and the size or "+N more", centred. */
-.cb-card[data-kind="files"] .cb-preview {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 8px 8px 2px;
-}
-.cb-fileicon {
-  width: 30px;
-  height: 30px;
-  color: rgb(var(--cb-accent));
-  /* The small-icon soft edge. */
-  filter: drop-shadow(0 0 0.5px rgb(var(--cb-accent)));
-}
-.cb-fileicon svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.cb-filename {
-  max-width: 100%;
-  font-size: 11.5px;
-  font-weight: 600;
-  white-space: nowrap;
+  padding: 4px 8px;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
-.cb-filemore {
-  font-size: 10.5px;
-  color: rgb(255 255 255 / 0.5);
-}
+/* A picture preview fills the whole part. */
+.cb-card[data-thumb="true"] .cb-preview { padding: 0; }
+.cb-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cb-bigicon { width: 30px; height: 30px; color: rgb(var(--cb-tone)); filter: drop-shadow(0 0 0.5px rgb(var(--cb-tone))); }
+.cb-bigicon svg { display: block; width: 100%; height: 100%; }
+.cb-filename { max-width: 100%; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb-filemore { font-size: 10.5px; color: rgb(255 255 255 / 0.5); }
 
-/* The foot: where it came from (left) and how long ago (right). */
-.cb-foot {
-  flex: none;
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 4px 10px 8px;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: rgb(255 255 255 / 0.42);
-}
-/* A picture card lays its foot over the bottom of the picture, on a soft dark fade, so the picture can fill the card. */
-.cb-card[data-kind="image"] .cb-foot {
+/* The small round buttons: at the bottom of the card, shown when the mouse is over it. */
+.cb-tools {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
-  padding-top: 14px;
-  color: rgb(255 255 255 / 0.85);
-  background: linear-gradient(to top, rgb(0 0 0 / 0.6), transparent);
-}
-.cb-from {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cb-when {
-  flex: none;
-}
-
-/* The small round buttons in the card's top right corner: hidden until the mouse is over the card. The pin stays visible on a pinned card. */
-.cb-tools {
-  position: absolute;
-  top: 5px;
-  right: 5px;
+  bottom: 5px;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: center;
   gap: 3px;
-  max-width: 100px;
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.15s ease;
 }
-.cb-card:hover .cb-tools {
-  opacity: 1;
-}
-.cb-card[data-pinned="true"] .cb-tools {
-  opacity: 1;
-}
-/* On a pinned card, when the mouse is NOT over it, only the pin shows. */
-.cb-card[data-pinned="true"]:not(:hover) .cb-tool:not([data-on="true"]) {
-  display: none;
-}
+.cb-card:hover .cb-tools,
+.cb-card:focus-within .cb-tools { opacity: 1; pointer-events: auto; }
 .cb-tool {
-  width: 22px;
-  height: 22px;
+  width: 23px;
+  height: 23px;
   padding: 0;
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 11px;
-  background: rgb(0 0 0 / 0.55);
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.75);
   color: rgb(255 255 255 / 0.85);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
 }
-.cb-tool:hover {
-  background: rgb(0 0 0 / 0.8);
-  color: #fff;
+.cb-tool:hover { background: #000; color: #fff; }
+.cb-tool[data-on="true"] { color: rgb(var(--cb-accent)); }
+.cb-tool svg { width: 13px; height: 13px; filter: drop-shadow(0 0 0.5px currentColor); }
+
+/* The tick circle of a card while picking. */
+.cb-pick {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.16);
+  color: transparent;
+  pointer-events: none;
 }
-/* A lit pin is orange. */
-.cb-tool[data-on="true"] {
-  color: rgb(var(--cb-accent));
-}
-.cb-tool svg {
-  width: 13px;
-  height: 13px;
-  /* The small-icon soft edge. */
-  filter: drop-shadow(0 0 0.5px currentColor);
-}
+.cb-pick svg { width: 13px; height: 13px; }
+.cb-card[data-picked="true"] .cb-pick { background: rgb(59 130 246); color: #fff; }
 
 /* No cards yet: one friendly line in the middle of the row. */
 .cb-none {
