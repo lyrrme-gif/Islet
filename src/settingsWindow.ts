@@ -14,6 +14,8 @@ import { onAppsChange } from "./musicList";
 import { makeMusicPreview } from "./musicPreview";
 // Bring in the preview pill of the Idle page (drag the clock, date, battery and weather to their places) and the place settings it edits.
 import { makeIdlePreview, IDLE_PLACES } from "./idlePreview";
+// Bring in the preview of the Edge docks page, and the "the user is dragging" flag it shares with the sliders.
+import { makeEdgePreview, live } from "./edgePreview";
 // The settings that the preview pill edits, so the page shows no drop-down row for them.
 const MUSIC_PLACES = ["musicArtPlace", "musicTextPlace", "musicWavePlace"];
 // Bring in the store: read the current value, change one, reset one, reset all, and hear about changes.
@@ -53,8 +55,88 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string,
   return element;
 }
 
+// Things on the open page that can refresh themselves without rebuilding the page (sliders, the edge preview). Used while the user is dragging.
+let syncers: (() => void)[] = [];
+
+// A choice drawn as a row of buttons, the chosen one filled in.
+function makeSegments(setting: Setting): HTMLElement {
+  // The box around the buttons.
+  const box = make("div", "seg");
+  // One button per option.
+  for (const option of setting.options ?? []) {
+    // The button, marked when it is the current value.
+    const button = make("button", getSetting(setting.id) === option.value ? "on" : "", option.label);
+    // A plain button.
+    button.type = "button";
+    // A click chooses it.
+    button.addEventListener("click", () => setSetting(setting.id, option.value));
+    // Into the box.
+    box.append(button);
+  }
+  // Done.
+  return box;
+}
+
+// An on / off switch for a choice whose values are "on" and "off".
+function makeToggle(setting: Setting): HTMLElement {
+  // Is it on now?
+  const on = getSetting(setting.id) === "on";
+  // The switch is a button (the css draws the track and the knob).
+  const button = make("button", on ? "switch on" : "switch");
+  // A plain button.
+  button.type = "button";
+  // Tell screen readers it is a switch, its state and its name.
+  button.setAttribute("role", "switch");
+  button.setAttribute("aria-checked", String(on));
+  button.setAttribute("aria-label", setting.label);
+  // A click flips it.
+  button.addEventListener("click", () => setSetting(setting.id, on ? "off" : "on"));
+  // Done.
+  return button;
+}
+
+// A slider for a number, with the value written next to it.
+function makeSlider(setting: Setting): HTMLElement {
+  // The box around the slider and its number.
+  const box = make("div", "slider");
+  // The slider itself.
+  const input = make("input");
+  input.type = "range";
+  // Its limits and step.
+  input.min = String(setting.min ?? 0);
+  input.max = String(setting.max ?? 100);
+  input.step = String(setting.step ?? 1);
+  // Its name for screen readers.
+  input.setAttribute("aria-label", setting.label);
+  // The written value.
+  const out = make("span", "slider-value");
+  // Show the stored value on both.
+  const sync = (): void => {
+    input.value = String(getSetting(setting.id));
+    out.textContent = `${getSetting(setting.id)} ${setting.unit ?? ""}`;
+  };
+  sync();
+  // Refresh it too when something else changes the value during a drag.
+  syncers.push(sync);
+  // While it moves: save at once (the real island follows live), without rebuilding the page.
+  input.addEventListener("input", () => {
+    live.busy = true;
+    setSetting(setting.id, Number(input.value));
+    sync();
+  });
+  // Let go (or left with the keyboard): the page may rebuild again.
+  for (const type of ["change", "pointerup", "pointercancel", "blur"]) input.addEventListener(type, () => (live.busy = false));
+  // Done.
+  box.append(input, out);
+  return box;
+}
+
 // Build the control (number box, text box or choice list) for one setting.
 function makeControl(setting: Setting): HTMLElement {
+  // The special looks a setting can ask for.
+  if (setting.control === "segments") return makeSegments(setting);
+  if (setting.control === "toggle") return makeToggle(setting);
+  if (setting.control === "slider") return makeSlider(setting);
   // A number setting: a number box.
   if (setting.kind === "number") {
     // Create the box.
@@ -132,8 +214,8 @@ function makeRow(setting: Setting): HTMLElement {
   const control = make("div", "control");
   // The number box or the drop-down.
   control.append(makeControl(setting));
-  // The unit (for example px), or an empty space so the reset buttons line up.
-  control.append(make("span", "unit", setting.unit ?? ""));
+  // The unit (for example px), or an empty space so the reset buttons line up. A slider writes its unit itself.
+  if (!setting.control) control.append(make("span", "unit", setting.unit ?? ""));
   // The small reset button of this row.
   const reset = make("button", "reset", "Reset");
   // A button inside no form: say so, so it never tries to submit anything.
@@ -178,8 +260,23 @@ function renderPage(): void {
   pageTitle.textContent = section ? section.label : "";
   // Remove the old rows.
   rows.replaceChildren();
+  // The old page's refreshers are gone with it.
+  syncers = [];
+  // The Edge docks page starts with its preview.
+  if (currentSection === "edge") {
+    const preview = makeEdgePreview();
+    syncers.push(preview.update);
+    rows.append(preview.element);
+  }
+  // The group heading written last.
+  let group = "";
   // One row per setting of this section.
   for (const setting of settingsOf(currentSection)) {
+    // A new group: its small heading comes first.
+    if (setting.group && setting.group !== group) {
+      group = setting.group;
+      rows.append(make("h2", "group", group));
+    }
     // The three place settings of the music pill are edited in the preview pill, not with a drop-down: no row for them.
     if (MUSIC_PLACES.includes(setting.id)) continue;
     // The four place settings of the idle pill are edited in its preview pill too: no row for them, and the preview comes where the first one was.
@@ -213,7 +310,11 @@ loadSettings();
 // Draw the window for the first time.
 render();
 // Whenever a setting changes (a reset, or later another window), redraw so every box shows the true value.
-onSettingChange(() => renderPage());
+onSettingChange(() => {
+  // While the user drags a slider or a preview dock, only refresh the values (rebuilding would drop what is under the mouse).
+  if (live.busy) for (const sync of syncers) sync();
+  else renderPage();
+});
 // Redraw when the game list changes (a scan finished, a game switched off or removed).
 onGamesChange(() => renderPage());
 // Redraw when the music app list changes (a new app played, or one was switched).

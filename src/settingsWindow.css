@@ -570,3 +570,204 @@ body {
 .ip-wicon svg { width: 20px; height: 20px; }
 /* A part in the preview shows the click-for-style hint with the normal grab hand. */
 .ip-part:hover { background: rgba(255, 255, 255, 0.08); border-radius: 8px; }
+
+/* GROUP HEADINGS AND THE SPECIAL CONTROLS (task 94, used by the Edge docks page; any setting may ask for them). */
+
+/* The small heading above a group of rows. */
+.group {
+  /* Space above it, a little below. */
+  margin: 22px 0 2px;
+  /* Small quiet capitals. */
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* A choice as a row of buttons. */
+.seg {
+  /* Side by side inside one rounded frame. */
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: #262626;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+/* One of those buttons. */
+.seg button {
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  /* A long label never breaks onto two lines. */
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* Under the mouse. */
+.seg button:hover {
+  background: #333333;
+}
+/* The chosen one. */
+.seg button.on {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* The on / off switch: the track. */
+.switch {
+  /* So the knob can be placed inside. */
+  position: relative;
+  width: 40px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #3a3a3a;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+/* The round knob. */
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 160ms ease;
+}
+/* On: coloured track, knob on the right. */
+.switch.on {
+  background: var(--accent);
+}
+.switch.on::after {
+  transform: translateX(18px);
+}
+
+/* The slider with its number. */
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* The slider itself (it must not look like the number boxes above). */
+.control .slider input {
+  width: 150px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+/* The number next to it: a fixed width so the slider never moves while the number changes. */
+.slider-value {
+  min-width: 56px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* THE EDGE DOCKS PREVIEW (src/edgePreview.ts). */
+
+/* The little screen. 300px = SCREEN_H in edgePreview.ts. */
+.ep-screen {
+  position: relative;
+  height: 300px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  /* A soft wallpaper so the black docks stand out. */
+  background: linear-gradient(135deg, #2b3a55, #4a3357 55%, #6b4a3f);
+  user-select: none;
+}
+/* The words in the middle. */
+.ep-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgb(255 255 255 / 0.55);
+  font-size: 12px;
+  pointer-events: none;
+}
+/* One miniature dock: same build as the real one, shrunk with a transform. */
+.ep-dock {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 6px;
+  color: #fff;
+  cursor: grab;
+  touch-action: none;
+}
+.ep-dock:active {
+  cursor: grabbing;
+}
+.ep-dock[data-side="left"] {
+  left: 0;
+  transform-origin: left top;
+}
+.ep-dock[data-side="right"] {
+  right: 0;
+  transform-origin: right top;
+}
+/* Switched off: faint. */
+.ep-dock.off {
+  opacity: 0.3;
+}
+/* One row inside it. */
+.ep-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* A button: a soft circle with the first letter. */
+.ep-btn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.18);
+  font-weight: 600;
+  font-size: 15px;
+}
+/* The name (only when names are always shown). */
+.ep-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+/* The pencil at the bottom. 28px = PENCIL_PX. */
+.ep-pencil {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgb(255 255 255 / 0.6);
+}
+/* Without names the button sits in the middle; with names it starts at the left and the name takes the rest. */
+.ep-row {
+  justify-content: center;
+}
+.ep-row:has(.ep-name) {
+  justify-content: flex-start;
+}
+.ep-row .ep-name {
+  flex: 1;
+  min-width: 0;
+}

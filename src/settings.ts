@@ -36,6 +36,10 @@ export type Setting = {
   secret?: boolean;
   // A short plain explanation shown under the control (optional).
   help?: string;
+  // A small heading shown above this row when it differs from the row before it (optional). Rows of one group should follow each other.
+  group?: string;
+  // How the settings window draws the control (optional). "segments" = a row of buttons for a choice, "toggle" = an on / off switch for a choice whose values are on and off, "slider" = a slider for a number. Without it: a drop-down or a number box.
+  control?: "segments" | "toggle" | "slider";
 };
 
 // The sidebar entries, in the order they appear from top to bottom. Island comes first, as the user asked.
@@ -275,13 +279,26 @@ export const SETTINGS: Setting[] = [
   { id: "shortcutsRight", section: "shortcuts", label: "Right side", kind: "text", default: "clipboard|record", help: "Separate with |. Words: shazam (find the song that plays), record (start / stop OBS), or a tab name: home, music, timer, todo, calendar, clipboard, controls (opens the island on that tab). Anything else is opened like a double click: a program path (C:\\Program Files\\App\\app.exe), a folder, a file or a web link (https://...)." },
   // The buttons on the left side.
   { id: "shortcutsLeft", section: "shortcuts", label: "Left side", kind: "text", default: "shazam", help: "Same as the right side. Leave empty for no buttons on this side." },
-  // ---- Edge docks section (task 92) ----
-  // The dock on the left edge of the screen: on (comes out when the cursor rests on the edge) or off.
-  { id: "edgeLeft", section: "edge", label: "Left edge dock (apps)", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "A tall pill on the left edge of the screen for your Windows apps. It slides out when the cursor rests on the edge. Drop a program, file or folder on it to add it, or use its pencil to type a path or link." },
-  // The dock on the right edge of the screen.
-  { id: "edgeRight", section: "edge", label: "Right edge dock (island functions)", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "A tall pill on the right edge for island functions: Clipboard, Shazam and Record. Drop files on it to keep them in the Clipboard. Its pencil lets you remove and add the buttons." },
-  // How long the cursor must rest on the edge before the dock comes out.
-  { id: "edgeDwell", section: "edge", label: "Wait before it comes out", kind: "number", default: 250, min: 0, max: 2000, step: 50, unit: "ms", help: "How long the cursor must rest on the screen edge. 0 = at once." },
+  // ---- Edge docks section (tasks 92 / 94) ----
+  // The two docks: each one can be switched off.
+  { id: "edgeLeft", section: "edge", group: "Docks", control: "toggle", label: "Left dock: Windows apps", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Your programs, folders and links. Drop a program, file or folder on the dock to add it, or use its pencil to type a path or link." },
+  { id: "edgeRight", section: "edge", group: "Docks", control: "toggle", label: "Right dock: island functions", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Clipboard, Shazam and Record. Drop files on it to keep them in the Clipboard. Its pencil removes and adds the buttons." },
+  // How the docks look.
+  { id: "edgeSize", section: "edge", group: "Look", control: "segments", label: "Button size", kind: "choice", default: "medium", options: [{ value: "small", label: "Small" }, { value: "medium", label: "Medium" }, { value: "large", label: "Large" }] },
+  { id: "edgeRound", section: "edge", group: "Look", control: "segments", label: "Corners", kind: "choice", default: "soft", options: [{ value: "sharp", label: "Sharp" }, { value: "soft", label: "Soft" }, { value: "pill", label: "Pill" }] },
+  { id: "edgeNames", section: "edge", group: "Look", control: "segments", label: "Show names", kind: "choice", default: "edit", options: [{ value: "edit", label: "Only when editing" }, { value: "always", label: "Always" }], help: "Always = every button has its name next to it, so the dock is wider." },
+  { id: "edgeOpacity", section: "edge", group: "Look", control: "slider", label: "Opacity", kind: "number", default: 100, min: 30, max: 100, step: 5, unit: "%" },
+  // Where the docks sit on the screen edge.
+  { id: "edgeLeftPos", section: "edge", group: "Position", control: "slider", label: "Left dock height", kind: "number", default: 50, min: 0, max: 100, step: 1, unit: "%", help: "0 = top of the screen, 50 = middle, 100 = bottom. You can also drag the docks in the preview." },
+  { id: "edgeRightPos", section: "edge", group: "Position", control: "slider", label: "Right dock height", kind: "number", default: 50, min: 0, max: 100, step: 1, unit: "%" },
+  // When and how the docks come out and go away.
+  { id: "edgeDwell", section: "edge", group: "Behaviour", control: "slider", label: "Wait before it comes out", kind: "number", default: 250, min: 0, max: 1500, step: 50, unit: "ms", help: "How long the cursor must rest on the screen edge. 0 = at once." },
+  { id: "edgeHide", section: "edge", group: "Behaviour", control: "slider", label: "Stay after the cursor leaves", kind: "number", default: 500, min: 100, max: 3000, step: 100, unit: "ms" },
+  { id: "edgeZone", section: "edge", group: "Behaviour", control: "segments", label: "Edge touch zone", kind: "choice", default: "thin", options: [{ value: "thin", label: "Thin (2 px)" }, { value: "normal", label: "Normal (6 px)" }, { value: "wide", label: "Wide (12 px)" }], help: "How close to the very edge the cursor must be. Wide is easier to hit." },
+  { id: "edgeBand", section: "edge", group: "Behaviour", control: "segments", label: "Where on the edge", kind: "choice", default: "dock", options: [{ value: "dock", label: "At the dock's height" }, { value: "edge", label: "Anywhere on the edge" }] },
+  { id: "edgeSpeed", section: "edge", group: "Behaviour", control: "segments", label: "Slide speed", kind: "choice", default: "normal", options: [{ value: "fast", label: "Fast" }, { value: "normal", label: "Normal" }, { value: "slow", label: "Slow" }] },
+  { id: "edgeDragShow", section: "edge", group: "Behaviour", control: "toggle", label: "Come out when dragging a file", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Drag a file toward the edge and the dock slides out to catch it." },
+  { id: "edgeCloseAfter", section: "edge", group: "Behaviour", control: "toggle", label: "Close after using a button", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.
