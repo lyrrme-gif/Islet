@@ -6,7 +6,7 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 // The Windows functions used to find the OBS window and minimize it: walk all windows, read who owns one and its title, is it visible, and change how it is shown.
 use windows::Win32::Foundation::{HWND, LPARAM};
-use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, ShowWindow, SW_SHOWMINNOACTIVE};
+use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, ShowWindow, SW_SHOWMINNOACTIVE};
 
 // The file endings we count as recordings (what OBS can save).
 const VIDEO_ENDINGS: [&str; 7] = ["mkv", "mp4", "mov", "flv", "ts", "webm", "m4v"];
@@ -137,8 +137,9 @@ pub fn record_launch_obs() -> Result<String, String> {
     };
     // The folder the program sits in.
     let dir = exe.parent().map(|p| p.to_path_buf()).unwrap_or_default();
-    // Start it, then keep an eye out for its window so it can be minimized (the person wants OBS out of the way: the island is the controller).
+    // Start it, then keep an eye out for its window so it can be minimized (the person wants OBS out of the way: the island is the controller). The OBS own start option --minimize-to-tray asks OBS itself to start out of the way; the window watcher below is the second net, because OBS can bring its window back after it has loaded the scenes.
     let child = std::process::Command::new(&exe)
+        .arg("--minimize-to-tray")
         .current_dir(dir)
         .spawn()
         .map_err(|e| e.to_string())?;
@@ -173,24 +174,32 @@ unsafe extern "system" fn look_at_window(hwnd: HWND, lparam: LPARAM) -> windows:
     let text = String::from_utf16_lossy(&title[..len.max(0) as usize]);
     // The main window is called "OBS 30.x ... - Profile: ... - Scenes: ...". Splash and dialogs have other titles and are left alone.
     if text.starts_with("OBS") {
-        // Minimize it without taking the focus away from what the person is doing.
-        let _ = ShowWindow(hwnd, SW_SHOWMINNOACTIVE);
+        // Minimize it without taking the focus away from what the person is doing, but only when it is not minimized already (so we do not poke a window that is fine).
+        if !IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_SHOWMINNOACTIVE);
+        }
+        // Remember that the window exists (the watcher keeps looking for a while, see minimize_obs_window).
         hunt.done = true;
     }
     true.into()
 }
 
-// Wait for the OBS main window (up to 45 seconds) and minimize it. Checks every 150 ms, so the window is only seen for a blink.
+// Wait for the OBS main window (up to 45 seconds) and minimize it. Checks every 150 ms, so the window is only seen for a blink. OBS can show its window AGAIN after it has loaded its scenes, so after the window was first seen we keep watching for 12 more seconds and minimize it again whenever it comes back.
 fn minimize_obs_window(pid: u32) {
     let mut hunt = Hunt { pid, done: false };
+    // The moment the window was first seen (None = not seen yet).
+    let mut first_seen: Option<std::time::Instant> = None;
     for _ in 0..300 {
         // Look at every window.
         unsafe {
             let _ = EnumWindows(Some(look_at_window), LPARAM(&mut hunt as *mut Hunt as isize));
         }
-        // Minimized: the job is done.
+        // The window exists: note the time once; after 12 seconds the job is done.
         if hunt.done {
-            return;
+            let start = *first_seen.get_or_insert_with(std::time::Instant::now);
+            if start.elapsed() > std::time::Duration::from_secs(12) {
+                return;
+            }
         }
         std::thread::sleep(std::time::Duration::from_millis(150));
     }
