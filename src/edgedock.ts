@@ -1,5 +1,5 @@
-// edgedock.ts: the EDGE DOCKS. A tall black pill attached to the LEFT edge of the screen and another on the RIGHT edge. Each one hides off-screen and slides out when the mouse rests on the screen edge (in the height of the dock), or when you drag files toward that edge. It holds quick buttons: Clipboard (click = open the Clipboard tab; DROP FILES on the dock = they are kept as clipboard cards), Shazam, Record, and your own APPS (click = open it).
-// The pencil button at the bottom switches EDIT MODE: the dock gets wider and shows the names with a red minus, the missing built-in buttons as chips, and a box where you type a program path, folder or link (or drop an .exe / shortcut / folder on the dock) to add an app.
+// edgedock.ts: the EDGE DOCKS. A tall black pill attached to the LEFT edge of the screen and another on the RIGHT edge. Each one hides off-screen and slides out when the mouse rests on the screen edge (in the height of the dock), or when you drag files toward that edge. LEFT dock = your Windows APPS (programs, folders, links: click = open it; drop a file, program or folder on it = it is added). RIGHT dock = ISLAND FUNCTIONS: Clipboard (click = open the Clipboard tab; DROP FILES on the dock = they are kept as clipboard cards), Shazam and Record.
+// The pencil button at the bottom switches EDIT MODE: the dock gets wider and shows the names with a red minus. On the left dock it also shows a box where you type a program path, folder or link; on the right dock it shows the missing functions as chips you can add back.
 // The lists are saved in the browser storage (keys "lyrrs-notch-edge-left" / "-right", so the backup file keeps them). Rust only needs to know where a SHOWN dock is, so clicks on it are not lost (command set_edge_rect); the cursor position comes from Rust's "cursor-pos" event.
 
 // invoke = call a Rust command; listen = hear a Rust message (named listenEvent so it does not clash with Shazam's listen below).
@@ -79,9 +79,9 @@ const icons = new Map<string, string>();
 // The key in the browser storage for one side.
 const storageKey = (side: Side): string => `lyrrs-notch-edge-${side}`;
 
-// The list a side starts with: the left dock holds the three built-in buttons, the right dock is empty (waiting for your apps).
+// The list a side starts with: the LEFT dock is for Windows apps (empty, waiting for your apps), the RIGHT dock is for island functions (the three built-in buttons).
 function defaultItems(side: Side): Item[] {
-  return side === "left" ? [{ kind: "clipboard" }, { kind: "shazam" }, { kind: "record" }] : [];
+  return side === "right" ? [{ kind: "clipboard" }, { kind: "shazam" }, { kind: "record" }] : [];
 }
 
 // Read the saved list of a side. Anything wrong with it = the default list.
@@ -96,8 +96,9 @@ function loadItems(side: Side): Item[] {
     for (const entry of data) {
       if (typeof entry !== "object" || entry === null) continue;
       const kind = (entry as { kind?: unknown }).kind;
-      if (kind === "clipboard" || kind === "shazam" || kind === "record") items.push({ kind });
-      else if (kind === "app") {
+      // The RIGHT dock only keeps island functions, the LEFT dock only keeps apps (an older saved list may have both).
+      if (side === "right" && (kind === "clipboard" || kind === "shazam" || kind === "record")) items.push({ kind });
+      else if (side === "left" && kind === "app") {
         const { target, label } = entry as { target?: unknown; label?: unknown };
         if (typeof target === "string" && target) items.push({ kind: "app", target, label: typeof label === "string" && label ? label : nameOf(target) });
       }
@@ -249,8 +250,8 @@ function render(dock: Dock): void {
     return row;
   });
   dock.list.replaceChildren(...rows);
-  // The chips for built-in buttons that are not on this dock (edit mode).
-  const missing = BUILTIN.filter((b) => !dock.items.some((item) => item.kind === b.kind));
+  // The chips for built-in buttons that are not on this dock (edit mode). Only the RIGHT (functions) dock has them; the left dock is for apps.
+  const missing = dock.side === "right" ? BUILTIN.filter((b) => !dock.items.some((item) => item.kind === b.kind)) : [];
   dock.chips.replaceChildren(
     ...missing.map((b) => {
       const chip = document.createElement("button");
@@ -351,6 +352,8 @@ function pointer(x: number, y: number): void {
 
 // Add an app, folder or link to a dock (when it is not there yet).
 function addApp(dock: Dock, target: string): void {
+  // Only the LEFT dock holds apps; the right dock is for island functions.
+  if (dock.side !== "left") return;
   // Remove spaces and quote marks around the typed or dropped path (a path copied in Explorer often has quotes).
   const text = target.trim().replace(/^"+|"+$/g, "");
   if (!text || dock.items.some((item) => item.kind === "app" && item.target === text)) return;
@@ -394,9 +397,13 @@ function hookDrag(): void {
             dock.dragging = false;
             dock.el.classList.remove("drop");
             if (!over) continue;
-            // Dropped on the dock: edit mode adds apps, otherwise the files become clipboard cards.
-            if (dock.editing) for (const path of payload.paths) addApp(dock, path);
-            else {
+            // Dropped on the dock: the LEFT (apps) dock adds each file, program, folder or link as an app; the RIGHT (functions) dock keeps the files as clipboard cards.
+            if (side === "left") {
+              for (const path of payload.paths) addApp(dock, path);
+              // A short flash says "added".
+              dock.el.classList.add("kept");
+              window.setTimeout(() => dock.el.classList.remove("kept"), 600);
+            } else {
               invoke("clipboard_add_files", { paths: payload.paths }).catch(() => {});
               // A short flash says "kept".
               dock.el.classList.add("kept");

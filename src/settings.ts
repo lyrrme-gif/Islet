@@ -277,9 +277,9 @@ export const SETTINGS: Setting[] = [
   { id: "shortcutsLeft", section: "shortcuts", label: "Left side", kind: "text", default: "shazam", help: "Same as the right side. Leave empty for no buttons on this side." },
   // ---- Edge docks section (task 92) ----
   // The dock on the left edge of the screen: on (comes out when the cursor rests on the edge) or off.
-  { id: "edgeLeft", section: "edge", label: "Left edge dock", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "A tall pill on the left edge of the screen. It slides out when the cursor rests on the edge. Drop files on it to keep them in the Clipboard. Use the pencil on the dock to edit its apps." },
+  { id: "edgeLeft", section: "edge", label: "Left edge dock (apps)", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "A tall pill on the left edge of the screen for your Windows apps. It slides out when the cursor rests on the edge. Drop a program, file or folder on it to add it, or use its pencil to type a path or link." },
   // The dock on the right edge of the screen.
-  { id: "edgeRight", section: "edge", label: "Right edge dock", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Same as the left one, on the right edge. It starts empty: use its pencil to add your apps." },
+  { id: "edgeRight", section: "edge", label: "Right edge dock (island functions)", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "A tall pill on the right edge for island functions: Clipboard, Shazam and Record. Drop files on it to keep them in the Clipboard. Its pencil lets you remove and add the buttons." },
   // How long the cursor must rest on the edge before the dock comes out.
   { id: "edgeDwell", section: "edge", label: "Wait before it comes out", kind: "number", default: 250, min: 0, max: 2000, step: 50, unit: "ms", help: "How long the cursor must rest on the screen edge. 0 = at once." },
 ];

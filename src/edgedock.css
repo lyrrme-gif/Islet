@@ -255,3 +255,16 @@
   overflow: visible;
   filter: drop-shadow(0 0 0.5px currentColor);
 }
+
+/* The RIGHT dock is for island functions only: it has no box for typing a program path. */
+.ed-dock[data-side="right"] .ed-addrow {
+  display: none;
+}
+/* No chips (nothing missing, or the left dock): the chips box takes no space. */
+.ed-chips:empty {
+  display: none;
+}
+/* An edit panel with nothing in it (right dock, nothing missing) takes no space either. */
+.ed-dock[data-side="right"].editing .ed-panel:not(:has(.ed-chip)) {
+  display: none;
+}
