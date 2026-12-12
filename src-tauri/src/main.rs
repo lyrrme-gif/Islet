@@ -219,6 +219,8 @@ fn main() {
                 let mut press_blind = false;
                 // TAP WATCH for the side pills: the same idea, but a blind press on a side pill must NOT open the island, so it has its own flag and its own message (side-tap).
                 let mut press_blind_side = false;
+                // DRAG HOLD: true from a press that began on the island (or dock, or a side pill) until the button is let go. While it is true the window keeps taking clicks even when the cursor leaves the island, so a widget dragged out of the island keeps getting mouse moves and the release.
+                let mut drag_hold = false;
                 // TAP WATCH: when the window last started taking clicks (so a press right after it counts as blind).
                 let mut last_taking = std::time::Instant::now();
                 // Repeat forever, as long as the app lives.
@@ -268,7 +270,7 @@ fn main() {
                     // The window must take clicks on the island OR on the dock.
                     let inside = on_island || on_dock;
                     // We want clicks to pass through when the cursor is on NOTHING of ours (island, dock, side pills).
-                    let want_ignore = !(inside || on_side);
+                    let want_ignore = !(inside || on_side || drag_hold);
                     // TAP WATCH: is the left mouse button held down right now? (GetAsyncKeyState asks Windows directly, so it works even while our window lets clicks fall through. The top bit means "down".)
                     let down = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) } as u16 & 0x8000 != 0;
                     // The button was just pressed (it was up in the last round, it is down now).
@@ -277,6 +279,8 @@ fn main() {
                         press_blind = inside && (ignoring != Some(false) || last_taking.elapsed() < Duration::from_millis(60));
                         // The same test for a press on a side pill.
                         press_blind_side = on_side && !inside && (ignoring != Some(false) || last_taking.elapsed() < Duration::from_millis(60));
+                        // A press that began on our own parts holds the window open until the button is released (a drag may leave the island).
+                        drag_hold = inside || on_side;
                     }
                     // The button was just released (it was down in the last round, it is up now).
                     if !down && was_down {
@@ -291,6 +295,8 @@ fn main() {
                         // This press is finished.
                         press_blind = false;
                         press_blind_side = false;
+                        // The button is up: the window may let clicks fall through again when the cursor is off the island.
+                        drag_hold = false;
                     }
                     // Remember the button state for the next round.
                     was_down = down;

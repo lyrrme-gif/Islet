@@ -587,3 +587,91 @@ html[data-home-edit="on"] #dock {
   cursor: grab;
   touch-action: none;
 }
+
+/* The GHOST: a small card that hangs on the pointer while a widget is carried from the shelf (home.ts makeGhost). The outer box only moves with the pointer (inline transform), never takes the pointer and lies above everything. */
+.shelf-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 100000;
+  pointer-events: none;
+}
+
+/* The inner card is centred on the pointer, swings with the sideways speed (--tilt, written by home.ts) and scales / fades softly between its looks. */
+.shelf-ghost-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px 6px;
+  border-radius: 18px;
+  background: rgb(40 40 44 / 0.82);
+  /* Soft glow instead of a hard line, so no edge looks pixelated. */
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.55), 0 0 22px rgb(64 156 255 / 0.35);
+  color: #fff;
+  font-size: 11px;
+  /* The card sits with its middle on the pointer; the tilt turns it around its top, like something hanging from the cursor. */
+  transform: translate(-50%, -50%) rotate(var(--tilt, 0deg)) scale(0.6);
+  transform-origin: 50% 20%;
+  opacity: 0;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease-out;
+}
+
+/* Full: held on the pointer, a little bigger than the shelf icon. */
+.shelf-ghost[data-state="hold"] .shelf-ghost-card {
+  transform: translate(-50%, -50%) rotate(var(--tilt, 0deg)) scale(1.08);
+  opacity: 1;
+}
+
+/* Melted into the real widget (or the click added it): the card shrinks a little and fades. */
+.shelf-ghost[data-state="docked"] .shelf-ghost-card {
+  transform: translate(-50%, -50%) rotate(0deg) scale(0.85);
+  opacity: 0;
+}
+
+/* Let go off the island: the card shrinks away to nothing. */
+.shelf-ghost[data-state="vanish"] .shelf-ghost-card {
+  transform: translate(-50%, -50%) rotate(0deg) scale(0.2);
+  opacity: 0;
+  transition-duration: 220ms;
+}
+
+/* The shelf icon inside the card keeps its own size. */
+.shelf-ghost-icon {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+}
+
+.shelf-ghost-icon svg {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.shelf-ghost-name {
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+/* The copy of a tile that stays a moment after its widget left Home during a carry: it shrinks a little and fades out. It never takes the pointer. */
+.home-tile.tile-fade {
+  pointer-events: none;
+  animation: tile-fade-out 200ms ease-out forwards;
+}
+
+@keyframes tile-fade-out {
+  to {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-ghost-card,
+  .home-tile.tile-fade {
+    transition: none;
+    animation-duration: 1ms;
+  }
+}

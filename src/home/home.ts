@@ -296,7 +296,7 @@ function bringToFront(place: Placement, tile: HTMLElement): void {
 }
 
 // Start dragging a tile. The tile follows the pointer exactly, wherever it goes (kept inside the widest area). The island glides wider while the tile is pushed to the right. Nothing is saved here (the check button saves).
-function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: HTMLElement, grab?: { x: number; y: number }): void {
+function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: HTMLElement, grab?: { x: number; y: number }, leave?: { outside: (x: number, y: number) => boolean; onLeave: () => void }): void {
   // Only the main (left) button drags.
   if (down.button !== 0) return;
   // Do not let the press start a text selection.
@@ -321,6 +321,12 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
   const base = layout.map((p) => ({ ...p }));
   // Put the tile under the pointer (at the last pointer place), kept inside the area; every widget it covers is pushed sideways; the island width follows.
   const follow = (): void => {
+    // A drag that came from the shelf: when the pointer has left the widget area, the drag is over and the caller takes the widget off Home again (it turns back into a ghost under the pointer).
+    if (leave && leave.outside(lastX, lastY)) {
+      onEnd();
+      leave.onLeave();
+      return;
+    }
     // A fresh copy of the start layout, with the dragged tile at its new spot.
     const trial = base.map((p) => ({ ...p }));
     const me = trial.find((p) => p.id === place.id);
@@ -343,13 +349,16 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
     follow();
   };
   // Every frame while the drag lasts, place the tile again (only matters while the island glides and the pointer stands still).
+  // True once the drag has ended (the frame loop must not start again after it ended itself).
+  let ended = false;
   const loop = (): void => {
     follow();
-    frame = requestAnimationFrame(loop);
+    if (!ended) frame = requestAnimationFrame(loop);
   };
   frame = requestAnimationFrame(loop);
   // The pointer is released or the press is cancelled: stop listening and drop the "lifted" look.
   const onEnd = (): void => {
+    ended = true;
     cancelAnimationFrame(frame);
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onEnd);
@@ -442,10 +451,29 @@ function renderShelf(): void {
   shelf.innerHTML = `<div class="shelf-items">${items}</div><div class="shelf-end"><button type="button" class="shelf-round" data-act="cancel" aria-label="Cancel and throw the changes away">${CANCEL_ICON}</button><button type="button" class="shelf-round" data-act="save" data-primary="true" aria-label="Save the changes">${SAVE_ICON}</button></div>`;
 }
 
-// True for a moment after a widget was added by DRAGGING from the shelf, so the click the browser may still send afterwards does not add anything or act on a button.
+// True for a moment after a press on a shelf icon was handled by onShelfDown, so the click the browser sends afterwards does not add the widget a second time or act on a button.
 let shelfDragged = false;
 
-// A press on the shelf. It must not reach the dock's own press code (it would start the glass lens). When the press is on the icon of a widget that is not on Home yet and the pointer then moves more than 6 pixels, the widget is added under the pointer and the press turns into a normal tile drag (startDrag): hold it and put it where you want. A press without that movement is just a click (onShelfClick adds the widget at the first free spot).
+// The floating picture that hangs on the pointer while a widget is carried from the shelf (a small card with the widget's icon and name). It is made on the press, glides with the pointer, swings a little with the sideways speed, and is removed when the carry ends. Its outer box only moves (no transition); the inner card scales, fades and tilts (soft transitions).
+function makeGhost(widget: Widget, item: HTMLElement): HTMLElement {
+  // The outer box: fixed on the screen, never takes the pointer.
+  const ghost = document.createElement("div");
+  ghost.className = "shelf-ghost";
+  // The card starts small and see-through ("new") and pops to full size on the next frame.
+  ghost.dataset.state = "new";
+  // The same picture the shelf icon shows.
+  const icon = item.querySelector(".shelf-icon")?.innerHTML ?? "";
+  ghost.innerHTML = `<div class="shelf-ghost-card"><span class="shelf-ghost-icon">${icon}</span><span class="shelf-ghost-name">${widget.label}</span></div>`;
+  document.body.appendChild(ghost);
+  return ghost;
+}
+
+// A press on the shelf. It must not reach the dock's own press code (it would start the glass lens). On the icon of a widget that is not on Home yet it starts a CARRY:
+//  - at once a ghost card hangs under the pointer and follows it wherever it goes (also off the island: the window keeps the mouse while the button is held, see main.rs drag_hold);
+//  - while the pointer is over the widget area the ghost melts away and the REAL widget is there instead: it sits under the pointer, pushes the other widgets aside and the island glides wider, until you let go where you want it;
+//  - when the pointer leaves the widget area the widget fades off Home again and the ghost comes back;
+//  - letting go over the area keeps the widget there; letting go anywhere else makes the ghost shrink away and nothing is added.
+// A press that does not move is a plain click: the widget is added at the first free spot (like before).
 function onShelfDown(event: PointerEvent): void {
   // Always stop the press here.
   event.stopPropagation();
@@ -454,34 +482,122 @@ function onShelfDown(event: PointerEvent): void {
   const item = (event.target as Element).closest<HTMLElement>(".shelf-item");
   const widget = item ? widgetById(item.dataset.widget ?? "") : undefined;
   if (!item || !widget || item.dataset.placed === "true") return;
-  // Where the press began.
+  // No text selection while carrying.
+  event.preventDefault();
+  // The browser's click that follows this press is handled here, not by onShelfClick.
+  shelfDragged = true;
+  // The ghost, at the pointer. "ghost" = the ghost is what you see; "tile" = the real widget is on Home under the pointer.
+  const ghost = makeGhost(widget, item);
+  let mode: "ghost" | "tile" = "ghost";
+  // The pointer: where it was pressed, where it is now, and the smoothed sideways speed that tilts the ghost.
   const startX = event.clientX;
   const startY = event.clientY;
-  // Stop listening (used when the press ends or turns into a drag).
-  const cleanup = (): void => {
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("pointerup", cleanup);
-    window.removeEventListener("pointercancel", cleanup);
+  let x = startX;
+  let y = startY;
+  let tilt = 0;
+  // Has the pointer moved far enough to count as a carry (and not as a click)?
+  let moved = false;
+  // Is the pointer over the widget area? "pad" widens the area (used to leave later than to enter, so the widget does not flicker on the border).
+  const overArea = (px: number, py: number, pad: number): boolean => {
+    const r = grid.getBoundingClientRect();
+    return px >= r.left - pad && px <= r.right + pad && py >= r.top - pad && py <= r.bottom + pad;
   };
-  // The pointer moves: after 6 pixels it is a drag.
-  const onMove = (move: PointerEvent): void => {
-    if (Math.hypot(move.clientX - startX, move.clientY - startY) < 6) return;
-    cleanup();
-    // Add the widget with its middle under the pointer (the point is measured from the top-left corner of the widget area).
+  // Put the ghost under the pointer, tilted a little with the sideways speed.
+  const draw = (): void => {
+    ghost.style.transform = `translate(${x}px, ${y}px)`;
+    ghost.style.setProperty("--tilt", `${tilt.toFixed(1)}deg`);
+  };
+  // Show the ghost in one of its looks: "hold" (full), "docked" (melted into the real widget), "vanish" (shrinks away).
+  const look = (state: "hold" | "docked" | "vanish"): void => {
+    ghost.dataset.state = state;
+  };
+  // The widget leaves Home: a copy of its tile stays a moment and fades out, so it does not just blink away.
+  const fadeTileOut = (): void => {
+    // The tile as it is now (cloned BEFORE the widget is removed, because the redraw replaces every tile).
+    const old = grid.querySelector<HTMLElement>(`[data-widget="${widget.id}"]`);
+    const copy = old ? (old.cloneNode(true) as HTMLElement) : null;
+    removeWidget(widget.id);
+    if (copy) {
+      copy.classList.add("tile-fade");
+      grid.appendChild(copy);
+      window.setTimeout(() => copy.remove(), 220);
+    }
+  };
+  // Go from ghost to the real widget (the pointer is over the area). Gives false when there is no room at all (the ghost stays).
+  const toTile = (): boolean => {
     const box = grid.getBoundingClientRect();
-    const placed = addWidget(widget, { x: move.clientX - box.left, y: move.clientY - box.top });
-    // No room at all: nothing happens (the click is also ignored, because the pointer moved).
-    shelfDragged = true;
-    window.setTimeout(() => (shelfDragged = false), 400);
-    if (!placed) return;
-    // The new tile exists now (render made it): carry on as a normal drag of that tile. The pointer holds it by its middle (that is where addWidget put it), so the tile stays under the mouse even while the island glides wider.
+    const placed = addWidget(widget, { x: x - box.left, y: y - box.top });
+    if (!placed) return false;
+    mode = "tile";
+    look("docked");
+    // The new tile exists now (render made it): carry on as a normal tile drag, held by its middle. startDrag calls back when the pointer leaves the area.
     const tile = grid.querySelector<HTMLElement>(`[data-widget="${widget.id}"]`);
-    if (tile) startDrag({ button: 0, clientX: move.clientX, clientY: move.clientY, preventDefault: () => {} } as unknown as PointerEvent, placed, widget, tile, { x: placed.w / 2, y: placed.h / 2 });
+    if (!tile) return true;
+    startDrag(
+      { button: 0, clientX: x, clientY: y, preventDefault: () => {} } as unknown as PointerEvent,
+      placed,
+      widget,
+      tile,
+      { x: placed.w / 2, y: placed.h / 2 },
+      {
+        // Left the area (with a margin).
+        outside: (px, py) => !overArea(px, py, 28),
+        // The widget goes off Home again and the ghost is back under the pointer.
+        onLeave: () => {
+          fadeTileOut();
+          mode = "ghost";
+          look("hold");
+        },
+      },
+    );
+    return true;
   };
+  // The pointer moves.
+  const onMove = (move: PointerEvent): void => {
+    // Sideways speed -> tilt (smoothed, at most 14 degrees).
+    tilt = Math.max(-14, Math.min(14, tilt * 0.6 + (move.clientX - x) * 0.9));
+    x = move.clientX;
+    y = move.clientY;
+    if (!moved && Math.hypot(x - startX, y - startY) > 4) moved = true;
+    draw();
+    // Over the area while still a ghost: become the real widget.
+    if (mode === "ghost" && moved && overArea(x, y, 0)) toTile();
+  };
+  // The button is let go (or the press is cancelled).
+  const onUp = (up: PointerEvent): void => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onUp);
+    window.clearInterval(settle);
+    // The browser's click after the release must still be ignored for a moment.
+    window.setTimeout(() => (shelfDragged = false), 400);
+    if (!moved && up.type !== "pointercancel") {
+      // A click: add the widget at the first free spot; the ghost melts away.
+      look("docked");
+      addFromShelf(widget);
+    } else if (mode === "ghost") {
+      // Let go off the island: the ghost shrinks away and nothing is added.
+      look("vanish");
+    } else {
+      // Let go over the area with the real widget: the ghost is already gone.
+      look("docked");
+    }
+    window.setTimeout(() => ghost.remove(), 260);
+  };
+  // The tilt swings back to upright when the pointer stands still.
+  const settle = window.setInterval(() => {
+    if (Math.abs(tilt) < 0.2) return;
+    tilt *= 0.7;
+    draw();
+  }, 40);
   window.addEventListener("pointermove", onMove);
-  window.addEventListener("pointerup", cleanup);
-  window.addEventListener("pointercancel", cleanup);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onUp);
+  // Show the ghost under the pointer right now, and pop it to full size on the next frame.
+  draw();
+  requestAnimationFrame(() => look("hold"));
 }
+
 
 // A click somewhere on the shelf: the X, the check, or a widget icon.
 function onShelfClick(event: Event): void {
