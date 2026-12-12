@@ -1,4 +1,4 @@
-// clipboard.ts: the Clipboard tab. A row of cards, newest first (pinned cards first of all): each card is something you copied (text, a picture, or files). Click a card = it goes back on the Windows clipboard, so Ctrl+V pastes it anywhere. Small buttons on a card: pin, open, show in Explorer, remove. "Clear" removes every card that is not pinned. You can also DROP files on the tab to keep them here.
+// clipboard.ts: the Clipboard tab. A row of cards, newest first (pinned cards first of all): each card is a file you DROPPED on the tab (since 2026-12-12 copies get no card here; they only feed the Copied chip). Click a card = it goes back on the Windows clipboard, so Ctrl+V pastes it anywhere. Small buttons on a card: pin, open, show in Explorer, remove. "Clear" removes every card that is not pinned. You can also DROP files on the tab to keep them here.
 // The engine is Rust (src-tauri/src/clipboard.rs): it watches the clipboard and sends the whole list in the event "clipboard-items". This page only shows the list and sends the button presses back.
 // Idea from Lyra's Clipboard tab (cards of text and files with copy, open, reveal, remove, clear), made better: pictures, pin, the program a copy came from, "time ago", and password-manager copies never show up.
 
@@ -239,7 +239,7 @@ function paint(): void {
   if (cards.length === 0) {
     const empty = document.createElement("div");
     empty.className = "cb-none";
-    empty.textContent = "Copy something and it shows up here. You can also drop files on this tab.";
+    empty.textContent = "Drop files on this tab to keep them here.";
     row.replaceChildren(empty);
     seen = new Set();
     return;
@@ -372,13 +372,14 @@ export const clipboardTab: Tab = {
     );
     // Hear every change of the list. The list is kept up to date even while the tab is hidden, so it is right the moment you open it.
     listen<Card[]>("clipboard-items", (event) => {
-      cards = event.payload;
+      // Only the files you DROPPED on this tab are shown (user, 2026-12-12); copies still go through Rust for the Copied chip, they just do not get a card here.
+      cards = event.payload.filter((card) => card.source === "drop");
       paint();
     });
     // The list that already exists at start.
     invoke<Card[]>("clipboard_snapshot")
       .then((list) => {
-        cards = list;
+        cards = list.filter((card) => card.source === "drop");
         paint();
       })
       .catch(() => {

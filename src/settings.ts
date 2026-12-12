@@ -222,12 +222,12 @@ export const SETTINGS: Setting[] = [
   { id: "tabOn_timer", section: "tabs", label: "Timer tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // Whether the To-do tab exists in the open island.
   { id: "tabOn_todo", section: "tabs", label: "To-do tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
-  // Whether the Clipboard tab exists in the open island (cards of what you copied).
+  // Whether the Clipboard tab exists in the open island (cards of the files you dropped on it).
   { id: "tabOn_clipboard", section: "tabs", label: "Clipboard tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // Keep the copied things after the app is closed. Off (the default) = the list starts empty every time and the saved copies of files and pictures are deleted at the start.
   // Whether dragging a file over the pill opens the island on the Clipboard tab so the file can be dropped there.
   { id: "dropOpenEnabled", section: "tabs", label: "Drag a file onto the pill", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "On: dragging a file over the pill opens the island on the Clipboard tab; drop it there to keep it. If you drag away without dropping, the island closes again. Needs the Clipboard tab to be on." },
-  { id: "clipboardKeep", section: "tabs", label: "Clipboard: keep after restart", kind: "choice", default: "off", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "Off: the Clipboard tab starts empty every time. On: copied text, files and pictures are kept on this PC until you remove them. Copies from password managers are never kept." },
+  { id: "clipboardKeep", section: "tabs", label: "Clipboard: keep after restart", kind: "choice", default: "off", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "Off: the Clipboard tab starts empty every time. On: the files you dropped are kept on this PC until you remove them." },
   // Whether the Record tab exists in the open island (remote control of OBS Studio).
   { id: "tabOn_record", section: "tabs", label: "Record tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Needs OBS Studio 28 or newer with its WebSocket server switched on (OBS: Tools > WebSocket Server Settings > Enable)." },
   // Where OBS is. Almost always this PC.
