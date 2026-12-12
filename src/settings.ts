@@ -124,6 +124,10 @@ export const SETTINGS: Setting[] = [
   { id: "powerLowPercent", section: "popups", label: "Low battery at", kind: "number", default: 20, min: 5, max: 50, step: 5, unit: "%" },
   // How many seconds the power pop-up stays on the island.
   { id: "powerSeconds", section: "popups", label: "Power pop-up stays for", kind: "number", default: 3, min: 1, max: 10, step: 0.5, unit: "s" },
+  // Whether connecting to or losing a Wi-Fi network shows a pop-up on the island.
+  { id: "wifiPillEnabled", section: "popups", label: "Wi-Fi pop-up", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Shows the network name with Connected or Disconnected when the PC joins or loses a Wi-Fi network." },
+  // How many seconds the Wi-Fi pop-up stays on the island.
+  { id: "wifiSeconds", section: "popups", label: "Wi-Fi pop-up stays for", kind: "number", default: 2.5, min: 0.5, max: 10, step: 0.5, unit: "s" },
   // Whether copying something shows a small "Copied" chip on the island.
   { id: "copiedPillEnabled", section: "popups", label: "Copied chip", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "A small green check and the word Copied (File copied, Picture copied) when you copy something. Passwords copied from a password manager are skipped, like on the Clipboard tab." },
   // How many seconds the Copied chip stays on the island.

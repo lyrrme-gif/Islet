@@ -34,6 +34,8 @@ import { initRecordPill } from "./popups/record";
 import { initShazamPill } from "./popups/shazam";
 // Bring in the power pop-up: initPower starts watching the charger and the charge; showPower is for the console tests.
 import { initPower, showPower } from "./popups/power";
+// Bring in the Wi-Fi pop-up: initWifi starts listening to wifi.rs; showWifi is for the console tests.
+import { initWifi, showWifi } from "./popups/wifi";
 // Bring in the Copied chip: initCopied listens for new copies; showCopied is for the console test.
 import { initCopied, showCopied } from "./popups/copied";
 
@@ -203,6 +205,8 @@ initShazamPill();
 
 // Start the power pop-up: from now on plugging in or pulling out the charger, and a low battery, show on the island.
 initPower();
+// Start the Wi-Fi pop-up: from now on joining or losing a Wi-Fi network shows on the island.
+initWifi();
 // Start the Copied chip: from now on every new copy shows a small chip on the island.
 initCopied();
 
@@ -233,6 +237,8 @@ window.addEventListener("keydown", (event) => {
 (window as unknown as { notch: Record<string, unknown> }).notch.bluetooth = showBluetooth;
 // Console test for the power pop-up: notch.power("charging", 0.54), notch.power("battery", 0.54) or notch.power("low", 0.2).
 (window as unknown as { notch: Record<string, unknown> }).notch.power = showPower;
+// Console test for the Wi-Fi pop-up: notch.wifi("Home network", true) or notch.wifi("Home network", false).
+(window as unknown as { notch: Record<string, unknown> }).notch.wifi = showWifi;
 // Console test for the Copied chip: notch.copied("text"), notch.copied("files") or notch.copied("image").
 (window as unknown as { notch: Record<string, unknown> }).notch.copied = showCopied;
 // Console test for the Caps Lock pop-up: notch.lockkey(true) shows "Caps Lock On", notch.lockkey(false) shows "Caps Lock Off".
