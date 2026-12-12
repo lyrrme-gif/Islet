@@ -58,6 +58,8 @@ export class ObsClient {
   private stopped = true;
   // Is the hello / login finished?
   private identified = false;
+  // True while the tries after a lost link run quietly: with OBS not running, every try would otherwise report "connecting" and the screen would flip between "connecting" and "offline" every few seconds. Cleared when the owner opens / closes us and when the link is ready.
+  private quietRetry = false;
   // Requests sent and waiting for their answer, by request id.
   private pending = new Map<string, { resolve: (data: Record<string, unknown>) => void; reject: (reason: Error) => void; timer: number }>();
   // A counter that makes every request id different.
@@ -73,6 +75,8 @@ export class ObsClient {
   open(): void {
     // Wanted again: allow tries.
     this.stopped = false;
+    // A fresh start from the owner: "connecting" is shown again.
+    this.quietRetry = false;
     // Already connecting or connected: nothing to do.
     if (this.socket) return;
     this.connect();
@@ -143,7 +147,8 @@ export class ObsClient {
 
   // Open the socket and wire up its messages.
   private connect(): void {
-    this.handlers.onLink("connecting", "");
+    // A quiet retry (the link was lost a moment ago) does not say "connecting" again: the screen keeps showing "offline" until OBS really answers.
+    if (!this.quietRetry) this.handlers.onLink("connecting", "");
     this.identified = false;
     let socket: WebSocket;
     try {
@@ -194,6 +199,8 @@ export class ObsClient {
     window.clearTimeout(this.retryTimer);
     this.retryTimer = window.setTimeout(() => {
       this.retryTimer = 0;
+      // The next try is quiet (see quietRetry).
+      this.quietRetry = true;
       if (!this.stopped && !this.socket) this.connect();
     }, RETRY_MS);
   }
@@ -221,6 +228,8 @@ export class ObsClient {
     } else if (message.op === 2) {
       // Identified: from now on requests work.
       this.identified = true;
+      // Connected: if the link is lost again later, the owner is told from the start (connecting, then offline).
+      this.quietRetry = false;
       this.handlers.onLink("ready", "");
     } else if (message.op === 5) {
       // An event.
