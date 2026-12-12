@@ -4,6 +4,9 @@
 use std::os::windows::process::CommandExt;
 // Paths and folders.
 use std::path::{Path, PathBuf};
+// The Windows functions used to find the OBS window and minimize it: walk all windows, read who owns one and its title, is it visible, and change how it is shown.
+use windows::Win32::Foundation::{HWND, LPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, ShowWindow, SW_SHOWMINNOACTIVE};
 
 // The file endings we count as recordings (what OBS can save).
 const VIDEO_ENDINGS: [&str; 7] = ["mkv", "mp4", "mov", "flv", "ts", "webm", "m4v"];
@@ -134,11 +137,63 @@ pub fn record_launch_obs() -> Result<String, String> {
     };
     // The folder the program sits in.
     let dir = exe.parent().map(|p| p.to_path_buf()).unwrap_or_default();
-    std::process::Command::new(&exe)
+    // Start it, then keep an eye out for its window so it can be minimized (the person wants OBS out of the way: the island is the controller).
+    let child = std::process::Command::new(&exe)
         .current_dir(dir)
         .spawn()
-        .map(|_| "Starting OBS...".to_string())
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    let pid = child.id();
+    // A small thread waits for the window (OBS needs a few seconds to open it), minimizes it once, and ends.
+    std::thread::spawn(move || minimize_obs_window(pid));
+    Ok("Starting OBS (minimized)...".to_string())
+}
+
+// What the window walk below fills in: who we look for, and whether we already minimized it.
+struct Hunt {
+    // The process number of the OBS we started.
+    pid: u32,
+    // true once the OBS main window was found and minimized.
+    done: bool,
+}
+
+// Called by Windows once for every window on the screen. Minimizes the OBS main window (owned by our OBS process, visible, title starts with "OBS") and tells Windows to go on looking.
+unsafe extern "system" fn look_at_window(hwnd: HWND, lparam: LPARAM) -> windows::core::BOOL {
+    // The Hunt we were given (a plain pointer travels inside the LPARAM number).
+    let hunt = &mut *(lparam.0 as *mut Hunt);
+    // Which process owns this window?
+    let mut owner: u32 = 0;
+    GetWindowThreadProcessId(hwnd, Some(&mut owner));
+    // Not ours, or hidden: skip it.
+    if owner != hunt.pid || !IsWindowVisible(hwnd).as_bool() {
+        return true.into();
+    }
+    // Read the title.
+    let mut title = [0u16; 256];
+    let len = GetWindowTextW(hwnd, &mut title);
+    let text = String::from_utf16_lossy(&title[..len.max(0) as usize]);
+    // The main window is called "OBS 30.x ... - Profile: ... - Scenes: ...". Splash and dialogs have other titles and are left alone.
+    if text.starts_with("OBS") {
+        // Minimize it without taking the focus away from what the person is doing.
+        let _ = ShowWindow(hwnd, SW_SHOWMINNOACTIVE);
+        hunt.done = true;
+    }
+    true.into()
+}
+
+// Wait for the OBS main window (up to 45 seconds) and minimize it. Checks every 150 ms, so the window is only seen for a blink.
+fn minimize_obs_window(pid: u32) {
+    let mut hunt = Hunt { pid, done: false };
+    for _ in 0..300 {
+        // Look at every window.
+        unsafe {
+            let _ = EnumWindows(Some(look_at_window), LPARAM(&mut hunt as *mut Hunt as isize));
+        }
+        // Minimized: the job is done.
+        if hunt.done {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(150));
+    }
 }
 
 #[cfg(test)]
