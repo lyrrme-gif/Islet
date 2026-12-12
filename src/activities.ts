@@ -25,7 +25,7 @@ export type ActivityDef = {
   // The size the island needs for it. It is asked again every time something changes, so it may depend on the content.
   size: () => ActivitySize;
   // Optional: the SMALL form of this activity. While another activity owns the island, this one is shown as a SIDE PILL beside it (the box and the width of the pill). An activity with a small form always waits (it is never dropped), and it can be picked by a click on its side pill. An activity without one behaves as before and always wins over the ones that have one.
-  side?: { element: HTMLElement; width: () => number; height?: () => number; tap?: () => void };
+  side?: { element: HTMLElement; width: () => number; height?: () => number; tap?: (x: number, y: number) => boolean };
   // Optional: called when this activity ENDS (its time ran out, or endActivity was called). An activity that keeps a queue (notifications) uses it to show its next item. It is not called when the activity is only dropped because something stronger took the island.
   onEnd?: () => void;
 };

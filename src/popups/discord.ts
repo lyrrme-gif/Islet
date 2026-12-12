@@ -187,37 +187,82 @@ function paint(): void {
   paintSide();
 }
 
-// The SMALL form of the Discord pill: ONE round microphone button. While something stronger owns the main pill (music, a recording ...) Discord shows like this as a side pill beside it. A click on it turns your microphone off / on (it does NOT make Discord the main pill: sidepills.ts runs the tap below instead). Red with a slash while you are muted. style: src/popups/sides.css.
+// The SMALL form of the Discord pill: the first TWO people of the channel as round faces (each with its own green ring while that person speaks, dim while muted) and your MICROPHONE button. While something stronger owns the main pill (music, a recording ...) Discord shows like this as a side pill beside it. A click on the microphone turns your microphone off / on; a click anywhere else on the pill makes Discord the main pill. The microphone is red with a slash while you are muted or deafened. style: src/popups/sides.css.
 const sideBox = document.createElement("div");
 // Its class, so sides.css can style it.
 sideBox.className = "dc-side";
-// Its content: the microphone drawing (the slash is only shown while muted).
-sideBox.innerHTML = '<svg class="dc-s-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="dc-s-slash" d="M4 4l16 16"/></svg>';
+// Its content: the row of faces (filled by paintSide) and the microphone drawing (the slash is only shown while muted).
+sideBox.innerHTML = '<div class="dc-s-faces"></div><svg class="dc-s-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="dc-s-slash" d="M4 4l16 16"/></svg>';
+// The row that holds the (at most two) small faces, and the microphone.
+const sideFaces = sideBox.querySelector<HTMLElement>(".dc-s-faces")!;
+const sideMic = sideBox.querySelector<SVGElement>(".dc-s-mic")!;
 
-// The size of the small form in pixels: a bit bigger than the usual 64 x 26 side pill, because it is a button the person must hit. sides.css draws the same.
-const SIDE_W = 46;
+// The size numbers of the small form in pixels (sides.css draws the same): the height, the space left and right, the width of one face, how much the second face is covered by the first, the space before the microphone and the width of the microphone.
 const SIDE_H = 30;
-// The width of the small form (the same every time).
+const S_PAD = 10;
+const S_FACE = 22;
+const S_OVERLAP = 6;
+const S_GAP = 8;
+const S_MIC = 18;
+// How many faces the small form shows.
+const SIDE_FACES = 2;
+// The width of the small form: the padding, the faces (one whole, the next ones add their width minus the overlap), the gap and the microphone. Never narrower than the version with one face.
 function sideWidth(): number {
-  return SIDE_W;
+  // How many faces are shown now (1 or 2; with nobody known yet we still count one).
+  const shown = Math.max(1, Math.min(members().length, SIDE_FACES));
+  // The row of overlapping faces.
+  const facesWidth = S_FACE + (shown - 1) * (S_FACE - S_OVERLAP);
+  // Add it all up.
+  return S_PAD * 2 + facesWidth + S_GAP + S_MIC;
 }
 // The height of the small form.
 function sideHeight(): number {
   return SIDE_H;
 }
 
-// Draw the small form from the newest picture Rust sent: red with a slash while you are muted (or deafened, which mutes you too), white otherwise.
+// Which people the small faces show now (ids and pictures), so the faces are only rebuilt when that changes.
+let sideKey = "";
+
+// Draw the small form from the newest picture Rust sent: the first two people with their rings, and the microphone.
 function paintSide(): void {
-  // Discord tells us in "mute" and "deaf".
+  // The first two people of the channel (a stable order, so the faces never swap places while someone speaks).
+  const shown = members().slice(0, SIDE_FACES);
+  // The key of those people.
+  const key = shown.map((m) => `${m.id}:${m.avatar ?? ""}`).join(",");
+  // New people: build the faces again (they are the same round faces as the big pill, only smaller).
+  if (key !== sideKey) {
+    sideKey = key;
+    sideFaces.replaceChildren();
+    for (const member of shown) {
+      const face = makeFace(member);
+      // Small version.
+      face.classList.add("dc-s-face");
+      sideFaces.appendChild(face);
+    }
+  }
+  // Update the ring (speaking) and the dimming (muted) of each face without rebuilding it.
+  for (const member of shown) {
+    const face = sideFaces.querySelector<HTMLElement>(`[data-id="${CSS.escape(member.id)}"]`);
+    if (!face) continue;
+    face.classList.toggle("speaking", member.speaking);
+    face.classList.toggle("muted", member.muted);
+  }
+  // Discord tells us about your own microphone in "mute" and "deaf" (deafened mutes you too).
   sideBox.dataset.muted = voice?.mute || voice?.deaf ? "yes" : "no";
 }
 
-// A click on the small form: the same as the mute button of the big pill. The lit state comes back by itself in the next "discord-voice" message.
-function tapSide(): void {
+// A click on the small form at the place (x, y). On the microphone (with a little room around it, it is small): the same as the mute button of the big pill (the lit state comes back by itself in the next "discord-voice" message) and we say "handled". Anywhere else: false, so the click makes Discord the main pill.
+function tapSide(x: number, y: number): boolean {
+  // Where the microphone is now.
+  const r = sideMic.getBoundingClientRect();
+  // Inside it, plus 6 pixels of room all round?
+  if (x < r.left - 6 || x > r.right + 6 || y < r.top - 6 || y > r.bottom + 6) return false;
+  // Mute / unmute.
   invoke("discord_command", { action: "mute" }).catch((error) => console.warn("discord_command failed:", error));
+  return true;
 }
 
-// Tell the manager about this pill. priority 5: under EVERY music state (playing 20, paused 6), so music always takes the main pill and Discord becomes a side pill (one mic button) beside it (user, 2026-12-12). It is also under a plain timer (10), which has a small form too. The pop-ups, game mode and downloads have no small form, so they still cover it. waits: true = it stays alive as a side pill and comes back afterwards. ms: null = it stays as long as you are in the voice channel.
+// Tell the manager about this pill. priority 5: under EVERY music state (playing 20, paused 6), so music always takes the main pill and Discord becomes a side pill (two faces and a mic button) beside it (user, 2026-12-12). It is also under a plain timer (10), which has a small form too. The pop-ups, game mode and downloads have no small form, so they still cover it. waits: true = it stays alive as a side pill and comes back afterwards. ms: null = it stays as long as you are in the voice channel.
 registerActivity({ id: "discord", priority: 5, waits: true, ms: null, element: box, size, side: { element: sideBox, width: sideWidth, height: sideHeight, tap: tapSide } });
 
 // Decide whether the pill should be on the island right now, and show or hide it.

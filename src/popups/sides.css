@@ -84,11 +84,55 @@
   opacity: 0.5;
 }
 
-/* DISCORD small form: one microphone button in the middle of a 46 x 30 pill (discord.ts counts the same size). */
+/* DISCORD small form: the first two faces, then the microphone, in a 30 pixel tall pill (discord.ts counts the same numbers). */
 .dc-side {
   justify-content: center;
+  /* 8 pixels between the faces and the microphone. */
+  gap: 8px;
   width: 100%;
   height: 100%;
+}
+/* The row of the (at most two) small faces; the second one is covered a little by the first. */
+.dc-s-faces {
+  display: flex;
+  align-items: center;
+}
+/* One small face: 22 pixels, a full circle. It reuses the .dc-face look of the big pill (blurple letter backing, picture on top, green ring while speaking, dim while muted); this only sets the size and the overlap. */
+.dc-s-faces .dc-s-face {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.dc-s-faces .dc-s-face + .dc-s-face {
+  margin-left: -6px;
+}
+/* The look of a small face (the big pill's rules are only for #discord-popup, so the same look is written here): round, grey backing with the letter, picture on top, black edge so the two faces stay apart, green ring while speaking, dim while muted. All edges are soft (box-shadow), never pixelated. */
+.dc-s-faces .dc-s-face {
+  position: relative;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #3a3c42;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 11px/1 system-ui, sans-serif;
+  color: #fff;
+  box-shadow: 0 0 0 2px #000;
+  transition: box-shadow 150ms ease, opacity 150ms ease;
+}
+.dc-s-faces .dc-s-face img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Overflow is hidden for the picture, so the ring is drawn OUTSIDE with box-shadow (box-shadow is not cut by the element's own overflow). */
+.dc-s-faces .dc-s-face.speaking {
+  box-shadow: 0 0 0 2px #000, 0 0 0 4px #3ba55d;
+}
+.dc-s-faces .dc-s-face.muted {
+  opacity: 0.45;
 }
 /* The microphone: white, 18 pixels, with a tiny soft edge in its own colour (nothing may look pixelated). */
 .dc-s-mic {

@@ -5,8 +5,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 // What activities.ts gives us for ONE side pill: which activity it is, the small box with its content, and how wide the pill must be.
-// height: a taller pill than the usual one (optional). tap: what a click does instead of making this activity the main one (optional, e.g. a mute button).
-export type SidePill = { id: string; element: HTMLElement; width: number; height?: number; tap?: () => void };
+// height: a taller pill than the usual one (optional). tap: gets the click place (page pixels); it returns true when it handled the click itself (e.g. a mute button), false = the click makes this activity the main one (optional).
+export type SidePill = { id: string; element: HTMLElement; width: number; height?: number; tap?: (x: number, y: number) => boolean };
 
 // How tall every side pill is, in pixels.
 export const SIDE_HEIGHT = 26;
@@ -20,7 +20,7 @@ let layer: HTMLElement | null = null;
 // The pill boxes that exist now, by the activity's name.
 const boxes = new Map<string, HTMLElement>();
 // What a click on a pill does when the activity wants its own action (by the activity's name). No entry = the click makes it the main pill.
-const taps = new Map<string, () => void>();
+const taps = new Map<string, (x: number, y: number) => boolean>();
 // The order the pills have now: [right one, left one].
 let order: string[] = [];
 // What to do when a pill is clicked (activities.ts gives us this function).
@@ -131,13 +131,11 @@ function makeBox(pill: SidePill): HTMLElement {
   // The content the activity made.
   box.append(pill.element);
   // A click on the pill: tell activities.ts which activity was chosen.
-  box.addEventListener("click", () => {
+  box.addEventListener("click", (event) => {
     // Remember when, so the Rust "side-tap" does not do it twice.
     lastClickAt = performance.now();
-    // The activity has its own click action (a mute button): do that. Otherwise tell the manager.
-    const own = taps.get(pill.id);
-    if (own) own();
-    else onPick(pill.id);
+    // The activity may handle the click itself (a mute button); if it does not, tell the manager.
+    if (!taps.get(pill.id)?.(event.clientX, event.clientY)) onPick(pill.id);
   });
   // Put it in the layer.
   layer?.append(box);
@@ -218,9 +216,7 @@ export function initSidePills(pick: (id: string) => void): void {
         if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
           // Treat it as a click (the pill's own action when it has one).
           lastClickAt = performance.now();
-          const own = taps.get(id);
-          if (own) own();
-          else onPick(id);
+          if (!taps.get(id)?.(x, y)) onPick(id);
           return;
         }
       }
