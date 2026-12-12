@@ -437,3 +437,12 @@
   transform: translate(-5px, 8px) rotate(-5deg);
   opacity: 0.55;
 }
+/* While files are dragged over the Clipboard tab, the island's own black SHAPE (the part that also holds the shoulders and the corners) gets the same warm tint as the page, so the shoulders are coloured too and not left black (user, 2026-12-12). The shape is a separate picture behind the island, so the page's own tint cannot reach it; ":has" lets the shape react to the page. Works in the attached and the floating look. Glass and Frost draw the island themselves (their shape is see-through), so they keep the page tint below. */
+html:not([data-theme="glass"]):not([data-theme="frost"]):has(.cb[data-drop="true"]) #notch-shape path {
+  /* The island's black mixed with 12 percent of the tab's orange: the same colour the page tint used to make. */
+  fill: color-mix(in srgb, var(--notch-bg) 88%, rgb(251 146 60) 12%);
+}
+/* In the black theme the shape carries the tint now, so the page tint is switched off there (otherwise the middle would be tinted twice and look lighter than the shoulders). */
+html:not([data-theme="glass"]):not([data-theme="frost"]) .cb[data-drop="true"]::after {
+  background: transparent;
+}
