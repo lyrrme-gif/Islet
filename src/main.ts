@@ -32,6 +32,8 @@ import { initTimerPill } from "./popups/timer";
 import { initRecordPill } from "./popups/record";
 // Bring in the Shazam pill: importing the file registers it with the manager; initShazamPill starts it (a Shazam round shows on the closed island: dancing bars, then a song chip; a click on the chip opens the song).
 import { initShazamPill } from "./popups/shazam";
+// Bring in the power pop-up: initPower starts watching the charger and the charge; showPower is for the console tests.
+import { initPower, showPower } from "./popups/power";
 
 // Bring in the game pill: initGameMode starts listening to game mode (which game runs, its FPS / CPU / GPU / RAM) and sends the list of games to Rust; testGameMode is for the console tests.
 import { initGameMode, testGameMode } from "./popups/gamemode";
@@ -197,6 +199,9 @@ initRecordPill();
 // Start the Shazam pill: from now on a Shazam round shows on the closed island (moving bars and "Listening", then the song with its cover; a click opens it in Spotify).
 initShazamPill();
 
+// Start the power pop-up: from now on plugging in or pulling out the charger, and a low battery, show on the island.
+initPower();
+
 // Start game mode: from now on, when one of your games is in front, the island becomes a slim pill with FPS, CPU, GPU and RAM. The first start also scans the PC for installed games.
 initGameMode();
 // Start the Discord service (it stays off until the id and secret are set in the settings).
@@ -222,6 +227,8 @@ window.addEventListener("keydown", (event) => {
 (window as unknown as { notch: Record<string, unknown> }).notch.brightness = showBrightness;
 // Console test for the Bluetooth pop-up: notch.bluetooth("WH-1000XM5", true) shows "Connected", notch.bluetooth("WH-1000XM5", false) shows "Disconnected".
 (window as unknown as { notch: Record<string, unknown> }).notch.bluetooth = showBluetooth;
+// Console test for the power pop-up: notch.power("charging", 0.54), notch.power("battery", 0.54) or notch.power("low", 0.2).
+(window as unknown as { notch: Record<string, unknown> }).notch.power = showPower;
 // Console test for the Caps Lock pop-up: notch.lockkey(true) shows "Caps Lock On", notch.lockkey(false) shows "Caps Lock Off".
 (window as unknown as { notch: Record<string, unknown> }).notch.lockkey = showLockKey;
 // Console test for the notifications pop-up: notch.notification("Discord", "Mira", "Are we on tonight?") shows one. Call it several times quickly to see the line grow ("+N"). Add "call" or "reminder" as the last word for the other colours.

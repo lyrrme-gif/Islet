@@ -118,6 +118,12 @@ export const SETTINGS: Setting[] = [
   { id: "bluetoothEnabled", section: "popups", label: "Bluetooth pop-up", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // How many seconds the Bluetooth pop-up stays on the island. A little longer than volume, because the person has to read a name.
   { id: "bluetoothSeconds", section: "popups", label: "Bluetooth pop-up stays for", kind: "number", default: 2.5, min: 0.5, max: 10, step: 0.5, unit: "s" },
+  // Whether plugging in / pulling out the charger and a low battery show a pop-up on the island.
+  { id: "powerPillEnabled", section: "popups", label: "Charger and low battery pop-up", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Shows Charging / On battery when the charger changes, and Low battery once when the charge falls to the limit below. Only on a PC with a battery." },
+  // The charge (percent) at which the Low battery pop-up shows, once, while the PC is not charging.
+  { id: "powerLowPercent", section: "popups", label: "Low battery at", kind: "number", default: 20, min: 5, max: 50, step: 5, unit: "%" },
+  // How many seconds the power pop-up stays on the island.
+  { id: "powerSeconds", section: "popups", label: "Power pop-up stays for", kind: "number", default: 3, min: 1, max: 10, step: 0.5, unit: "s" },
   // Whether pressing Caps Lock shows a pop-up on the island.
   { id: "lockKeysEnabled", section: "popups", label: "Caps Lock pop-up", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // How many seconds the Caps Lock pop-up stays on the island after the last key press.
