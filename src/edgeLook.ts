@@ -11,18 +11,14 @@ export const RADIUS_PX: Record<string, number> = { sharp: 6, soft: 18, pill: 28 
 export const SPEED_MS: Record<string, number> = { fast: 200, normal: 400, slow: 700 };
 // How close to the screen edge (pixels) the cursor must be, for each "Edge touch zone" choice.
 export const ZONE_PX: Record<string, number> = { thin: 2, normal: 6, wide: 12 };
-// The width (pixels) of a dock that shows its names all the time, and of a dock in edit mode.
+// The width (pixels) of a dock that shows its names all the time.
 export const NAMES_WIDTH = 150;
-export const EDIT_WIDTH = 200;
 // The space (pixels) between the dock and the top / bottom of the screen when it is moved to the very top or bottom.
 export const SCREEN_GAP = 8;
 // The space (pixels) around and between the parts inside a dock: left / right padding, top / bottom padding, gap between rows and parts.
 export const PAD_X = 6;
 export const PAD_Y = 8;
 export const ROW_GAP = 6;
-export const PART_GAP = 8;
-// The size (pixels) of the pencil button at the bottom of a dock.
-export const PENCIL_PX = 28;
 
 // Everything the docks need from the settings, read at one moment.
 export type EdgeLook = {
@@ -77,18 +73,15 @@ export function readLook(): EdgeLook {
   };
 }
 
-// The normal width of a dock (not editing): as wide as a button plus the side padding, or the names width when names are always shown.
+// The width of a dock: as wide as a button plus the side padding, or the names width when names are always shown.
 export function dockWidth(look: EdgeLook): number {
   // Names always: wide. Otherwise: just the buttons.
   return look.names ? NAMES_WIDTH : look.button + PAD_X * 2;
 }
 
-// The height of a dock with this many buttons (used by the preview; the real dock measures itself). Buttons, the gaps between them, the pencil, the padding.
+// The height of a dock with this many buttons (used by the preview; the real dock measures itself). Buttons, the gaps between them, the padding.
 export function dockHeight(look: EdgeLook, items: number): number {
-  // The rows: each button high, with a gap between two rows.
-  const rows = items > 0 ? items * look.button + (items - 1) * ROW_GAP : 0;
-  // Rows + the pencil (with the gap before it when there are rows) + the padding above and below.
-  return rows + (items > 0 ? PART_GAP : 0) + PENCIL_PX + PAD_Y * 2;
+  return Math.max(0, items * look.button + (items - 1) * ROW_GAP) + PAD_Y * 2;
 }
 
 // Where the top of a dock is (pixels from the top of the screen) for a position in percent: 0 = at the top, 50 = in the middle, 100 = at the bottom. It never leaves the screen.

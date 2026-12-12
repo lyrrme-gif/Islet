@@ -4,6 +4,8 @@
 import { getSetting, setSetting } from "./settingsStore";
 // Bring in the look numbers that the real docks use too.
 import { readLook, dockWidth, dockHeight, dockTop, SCREEN_GAP, type EdgeLook } from "./edgeLook";
+// What is on each dock.
+import { loadItems, labelOf } from "./edgeItems";
 // Bring in the small "make an element" helper of the music preview.
 import { make } from "./musicPreview";
 
@@ -14,32 +16,6 @@ export const live = { busy: false };
 const SCREEN_H = 300;
 // The biggest size the docks are drawn at, compared with their real size.
 const SCALE = 0.65;
-
-// The names of the right dock's built-in buttons.
-const NAMES: Record<string, string> = { clipboard: "Clipboard", shazam: "Shazam", record: "Record" };
-
-// The names of what is on a dock, read from the same saved list as the real dock.
-function itemsOf(side: "left" | "right"): string[] {
-  // The default: the three functions on the right, nothing on the left.
-  const fallback = side === "right" ? ["Clipboard", "Shazam", "Record"] : [];
-  // Reading can fail (nothing saved, broken text).
-  try {
-    // The saved text.
-    const text = localStorage.getItem(`lyrrs-notch-edge-${side}`);
-    // Nothing saved yet.
-    if (text === null) return fallback;
-    // Turn it back into a list.
-    const data = JSON.parse(text) as { kind?: string; label?: string }[];
-    // One name per entry that belongs on this side.
-    return data
-      .filter((entry) => (side === "left" ? entry.kind === "app" : entry.kind !== "app"))
-      .map((entry) => (entry.kind === "app" ? (entry.label ?? "App") : (NAMES[entry.kind ?? ""] ?? "?")))
-      .slice(0, 12);
-  } catch {
-    // Broken: the default.
-    return fallback;
-  }
-}
 
 // Fill one miniature dock with its buttons.
 function fill(dock: HTMLElement, names: string[], look: EdgeLook): void {
@@ -58,10 +34,8 @@ function fill(dock: HTMLElement, names: string[], look: EdgeLook): void {
     // Done.
     return row;
   });
-  // The pencil at the bottom.
-  const pencil = make("span", "ep-pencil", "✎");
-  // Put it all into the dock.
-  dock.replaceChildren(...rows, pencil);
+  // Put them into the dock.
+  dock.replaceChildren(...rows);
 }
 
 // Build the preview. Gives back the element and a function that redraws it from the current settings.
@@ -91,7 +65,7 @@ export function makeEdgePreview(): { element: HTMLElement; update: () => void } 
     // The numbers now.
     const look = readLook();
     // What is on each dock.
-    const lists = docks.map((d) => itemsOf(d.side));
+    const lists = docks.map((d) => loadItems(d.side).map(labelOf));
     // The real height of the taller dock.
     const tallest = Math.max(...lists.map((list) => dockHeight(look, list.length)));
     // Shrink more when a long dock would not fit on the little screen.
@@ -110,6 +84,8 @@ export function makeEdgePreview(): { element: HTMLElement; update: () => void } 
       // Shrunk toward its own screen edge, then moved to the chosen height.
       d.dock.style.transform = `scale(${scale})`;
       d.dock.style.top = `${dockTop(Number(getSetting(d.pos)), SCREEN_H, d.height)}px`;
+      // A dock with no buttons does not exist on the real screen either.
+      d.dock.style.display = lists[index].length ? "" : "none";
       // A switched-off dock is shown faint.
       d.dock.classList.toggle("off", getSetting(d.on) === "off");
     });

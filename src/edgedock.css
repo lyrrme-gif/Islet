@@ -1,4 +1,4 @@
-/* EDGE DOCKS (src/edgedock.ts): a tall black pill stuck to the LEFT screen edge and another on the RIGHT edge. Hidden off-screen until the cursor rests on the edge. edgedock.ts writes the top position; this file is only the look. Sizes, corners, strength and speed come from the settings as --ed-* variables (applyLook in edgedock.ts). 200px = EDIT_WIDTH and 28px = PENCIL_PX in edgeLook.ts. */
+/* EDGE DOCKS (src/edgedock.ts): a tall black pill stuck to the LEFT screen edge and another on the RIGHT edge. Hidden off-screen until the cursor rests on the edge. edgedock.ts writes the top position; this file is only the look. Sizes, corners, strength and speed come from the settings as --ed-* variables (applyLook in edgedock.ts). */
 
 /* One dock (the pill itself). */
 .ed-dock {
@@ -11,7 +11,7 @@
   /* Normal width: a button plus the padding, or wider when names are always shown. */
   width: var(--ed-width, 46px);
   box-sizing: border-box;
-  /* A column: the buttons, the edit panel, the pencil. */
+  /* A column of buttons. */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -26,7 +26,7 @@
   pointer-events: none;
   opacity: 0;
   user-select: none;
-  /* The slide, the fade and the width change (edit mode) use the island's own speed curve. */
+  /* The slide, the fade and the width change (show names) use the island's own speed curve. */
   transition: transform var(--ed-speed, 400ms) var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)), opacity 200ms ease, width 260ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)), box-shadow 160ms ease;
 }
 /* The left dock: flat on the left edge, round corners on the inner side. It waits one full width to the left, off the screen. */
@@ -47,10 +47,6 @@
   opacity: 1;
   transform: translateX(0);
 }
-/* Edit mode: wider, to show the names (EDIT_WIDTH in edgeLook.ts). */
-.ed-dock.editing {
-  width: 200px;
-}
 /* A file is dragged over the dock: a soft white edge says "drop here". */
 .ed-dock.drop {
   box-shadow: 0 0 0 0.4px rgb(0 0 0 / 0.45), 0 0 0 2px rgb(255 255 255 / 0.55), 0 0 14px rgb(255 255 255 / 0.25);
@@ -69,7 +65,7 @@
   /* The space between rows (ROW_GAP in edgeLook.ts). */
   gap: 6px;
 }
-/* One row: a button, and in edit mode its name and its red minus. */
+/* One row: a button, and its name when names are shown. */
 .ed-item {
   width: 100%;
   display: flex;
@@ -128,148 +124,12 @@
   justify-content: center;
   font: 600 12px/1 system-ui, sans-serif;
 }
-/* The name and the red minus only exist in edit mode. */
-.ed-name,
-.ed-minus {
-  display: none;
-}
-.ed-dock.editing .ed-item {
-  /* The button on the left, the minus on the right, the name between. */
-  justify-content: flex-start;
-}
-.ed-dock.editing .ed-name {
-  display: block;
-  flex: 1;
-  min-width: 0;
-  font: 500 13px/1.2 system-ui, sans-serif;
-  /* A long name is cut with three dots, never wrapped. */
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ed-dock.editing .ed-minus {
-  display: flex;
-  width: 20px;
-  height: 20px;
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  /* The Droppy-style red minus. */
-  background: #ff453a;
-  color: #fff;
-  align-items: center;
-  justify-content: center;
-  font: 700 14px/1 system-ui, sans-serif;
-  cursor: pointer;
-  transition: transform 140ms ease;
-}
-.ed-dock.editing .ed-minus:hover {
-  transform: scale(1.12);
-}
-
-/* The edit panel (chips and the typing box): hidden unless editing. */
-.ed-panel {
-  display: none;
-  width: 100%;
-  flex-direction: column;
-  gap: 6px;
-}
-.ed-dock.editing .ed-panel {
-  display: flex;
-}
-/* The "+ Clipboard" style chips for built-in buttons that are not on the dock. */
-.ed-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.ed-chip {
-  padding: 3px 8px;
-  border: 0;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.14);
-  color: inherit;
-  font: 500 12px/1.2 system-ui, sans-serif;
-  cursor: pointer;
-  transition: background 140ms ease;
-}
-.ed-chip:hover {
-  background: rgb(255 255 255 / 0.26);
-}
-/* The row with the typing box and the Add button. */
-.ed-addrow {
-  display: flex;
-  gap: 4px;
-}
-.ed-input {
-  flex: 1;
-  min-width: 0;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: 8px;
-  background: rgb(255 255 255 / 0.12);
-  color: inherit;
-  font: 400 12px/1.2 system-ui, sans-serif;
-  outline: none;
-}
-.ed-input:focus {
-  background: rgb(255 255 255 / 0.2);
-}
-.ed-add {
-  padding: 5px 10px;
-  border: 0;
-  border-radius: 8px;
-  background: rgb(255 255 255 / 0.2);
-  color: inherit;
-  font: 600 12px/1.2 system-ui, sans-serif;
-  cursor: pointer;
-}
-.ed-add:hover {
-  background: rgb(255 255 255 / 0.32);
-}
-
-/* The pencil (and the check while editing) at the bottom. */
-.ed-edit {
-  width: 28px;
-  height: 28px;
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: rgb(255 255 255 / 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background 140ms ease, color 140ms ease;
-}
-.ed-edit:hover {
-  background: rgb(255 255 255 / 0.16);
-  color: #fff;
-}
-.ed-edit svg {
-  width: 16px;
-  height: 16px;
-  overflow: visible;
-  filter: drop-shadow(0 0 0.5px currentColor);
-}
-
-/* The RIGHT dock is for island functions only: it has no box for typing a program path. */
-.ed-dock[data-side="right"] .ed-addrow {
-  display: none;
-}
-/* No chips (nothing missing, or the left dock): the chips box takes no space. */
-.ed-chips:empty {
-  display: none;
-}
-/* An edit panel with nothing in it (right dock, nothing missing) takes no space either. */
-.ed-dock[data-side="right"].editing .ed-panel:not(:has(.ed-chip)) {
+/* The name is hidden unless "Show names" is Always. */
+.ed-name {
   display: none;
 }
 
-/* "Show names: Always" (class "names"): the button on the left and its name beside it, also outside edit mode. */
+/* "Show names: Always" (class "names"): the button on the left and its name beside it. */
 .ed-dock.names .ed-item {
   justify-content: flex-start;
 }

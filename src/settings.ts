@@ -38,8 +38,11 @@ export type Setting = {
   help?: string;
   // A small heading shown above this row when it differs from the row before it (optional). Rows of one group should follow each other.
   group?: string;
-  // How the settings window draws the control (optional). "segments" = a row of buttons for a choice, "toggle" = an on / off switch for a choice whose values are on and off, "slider" = a slider for a number. Without it: a drop-down or a number box.
-  control?: "segments" | "toggle" | "slider";
+  // How the settings window draws the control (optional). "segments" = a row of buttons for a choice, "toggle" = an on / off switch for a choice whose values are on and off, "slider" = a slider for a number (see also below). Without it: a drop-down or a number box.
+  // "buttons" = a list of buttons chosen from options (shortcut pills), "folder" = a folder chosen in the Windows window.
+  control?: "segments" | "toggle" | "slider" | "buttons" | "folder";
+  // For text settings: the most characters kept (optional, 200 without it).
+  maxLength?: number;
 };
 
 // The sidebar entries, in the order they appear from top to bottom. Island comes first, as the user asked.
@@ -237,7 +240,7 @@ export const SETTINGS: Setting[] = [
   // The password of OBS' WebSocket server, if it has one. Saved on this PC only.
   { id: "obsPassword", section: "tabs", label: "OBS password", kind: "text", secret: true, default: "", help: "Only needed if OBS asks for one. Kept on this PC." },
   // The folder the recordings are listed from. Empty = the folder OBS itself records into.
-  { id: "recordFolder", section: "tabs", label: "Recordings folder", kind: "text", default: "", help: "Leave empty to use the folder OBS records into." },
+  { id: "recordFolder", section: "tabs", label: "Recordings folder", kind: "text", default: "", control: "folder", maxLength: 1000, help: "Reset goes back to the folder OBS records into." },
   // Which tab is shown when the app starts.
   { id: "tabStart", section: "tabs", label: "Start tab", kind: "choice", default: "home", options: [{ value: "home", label: "Home" }, { value: "music", label: "Music" }, { value: "timer", label: "Timer" }, { value: "todo", label: "To-do" }, { value: "clipboard", label: "Clipboard" }, { value: "record", label: "Record" }, { value: "controls", label: "Controls" }], help: "The tab shown when the app starts. If that tab is switched off, the first tab that is on is shown." },
   // Clock widgets (on the Home tab): 24-hour or 12-hour (with AM / PM).
@@ -265,18 +268,18 @@ export const SETTINGS: Setting[] = [
   // ---- Shortcuts section (task 91) ----
   // When the shortcut pills show: only while the cursor touches the closed island (default), always while it is closed, or never.
   { id: "shortcutsMode", section: "shortcuts", label: "Show shortcut pills", kind: "choice", default: "touch", options: [{ value: "touch", label: "When the cursor touches the island" }, { value: "always", label: "Always (while closed)" }, { value: "off", label: "Never" }], help: "Small round buttons on the left and right of the closed island. They are never shown while the island is open, mini or hidden." },
-  // The buttons on the right side, in order, separated by | .
-  { id: "shortcutsRight", section: "shortcuts", label: "Right side", kind: "text", default: "clipboard|record", help: "Separate with |. Words: shazam (find the song that plays), record (start / stop OBS), or a tab name: home, music, timer, todo, calendar, clipboard, controls (opens the island on that tab). Anything else is opened like a double click: a program path (C:\\Program Files\\App\\app.exe), a folder, a file or a web link (https://...)." },
+  // The buttons on the right side, in order. Saved as words separated by | (chosen from a list in the settings window).
+  { id: "shortcutsRight", section: "shortcuts", label: "Right side", kind: "text", default: "clipboard|record", control: "buttons", maxLength: 3000, help: "The buttons on the right of the island, from the inside out. Up to 8." },
   // The buttons on the left side.
-  { id: "shortcutsLeft", section: "shortcuts", label: "Left side", kind: "text", default: "shazam", help: "Same as the right side. Leave empty for no buttons on this side." },
+  { id: "shortcutsLeft", section: "shortcuts", label: "Left side", kind: "text", default: "shazam", control: "buttons", maxLength: 3000, help: "The buttons on the left of the island. Up to 8." },
   // ---- Edge docks section (tasks 92 / 94) ----
   // The two docks: each one can be switched off.
-  { id: "edgeLeft", section: "edge", group: "Docks", control: "toggle", label: "Left dock: Windows apps", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Your programs, folders and links. Drop a program, file or folder on the dock to add it, or use its pencil to type a path or link." },
-  { id: "edgeRight", section: "edge", group: "Docks", control: "toggle", label: "Right dock: island functions", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Clipboard, Shazam and Record. Drop files on it to keep them in the Clipboard. Its pencil removes and adds the buttons." },
+  { id: "edgeLeft", section: "edge", group: "Docks", control: "toggle", label: "Left dock: Windows apps", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Your programs, folders and links. Choose them in Left dock buttons below. With none, this dock does not show." },
+  { id: "edgeRight", section: "edge", group: "Docks", control: "toggle", label: "Right dock: island functions", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Clipboard, Shazam and Record, chosen in Right dock buttons below. Drop files on it to keep them in the Clipboard." },
   // How the docks look.
   { id: "edgeSize", section: "edge", group: "Look", control: "segments", label: "Button size", kind: "choice", default: "medium", options: [{ value: "small", label: "Small" }, { value: "medium", label: "Medium" }, { value: "large", label: "Large" }] },
   { id: "edgeRound", section: "edge", group: "Look", control: "segments", label: "Corners", kind: "choice", default: "soft", options: [{ value: "sharp", label: "Sharp" }, { value: "soft", label: "Soft" }, { value: "pill", label: "Pill" }] },
-  { id: "edgeNames", section: "edge", group: "Look", control: "segments", label: "Show names", kind: "choice", default: "edit", options: [{ value: "edit", label: "Only when editing" }, { value: "always", label: "Always" }], help: "Always = every button has its name next to it, so the dock is wider." },
+  { id: "edgeNames", section: "edge", group: "Look", control: "segments", label: "Show names", kind: "choice", default: "edit", options: [{ value: "edit", label: "Hidden" }, { value: "always", label: "Always" }], help: "Always = every button has its name next to it, so the dock is wider." },
   { id: "edgeOpacity", section: "edge", group: "Look", control: "slider", label: "Opacity", kind: "number", default: 100, min: 30, max: 100, step: 5, unit: "%" },
   // Where the docks sit on the screen edge.
   { id: "edgeLeftPos", section: "edge", group: "Position", control: "slider", label: "Left dock height", kind: "number", default: 50, min: 0, max: 100, step: 1, unit: "%", help: "0 = top of the screen, 50 = middle, 100 = bottom. You can also drag the docks in the preview." },
@@ -329,7 +332,7 @@ export function cleanValue(setting: Setting, value: unknown): SettingValue {
     // Not text: use the default.
     if (typeof value !== "string") return setting.default;
     // Trim the spaces and cut the length so a huge paste can never reach the saved file.
-    return value.trim().slice(0, 200);
+    return value.trim().slice(0, setting.maxLength ?? 200);
   }
   // A choice setting: the value must be text that matches one of the allowed options, otherwise use the default.
   const allowed = setting.options?.some((option) => option.value === value);

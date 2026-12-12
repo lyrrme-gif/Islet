@@ -18,6 +18,11 @@ import { makeIdlePreview, IDLE_PLACES } from "./idlePreview";
 import { makeEdgePreview, live } from "./edgePreview";
 // Bring in how the settings are arranged in cards and which control each one gets.
 import { groupOf, controlOf } from "./settingsGroups";
+// The editor that builds a list of buttons by choosing them, and what is on the edge docks.
+import { makeListEditor, type Choice } from "./listEditor";
+import { BUILTIN, MAX_ITEMS, loadItems, saveValues, type Side } from "./edgeItems";
+// invoke = call a Rust command (the folder window).
+import { invoke } from "@tauri-apps/api/core";
 // The settings that the preview pill edits, so the page shows no drop-down row for them.
 const MUSIC_PLACES = ["musicArtPlace", "musicTextPlace", "musicWavePlace"];
 // Bring in the store: read the current value, change one, reset one, reset all, and hear about changes.
@@ -133,6 +138,64 @@ function makeSlider(setting: Setting): HTMLElement {
   return box;
 }
 
+// What a shortcut pill button can be, besides an app, file, folder or link. The values are the words shortcuts.ts understands.
+const SHORTCUT_CHOICES: Choice[] = [
+  { value: "shazam", label: "Shazam (find the song)" },
+  { value: "record", label: "Record (start / stop)" },
+  { value: "home", label: "Home tab" },
+  { value: "music", label: "Music tab" },
+  { value: "timer", label: "Timer tab" },
+  { value: "todo", label: "To-do tab" },
+  { value: "clipboard", label: "Clipboard tab" },
+  { value: "tab:record", label: "Record tab" },
+  { value: "controls", label: "Controls tab" },
+];
+
+// The list of buttons of one shortcut side. The saved value stays one text with | between the words.
+function makeButtons(setting: Setting): HTMLElement {
+  const read = (): string[] => String(getSetting(setting.id)).split("|").map((word) => word.trim()).filter(Boolean);
+  return makeListEditor({ read, write: (values) => setSetting(setting.id, values.join("|")), choices: SHORTCUT_CHOICES, apps: true, max: 8 });
+}
+
+// A folder setting: the chosen folder and a button that opens the Windows folder window.
+function makeFolder(setting: Setting): HTMLElement {
+  const box = make("div", "folder");
+  const chosen = String(getSetting(setting.id));
+  const path = make("span", "folder-path", chosen || "OBS's own folder");
+  path.title = chosen;
+  const choose = make("button", "reset", "Choose folder...");
+  choose.type = "button";
+  choose.addEventListener("click", () => {
+    // null = the window was closed without choosing.
+    invoke<string | null>("pick_path", { kind: "folder" })
+      .then((folder) => folder && setSetting(setting.id, folder))
+      .catch(() => (path.textContent = "Restart the app and try again"));
+  });
+  box.append(path, choose);
+  return box;
+}
+
+// The card with the buttons of one edge dock.
+function dockCard(side: Side): HTMLElement[] {
+  const card = make("div", "card");
+  const row = make("div", "row stack");
+  row.append(
+    makeListEditor({
+      read: () => loadItems(side).map((item) => (item.kind === "app" ? item.target : item.kind)),
+      // The island window hears the change through the browser storage; this page redraws itself.
+      write: (values) => {
+        saveValues(side, values);
+        renderPage();
+      },
+      choices: side === "right" ? BUILTIN : [],
+      apps: side === "left",
+      max: MAX_ITEMS,
+    }),
+  );
+  card.append(row);
+  return [make("h2", "group", side === "left" ? "Left dock buttons" : "Right dock buttons"), card];
+}
+
 // Build the control (number box, text box or choice list) for one setting.
 function makeControl(setting: Setting): HTMLElement {
   // The special looks: asked for by the setting itself, or chosen from its kind (settingsGroups.ts).
@@ -140,6 +203,8 @@ function makeControl(setting: Setting): HTMLElement {
   if (look === "segments") return makeSegments(setting);
   if (look === "toggle") return makeToggle(setting);
   if (look === "slider") return makeSlider(setting);
+  if (look === "buttons") return makeButtons(setting);
+  if (look === "folder") return makeFolder(setting);
   // A number setting: a number box.
   if (setting.kind === "number") {
     // Create the box.
@@ -205,8 +270,8 @@ function makeControl(setting: Setting): HTMLElement {
 
 // Build one row: label (and help) on the left, control + unit + reset button on the right.
 function makeRow(setting: Setting): HTMLElement {
-  // The row box.
-  const row = make("div", "row");
+  // The row box. A list of buttons needs the whole width, under its label.
+  const row = make("div", setting.control === "buttons" ? "row stack" : "row");
   // The left part.
   const left = make("div");
   // The label text.
@@ -304,6 +369,8 @@ function renderPage(): void {
     // The preview pill comes right under the on / off row of the music pill.
     if (setting.id === "musicPill") card.append(makeMusicPreview());
   }
+  // The Edge docks page: the two button lists come right after the card with the on / off switches.
+  if (currentSection === "edge") cards.get("Docks")?.after(...dockCard("left"), ...dockCard("right"));
   // The Game mode page also holds the list of games, under the settings (it redraws this page when it needs to show something new).
   if (currentSection === "gamemode") rows.append(makeGamesPanel(renderPage));
   // The Music page also holds the list of apps.
