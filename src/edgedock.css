@@ -1,0 +1,257 @@
+/* EDGE DOCKS (src/edgedock.ts): a tall black pill stuck to the LEFT screen edge and another on the RIGHT edge. Hidden off-screen until the cursor rests on the edge. edgedock.ts writes the top position; this file is only the look. The numbers 46 / 200 / 34 match WIDTH / WIDTH_EDIT / BUTTON in edgedock.ts. */
+
+/* One dock (the pill itself). */
+.ed-dock {
+  /* Fixed to the screen (the island window is the whole screen), so it can sit on the very edge. */
+  position: fixed;
+  /* edgedock.ts sets "top" so the dock is in the middle of the screen height. */
+  top: 0;
+  /* Above the island layers, below nothing of ours. */
+  z-index: 60;
+  /* Normal width (WIDTH in edgedock.ts). */
+  width: 46px;
+  box-sizing: border-box;
+  /* A column: the buttons, the edit panel, the pencil. */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  /* Room inside (PAD in edgedock.ts). */
+  padding: 8px 6px;
+  /* The island's black with the same faint soft edge (no pixel steps). */
+  background: var(--notch-bg);
+  box-shadow: 0 0 0 0.4px rgb(0 0 0 / 0.45);
+  color: #fff;
+  /* Hidden: no clicks and see-through until the class "show" is added. */
+  pointer-events: none;
+  opacity: 0;
+  user-select: none;
+  /* The slide, the fade and the width change (edit mode) use the island's own speed curve. */
+  transition: transform var(--notch-time, 400ms) var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)), opacity 200ms ease, width 260ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)), box-shadow 160ms ease;
+}
+/* The left dock: flat on the left edge, round corners on the inner side. It waits one full width to the left, off the screen. */
+.ed-dock[data-side="left"] {
+  left: 0;
+  border-radius: 0 18px 18px 0;
+  transform: translateX(-100%);
+}
+/* The right dock: the mirror of the left one. */
+.ed-dock[data-side="right"] {
+  right: 0;
+  border-radius: 18px 0 0 18px;
+  transform: translateX(100%);
+}
+/* Shown: it takes clicks, is solid and slides onto the screen. */
+.ed-dock.show {
+  pointer-events: auto;
+  opacity: 1;
+  transform: translateX(0);
+}
+/* Edit mode: wider, to show the names (WIDTH_EDIT in edgedock.ts). */
+.ed-dock.editing {
+  width: 200px;
+}
+/* A file is dragged over the dock: a soft white edge says "drop here". */
+.ed-dock.drop {
+  box-shadow: 0 0 0 0.4px rgb(0 0 0 / 0.45), 0 0 0 2px rgb(255 255 255 / 0.55), 0 0 14px rgb(255 255 255 / 0.25);
+}
+/* Files were just kept as clipboard cards: a short green flash. */
+.ed-dock.kept {
+  box-shadow: 0 0 0 0.4px rgb(0 0 0 / 0.45), 0 0 0 2px rgb(48 209 88 / 0.7), 0 0 16px rgb(48 209 88 / 0.35);
+}
+
+/* The list of buttons. */
+.ed-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* The space between rows (GAP in edgedock.ts). */
+  gap: 6px;
+}
+/* One row: a button, and in edit mode its name and its red minus. */
+.ed-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+/* One round button (34 px, BUTTON in edgedock.ts). */
+.ed-btn {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  /* Transparent until the cursor is on it. */
+  background: transparent;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 140ms ease, transform 140ms ease;
+}
+.ed-btn:hover {
+  background: rgb(255 255 255 / 0.16);
+  transform: scale(1.08);
+}
+.ed-btn:active {
+  transform: scale(0.94);
+}
+/* A built-in icon: 20 px, with a very small glow in its own colour so the edges look soft (the "nothing pixelated" rule). */
+.ed-btn svg {
+  width: 20px;
+  height: 20px;
+  overflow: visible;
+  filter: drop-shadow(0 0 0.5px currentColor);
+}
+/* The real icon of an app. */
+.ed-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  /* A tiny shadow keeps its edge soft on the black. */
+  filter: drop-shadow(0 0 0.5px rgb(255 255 255 / 0.5));
+  pointer-events: none;
+}
+/* An app without a Windows icon (a folder, a link): its first letter in a soft grey circle. */
+.ed-letter {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 12px/1 system-ui, sans-serif;
+}
+/* The name and the red minus only exist in edit mode. */
+.ed-name,
+.ed-minus {
+  display: none;
+}
+.ed-dock.editing .ed-item {
+  /* The button on the left, the minus on the right, the name between. */
+  justify-content: flex-start;
+}
+.ed-dock.editing .ed-name {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  font: 500 13px/1.2 system-ui, sans-serif;
+  /* A long name is cut with three dots, never wrapped. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ed-dock.editing .ed-minus {
+  display: flex;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  /* The Droppy-style red minus. */
+  background: #ff453a;
+  color: #fff;
+  align-items: center;
+  justify-content: center;
+  font: 700 14px/1 system-ui, sans-serif;
+  cursor: pointer;
+  transition: transform 140ms ease;
+}
+.ed-dock.editing .ed-minus:hover {
+  transform: scale(1.12);
+}
+
+/* The edit panel (chips and the typing box): hidden unless editing. */
+.ed-panel {
+  display: none;
+  width: 100%;
+  flex-direction: column;
+  gap: 6px;
+}
+.ed-dock.editing .ed-panel {
+  display: flex;
+}
+/* The "+ Clipboard" style chips for built-in buttons that are not on the dock. */
+.ed-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ed-chip {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  color: inherit;
+  font: 500 12px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+.ed-chip:hover {
+  background: rgb(255 255 255 / 0.26);
+}
+/* The row with the typing box and the Add button. */
+.ed-addrow {
+  display: flex;
+  gap: 4px;
+}
+.ed-input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.12);
+  color: inherit;
+  font: 400 12px/1.2 system-ui, sans-serif;
+  outline: none;
+}
+.ed-input:focus {
+  background: rgb(255 255 255 / 0.2);
+}
+.ed-add {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.2);
+  color: inherit;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+.ed-add:hover {
+  background: rgb(255 255 255 / 0.32);
+}
+
+/* The pencil (and the check while editing) at the bottom. */
+.ed-edit {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: rgb(255 255 255 / 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+.ed-edit:hover {
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+}
+.ed-edit svg {
+  width: 16px;
+  height: 16px;
+  overflow: visible;
+  filter: drop-shadow(0 0 0.5px currentColor);
+}

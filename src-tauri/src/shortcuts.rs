@@ -24,3 +24,12 @@ pub fn shortcut_open(target: String) -> Result<String, String> {
         .map(|_| "Opened.".to_string())
         .map_err(|e| e.to_string())
 }
+
+// The real icon of an app or file as a PNG data URL, for the edge dock buttons (None = Windows has no icon for it, for example a folder or a web link: the page then shows a letter). Same lookup as the notification icons (icon.rs).
+#[tauri::command]
+pub fn shortcut_icon(target: String) -> Option<String> {
+    // The shell's icon lookup needs COM started on this thread.
+    crate::icon::init_com();
+    // Remove quote marks and spaces around the path first.
+    crate::icon::icon_data_url(target.trim().trim_matches('"'))
+}

@@ -93,6 +93,9 @@ struct DockRect(Mutex<Rect>);
 // The third shared box: where the SIDE PILLS are (the small pills beside the main pill, see src/sidepills.ts). It is ONE rectangle that holds all of them. Its width and height are 0 while there is no side pill, so it takes no clicks then.
 struct SideRect(Mutex<Rect>);
 
+// The fourth shared box: where the two EDGE DOCKS are (the tall pills on the left and right edge of the screen, see src/edgedock.ts). Slot 0 = left, slot 1 = right. A dock that is hidden reports 0 x 0, so it takes no clicks then.
+struct EdgeRects(Mutex<[Rect; 2]>);
+
 // A "command" is a Rust function the page can call by name. The page calls this one every time the island moves or changes size.
 #[tauri::command]
 fn set_island_rect(rect: State<'_, IslandRect>, x: f64, y: f64, width: f64, height: f64) {
@@ -112,6 +115,15 @@ fn set_dock_rect(rect: State<'_, DockRect>, x: f64, y: f64, width: f64, height: 
 fn set_side_rect(rect: State<'_, SideRect>, x: f64, y: f64, width: f64, height: f64) {
     // Replace the old side rectangle with the new one.
     *rect.0.lock().unwrap() = Rect { x, y, width, height };
+}
+
+// A command like the ones above, for one edge dock. slot 0 = the left dock, slot 1 = the right dock. The page calls it when that dock appears, disappears or moves (0 x 0 = hidden).
+#[tauri::command]
+fn set_edge_rect(rects: State<'_, EdgeRects>, slot: usize, x: f64, y: f64, width: f64, height: f64) {
+    // Only slot 0 and 1 exist; anything else is ignored.
+    if slot < 2 {
+        rects.0.lock().unwrap()[slot] = Rect { x, y, width, height };
+    }
 }
 
 // Open the settings window, or bring it to the front if it is already open.
@@ -165,9 +177,11 @@ fn main() {
         .manage(DockRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
         // The side pills box starts empty too (0 x 0), so there is no click area until the page reports a side pill.
         .manage(SideRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
+        // Both edge docks start hidden (0 x 0), so they take no clicks until the page reports them.
+        .manage(EdgeRects(Mutex::new([Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }; 2])))
         // Tell Tauri which commands the page is allowed to call.
         // set_island_rect: the island page reports where the island is. gamescan::scan_games: the settings page asks for the list of installed games. gamemode::set_games: the page hands game mode the list of games to react to.
-        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, controls::controls_get, controls::controls_set, btbattery::bluetooth_batteries, backup::backup_load, backup::backup_save, shortcuts::shortcut_open, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status])
+        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, set_edge_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, controls::controls_get, controls::controls_set, btbattery::bluetooth_batteries, backup::backup_load, backup::backup_save, shortcuts::shortcut_open, shortcuts::shortcut_icon, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status])
         // The address http://glass.localhost/capture answers with the newest desktop picture (raw bytes), so the page can read it fast without going through JSON.
         .register_uri_scheme_protocol("glass", |_ctx, _request| glassdxgi::capture_response())
         // "setup" runs ONE time, right when the app starts and the window exists.
@@ -255,6 +269,8 @@ fn main() {
                     let dock = *handle.state::<DockRect>().0.lock().unwrap();
                     // And the newest side pills rectangle.
                     let side = *handle.state::<SideRect>().0.lock().unwrap();
+                    // And the two edge docks (left and right of the screen).
+                    let edges = *handle.state::<EdgeRects>().0.lock().unwrap();
                     // Ask where the mouse cursor is on the whole screen (real dots). If we cannot find out, skip this round.
                     let Ok(cursor) = click_window.cursor_position() else { continue };
                     // Ask where the page area starts on the screen (real dots). If we cannot find out, skip this round.
@@ -289,10 +305,12 @@ fn main() {
                     let on_dock = dock.width > 0.0 && cursor_x >= dock.x && cursor_x <= dock.x + dock.width && cursor_y >= dock.y && cursor_y <= dock.y + dock.height;
                     // Is the cursor inside the side pills rectangle? (No side pill is 0 x 0, so the cursor is never inside it then.)
                     let on_side = side.width > 0.0 && cursor_x >= side.x && cursor_x <= side.x + side.width && cursor_y >= side.y && cursor_y <= side.y + side.height;
+                    // Is the cursor inside one of the edge docks? (A hidden dock is 0 x 0, so never.)
+                    let on_edge = edges.iter().any(|e| e.width > 0.0 && cursor_x >= e.x && cursor_x <= e.x + e.width && cursor_y >= e.y && cursor_y <= e.y + e.height);
                     // The window must take clicks on the island OR on the dock.
                     let inside = on_island || on_dock;
                     // We want clicks to pass through when the cursor is on NOTHING of ours (island, dock, side pills).
-                    let want_ignore = !(inside || on_side || drag_hold);
+                    let want_ignore = !(inside || on_side || on_edge || drag_hold);
                     // TAP WATCH: is the left mouse button held down right now? (GetAsyncKeyState asks Windows directly, so it works even while our window lets clicks fall through. The top bit means "down".)
                     let down = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) } as u16 & 0x8000 != 0;
                     // The button was just pressed (it was up in the last round, it is down now).
@@ -302,7 +320,7 @@ fn main() {
                         // The same test for a press on a side pill.
                         press_blind_side = on_side && !inside && (ignoring != Some(false) || last_taking.elapsed() < Duration::from_millis(60));
                         // A press that began on our own parts holds the window open until the button is released (a drag may leave the island).
-                        drag_hold = inside || on_side;
+                        drag_hold = inside || on_side || on_edge;
                     }
                     // The button was just released (it was down in the last round, it is up now).
                     if !down && was_down {

@@ -25,8 +25,8 @@ const PAD = 4;
 const HIDE_DELAY = 450;
 
 // Icons on a 20 x 20 grid, drawn with the current colour. Round line ends, so the edges are soft.
-const SHAZAM_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="14.5" r="2.4"/><path d="M9.4 14.5V4.5l5 1.6"/><path d="M13 10.5a3 3 0 0 1 0 4"/><path d="M15.5 9a5.2 5.2 0 0 1 0 7"/></svg>';
-const RECORD_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3.6" fill="#ff453a" stroke="none"/></svg>';
+export const SHAZAM_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="14.5" r="2.4"/><path d="M9.4 14.5V4.5l5 1.6"/><path d="M13 10.5a3 3 0 0 1 0 4"/><path d="M15.5 9a5.2 5.2 0 0 1 0 7"/></svg>';
+export const RECORD_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3.6" fill="#ff453a" stroke="none"/></svg>';
 
 // What one button needs: a name for the tooltip, its icon (SVG text) or a letter, and what a click does.
 type Item = { label: string; icon: string; letter?: string; run: () => void };
@@ -63,14 +63,14 @@ function openTab(id: string): void {
 }
 
 // Shazam: start listening (the Shazam pill then takes the island and shows the answer).
-function listen(): void {
+export function listen(): void {
   // The listening time is the same setting as the Home widget's.
   const seconds = Number(getSetting("shazamSeconds"));
   invoke("shazam_listen", { seconds: Number.isFinite(seconds) && seconds > 0 ? seconds : 10 }).catch(() => {});
 }
 
 // Record: start or stop. When OBS is off this starts OBS first. The OBS connection is only open while somebody holds it, so we hold it for the time this takes.
-async function record(): Promise<void> {
+export async function record(): Promise<void> {
   holdObs("shortcut", true);
   try {
     // Give the connection a moment to find a running OBS (it starts as "connecting").

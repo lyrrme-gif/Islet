@@ -58,6 +58,8 @@ export const SECTIONS: Section[] = [
   { id: "tabs", label: "Tabs" },
   // The shortcut pills: small buttons left and right of the closed island (Shazam, tabs, Record, apps).
   { id: "shortcuts", label: "Shortcuts" },
+  // The edge docks: tall pills on the left and right edge of the screen (task 92).
+  { id: "edge", label: "Edge docks" },
 ];
 
 // Every setting, in the order they appear on their page (top to bottom). The defaults are the same numbers as the start values in style.css.
@@ -273,6 +275,13 @@ export const SETTINGS: Setting[] = [
   { id: "shortcutsRight", section: "shortcuts", label: "Right side", kind: "text", default: "clipboard|record", help: "Separate with |. Words: shazam (find the song that plays), record (start / stop OBS), or a tab name: home, music, timer, todo, calendar, clipboard, controls (opens the island on that tab). Anything else is opened like a double click: a program path (C:\\Program Files\\App\\app.exe), a folder, a file or a web link (https://...)." },
   // The buttons on the left side.
   { id: "shortcutsLeft", section: "shortcuts", label: "Left side", kind: "text", default: "shazam", help: "Same as the right side. Leave empty for no buttons on this side." },
+  // ---- Edge docks section (task 92) ----
+  // The dock on the left edge of the screen: on (comes out when the cursor rests on the edge) or off.
+  { id: "edgeLeft", section: "edge", label: "Left edge dock", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "A tall pill on the left edge of the screen. It slides out when the cursor rests on the edge. Drop files on it to keep them in the Clipboard. Use the pencil on the dock to edit its apps." },
+  // The dock on the right edge of the screen.
+  { id: "edgeRight", section: "edge", label: "Right edge dock", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Same as the left one, on the right edge. It starts empty: use its pencil to add your apps." },
+  // How long the cursor must rest on the edge before the dock comes out.
+  { id: "edgeDwell", section: "edge", label: "Wait before it comes out", kind: "number", default: 250, min: 0, max: 2000, step: 50, unit: "ms", help: "How long the cursor must rest on the screen edge. 0 = at once." },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.

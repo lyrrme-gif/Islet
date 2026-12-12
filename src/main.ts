@@ -42,6 +42,8 @@ import { initTodoReminder, testTodoReminder } from "./popups/todoreminder";
 import { initDropOpen } from "./dropOpen";
 // The shortcut pills left and right of the closed island.
 import { initShortcuts } from "./shortcuts";
+// The two edge docks (tall pills on the left and right edge of the screen).
+import { initEdgeDock } from "./edgedock";
 // Bring in the Copied chip: initCopied listens for new copies; showCopied is for the console test.
 import { initCopied, showCopied } from "./popups/copied";
 
@@ -220,6 +222,8 @@ initTodoReminder();
 // Start the drag-a-file-onto-the-pill helper (after the tabs exist, it only reacts to dragging, so it can start here).
 // Start the shortcut pills (after the tabs exist, so their icons can be found).
 initShortcuts();
+// Start the two edge docks (after the tabs exist, so the Clipboard icon can be found).
+initEdgeDock();
 initDropOpen();
 // Start the Copied chip: from now on every new copy shows a small chip on the island.
 initCopied();
