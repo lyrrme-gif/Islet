@@ -145,9 +145,9 @@ fn set_window_clip(window: &tauri::WebviewWindow, boxes: &[(i32, i32, i32, i32)]
     let hwnd = HWND(raw.0 as *mut core::ffi::c_void);
     // The shape functions of Windows are "unsafe" in Rust's eyes because they work on raw handles.
     unsafe {
-        // No boxes: remove the shape, the whole window is there again (None = no shape; true = repaint).
+        // No boxes: remove the shape, the whole window is there again (None = no shape; false = do NOT let Windows repaint: its repaint paints a white box for a few frames, task 84).
         if boxes.is_empty() {
-            let _ = SetWindowRgn(hwnd, None, true);
+            let _ = SetWindowRgn(hwnd, None, false);
             return;
         }
         // Start with an empty shape and add every box to it.
@@ -161,8 +161,8 @@ fn set_window_clip(window: &tauri::WebviewWindow, boxes: &[(i32, i32, i32, i32)]
             // The small shape has done its job: free it.
             let _ = DeleteObject(part.into());
         }
-        // Hand the finished shape to the window. After this call Windows owns the shape, so we must NOT free it ourselves.
-        let _ = SetWindowRgn(hwnd, Some(whole), true);
+        // Hand the finished shape to the window. After this call Windows owns the shape, so we must NOT free it ourselves. The last "false" = no repaint by Windows (a repaint paints its white window background over the new area for a few frames = the white flash the user saw, task 84); the page has already drawn that area, it was only hidden by the old shape.
+        let _ = SetWindowRgn(hwnd, Some(whole), false);
     }
 }
 
