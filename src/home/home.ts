@@ -175,57 +175,88 @@ function applyPlacements(trial: Placement[]): void {
   }
 }
 
-// Put a widget from the shelf on Home: at the RIGHT END of the widgets (right behind the one that reaches furthest right), in its medium size, in the middle up-down. When that does not fit inside the widest area, it takes the first free spot anywhere (scanning from the top-left). When there is no free spot at all, it goes to the right end and the others are pushed sideways to make room (nothing is added when even that has no room). Nothing is saved here (the check button saves).
-function addFromShelf(widget: Widget): void {
+// Put a widget on Home. Sizes are tried in this order: its NORMAL (medium) size where it is free, then its SMALLEST size where that is free, then the normal size with the others pushed sideways, then the smallest size with the others pushed sideways. "at" (optional) is a point on the widget area, used when the widget is dropped there by hand: the widget is centred on that point. Without "at" the free spot is searched: right behind the rightmost widget first (the island glides wider), then anywhere (first free place from the top-left). Gives back the new placement, or null when there is no room at all. Nothing is saved here (the check button saves).
+function addWidget(widget: Widget, at?: { x: number; y: number }): Placement | null {
   // Already on Home: nothing to add.
-  if (layout.some((p) => p.id === widget.id)) return;
-  // The limits, and the medium size of this widget (kept inside the limits).
+  if (layout.some((p) => p.id === widget.id)) return null;
+  // The limits, and the two sizes to try: the normal one and the smallest the widget allows.
   const m = metrics();
-  const size = footprint(widget, "medium", m);
-  const place: Placement = { id: widget.id, x: 0, y: 0, w: size.w, h: size.h };
-  fit(place, m, limitsFor(widget, m));
-  // Is a box of this widget's size at (x, y) free of every placed widget?
-  const free = (x: number, y: number): boolean => !layout.some((other) => overlaps({ x, y, w: place.w, h: place.h }, other));
-  // The first try: right behind the rightmost widget (or at the left edge when Home is empty), centred up-down.
+  const lim = limitsFor(widget, m);
+  const sizes = [footprint(widget, "medium", m), { w: lim.minW, h: lim.minH }];
+  // A new placement of this widget in one of those sizes, kept inside the limits.
+  const make = (size: { w: number; h: number }): Placement => {
+    const place: Placement = { id: widget.id, x: 0, y: 0, w: size.w, h: size.h };
+    fit(place, m, lim);
+    return place;
+  };
+  // Is the box free of every placed widget?
+  const isFree = (place: Placement): boolean => !layout.some((other) => overlaps(place, other));
+  // Where "right behind the rightmost widget, centred up-down" is for a placement of this size.
   const rightEnd = usedWidth(layout);
   const x0 = rightEnd > 0 ? rightEnd + GAP : 0;
-  const y0 = Math.round((m.maxH - place.h) / 2);
-  if (x0 + place.w <= m.maxW && free(x0, y0)) {
-    place.x = x0;
-    place.y = y0;
-  } else {
-    // The second try: scan the whole area in 10 pixel steps (rows first, then left to right) for the first free spot.
-    let found = false;
-    for (let y = 0; y <= m.maxH - place.h && !found; y += 10) {
-      for (let x = 0; x <= m.maxW - place.w && !found; x += 10) {
-        if (free(x, y)) {
+  // Look for a free spot for this placement and move it there. With "at": only the dropped point. Without: right end first, then the first free place (10 pixel steps).
+  const freeSpot = (place: Placement): boolean => {
+    if (at) {
+      place.x = at.x - place.w / 2;
+      place.y = at.y - place.h / 2;
+      fit(place, m, lim);
+      return isFree(place);
+    }
+    const y0 = Math.round((m.maxH - place.h) / 2);
+    if (x0 + place.w <= m.maxW && isFree({ ...place, x: x0, y: y0 })) {
+      place.x = x0;
+      place.y = y0;
+      return true;
+    }
+    for (let y = 0; y <= m.maxH - place.h; y += 10) {
+      for (let x = 0; x <= m.maxW - place.w; x += 10) {
+        if (isFree({ ...place, x, y })) {
           place.x = x;
           place.y = y;
-          found = true;
+          return true;
         }
       }
     }
-    // The last try: no free spot, so the new widget goes to the right end and the others are pushed sideways to make room. When even that does not work (no room at all), nothing is added.
-    if (!found) {
-      place.x = x0;
-      place.y = y0;
-      fit(place, m, limitsFor(widget, m));
+    return false;
+  };
+  // 1 and 2: a free spot, normal size first, then the smallest size.
+  for (const size of sizes) {
+    const place = make(size);
+    if (freeSpot(place)) {
       layout.push(place);
-      if (!pushApart(layout, place.id, m)) {
-        // No room: take it out again.
-        layout.pop();
-        return;
-      }
-      // It was added and pushed into place: draw it (the island glides wider if needed).
       render();
-      return;
+      return place;
     }
   }
-  // Add it and draw again (the island glides wider if needed).
-  layout.push(place);
-  render();
+  // 3 and 4: no free spot, so push the others sideways (at the dropped point, or at the right end), normal size first, then the smallest size.
+  for (const size of sizes) {
+    const place = make(size);
+    if (at) {
+      place.x = at.x - place.w / 2;
+      place.y = at.y - place.h / 2;
+    } else {
+      place.x = x0;
+      place.y = Math.round((m.maxH - place.h) / 2);
+    }
+    fit(place, m, lim);
+    layout.push(place);
+    if (pushApart(layout, place.id, m)) {
+      render();
+      return place;
+    }
+    // No room that way: take it out again.
+    layout.pop();
+  }
+  // A drop point that did not work: try again without it (right end, or any free place).
+  if (at) return addWidget(widget);
+  // No room at all.
+  return null;
 }
 
+// A click on a shelf icon adds the widget by itself (no drop point).
+function addFromShelf(widget: Widget): void {
+  addWidget(widget);
+}
 // Remove the widget with this id from Home (its box is kept, in case it is added again). Not saved until the check.
 function removeWidget(id: string): void {
   // Keep every placement except this one.
@@ -373,7 +404,7 @@ function renderShelf(): void {
     if (!dock) return;
     shelf = document.createElement("div");
     shelf.id = "home-shelf";
-    shelf.addEventListener("pointerdown", (e) => e.stopPropagation());
+    shelf.addEventListener("pointerdown", onShelfDown);
     // One listener for all shelf buttons: it looks at which button was pressed.
     shelf.addEventListener("click", onShelfClick);
     dock.appendChild(shelf);
@@ -391,8 +422,51 @@ function renderShelf(): void {
   shelf.innerHTML = `<div class="shelf-items">${items}</div><div class="shelf-end"><button type="button" class="shelf-round" data-act="cancel" aria-label="Cancel and throw the changes away">${CANCEL_ICON}</button><button type="button" class="shelf-round" data-act="save" data-primary="true" aria-label="Save the changes">${SAVE_ICON}</button></div>`;
 }
 
+// True for a moment after a widget was added by DRAGGING from the shelf, so the click the browser may still send afterwards does not add anything or act on a button.
+let shelfDragged = false;
+
+// A press on the shelf. It must not reach the dock's own press code (it would start the glass lens). When the press is on the icon of a widget that is not on Home yet and the pointer then moves more than 6 pixels, the widget is added under the pointer and the press turns into a normal tile drag (startDrag): hold it and put it where you want. A press without that movement is just a click (onShelfClick adds the widget at the first free spot).
+function onShelfDown(event: PointerEvent): void {
+  // Always stop the press here.
+  event.stopPropagation();
+  // Only the main button, and only on an icon whose widget is not placed yet.
+  if (event.button !== 0) return;
+  const item = (event.target as Element).closest<HTMLElement>(".shelf-item");
+  const widget = item ? widgetById(item.dataset.widget ?? "") : undefined;
+  if (!item || !widget || item.dataset.placed === "true") return;
+  // Where the press began.
+  const startX = event.clientX;
+  const startY = event.clientY;
+  // Stop listening (used when the press ends or turns into a drag).
+  const cleanup = (): void => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", cleanup);
+    window.removeEventListener("pointercancel", cleanup);
+  };
+  // The pointer moves: after 6 pixels it is a drag.
+  const onMove = (move: PointerEvent): void => {
+    if (Math.hypot(move.clientX - startX, move.clientY - startY) < 6) return;
+    cleanup();
+    // Add the widget with its middle under the pointer (the point is measured from the top-left corner of the widget area).
+    const box = grid.getBoundingClientRect();
+    const placed = addWidget(widget, { x: move.clientX - box.left, y: move.clientY - box.top });
+    // No room at all: nothing happens (the click is also ignored, because the pointer moved).
+    shelfDragged = true;
+    window.setTimeout(() => (shelfDragged = false), 400);
+    if (!placed) return;
+    // The new tile exists now (render made it): carry on as a normal drag of that tile, from the pointer's place now.
+    const tile = grid.querySelector<HTMLElement>(`[data-widget="${widget.id}"]`);
+    if (tile) startDrag({ button: 0, clientX: move.clientX, clientY: move.clientY, preventDefault: () => {} } as unknown as PointerEvent, placed, widget, tile);
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", cleanup);
+  window.addEventListener("pointercancel", cleanup);
+}
+
 // A click somewhere on the shelf: the X, the check, or a widget icon.
 function onShelfClick(event: Event): void {
+  // A click that belongs to a drag from the shelf: ignore it.
+  if (shelfDragged) return;
   // The button that was pressed (the picture inside can be the click target, so look for the button around it).
   const button = (event.target as Element).closest<HTMLElement>("button");
   if (!button) return;

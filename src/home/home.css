@@ -581,3 +581,9 @@ html[data-home-edit="on"] #dock {
 .shelf-round[data-primary="true"]:hover {
   background: #409cff;
 }
+
+/* A shelf icon whose widget is not on Home yet can be pressed and dragged onto Home (home.ts onShelfDown): grab cursor, and the browser must not scroll or select instead. */
+.shelf-item[data-placed="false"] {
+  cursor: grab;
+  touch-action: none;
+}
