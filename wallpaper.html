@@ -13,6 +13,30 @@
       video { width: 100%; height: 100%; object-fit: cover; display: block; }
       /* The capped-frame-rate picture (task 101, step 3c): a canvas the same size as the video. It is hidden until a frame-rate cap is chosen; then the video itself is hidden (it keeps playing as the picture source) and the canvas shows the capped pictures. */
       canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+      /* The music scene (task 101, step 4b): shown on top of the video while a song plays and the setting "music mode" is on. It is opaque, so the video behind it is not visible (the video is paused). */
+      #music { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: none; overflow: hidden; background: #000; color: #fff; font-family: system-ui, "Segoe UI", sans-serif; }
+      /* The big blurred cover behind everything. It is bigger than the screen, so the blurred (faded) edges are off screen. */
+      #music-bg { position: absolute; left: -60px; top: -60px; right: -60px; bottom: -60px; background-size: cover; background-position: center; filter: blur(60px) brightness(0.5) saturate(1.3); }
+      /* The content: one column in the middle of the screen. */
+      #music-body { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 70vw; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1.6vmin; }
+      /* The cover: a rounded square with a soft shadow. */
+      #music-art { width: 26vmin; height: 26vmin; border-radius: 2.4vmin; background-size: cover; background-position: center; background-color: #222; box-shadow: 0 2vmin 6vmin rgba(0, 0, 0, 0.55); }
+      /* The song title and the artist. */
+      #music-title { font-size: 3.6vmin; font-weight: 700; }
+      #music-artist { font-size: 2.2vmin; opacity: 0.7; margin-bottom: 1vmin; }
+      /* The lyric lines: the line that sings now is big and bright, the ones around it small and dim. */
+      #music-lines { display: flex; flex-direction: column; gap: 1vmin; min-height: 14vmin; justify-content: center; }
+      #music-lines div { font-size: 2.2vmin; opacity: 0.4; }
+      #music-lines div.now { font-size: 3.8vmin; font-weight: 700; opacity: 1; }
+      /* The wave: five bars that dance while the song plays (this is only decoration, it does not follow the real sound). */
+      #music-wave { display: flex; gap: 0.7vmin; align-items: flex-end; height: 4vmin; margin-top: 1vmin; }
+      #music-wave i { width: 0.8vmin; height: 100%; border-radius: 0.4vmin; background: #fff; opacity: 0.85; transform-origin: bottom; animation: wave 900ms ease-in-out infinite alternate; }
+      #music-wave i:nth-child(2) { animation-delay: -300ms; }
+      #music-wave i:nth-child(3) { animation-delay: -600ms; animation-duration: 700ms; }
+      #music-wave i:nth-child(4) { animation-delay: -150ms; }
+      #music-wave i:nth-child(5) { animation-delay: -450ms; animation-duration: 1100ms; }
+      /* The dance of one bar: from a small stub to its full height. */
+      @keyframes wave { from { transform: scaleY(0.2); } to { transform: scaleY(1); } }
       /* The dimming layer: a black sheet over the video. Its see-through amount is set by the script (0 = invisible). */
       #dim { position: fixed; left: 0; top: 0; width: 100%; height: 100%; background: #000; opacity: 0; pointer-events: none; }
     </style>
@@ -22,6 +46,21 @@
     <video id="v" muted loop autoplay playsinline></video>
     <!-- The canvas that shows the capped-frame-rate pictures (hidden unless a cap is chosen). It comes before the dimming layer, so the dimming covers it too. -->
     <canvas id="c"></canvas>
+    <!-- The music scene (hidden unless music mode is on and a song plays). It covers the video and comes before the dimming layer. -->
+    <div id="music">
+      <!-- The blurred cover behind everything. -->
+      <div id="music-bg"></div>
+      <!-- The content in the middle: cover, title, artist, lyric lines, wave. -->
+      <div id="music-body">
+        <div id="music-art"></div>
+        <div id="music-title"></div>
+        <div id="music-artist"></div>
+        <!-- The lyric lines are made by the script. -->
+        <div id="music-lines"></div>
+        <!-- The five dancing bars. -->
+        <div id="music-wave"><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
     <!-- The dimming layer (see the style above). -->
     <div id="dim"></div>
     <script>
@@ -89,6 +128,8 @@
           // Silent.
           video.muted = true;
         }
+        // Music mode may have been switched on or off: show or hide the scene (before the pause decision below, which depends on it).
+        applyMusic();
         // Last: decide again whether the video should play or wait for the charger (the setting may just have changed, and the play() above must not undo a pause).
         updatePause();
       }
@@ -129,6 +170,94 @@
         updatePause();
       };
 
+      // ---- Music scene (task 101, step 4b) ----
+      // The storage key under which the island writes the song (the same text as in src/wallpaperMusic.ts).
+      const MUSIC_KEY = "lyrrs-notch-wallpaper-music";
+      // The parts of the scene.
+      const sceneEl = document.getElementById("music");
+      const sceneBg = document.getElementById("music-bg");
+      const sceneArt = document.getElementById("music-art");
+      const sceneTitle = document.getElementById("music-title");
+      const sceneArtist = document.getElementById("music-artist");
+      const sceneLines = document.getElementById("music-lines");
+      // true while the scene is shown (music mode is on, and a song really plays).
+      let sceneOn = false;
+      // Which lyric line is built as "now" (-2 = nothing built yet), so the lines are only rebuilt when the singing moves on.
+      let shownLine = -2;
+      // The song and the cover that are on the screen now (to touch them only when they change).
+      let shownKey = "";
+      let shownArt = "";
+
+      // Read the song information the island wrote (null when there is none or the text is broken).
+      function readMusic() {
+        // Reading and parsing can fail, so guard it.
+        try {
+          return JSON.parse(localStorage.getItem(MUSIC_KEY) || "null");
+        } catch (error) {
+          return null;
+        }
+      }
+      // The newest song information.
+      let music = readMusic();
+
+      // Build the three lyric lines around the one that sings now (the one before, the current one, the next one). Called every 250 ms and after every change.
+      function drawLines() {
+        // Nothing to draw while the scene is hidden.
+        if (!sceneOn) return;
+        // The lyric lines (an empty list when there are none).
+        const lines = music.lines || [];
+        // Where the song is now: the position the island wrote, plus the time that passed since then. 150 ms ahead, so the line changes right on the beat.
+        const pos = music.position + (Date.now() - music.at) + 150;
+        // The last line that has already started (-1 = the song has not reached the first line).
+        let idx = -1;
+        for (let i = 0; i < lines.length; i++) {
+          // Lines are in time order, so stop at the first one that has not started.
+          if (lines[i].t <= pos) idx = i; else break;
+        }
+        // Still the same line: nothing to change.
+        if (idx === shownLine) return;
+        shownLine = idx;
+        // Start with an empty box.
+        sceneLines.textContent = "";
+        // The line before, the current one and the next one (the ones that do not exist are skipped).
+        [idx - 1, idx, idx + 1].forEach(function (i) {
+          if (i < 0 || i >= lines.length) return;
+          // One line = one box. textContent (not innerHTML), so a strange text can never become code.
+          const row = document.createElement("div");
+          row.textContent = lines[i].text;
+          // The current line is the big bright one.
+          if (i === idx) row.className = "now";
+          sceneLines.appendChild(row);
+        });
+      }
+      // Check the lyric line four times a second (cheap: it only rebuilds when the line changes).
+      window.setInterval(drawLines, 250);
+
+      // Show or hide the scene and fill in the song. Called at the start, after a setting change and when the island writes a new song. It does NOT pause the video itself: callers call updatePause() right after.
+      function applyMusic() {
+        // The scene shows only when the setting is on and a song really plays (paused or stopped: the video comes back).
+        sceneOn = readSettings().wallpaperMusic === "on" && music !== null && music.key !== "" && music.playing === true;
+        sceneEl.style.display = sceneOn ? "block" : "none";
+        // Hidden: nothing more to do.
+        if (!sceneOn) return;
+        // A new song: write the title and the artist.
+        if (shownKey !== music.key) {
+          sceneTitle.textContent = music.title;
+          sceneArtist.textContent = music.artist;
+          shownKey = music.key;
+        }
+        // A new cover (it often arrives a moment after the song): use it for the big picture and the blurred background. The quotes in the address are escaped, so the address cannot break out of the url("...").
+        if (shownArt !== music.art) {
+          const url = music.art ? 'url("' + music.art.replace(/["\\]/g, "\\$&") + '")' : "none";
+          sceneArt.style.backgroundImage = url;
+          sceneBg.style.backgroundImage = url;
+          shownArt = music.art;
+        }
+        // Rebuild the lyric lines (they may have just arrived).
+        shownLine = -2;
+        drawLines();
+      }
+
       // Play or pause the video depending on the power, a running game and the lock. Called at the start, after every setting change and whenever one of those facts changes.
       function updatePause() {
         // The newest settings.
@@ -139,8 +268,9 @@
         const gaming = s.wallpaperPauseGame !== "off" && state.game === true;
         // Reason 3: the screen is locked (the setting is on unless the user switched it off).
         const locked = s.wallpaperPauseLock !== "off" && state.locked === true;
+        // Reason 4: the music scene covers the video, so nobody sees it (saves power).
         // Stop the video (the last picture stays on the screen) when any reason is true.
-        if (onBattery || gaming || locked) {
+        if (onBattery || gaming || locked || sceneOn) {
           video.pause();
         } else {
           // Play it again. A refusal is ignored (the video then stays as it was).
@@ -167,6 +297,12 @@
       window.addEventListener("storage", function (event) {
         // Only our own settings matter.
         if (event.key === SETTINGS_KEY) applySettings();
+        // The island wrote a new song (or "nothing plays"): remember it, show or hide the scene, and decide again whether the video plays.
+        if (event.key === MUSIC_KEY) {
+          music = readMusic();
+          applyMusic();
+          updatePause();
+        }
       });
     </script>
   </body>
