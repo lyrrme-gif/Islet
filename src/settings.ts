@@ -276,6 +276,8 @@ export const SETTINGS: Setting[] = [
   { id: "recordFolder", section: "tabs", label: "Recordings folder", kind: "text", default: "", control: "folder", maxLength: 1000, help: "Reset goes back to the folder OBS records into." },
   // Which tab is shown when the app starts.
   { id: "tabStart", section: "tabs", label: "Start tab", kind: "choice", default: "home", options: [{ value: "home", label: "Home" }, { value: "music", label: "Music" }, { value: "timer", label: "Timer" }, { value: "todo", label: "To-do" }, { value: "clipboard", label: "Clipboard" }, { value: "record", label: "Record" }, { value: "controls", label: "Controls" }, { value: "wallpaper", label: "Wallpaper" }], help: "The tab shown when the app starts. If that tab is switched off, the first tab that is on is shown." },
+  // Does the island open on the Home tab every time (yes), or on the tab you used last (no)?
+  { id: "tabStartHome", section: "tabs", label: "Open on Home every time", kind: "choice", default: "on", options: [{ value: "on", label: "Yes" }, { value: "off", label: "No, open on the last tab" }] },
   // Clock widgets (on the Home tab): 24-hour or 12-hour (with AM / PM).
   { id: "clockFormat", section: "home", label: "Clock: time format", kind: "choice", default: "24", options: [{ value: "24", label: "24-hour" }, { value: "12", label: "12-hour (AM / PM)" }] },
   // Clock widget: show the seconds (the digits and the second hand) or not.

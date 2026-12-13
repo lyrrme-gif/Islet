@@ -40,6 +40,10 @@ const views = new Map<string, HTMLElement>();
 const buttons = new Map<string, HTMLButtonElement>();
 // The ids of the tabs that are switched OFF in the settings. Their dock items are hidden and the dock never picks them (see setTabOptions).
 const off = new Set<string>();
+// Does the island always open on the Home tab? (the setting "Open on Home every time"; setTabOptions fills it)
+let homeOnOpen = true;
+// Was the island open at the last mode change? It lets the code see the moment the island goes from not open to open.
+let wasOpen = false;
 // The little numbers on dock items (tab id -> how many). 0 or missing = no badge. Kept here so a number that arrives before the dock is built is not lost.
 const badges = new Map<string, number>();
 // The parts of the dock that the code moves: the dock box, the lighter pill behind the chosen item, and the grid ("more") button.
@@ -240,7 +244,10 @@ function makeItem(icon: string, label: string): HTMLButtonElement {
 }
 
 // Switch tabs on or off and the dock on or off (the Tabs settings). enabledIds = the tabs that stay on. The dock shows only when dockOn is true AND at least two tabs are on (one tab needs no bar to choose from). main.ts calls this once after initTabs and again whenever one of those settings changes.
-export function setTabOptions(enabledIds: string[], dockOn: boolean): void {
+// homeFirst = true: every time the island opens it shows the Home tab first (the setting "Open on Home every time").
+export function setTabOptions(enabledIds: string[], dockOn: boolean, homeFirst = true): void {
+  // Remember the choice (it is used when the island opens, see the notch-mode-changed listener below).
+  homeOnOpen = homeFirst;
   // Before initTabs there is nothing to switch, so do nothing.
   if (list.length === 0) return;
   // Keep only the ids that really are tabs, in the list's order.
@@ -333,6 +340,12 @@ export function initTabs(tabs: Tab[], area: HTMLElement, dock: HTMLElement): voi
   setTab(tabs.some((tab) => tab.id === state.tab) ? state.tab : tabs[0].id);
   // When the island opens or closes (notch.ts sends this message from setMode), tell the tabs again who is on screen, fold the capsule when the island is not open (it opens folded next time), and put the pill right (the dock has its real size by then).
   window.addEventListener("notch-mode-changed", () => {
+    // Is the island open right now?
+    const isOpen = state.mode === "open";
+    // It has just gone from not open to open, the setting is on and the Home tab exists and is on: show Home first. Things that open the island FOR a tab (shortcut pills, the edge dock, a file drag) choose their tab AFTER opening, so they still win.
+    if (isOpen && !wasOpen && homeOnOpen && list.some((tab) => tab.id === "home") && !off.has("home")) setTab("home");
+    // Remember how it is now, for the next change.
+    wasOpen = isOpen;
     syncActive();
     if (state.mode !== "open") setUnfolded(false);
     placePill();

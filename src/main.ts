@@ -110,8 +110,8 @@ function num(id: string): number {
 function applyTabs(): void {
   // The ids of the tabs whose switch is not "off".
   const enabled = allTabs.filter((tab) => getSetting(`tabOn_${tab.id}`) !== "off").map((tab) => tab.id);
-  // Hand them over together with the dock switch.
-  setTabOptions(enabled, getSetting("tabsDock") !== "off");
+  // Hand them over together with the dock switch and the "open on Home every time" switch.
+  setTabOptions(enabled, getSetting("tabsDock") !== "off", getSetting("tabStartHome") !== "off");
 }
 
 // Make the island use ONE setting, by its id. This is the one place that knows which setting drives which part of the island.
@@ -134,8 +134,8 @@ function applySetting(id: string): void {
       setGlassTheme(theme);
     }
   }
-  // The dock switch or one of the tab switches ("tabOn_home", "tabOn_timer" ...): work out again which tabs are on and whether the dock shows.
-  else if (id === "tabsDock" || id.startsWith("tabOn_")) applyTabs();
+  // The dock switch, the "open on Home every time" switch or one of the tab switches ("tabOn_home", "tabOn_timer" ...): work out again which tabs are on and whether the dock shows.
+  else if (id === "tabsDock" || id === "tabStartHome" || id.startsWith("tabOn_")) applyTabs();
   // The Clipboard "keep" switch: tell the Rust clipboard engine (it saves the list to disk while this is on, and wipes it at the next start when it is off). If there is no Rust (a plain browser) the call fails, which is fine.
   else if (id === "clipboardKeep") invoke("clipboard_set_keep", { keep: getSetting("clipboardKeep") === "on" }).catch(() => {});
   // The idle delay: the setting is in seconds, setIdleDelay wants milliseconds (1 second = 1000 ms).
