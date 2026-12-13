@@ -78,6 +78,8 @@ import { wallpaperTab } from "./tabs/wallpaper";
 import { initWallpaperBoot } from "./wallpaperBoot";
 // Bring in the wallpaper music bridge: it tells the live wallpaper page which song plays (step 4a).
 import { initWallpaperMusic } from "./wallpaperMusic";
+// The album art on the Windows lock screen (task 101, step 6).
+import { initLockscreenMusic } from "./lockscreenMusic";
 // Every tab, in the order of the dock. It is defined HERE, above the settings code, because applySetting (below) already needs it while the saved settings are applied. A new tab = add it to this list and give it a "tabOn_<id>" switch in settings.ts.
 const allTabs = [homeTab, musicTab, timerTab, todoTab, clipboardTab, recordTab, controlsTab, wallpaperTab];
 
@@ -186,6 +188,7 @@ initClickThrough(notch);
 void initWallpaperBoot();
 // Wallpaper music mode (task 101, step 4a): once per second, tell the wallpaper page which song plays (only does work while the setting "Wallpaper: music mode" is on).
 initWallpaperMusic();
+initLockscreenMusic();
 // Start the activity manager: from now on pop-ups can take the island (each pop-up file registers itself with it).
 initActivities();
 // Start the volume pop-up: from now on a change of the speaker volume or mute shows on the island.

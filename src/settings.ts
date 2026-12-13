@@ -265,6 +265,7 @@ export const SETTINGS: Setting[] = [
   { id: "wallpaperPauseLock", section: "tabs", label: "Wallpaper: pause when locked", kind: "choice", default: "on", control: "toggle", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "On: the live video pauses while the screen is locked (Win + L)." },
   // Music mode of the live wallpaper (task 101, step 4): while a song plays, the wallpaper shows the cover, the title and the synced lyrics.
   { id: "wallpaperMusic", section: "tabs", label: "Wallpaper: music mode", kind: "choice", default: "off", control: "toggle", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "On: while a song plays, the wallpaper shows its cover, title and synced lyrics instead of the video. When the music stops, the video comes back. Needs a live video wallpaper." },
+  { id: "wallpaperLockMusic", section: "tabs", label: "Lock screen: album art", kind: "choice", default: "off", control: "toggle", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "On: the Windows lock screen shows the cover of the song that plays (a still picture with the title and artist). It changes when the song changes. Use Restore lock in the Wallpaper tab to get your old lock screen back." },
   // Where OBS is. Almost always this PC.
   { id: "obsHost", section: "tabs", label: "OBS address", kind: "text", default: "127.0.0.1", help: "127.0.0.1 = OBS on this PC." },
   // The port of OBS' WebSocket server (OBS shows it in its settings).
