@@ -251,6 +251,9 @@ let loopId = 0;
 // True when a new picture should be fetched, and true while a fetch is running (so two never run at once).
 let wantPicture = false;
 let fetching = false;
+// Speed fix (2026-12-13): the glass is only DRAWN again when something it shows changed (a new desktop picture, the island's size or place, the cursor swell, the dock or lens). Before, it was drawn 60 times a second even when nothing moved, which kept the graphics card and Windows' window manager busy for nothing. "lastKey" is the text of the numbers of the last drawing; "pictureDirty" is true when a new picture (or a resized canvas) needs a drawing.
+let lastKey = "";
+let pictureDirty = true;
 // True once at least one picture has been loaded.
 let hasPicture = false;
 // The size of the captured rectangle in CSS pixels.
@@ -350,6 +353,8 @@ function placeRegion(): void {
   // The canvas has one pixel per real screen dot, so the picture stays sharp.
   canvas.width = Math.round(regionW * dpr);
   canvas.height = Math.round(regionH * dpr);
+  // Resizing clears the canvas, so it must be drawn again.
+  lastKey = "";
   canvas.style.width = `${regionW}px`;
   canvas.style.height = `${regionH}px`;
   // The canvas starts at the middle of the window minus half its width.
@@ -375,6 +380,8 @@ async function loadPicture(): Promise<void> {
         gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
         hasPicture = true;
+        // A new picture: the glass must be drawn again.
+        pictureDirty = true;
       }
     }
   } catch {
@@ -420,11 +427,14 @@ function frame(now: number): void {
     bulgeY += (mouseY - bulgeY) * (1 - Math.exp(-dt / 0.06));
   }
   gl.viewport(0, 0, canvas!.width, canvas!.height);
+  // The numbers of this drawing (collected below; compared with the last drawing's numbers before anything is drawn).
+  const sig: number[] = [canvas!.width, canvas!.height];
   gl.uniform2f(slot.size, regionW, regionH);
   gl.uniform4f(slot.box, centerX, rect.top, rect.width, rect.height);
   gl.uniform3f(slot.shape, radius, shoulder, attached ? 1 : 0);
   gl.uniform3f(slot.bul, bulgeX, bulgeY, bulgeK);
   gl.uniform1f(slot.frost, active === "frost" ? 1 : 0);
+  sig.push(regionW, regionH, centerX, rect.top, rect.width, rect.height, radius, shoulder, attached ? 1 : 0, bulgeX, bulgeY, bulgeK, active === "frost" ? 1 : 0);
   // THE DOCK AND ITS LENS: tell the shader where they are on screen and how visible they are. The rectangles come from the page (they include the dock's slide-in and the lens' growing), the visibility from the dock's fade and the lens' own number (tabs.ts writes it as data-k).
   const dockEl = document.getElementById("dock");
   const lensEl = document.getElementById("dock-lens");
@@ -436,6 +446,7 @@ function frame(now: number): void {
     // Its box in CSS pixels, relative to the canvas like the island's box.
     const r = dockEl.getBoundingClientRect();
     gl.uniform4f(slot.dock, r.left + r.width / 2 - offsetX, r.top, r.width, r.height);
+    sig.push(r.left + r.width / 2 - offsetX, r.top, r.width, r.height);
   }
   if (lensEl) {
     // The lens is fully visible at k = 0.625 already (the same 1.6 factor tabs.ts uses for the magnified items).
@@ -443,8 +454,15 @@ function frame(now: number): void {
     // Its box (middle x, middle y, width, height).
     const r = lensEl.getBoundingClientRect();
     gl.uniform4f(slot.lens, r.left + r.width / 2 - offsetX, r.top + r.height / 2, r.width, r.height);
+    sig.push(r.left + r.width / 2 - offsetX, r.top + r.height / 2, r.width, r.height);
   }
   gl.uniform2f(slot.dk, dockOpacity, lensOpacity);
+  sig.push(dockOpacity, lensOpacity);
+  // Nothing changed since the last drawing and no new picture: the canvas still shows the right image, so do not draw (this is what saves the graphics card).
+  const key = sig.join(",");
+  if (key === lastKey && !pictureDirty) return;
+  lastKey = key;
+  pictureDirty = false;
   gl.drawArrays(gl.TRIANGLES, 0, 6);
 }
 
@@ -474,6 +492,8 @@ export function setGlassTheme(theme: "default" | GlassTheme): void {
   active = theme;
   if (wasActive) return;
   // First switch-on: place the rectangle, start Rust's capture, listen for new pictures and start drawing.
+  lastKey = "";
+  pictureDirty = true;
   placeRegion();
   invoke("glass_set_enabled", { on: true }).catch(() => {});
   listen("glass:frame", () => {
