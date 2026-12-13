@@ -271,6 +271,19 @@ export const wallpaperTab: Tab = {
     // Button presses.
     folderBtn.addEventListener("click", chooseFolder);
     stopBtn.addEventListener("click", () => void stop());
+    // A normal mouse wheel turns up/down, but the strip slides left/right: move the strip sideways by the wheel's amount (a trackpad's sideways swipe already works by itself).
+    grid.addEventListener(
+      "wheel",
+      (event) => {
+        // A mostly sideways swipe is handled by the browser already.
+        if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+        // Slide the strip.
+        grid.scrollLeft += event.deltaY;
+        // Do not also scroll anything behind it.
+        event.preventDefault();
+      },
+      { passive: false },
+    );
     // The two switch buttons: show that section's list.
     videosBtn.addEventListener("click", () => switchTo("video"));
     picturesBtn.addEventListener("click", () => switchTo("picture"));

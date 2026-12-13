@@ -78,24 +78,29 @@
   color: #ff8a8a;
 }
 
-/* The grid of pictures: as many columns as fit (at least 120 px each), scrolls up and down, no visible scroll bar. */
+/* The strip of pictures: ONE row that slides left and right (wheel, trackpad or drag), no visible scroll bar. Every tile has a fixed width, so tiles can never squash into each other. */
 .wp-grid {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 8px;
-  align-content: start;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  align-items: flex-start;
+  overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
+  /* Tiles stop neatly at the left edge while sliding. */
+  scroll-snap-type: x proximity;
+  /* A little room so a lit tile's ring and the grow on hover are not cut off. */
+  padding: 4px 2px;
 }
 .wp-grid::-webkit-scrollbar {
   display: none;
 }
 
-/* The hint when the folder is empty or not chosen: spans the whole grid. */
+/* The hint when the folder is empty or not chosen: fills the whole strip. */
 .wp-empty {
-  grid-column: 1 / -1;
+  flex: 1;
   padding: 18px 8px;
   text-align: center;
   font-size: 12px;
@@ -106,6 +111,9 @@
 /* One picture: a button with a 16:9 video frame and the name over its bottom edge. */
 .wp-tile {
   position: relative;
+  flex: none;
+  width: 176px;
+  scroll-snap-align: start;
   padding: 0;
   border: 0;
   border-radius: 12px;
