@@ -103,7 +103,7 @@ function paintList(files: WallFile[]): void {
   grid.textContent = "";
   // No files: say so (the words depend on the section).
   if (shown.length === 0) {
-    grid.innerHTML = section === "video" ? `<div class="wp-empty">No videos in this folder.<br>mp4, webm and mov are shown.</div>` : `<div class="wp-empty">No pictures in this folder.<br>jpg, png and bmp are shown.</div>`;
+    grid.innerHTML = section === "video" ? `<div class="wp-empty">No videos in this folder.<br>mp4, webm and mov are shown.</div>` : `<div class="wp-empty">No pictures in ${folder() ? "this folder" : "the default Pictures\\Wallpapers folder"}.<br>${folder() ? "jpg, png and bmp are shown." : "Press Folder to choose where your pictures are."}</div>`;
     paintCurrent();
     return;
   }
