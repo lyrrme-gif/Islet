@@ -59,7 +59,8 @@ function sizeOf(mode: Mode): Size {
   if (mode === "open") {
     // The open width (plus the extra width a tab asked for, 0 normally) and the open height.
     const width = cssPx("--notch-open-w") + cssPx("--notch-open-extra");
-    const height = cssPx("--notch-open-h");
+    // The open height plus the extra height a tab asked for (0 normally).
+    const height = cssPx("--notch-open-h") + cssPx("--notch-open-extra-h");
     // The corner from the variable, but never bigger than half of the width or half of the height (that would be more round than a circle can be).
     return { width, height, radius: Math.min(cssPx("--notch-open-r"), width / 2, height / 2), shoulder: cssPx("--notch-open-shoulder") };
   }
@@ -295,6 +296,16 @@ export function setOpenExtraWidth(extra: number): void {
   // Write the extra width on the page root. sizeOf (above) adds it to the open width, and tabs.css adds it to the width of the tab area.
   document.documentElement.style.setProperty("--notch-open-extra", `${extra}px`);
   // Write the size again: if the island is open it glides to the new width, otherwise nothing visible happens now (the next opening uses it).
+  applyMode(state.mode);
+}
+
+// Make the OPEN island taller (or normal again) by some extra pixels, on top of the open height. Like setOpenExtraWidth, but for the height. Example: setOpenExtraHeight(70) = 70 pixels taller, setOpenExtraHeight(0) = the normal height. The island glides to the new height.
+export function setOpenExtraHeight(extra: number): void {
+  // Refuse numbers that make no sense (not a number, infinite, or below 0), with a clear message.
+  if (!Number.isFinite(extra) || extra < 0) throw new Error(`setOpenExtraHeight needs 0 or more pixels, got ${extra}`);
+  // Write the extra height on the page root. sizeOf adds it to the open height, and tabs.css adds it to the height of the tab area and moves the dock down.
+  document.documentElement.style.setProperty("--notch-open-extra-h", `${extra}px`);
+  // Write the size again: if the island is open it glides to the new height.
   applyMode(state.mode);
 }
 

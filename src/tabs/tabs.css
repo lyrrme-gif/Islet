@@ -11,7 +11,7 @@
   translate: -50% 0;
   /* Always exactly the size of the OPEN island (the normal open width PLUS the extra width a tab asked for, see --notch-open-extra), so the pages are laid out for the open size and never squeezed while the island glides. */
   width: calc(var(--notch-open-w) + var(--notch-open-extra));
-  height: var(--notch-open-h);
+  height: calc(var(--notch-open-h) + var(--notch-open-extra-h));
   /* White text, because the island is black. */
   color: #fff;
   /* Hidden and untouchable until the island is open. */
@@ -76,7 +76,7 @@
   margin: 0 auto;
   width: max-content;
   /* 10 pixels below the bottom of the OPEN island (gap + open height + 10). */
-  top: calc(var(--notch-gap) + var(--notch-open-h) + 14px);
+  top: calc(var(--notch-gap) + var(--notch-open-h) + var(--notch-open-extra-h) + 14px);
   /* Start 8 pixels higher and slightly smaller (it slides down and grows when it appears). */
   transform: translateY(-8px) scale(0.96);
   /* Room between the capsule's edge and the items (24 px items + 3 + 3 + the 1 px border = 32 px tall; the user's screenshot size, a bit bigger). */

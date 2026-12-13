@@ -12,6 +12,8 @@
   --notch-open-w: 420px;
   /* EXTRA width added to the open island while a tab wants to be wider (only the Home tab does, when it has many widgets). 0 = the normal open width. notch.ts writes it with setOpenExtraWidth. */
   --notch-open-extra: 0px;
+  /* EXTRA height added to the open island while a tab wants to be taller (the Wallpaper tab does). 0 = the normal open height. notch.ts writes it with setOpenExtraHeight. */
+  --notch-open-extra-h: 0px;
   /* The height of the OPEN island. */
   --notch-open-h: 180px;
   /* How round the corners of the open island are. notch.ts makes sure it never gets bigger than half of the open size. */

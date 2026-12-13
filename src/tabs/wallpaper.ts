@@ -2,6 +2,13 @@
 
 // Bring in the Tab type.
 import type { Tab } from "./tabs";
+// setOpenExtraWidth / setOpenExtraHeight make the open island wider / taller while this tab shows.
+import { setOpenExtraWidth, setOpenExtraHeight } from "../notch";
+// How many pixels wider and taller than normal the island gets on this tab, so whole pictures fit.
+const EXTRA_WIDTH = 200;
+const EXTRA_HEIGHT = 70;
+// True while this tab is the one that made the island bigger.
+let grown = false;
 // invoke = call a Rust command.
 import { invoke } from "@tauri-apps/api/core";
 // Read and write one setting (the videos folder).
@@ -298,6 +305,16 @@ export const wallpaperTab: Tab = {
   },
   // Called when the tab comes on screen or goes away.
   setActive: (on) => {
+    // This tab shows more of each picture, so while it is on screen it asks for a wider and taller island. Leaving the tab gives the normal size back, but only if THIS tab had grown it (so it never undoes another tab's size).
+    if (on) {
+      setOpenExtraWidth(EXTRA_WIDTH);
+      setOpenExtraHeight(EXTRA_HEIGHT);
+      grown = true;
+    } else if (grown) {
+      setOpenExtraWidth(0);
+      setOpenExtraHeight(0);
+      grown = false;
+    }
     // On screen: read the folder again (files may have been added since the last time).
     if (on) void refresh();
   },
