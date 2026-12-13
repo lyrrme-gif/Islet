@@ -8,7 +8,7 @@ use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, WPARAM};
 // The Windows window functions we need (find a window, change its styles, move it into the desktop, ask the desktop for its wallpaper layer) and their flag names.
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowExW, FindWindowW, GetSystemMetrics, GetWindowLongPtrW, SendMessageTimeoutW, SetLayeredWindowAttributes, SetParent, SetWindowLongPtrW, SetWindowPos,
-    GWL_EXSTYLE, GWL_STYLE, LWA_ALPHA, SM_CXSCREEN, SM_CYSCREEN, SMTO_NORMAL, SWP_NOACTIVATE, SWP_SHOWWINDOW, WS_CHILD, WS_EX_LAYERED, WS_VISIBLE,
+    SystemParametersInfoW, GWL_EXSTYLE, GWL_STYLE, LWA_ALPHA, SM_CXSCREEN, SM_CYSCREEN, SMTO_NORMAL, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SPI_SETDESKWALLPAPER, SWP_NOACTIVATE, SWP_SHOWWINDOW, WS_CHILD, WS_EX_LAYERED, WS_VISIBLE,
 };
 // "w!" turns a text into the wide text Windows functions want. "PCWSTR" is that text's type (an empty one = "any title").
 use windows::core::{w, PCWSTR};
@@ -115,9 +115,22 @@ pub struct WallFile {
     size: u64,
 }
 
-// The page asks for the videos inside a folder (not the folders inside it). Only endings the page's video player can play: mp4, m4v, webm, mov. The newest file comes first. "async" = it does not freeze the page while it reads.
+// The page asks for the files inside a folder (not the folders inside it). kind "video" = endings the page's video player can play (mp4, m4v, webm, mov); kind "picture" = endings Windows accepts as a wallpaper (jpg, jpeg, png, bmp). An empty folder with kind "picture" means the Pictures\Wallpapers folder of this user (or Pictures when that one does not exist). The newest file comes first. "async" = it does not freeze the page while it reads.
 #[tauri::command]
-pub async fn wallpaper_list(folder: String) -> Result<Vec<WallFile>, String> {
+pub async fn wallpaper_list(folder: String, kind: String) -> Result<Vec<WallFile>, String> {
+    // Is the page asking for pictures (otherwise: videos)?
+    let pictures = kind == "picture";
+    // The folder to read: the one the page gave, or (pictures only) the default one when none was given.
+    let folder = if folder.trim().is_empty() && pictures {
+        // The user's own Pictures folder (USERPROFILE is a Windows variable, for example C:\Users\name).
+        let base = std::path::Path::new(&std::env::var("USERPROFILE").unwrap_or_default()).join("Pictures");
+        // Prefer its "Wallpapers" folder when that exists.
+        let wallpapers = base.join("Wallpapers");
+        let chosen = if wallpapers.is_dir() { wallpapers } else { base };
+        chosen.to_string_lossy().into_owned()
+    } else {
+        folder
+    };
     // Read the folder; a folder that does not exist or cannot be read becomes a clear text for the page.
     let entries = std::fs::read_dir(&folder).map_err(|e| format!("Cannot read the folder: {e}"))?;
     // The answer, together with each file's last-change time (only used for sorting).
@@ -128,8 +141,10 @@ pub async fn wallpaper_list(folder: String) -> Result<Vec<WallFile>, String> {
         let path = entry.path();
         // The ending in small letters ("MP4" and "mp4" are the same). A file without an ending is skipped.
         let Some(ending) = path.extension().map(|e| e.to_string_lossy().to_lowercase()) else { continue };
-        // Only video endings the page can play.
-        if !["mp4", "m4v", "webm", "mov"].contains(&ending.as_str()) {
+        // The endings that belong to the asked kind.
+        let wanted: &[&str] = if pictures { &["jpg", "jpeg", "png", "bmp"] } else { &["mp4", "m4v", "webm", "mov"] };
+        // Anything else is skipped.
+        if !wanted.contains(&ending.as_str()) {
             continue;
         }
         // Its details (a file we cannot read the details of is skipped, and so are folders that are called like a video).
@@ -147,4 +162,22 @@ pub async fn wallpaper_list(folder: String) -> Result<Vec<WallFile>, String> {
     files.sort_by(|a, b| b.0.cmp(&a.0));
     // Give the page only the file details.
     Ok(files.into_iter().map(|(_, file)| file).collect())
+}
+
+// The page asks to set a PICTURE as the normal Windows wallpaper (the way Lyra does it). The live video wallpaper is stopped first, because it would hide the picture.
+#[tauri::command]
+pub fn wallpaper_set_picture(app: AppHandle, path: String) -> Result<(), String> {
+    // Only a file that really exists (the page only offers files from the list, but a file may have been deleted since).
+    if !std::path::Path::new(&path).is_file() {
+        return Err("That picture is gone.".to_string());
+    }
+    // Close the live wallpaper window, if there is one.
+    stop(&app);
+    // Windows wants the path as wide text that ends with a zero.
+    let mut wide: Vec<u16> = path.encode_utf16().collect();
+    wide.push(0);
+    // Ask Windows to set the desktop wallpaper: SPI_SETDESKWALLPAPER, with the path. UPDATEINIFILE = remember it for the next start, SENDCHANGE = tell all programs now.
+    unsafe {
+        SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, Some(wide.as_mut_ptr() as *mut _), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE).map_err(|e| format!("Windows refused the picture: {e}"))
+    }
 }

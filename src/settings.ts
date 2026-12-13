@@ -239,6 +239,8 @@ export const SETTINGS: Setting[] = [
   { id: "tabOn_wallpaper", section: "tabs", label: "Wallpaper tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Plays a video as your desktop wallpaper, behind the icons. Pick a folder of videos (mp4, webm, mov)." },
   // The folder the Wallpaper tab lists its videos from.
   { id: "wallpaperFolder", section: "tabs", label: "Wallpaper videos folder", kind: "text", default: "", control: "folder", maxLength: 1000, help: "The Wallpaper tab shows the videos inside this folder." },
+  // The folder the Wallpaper tab lists its pictures from (they become the normal Windows wallpaper). Empty = your Pictures\Wallpapers folder, or Pictures.
+  { id: "wallpaperPicFolder", section: "tabs", label: "Wallpaper pictures folder", kind: "text", default: "", control: "folder", maxLength: 1000, help: "The Wallpaper tab shows the pictures (jpg, png, bmp) inside this folder. Empty = Pictures\\Wallpapers." },
   // Where OBS is. Almost always this PC.
   { id: "obsHost", section: "tabs", label: "OBS address", kind: "text", default: "127.0.0.1", help: "127.0.0.1 = OBS on this PC." },
   // The port of OBS' WebSocket server (OBS shows it in its settings).
