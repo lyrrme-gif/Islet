@@ -4,7 +4,7 @@
 // Idea from Lyra's Clipboard tab (cards of text and files with copy, open, reveal, remove, clear), made better: pictures, pin, the program a copy came from, "time ago", folders.
 
 // Bring in the Tab type, so the checker knows what a tab must have.
-import type { Tab } from "./tabs";
+import { setTabBadge, type Tab } from "./tabs";
 // invoke = call a Rust command; listen = hear a Rust event.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -320,6 +320,8 @@ function adoptDropped(): void {
 function receive(list: Card[]): void {
   // Only the files you DROPPED on this tab are shown (user, 2026-12-12).
   cards = list.filter((card) => card.source === "drop");
+  // The number on the Clipboard's dock item is how many cards are kept (0 = no number).
+  setTabBadge("clipboard", cards.length);
   // Forget what no longer exists.
   syncFolders();
   // Put freshly dropped cards into the open folder (if a drop is waiting).

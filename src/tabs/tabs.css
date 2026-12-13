@@ -64,18 +64,20 @@
   }
 }
 
-/* THE DOCK (the div with id "dock" in index.html): a wide glass capsule under the open island, like the iOS "Liquid Glass" tab bar. tabs.ts fills it with: a dark pill (.dock-pill), the row of items (.dock-row) and the lens (#dock-lens). It only shows while the island is open. In the Glass and Frost themes the capsule and the lens are drawn by glass.ts (real desktop behind them), so their own fill is switched off below. */
+/* THE DOCK (the div with id "dock" in index.html): a wide glass capsule under the open island, like the iOS "Liquid Glass" tab bar. tabs.ts fills it with: a lighter pill (.dock-pill) and the row of items (.dock-row): Home, Clipboard and a grid button that unfolds the other tabs (task 100). It only shows while the island is open. In the Glass and Frost themes the capsule is drawn by glass.ts (real desktop behind it), so its own fill is switched off below. */
 #dock {
   /* The blue of the chosen item (the colour in the user's video). */
   --dock-accent: #2f9bff;
   /* Placed freely inside the app box, like the green game bar. */
   position: absolute;
-  /* In the middle, and the translate below pulls it back by half its own width. */
-  left: 50%;
+  /* In the middle, whatever its width is (it grows when the grid button unfolds the other tabs): stretched between both sides, as wide as its content, and centred by the automatic side margins. (Task 100: this replaces left 50 percent plus translate, which the build tool dropped.) */
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: max-content;
   /* 10 pixels below the bottom of the OPEN island (gap + open height + 10). */
   top: calc(var(--notch-gap) + var(--notch-open-h) + 14px);
-  /* Centre it, and start 8 pixels higher and slightly smaller (it slides down and grows when it appears). */
-  translate: -50% 0;
+  /* Start 8 pixels higher and slightly smaller (it slides down and grows when it appears). */
   transform: translateY(-8px) scale(0.96);
   /* Room between the capsule's edge and the items (24 px items + 3 + 3 + the 1 px border = 32 px tall; the user's screenshot size, a bit bigger). */
   padding: 3px;
@@ -132,7 +134,7 @@ html[data-dock="off"]:not([data-home-edit="on"]) #dock {
   pointer-events: none !important;
 }
 
-/* A row of items (the real one, and the copy inside the lens). */
+/* The row of items. */
 .dock-row {
   /* Items side by side with a small space between. */
   display: flex;
@@ -174,19 +176,55 @@ html[data-dock="off"]:not([data-home-edit="on"]) #dock {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  /* Almost white when it is not the chosen tab. */
-  color: rgb(255 255 255 / 0.92);
+  /* Softer white when it is not the chosen tab. */
+  color: rgb(255 255 255 / 0.62);
   /* The pointing hand. */
   cursor: pointer;
-  /* The colour changes smoothly. */
-  transition: color 0.18s ease;
+  /* Never squeezed by the row. */
+  flex: none;
+  /* The colour changes smoothly, and the width / space / fade when the item slides in or out (the "more" group below). */
+  transition: color 0.18s ease, width 0.32s cubic-bezier(0.3, 1, 0.5, 1), margin 0.32s cubic-bezier(0.3, 1, 0.5, 1), opacity 0.2s ease;
   /* The same font as the rest of the island. */
   font-family: system-ui, "Segoe UI", sans-serif;
 }
 
-/* The chosen item is blue. */
+/* The chosen item is white (the lighter pill sits behind it). */
 .dock-item[data-active="true"] {
-  color: var(--dock-accent);
+  color: #fff;
+}
+/* The tabs behind the grid button (data-group="more"): tabs.ts writes data-more="open" or "closed" on the dock. Folded: no width, no fade, no clicks, and a negative margin that cancels the 2 pixel gap of the row. Unfolded: they slide out to their normal size. */
+.dock-item[data-group="more"] {
+  /* Cut off while the item is narrower than its icon. */
+  overflow: hidden;
+}
+#dock[data-more="closed"] .dock-item[data-group="more"] {
+  width: 0;
+  margin-left: -2px;
+  opacity: 0;
+  pointer-events: none;
+}
+/* An item with a number badge (the Clipboard): wider, icon and number side by side, like the chosen chip in the picture. */
+.dock-item[data-badge="true"] {
+  width: auto;
+  padding: 0 7px 0 8px;
+  flex-direction: row;
+  gap: 5px;
+}
+/* The number bubble. */
+.dock-badge {
+  display: grid;
+  place-items: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  /* A light bubble on the dark capsule. */
+  background: rgb(255 255 255 / 0.2);
+  color: #fff;
+  font: 700 10px/1 system-ui, "Segoe UI", sans-serif;
+  /* Digits all the same width, so the chip does not jiggle when the number changes. */
+  font-variant-numeric: tabular-nums;
 }
 
 /* The icon box. */
@@ -214,77 +252,6 @@ html[data-dock="off"]:not([data-home-edit="on"]) #dock {
   letter-spacing: 0.1px;
 }
 
-/* THE LENS: the glass capsule that comes out when the dock is pressed, holding a magnified copy of the items. tabs.ts moves it, scales it and sets its opacity. */
-#dock-lens {
-  /* Placed inside the dock; tabs.ts moves it with transform. */
-  position: absolute;
-  left: 0;
-  top: 0;
-  /* Cuts the magnified copy to the capsule. */
-  overflow: hidden;
-  border-radius: 999px;
-  /* Clicks and presses go to the dock below, never to the lens. */
-  pointer-events: none;
-  /* Gone until tabs.ts brings it out. */
-  opacity: 0;
-  /* Above the items. */
-  z-index: 3;
-  /* The lens grows and shrinks around its own middle. */
-  transform-origin: center;
-  /* Glass without a desktop picture: a light veil that is clearer in the middle, a bright edge and a soft shadow. */
-  background: radial-gradient(ellipse at 50% 35%, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.07) 70%);
-  border: 1px solid rgb(255 255 255 / 0.42);
-  box-shadow: inset 0 8px 14px rgb(255 255 255 / 0.16), inset 0 -6px 12px rgb(0 0 0 / 0.12), 0 8px 24px rgb(0 0 0 / 0.38);
-  /* A cheap bend of the page behind. */
-  backdrop-filter: blur(3px) saturate(1.5) brightness(1.08);
-}
-
-/* The thin rainbow along the lens edge (red-orange, cyan, violet), like light bending in real glass. It is a ring cut out with a mask. */
-#dock-lens::after {
-  /* A box exactly over the lens. */
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  /* The ring is 2 pixels thick. */
-  padding: 2px;
-  /* The colours go around the edge. */
-  background: conic-gradient(from 200deg, rgb(255 90 120 / 0), rgb(255 170 70 / 0.65), rgb(90 225 255 / 0.65), rgb(130 110 255 / 0.55), rgb(255 90 120 / 0));
-  /* Keep only the ring: paint the whole box minus the inner (content) box. */
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  /* Never catches the mouse. */
-  pointer-events: none;
-}
-
-/* The glass themes: glass.ts draws the lens (magnifying and bending the real desktop, with its own rainbow edge), so only the magnified items stay. */
-html[data-theme="glass"] #dock-lens,
-html[data-theme="frost"] #dock-lens {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-}
-html[data-theme="glass"] #dock-lens::after,
-html[data-theme="frost"] #dock-lens::after {
-  display: none;
-}
-
-/* The copy of the item row inside the lens. tabs.ts sets its size and magnifies it. */
-.dock-ghost {
-  /* Placed at the lens' top-left corner; the transform moves and enlarges it. */
-  position: absolute;
-  left: 0;
-  top: 0;
-  /* The same room around the items as the real dock has. */
-  padding: 3px;
-  box-sizing: border-box;
-  /* Scaling starts from the top-left corner (the formula in tabs.ts expects that). */
-  transform-origin: 0 0;
-  /* Only a picture. */
-  pointer-events: none;
-}
 /* ---- the dock follows the theme (task 29, user 2026-12-11: "black should be black") ---- */
 /* Default (black) theme: the dock is a solid black capsule like the island, not grey glass. */
 html[data-theme="default"] #dock {
@@ -303,19 +270,4 @@ html[data-theme="default"] .dock-pill {
   background: rgb(255 255 255 / 0.12);
   /* No light glass line on top. */
   box-shadow: none;
-}
-/* Default theme: the lens that comes out when the dock is pressed is black too, with a thin grey edge and no rainbow. */
-html[data-theme="default"] #dock-lens {
-  /* Black with the same faint grey as the pill. */
-  background: #1a1a1a;
-  /* A thin grey edge. */
-  border-color: rgb(255 255 255 / 0.18);
-  /* Only the soft shadow below. */
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
-  /* No bending of the page behind. */
-  backdrop-filter: none;
-}
-/* Default theme: no rainbow ring on the lens (that belongs to glass). */
-html[data-theme="default"] #dock-lens::after {
-  display: none;
 }
