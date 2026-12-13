@@ -178,6 +178,18 @@ fn keep_window_layered(window: &tauri::WebviewWindow) {
     }
 }
 
+// The opposite of keep_window_layered: set the window's see-through value back to 255 (fully solid, so Windows' window manager does NOT have to blend the whole full-screen window with the desktop on every picture). Called when the window goes back to letting clicks fall through, where the browsers are already fine (the window is then marked click-through, which Chromium does not treat as a solid cover). Without this the 254 stayed forever and kept the graphics card busy (found by testing old versions, 2026-12-13). Best effort: if anything fails nothing changes.
+fn settle_window_alpha(window: &tauri::WebviewWindow) {
+    // The raw Windows handle of the window (nothing to do when we cannot get it).
+    let Ok(tauri_hwnd) = window.hwnd() else { return };
+    // Tauri uses another version of the windows library, so copy the handle's number into our own handle type.
+    let hwnd = windows::Win32::Foundation::HWND(tauri_hwnd.0 as _);
+    unsafe {
+        // 255 of 255 = not see-through at all: no extra blending for the window manager. (The layered style itself is left alone, tao manages it.)
+        let _ = windows::Win32::UI::WindowsAndMessaging::SetLayeredWindowAttributes(hwnd, windows::Win32::Foundation::COLORREF(0), 255, windows::Win32::UI::WindowsAndMessaging::LWA_ALPHA);
+    }
+}
+
 fn main() {
     // Make a new Tauri app with the default settings.
     tauri::Builder::default()
@@ -359,6 +371,9 @@ fn main() {
                             // BRAVE FREEZE FIX (task 89): while the window takes clicks, Windows (tao) strips its "layered" style and the full-screen window then looks like a solid cover to Chromium browsers, which stop drawing the video behind it. So put the layered style back with a tiny see-through value (254 of 255): Chromium then knows the window is not solid.
                             if !want_ignore {
                                 keep_window_layered(&click_window);
+                            } else {
+                                // Back to click-through: the 254 is not needed there, so take it away again (it cost a lot of graphics power for nothing).
+                                settle_window_alpha(&click_window);
                             }
                             // The moment the window started taking clicks again (the tap watch uses it).
                             if !want_ignore {
