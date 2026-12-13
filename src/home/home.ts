@@ -135,12 +135,19 @@ function metrics(): Metrics {
   return { cellW, cellH, maxW: Math.min(widest, window.screen.availWidth - 120), maxH: Math.round(maxH) };
 }
 
+// Did Home make the island wider? Only then may Home make it narrow again (see applyWidth).
+let grewIsland = false;
+
 // Make the island as wide as the widgets need: the widest right edge of any widget, minus the width the normal island already has. Only the Home tab being CHOSEN counts (not "on screen"), so the island already has the right width when it opens; any other tab chosen = back to the normal width.
 function applyWidth(): void {
   // The width of the widget area at the normal island size.
   const base = OPEN_SIZE.width - SIDE_PADDING;
   // The extra width, in whole pixels (so the island's edge never lands between two screen dots). Never negative.
   const extra = state.tab === "home" ? Math.max(0, Math.round(usedWidth(layout) - base)) : 0;
+  // Home needs no extra width and never asked for any: leave the width alone. Another tab may have set it (the Music lyrics), and this function also runs while Home is hidden.
+  if (extra === 0 && !grewIsland) return;
+  // Remember whether the extra width on the island is Home's own.
+  grewIsland = extra > 0;
   // Ask the island for this extra width (it glides there).
   setOpenExtraWidth(extra);
 }
