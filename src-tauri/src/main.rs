@@ -72,6 +72,8 @@ mod record;
 mod controls;
 // The live picture of the desktop behind the island (for the Glass and Frost themes) lives in glassdxgi.rs (Windows only). The page asks for it at http://glass.localhost/capture.
 mod glassdxgi;
+// The live wallpaper (task 101): a video window behind the desktop icons lives in wallpaper.rs. The page starts and stops it with the commands wallpaper_start and wallpaper_stop.
+mod wallpaper;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
@@ -187,7 +189,7 @@ fn main() {
         .manage(EdgeRects(Mutex::new([Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }; 2])))
         // Tell Tauri which commands the page is allowed to call.
         // set_island_rect: the island page reports where the island is. gamescan::scan_games: the settings page asks for the list of installed games. gamemode::set_games: the page hands game mode the list of games to react to.
-        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, set_edge_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, controls::controls_get, controls::controls_set, btbattery::bluetooth_batteries, backup::backup_load, backup::backup_save, shortcuts::shortcut_open, shortcuts::shortcut_icon, picker::list_apps, picker::pick_path, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status])
+        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, set_edge_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, controls::controls_get, controls::controls_set, btbattery::bluetooth_batteries, backup::backup_load, backup::backup_save, shortcuts::shortcut_open, shortcuts::shortcut_icon, picker::list_apps, picker::pick_path, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status, wallpaper::wallpaper_start, wallpaper::wallpaper_stop])
         // The address http://glass.localhost/capture answers with the newest desktop picture (raw bytes), so the page can read it fast without going through JSON.
         .register_uri_scheme_protocol("glass", |_ctx, _request| glassdxgi::capture_response())
         // "setup" runs ONE time, right when the app starts and the window exists.
@@ -208,6 +210,12 @@ fn main() {
 
             // GLASS: start the capture thread. It sleeps (costs nothing) until the page switches a glass theme on.
             glassdxgi::start(app.handle().clone());
+
+            // TEMPORARY TEST (task 101, remove when the Wallpaper tab exists): if the environment variable LYRRS_WALLPAPER_TEST holds the path of a video, start the live wallpaper with it right now.
+            if let Ok(test_video) = std::env::var("LYRRS_WALLPAPER_TEST") {
+                // Start it and print the result (OK or the reason) in the console, so we can read what happened.
+                println!("wallpaper test: {:?}", wallpaper::start(app.handle(), &test_video));
+            }
 
             // VOLUME: start watching the speaker volume. From now on the page gets the message "volume-changed" whenever the volume or mute changes.
             volume::start(app.handle().clone());

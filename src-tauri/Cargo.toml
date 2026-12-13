@@ -15,7 +15,8 @@ tauri-build = { version = "2", features = [] }
 # Libraries the finished program uses.
 [dependencies]
 # tauri itself: makes the window and draws our web page inside it (WebView2). "2" = same major version as Lyra. The feature "tray-icon" switches on the little icon next to the Windows clock (its menu opens the settings window).
-tauri = { version = "2", features = ["tray-icon"] }
+tauri = { version = "2", features = ["tray-icon", "protocol-asset"] }
+# The feature "protocol-asset" (added for the live wallpaper) lets a page play a file from the disk through the address http://asset.localhost/... (wallpaper.html plays the video this way).
 # serde turns our Rust structs into JSON, so the messages we send to the page (like the volume) can carry several values. The "derive" feature lets us write #[derive(serde::Serialize)] above a struct.
 serde = { version = "1", features = ["derive"] }
 # serde_json reads JSON text. The browsers keep their settings (including the folder they save downloads into) in a JSON file called "Preferences"; downloads.rs reads that one value.

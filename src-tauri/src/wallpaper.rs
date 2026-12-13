@@ -1,0 +1,105 @@
+// LIVE WALLPAPER (task 101, step b): a second window that plays a video BEHIND the desktop icons. It is made like the settings window, then Windows is told "this window now lives inside the desktop".
+// The recipe comes from the step-1 test (C:\Users\Public\wallpaper-test.ps1) and works on this PC (Windows 11 25H2).
+
+// "AppHandle" is a pointer to the running app. "Manager" lets us look a window up by name. "WebviewUrl" and "WebviewWindowBuilder" build a window.
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+// HWND = the number Windows uses to name one window. COLORREF = a colour value (only needed because the see-through function asks for one).
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, WPARAM};
+// The Windows window functions we need (find a window, change its styles, move it into the desktop, ask the desktop for its wallpaper layer) and their flag names.
+use windows::Win32::UI::WindowsAndMessaging::{
+    FindWindowExW, FindWindowW, GetSystemMetrics, GetWindowLongPtrW, SendMessageTimeoutW, SetLayeredWindowAttributes, SetParent, SetWindowLongPtrW, SetWindowPos,
+    GWL_EXSTYLE, GWL_STYLE, LWA_ALPHA, SM_CXSCREEN, SM_CYSCREEN, SMTO_NORMAL, SWP_NOACTIVATE, SWP_SHOWWINDOW, WS_CHILD, WS_EX_LAYERED, WS_VISIBLE,
+};
+// "w!" turns a text into the wide text Windows functions want. "PCWSTR" is that text's type (an empty one = "any title").
+use windows::core::{w, PCWSTR};
+
+// The name of the wallpaper window. start() and stop() both use it to find it.
+const LABEL: &str = "wallpaper";
+
+// Put the (already created) window INTO the desktop, directly under the icons. Returns a short error text when a step fails.
+fn attach_behind_icons(window: &tauri::WebviewWindow) -> Result<(), String> {
+    // The raw Windows handle of our wallpaper window.
+    let tauri_hwnd = window.hwnd().map_err(|e| format!("no window handle: {e}"))?;
+    // Tauri uses another version of the windows library, so copy the handle's number into our own handle type (same trick as keep_window_layered in main.rs).
+    let hwnd = HWND(tauri_hwnd.0 as _);
+    unsafe {
+        // "Progman" is the desktop window. If it is missing, the desktop is not running (nothing we can do).
+        let progman = FindWindowW(w!("Progman"), PCWSTR::null()).map_err(|e| format!("Progman not found: {e}"))?;
+        // The message 0x052C asks the desktop to make its wallpaper layer (the same message the test script sent). We do not need the answer, so the result is ignored.
+        let _ = SendMessageTimeoutW(progman, 0x052C, WPARAM(0xD), LPARAM(1), SMTO_NORMAL, 1000, None);
+        // The window that holds the desktop icons (SHELLDLL_DefView). We sit directly under it.
+        let icons = FindWindowExW(Some(progman), None, w!("SHELLDLL_DefView"), PCWSTR::null()).map_err(|e| format!("icon layer not inside Progman: {e}"))?;
+        // Change the window's style: no title bar or border, a CHILD window (lives inside another window) and visible. 0x50000000 in the test = WS_CHILD + WS_VISIBLE.
+        SetWindowLongPtrW(hwnd, GWL_STYLE, (WS_CHILD.0 | WS_VISIBLE.0) as isize);
+        // Read the extra styles, then add "layered" (REQUIRED on this PC: without it nothing is drawn). Tauri may have changed the extra styles, so we add to them instead of replacing them.
+        let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex_style | WS_EX_LAYERED.0 as isize);
+        // Fully solid (255 of 255): the video is not see-through. Best effort, so a failure is ignored.
+        let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
+        // Make the desktop the window's parent: from now on it lives inside the desktop.
+        SetParent(hwnd, Some(progman)).map_err(|e| format!("SetParent failed: {e}"))?;
+        // Place it directly UNDER the icon layer, from the screen's top-left corner, as big as the main screen (real dots, because our app counts in real dots), and show it without taking the keyboard focus.
+        SetWindowPos(hwnd, Some(icons), 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), SWP_NOACTIVATE | SWP_SHOWWINDOW).map_err(|e| format!("SetWindowPos failed: {e}"))?;
+    }
+    // Everything worked.
+    Ok(())
+}
+
+// Start (or restart) the live wallpaper with the video file at "path".
+pub fn start(app: &AppHandle, path: &str) -> Result<(), String> {
+    // An old wallpaper window may still exist: close it first, so there is only ever one.
+    stop(app);
+    // The page (wallpaper.html) needs to know which file to play. We hand it over as a small script that runs before the page starts. serde_json adds the quotes and escapes backslashes, so a Windows path stays valid.
+    let script = format!("window.__WALLPAPER_PATH__ = {};", serde_json::to_string(path).map_err(|e| e.to_string())?);
+    // Build the window. It loads wallpaper.html (our third page).
+    let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("wallpaper.html".into()))
+        // The page reads the file path from the script above.
+        .initialization_script(&script)
+        // No title bar or border.
+        .decorations(false)
+        // No Windows shadow around it.
+        .shadow(false)
+        // Not in the taskbar.
+        .skip_taskbar(true)
+        // The user cannot drag its edges.
+        .resizable(false)
+        // It never takes the keyboard focus.
+        .focused(false)
+        // Hidden until it sits inside the desktop, so no flash on top of the other windows.
+        .visible(false)
+        // Create it for real (an error becomes a text).
+        .build()
+        .map_err(|e| format!("window not created: {e}"))?;
+    // Move it into the desktop, behind the icons. If that fails, close the window again so nothing is left lying on top of the screen.
+    if let Err(message) = attach_behind_icons(&window) {
+        // Close it (we do not care if closing fails).
+        let _ = window.destroy();
+        // Pass the reason on.
+        return Err(message);
+    }
+    // Done.
+    Ok(())
+}
+
+// Stop the live wallpaper: close its window (the normal desktop picture shows again).
+pub fn stop(app: &AppHandle) {
+    // Only when the window exists.
+    if let Some(window) = app.get_webview_window(LABEL) {
+        // Remove it for good (we do not care if it fails).
+        let _ = window.destroy();
+    }
+}
+
+// The page calls this to start the live wallpaper. "async" matters: windows must not be built inside a plain command on Windows (the app would freeze), async commands are safe.
+#[tauri::command]
+pub async fn wallpaper_start(app: AppHandle, path: String) -> Result<(), String> {
+    // Hand over to start() above.
+    start(&app, &path)
+}
+
+// The page calls this to stop the live wallpaper.
+#[tauri::command]
+pub fn wallpaper_stop(app: AppHandle) {
+    // Hand over to stop() above.
+    stop(&app);
+}
