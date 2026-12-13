@@ -5,6 +5,11 @@
 
 // Folder paths.
 use std::path::PathBuf;
+// Base64 turns the picture text the page sends back into bytes.
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
+// AtomicBool = a yes / no switch that is safe to flip from any thread (we use it to alternate between two file names).
+use std::sync::atomic::{AtomicBool, Ordering};
 // Once = a switch that lets the unlock watcher start only one time. Emitter = lets us send a message (an event) to the page.
 use std::sync::Once;
 use tauri::{AppHandle, Emitter};
@@ -134,4 +139,34 @@ pub fn lockscreen_watch_unlock(app: AppHandle) {
             }
         });
     });
+}
+
+// Which of the two art file names we used last (we alternate, so Windows never sees the same file name with new content and keeps showing its old copy).
+static ART_B: AtomicBool = AtomicBool::new(false);
+
+// The page sends a finished picture (a JPEG as a "data:image/jpeg;base64,..." text, drawn from the album cover) and asks: make this the lock screen picture.
+#[tauri::command]
+pub async fn lockscreen_set_art(data: String) -> Result<(), String> {
+    // The picture bytes start after the first comma (before it comes the "data:...;base64" label).
+    let encoded = data.split_once(',').map(|(_, rest)| rest).ok_or("The picture text is not a data address.")?;
+    // Turn the text back into bytes.
+    let bytes = STANDARD.decode(encoded.trim()).map_err(|e| format!("The picture text is broken: {e}"))?;
+    // An empty picture is useless.
+    if bytes.is_empty() {
+        return Err("The picture is empty.".to_string());
+    }
+    // Our folder (it also holds the saved original).
+    let dir = folder().ok_or("No AppData folder on this PC.")?;
+    // Make sure it exists.
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Cannot make the folder: {e}"))?;
+    // Keep the old lock screen picture first (only the very first time; if that fails we stop so the original is never lost).
+    save_original_once()?;
+    // Flip between name a and name b.
+    let use_b = !ART_B.fetch_xor(true, Ordering::Relaxed);
+    // The file for this picture.
+    let file = dir.join(if use_b { "lockscreen-art-b.jpg" } else { "lockscreen-art-a.jpg" });
+    // Write it.
+    std::fs::write(&file, &bytes).map_err(|e| format!("Cannot save the picture: {e}"))?;
+    // Give it to Windows as the lock screen picture.
+    apply(&file.to_string_lossy())
 }
