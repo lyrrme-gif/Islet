@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- The live wallpaper page (task 101): it only plays one muted video, filling the whole window, again and again. wallpaper.rs puts its window behind the desktop icons. -->
+<!-- The live wallpaper page (task 101): it plays one video, filling the whole window, again and again. wallpaper.rs puts its window behind the desktop icons. The look (fit, blur, dim, speed, sound) comes from the Settings window, live. -->
 <html lang="en">
   <head>
     <!-- The page's text is UTF-8, so every letter shows correctly. -->
@@ -9,21 +9,80 @@
     <style>
       /* The page fills the window, has no gaps, and is black before the first video picture. */
       html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
-      /* The video fills the whole window; "cover" crops the edges instead of leaving black bars (the "fill" look). */
+      /* The video fills the whole window; "cover" (the "fill" look) crops the edges instead of leaving black bars. The script below can switch it to "contain" (the "fit" look). */
       video { width: 100%; height: 100%; object-fit: cover; display: block; }
+      /* The dimming layer: a black sheet over the video. Its see-through amount is set by the script (0 = invisible). */
+      #dim { position: fixed; left: 0; top: 0; width: 100%; height: 100%; background: #000; opacity: 0; pointer-events: none; }
     </style>
   </head>
   <body>
-    <!-- The video: muted (a wallpaper must be silent, and the browser only autoplays muted videos), looping, and it starts by itself. -->
+    <!-- The video: muted at the start (the browser only autoplays muted videos), looping, and it starts by itself. -->
     <video id="v" muted loop autoplay playsinline></video>
+    <!-- The dimming layer (see the style above). -->
+    <div id="dim"></div>
     <script>
+      // The video and the dimming layer.
+      const video = document.getElementById("v");
+      const dim = document.getElementById("dim");
       // The file path that wallpaper.rs handed over before the page started.
       const path = window.__WALLPAPER_PATH__;
       // Only when there is a path.
       if (path) {
         // Tauri's asset address on Windows is http://asset.localhost/ followed by the path with special characters turned into %xx codes.
-        document.getElementById("v").src = "http://asset.localhost/" + encodeURIComponent(path);
+        video.src = "http://asset.localhost/" + encodeURIComponent(path);
       }
+
+      // The name under which the island saves all its settings in the browser storage (the same name as in src/settingsStore.ts). This page shares that storage with the island and the settings window.
+      const SETTINGS_KEY = "lyrrs-notch-settings";
+
+      // Read the saved settings as an object (an empty object when nothing is saved or the text is broken).
+      function readSettings() {
+        // Reading and parsing can fail, so guard it.
+        try {
+          // The saved text, or "{}" when there is none, turned into an object.
+          return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") || {};
+        } catch (error) {
+          // Broken text: act as if nothing was saved (the defaults below apply).
+          return {};
+        }
+      }
+
+      // Apply the look from the settings to the video. Called at the start and whenever a setting changes.
+      function applySettings() {
+        // The newest saved settings.
+        const s = readSettings();
+        // Fit: "fit" shows the whole video (contain), anything else fills the screen and crops the edges (cover).
+        video.style.objectFit = s.wallpaperFit === "fit" ? "contain" : "cover";
+        // Blur in pixels (0 = sharp). A missing or strange value counts as 0.
+        const blur = Number(s.wallpaperBlur) > 0 ? Number(s.wallpaperBlur) : 0;
+        // The blur itself. A blurred edge fades to black, so the video is also made a little bigger to push those faded edges off the screen.
+        video.style.filter = blur > 0 ? "blur(" + blur + "px)" : "none";
+        video.style.transform = blur > 0 ? "scale(" + (1 + blur * 0.01) + ")" : "none";
+        // Dim in percent (0 to 90): the black layer's see-through amount, as a number from 0 to 1.
+        const dimPercent = Number(s.wallpaperDim) > 0 ? Number(s.wallpaperDim) : 0;
+        dim.style.opacity = String(dimPercent / 100);
+        // Speed (1 = normal). A missing or strange value counts as normal speed.
+        const speed = Number(s.wallpaperSpeed) > 0 ? Number(s.wallpaperSpeed) : 1;
+        video.playbackRate = speed;
+        // Sound: only when the setting says "off" for mute. Everything else (also nothing saved) keeps the video silent.
+        if (s.wallpaperMute === "off") {
+          // Ask for sound, then play again. Windows may refuse sound before the user clicked something; then go back to silent so the video keeps playing.
+          video.muted = false;
+          video.play().catch(function () { video.muted = true; });
+        } else {
+          // Silent.
+          video.muted = true;
+        }
+      }
+
+      // Apply once now, and again when the video has loaded (the speed is reset by some players when a new file loads).
+      applySettings();
+      video.addEventListener("loadeddata", applySettings);
+      // The island or the settings window saved something: the browser tells this page with a "storage" event. Apply the new look at once.
+      window.addEventListener("storage", function (event) {
+        // Only our own settings matter.
+        if (event.key === SETTINGS_KEY) applySettings();
+      });
     </script>
   </body>
 </html>

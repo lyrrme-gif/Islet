@@ -241,6 +241,18 @@ export const SETTINGS: Setting[] = [
   { id: "wallpaperFolder", section: "tabs", label: "Wallpaper videos folder", kind: "text", default: "", control: "folder", maxLength: 1000, help: "The Wallpaper tab shows the videos inside this folder." },
   // The folder the Wallpaper tab lists its pictures from (they become the normal Windows wallpaper). Empty = your Pictures\Wallpapers folder, or Pictures.
   { id: "wallpaperPicFolder", section: "tabs", label: "Wallpaper pictures folder", kind: "text", default: "", control: "folder", maxLength: 1000, help: "The Wallpaper tab shows the pictures (jpg, png, bmp) inside this folder. Empty = Pictures\\Wallpapers." },
+  // Start the last live wallpaper again when the app starts (only if its file still exists).
+  { id: "wallpaperAutoStart", section: "tabs", label: "Wallpaper: start at launch", kind: "choice", default: "on", control: "toggle", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "On: the live video you used last plays again when the app starts." },
+  // How the live video fills the screen: "fill" crops the edges, "fit" shows the whole video with black bars.
+  { id: "wallpaperFit", section: "tabs", label: "Wallpaper: video fit", kind: "choice", default: "fill", control: "segments", options: [{ value: "fill", label: "Fill" }, { value: "fit", label: "Fit" }], help: "Fill crops the edges so there are no bars. Fit shows the whole video." },
+  // How blurred the live video is (0 = sharp).
+  { id: "wallpaperBlur", section: "tabs", label: "Wallpaper: blur", kind: "number", default: 0, min: 0, max: 40, step: 1, unit: "px", control: "slider", help: "Softens the live video, so icons are easier to read." },
+  // How much the live video is darkened (0 = not at all).
+  { id: "wallpaperDim", section: "tabs", label: "Wallpaper: dim", kind: "number", default: 0, min: 0, max: 90, step: 5, unit: "%", control: "slider", help: "Darkens the live video." },
+  // How fast the live video plays (1 = normal).
+  { id: "wallpaperSpeed", section: "tabs", label: "Wallpaper: speed", kind: "number", default: 1, min: 0.25, max: 2, step: 0.25, unit: "x", control: "slider", help: "1 = normal speed. Lower is slow motion." },
+  // Sound of the live video (a wallpaper is silent by default).
+  { id: "wallpaperMute", section: "tabs", label: "Wallpaper: mute", kind: "choice", default: "on", control: "toggle", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "On: the live video is silent. Off: it plays its sound (Windows may block sound until you click once)." },
   // Where OBS is. Almost always this PC.
   { id: "obsHost", section: "tabs", label: "OBS address", kind: "text", default: "127.0.0.1", help: "127.0.0.1 = OBS on this PC." },
   // The port of OBS' WebSocket server (OBS shows it in its settings).
