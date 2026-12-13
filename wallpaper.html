@@ -11,6 +11,8 @@
       html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
       /* The video fills the whole window; "cover" (the "fill" look) crops the edges instead of leaving black bars. The script below can switch it to "contain" (the "fit" look). */
       video { width: 100%; height: 100%; object-fit: cover; display: block; }
+      /* The capped-frame-rate picture (task 101, step 3c): a canvas the same size as the video. It is hidden until a frame-rate cap is chosen; then the video itself is hidden (it keeps playing as the picture source) and the canvas shows the capped pictures. */
+      canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
       /* The dimming layer: a black sheet over the video. Its see-through amount is set by the script (0 = invisible). */
       #dim { position: fixed; left: 0; top: 0; width: 100%; height: 100%; background: #000; opacity: 0; pointer-events: none; }
     </style>
@@ -18,11 +20,16 @@
   <body>
     <!-- The video: muted at the start (the browser only autoplays muted videos), looping, and it starts by itself. -->
     <video id="v" muted loop autoplay playsinline></video>
+    <!-- The canvas that shows the capped-frame-rate pictures (hidden unless a cap is chosen). It comes before the dimming layer, so the dimming covers it too. -->
+    <canvas id="c"></canvas>
     <!-- The dimming layer (see the style above). -->
     <div id="dim"></div>
     <script>
-      // The video and the dimming layer.
+      // The video, the canvas and the dimming layer.
       const video = document.getElementById("v");
+      const canvas = document.getElementById("c");
+      // The pen of the canvas (used to copy a video picture onto it).
+      const pen = canvas.getContext("2d");
       const dim = document.getElementById("dim");
       // The file path that wallpaper.rs handed over before the page started.
       const path = window.__WALLPAPER_PATH__;
@@ -58,6 +65,15 @@
         // The blur itself. A blurred edge fades to black, so the video is also made a little bigger to push those faded edges off the screen.
         video.style.filter = blur > 0 ? "blur(" + blur + "px)" : "none";
         video.style.transform = blur > 0 ? "scale(" + (1 + blur * 0.01) + ")" : "none";
+        // The canvas gets exactly the same look (fit / fill, blur, size), so the capped picture looks like the normal one.
+        canvas.style.objectFit = video.style.objectFit;
+        canvas.style.filter = video.style.filter;
+        canvas.style.transform = video.style.transform;
+        // Frame-rate cap: 30 or 15 pictures per second, or 0 = no cap ("auto", or a browser that cannot tell us when a new picture is ready).
+        fpsLimit = video.requestVideoFrameCallback ? (Number(s.wallpaperFps) > 0 ? Number(s.wallpaperFps) : 0) : 0;
+        // With a cap: show the canvas and hide the video (it keeps playing, it only stops being drawn). Without: the other way round.
+        canvas.style.display = fpsLimit > 0 ? "block" : "none";
+        video.style.visibility = fpsLimit > 0 ? "hidden" : "visible";
         // Dim in percent (0 to 90): the black layer's see-through amount, as a number from 0 to 1.
         const dimPercent = Number(s.wallpaperDim) > 0 ? Number(s.wallpaperDim) : 0;
         dim.style.opacity = String(dimPercent / 100);
@@ -79,6 +95,31 @@
 
       // The battery information of this PC (null until the browser has answered, and forever null on a PC without a battery or in a browser that has no battery function).
       let battery = null;
+
+      // The frame-rate cap in pictures per second (0 = no cap). Set by applySettings.
+      let fpsLimit = 0;
+      // The time (in milliseconds) of the last picture copied onto the canvas.
+      let lastDraw = 0;
+
+      // The browser calls this every time the video has a new picture (only if requestVideoFrameCallback exists). With a cap it copies the picture onto the canvas, but only when enough time has passed since the last copy.
+      function onVideoFrame(now) {
+        // Only with a cap, and only when the pause since the last copy is long enough (2 ms of slack, because pictures never arrive at exactly the right moment).
+        if (fpsLimit > 0 && now - lastDraw >= 1000 / fpsLimit - 2) {
+          // Make the canvas as big as the video's own pictures (only when it differs, resizing clears the canvas).
+          if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+          }
+          // Copy the current picture onto the canvas.
+          pen.drawImage(video, 0, 0);
+          // Remember when.
+          lastDraw = now;
+        }
+        // Ask for the next picture too (the callback only fires once each time).
+        video.requestVideoFrameCallback(onVideoFrame);
+      }
+      // Start the loop (only when the browser can do it).
+      if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onVideoFrame);
 
       // The facts from Rust: is a game running, is the screen locked. wallpaper.rs hands over the start values before the page starts and calls __setState whenever one changes.
       let state = window.__WALLPAPER_STATE__ || { game: false, locked: false };
