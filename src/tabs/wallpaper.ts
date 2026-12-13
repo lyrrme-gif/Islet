@@ -27,6 +27,8 @@ let page: HTMLElement;
 let folderBtn: HTMLButtonElement;
 let folderText: HTMLElement;
 let stopBtn: HTMLButtonElement;
+// The button that puts the old lock screen picture back (only shown once we changed it).
+let restoreBtn: HTMLButtonElement;
 let grid: HTMLElement;
 let noteText: HTMLElement;
 
@@ -66,6 +68,8 @@ const ICONS = {
   next: `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.4 3.2v7.6L8.8 7z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><path d="M10.6 3.2v7.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`,
   // Two arrows that cross (shuffle).
   shuffle: `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4h2.2c3 0 3.6 6 6.6 6H12M2 10h2.2c1 0 1.7-.7 2.3-1.6M8.2 5.6c.6-.9 1.4-1.6 2.6-1.6H12M10.6 2.4L12 4l-1.4 1.6M10.6 8.4L12 10l-1.4 1.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  // A padlock (the lock screen button).
+  lock: `<svg viewBox="0 0 14 14" aria-hidden="true"><rect x="3" y="6.2" width="8" height="5.6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4.8 6.2V4.6a2.2 2.2 0 0 1 4.4 0v1.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`,
   // A folder.
   folder: `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4.2a1 1 0 0 1 1-1h2.4l1.2 1.3H11a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
   // A square (the stop button).
@@ -178,6 +182,20 @@ function paintList(files: WallFile[]): void {
       if (onlyFavs) paintList(allFiles);
     });
     tile.appendChild(star);
+    // Pictures only: a small padlock in the other corner sets this picture as the Windows LOCK SCREEN picture (a still picture; Windows draws the lock screen itself).
+    if (section === "picture") {
+      const lock = document.createElement("span");
+      lock.className = "wp-lock";
+      lock.setAttribute("role", "button");
+      lock.title = "Set as lock screen";
+      lock.innerHTML = ICONS.lock;
+      // A click only sets the lock screen; it must not also set the desktop wallpaper (the tile's own click).
+      lock.addEventListener("click", (event) => {
+        event.stopPropagation();
+        void setLockScreen(file);
+      });
+      tile.appendChild(lock);
+    }
     // Put it in the grid.
     grid.appendChild(tile);
   }
@@ -240,6 +258,40 @@ async function applyPicture(file: WallFile): Promise<void> {
     current = "";
     currentPic = file.path;
     paintCurrent();
+  } catch (reason) {
+    // It failed: show why.
+    note(String(reason), true);
+  }
+}
+
+// Show the restore button only when we saved an original lock screen picture (so there is something to put back).
+async function refreshRestore(): Promise<void> {
+  // Ask Rust; a failed ask counts as "nothing saved".
+  const has = await invoke<boolean>("lockscreen_has_original").catch(() => false);
+  // Show or hide the button.
+  restoreBtn.hidden = !has;
+}
+
+// Set one picture as the Windows lock screen picture.
+async function setLockScreen(file: WallFile): Promise<void> {
+  try {
+    // Ask Rust (it saves the old lock screen picture first, once).
+    await invoke("lockscreen_set", { path: file.path });
+    note("Lock screen changed.");
+    // Now an original exists: show the restore button.
+    void refreshRestore();
+  } catch (reason) {
+    // It failed: show why.
+    note(String(reason), true);
+  }
+}
+
+// Put the old lock screen picture back.
+async function restoreLockScreen(): Promise<void> {
+  try {
+    // Ask Rust to set the saved original again.
+    await invoke("lockscreen_restore");
+    note("Old lock screen is back.");
   } catch (reason) {
     // It failed: show why.
     note(String(reason), true);
@@ -347,6 +399,7 @@ export const wallpaperTab: Tab = {
       <div class="wp-top">
         <button class="wp-folder" type="button" title="Choose the folder with your files"></button>
         <span class="wp-folder-name"></span>
+        <button class="wp-restore" type="button" title="Put the old lock screen picture back" hidden></button>
         <button class="wp-stop" type="button" title="Stop the live wallpaper"></button>
       </div>
       <div class="wp-note"></div>
@@ -360,6 +413,7 @@ export const wallpaperTab: Tab = {
     folderBtn = get(".wp-folder");
     folderText = get(".wp-folder-name");
     stopBtn = get(".wp-stop");
+    restoreBtn = get(".wp-restore");
     grid = get(".wp-grid");
     noteText = get(".wp-note");
     videosBtn = get(".wp-sw-video");
@@ -386,6 +440,8 @@ export const wallpaperTab: Tab = {
     // The icons and labels of the two buttons.
     folderBtn.innerHTML = `${ICONS.folder}<span>Folder</span>`;
     stopBtn.innerHTML = `${ICONS.stop}<span>Stop</span>`;
+    restoreBtn.innerHTML = `${ICONS.lock}<span>Restore lock</span>`;
+    restoreBtn.addEventListener("click", () => void restoreLockScreen());
     // Button presses.
     folderBtn.addEventListener("click", chooseFolder);
     stopBtn.addEventListener("click", () => void stop());
@@ -427,6 +483,9 @@ export const wallpaperTab: Tab = {
       grown = false;
     }
     // On screen: read the folder again (files may have been added since the last time).
-    if (on) void refresh();
+    if (on) {
+      void refresh();
+      void refreshRestore();
+    }
   },
 };

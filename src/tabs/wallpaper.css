@@ -20,6 +20,7 @@
 
 /* Both buttons: a soft pill with an icon and a word. */
 .wp-folder,
+.wp-restore,
 .wp-stop {
   flex: none;
   display: inline-flex;
@@ -37,6 +38,7 @@
 }
 /* A lighter pill under the pointer. */
 .wp-folder:hover,
+.wp-restore:hover,
 .wp-stop:hover {
   background: rgb(255 255 255 / 0.22);
 }
@@ -48,6 +50,7 @@
 }
 /* The icons inside the buttons: 14 x 14, with the soft 0.5px glow in their own colour. */
 .wp-folder svg,
+.wp-restore svg,
 .wp-stop svg {
   width: 14px;
   height: 14px;
@@ -273,4 +276,37 @@
 .wp-star[data-on="true"] svg path {
   fill: #ffd25a;
   stroke: #ffd25a;
+}
+
+/* The padlock in the left corner of a PICTURE tile (sets the Windows lock screen picture): same round dark look as the star, on the other side. */
+.wp-lock {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.45);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.55;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+.wp-tile:hover .wp-lock,
+.wp-lock:hover {
+  opacity: 1;
+}
+.wp-lock:hover {
+  background: rgb(0 0 0 / 0.7);
+}
+.wp-lock svg {
+  width: 14px;
+  height: 14px;
+  filter: drop-shadow(0 0 0.5px currentColor);
+}
+/* A hidden restore button must really disappear (the flex display above would otherwise show it). */
+.wp-restore[hidden] {
+  display: none;
 }
