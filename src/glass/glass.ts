@@ -343,18 +343,69 @@ function build(): boolean {
   return true;
 }
 
-// Choose the captured rectangle (a strip at the top, centred) and tell Rust. Also size the canvas to it.
-function placeRegion(): void {
+// How the captured strip follows the island (2026-12-13, GPU load): it is only as big as the island (and the dock under it) plus a margin, instead of always the whole screen width x 480. Every picture Rust copies and every canvas repaint that Windows' window manager (DWM) has to redo is then much smaller.
+// The margin around the island on the left / right and under it (CSS pixels), so the swell, the shoulders and the dock never reach the strip's edge.
+const REGION_MARGIN_X = 140;
+const REGION_MARGIN_Y = 120;
+// The strip's size is rounded up to whole steps of this many CSS pixels.
+const REGION_STEP = 100;
+// When the strip has to GROW (the island opens) it grows by this much extra, so the several steps of the opening animation do not each cause their own resize.
+const REGION_HEADROOM_X = 300;
+const REGION_HEADROOM_Y = 120;
+// The strip only SHRINKS after the island has been smaller than it for this many milliseconds (so a short close does not make it jump back and forth).
+const REGION_SHRINK_DELAY = 1500;
+// The time when the island first looked small enough to shrink the strip (0 = not waiting).
+let shrinkSince = 0;
+
+// The biggest strip allowed: the whole window width (never more than 2600 px so a 4K screen does not copy too much) and 480 px tall.
+function maxRegion(): { w: number; h: number } {
+  return { w: Math.min(window.innerWidth, 2600), h: Math.min(window.innerHeight, 480) };
+}
+
+// The size the strip NEEDS right now: the island (and the dock when it is visible) plus the margin, rounded up to whole steps.
+function neededRegion(): { w: number; h: number } {
+  const max = maxRegion();
+  // The island is not known yet: use the biggest strip.
+  if (!islandEl) return max;
+  // The strip is centred on the window, so the width is twice the distance from the window's middle to the island's farthest side.
+  const mid = window.innerWidth / 2;
+  const rect = islandEl.getBoundingClientRect();
+  // 48 px extra on each side for the shoulders of the attached look.
+  let half = Math.max(Math.abs(rect.left - mid), Math.abs(rect.right - mid)) + 48;
+  let bottom = rect.bottom;
+  // The dock under the open island counts too, but only while it is visible.
+  const dockEl = document.getElementById("dock");
+  if (dockEl && (parseFloat(getComputedStyle(dockEl).opacity) || 0) > 0.01) {
+    const r = dockEl.getBoundingClientRect();
+    half = Math.max(half, Math.abs(r.left - mid), Math.abs(r.right - mid));
+    bottom = Math.max(bottom, r.bottom);
+  }
+  const w = Math.ceil((half * 2 + REGION_MARGIN_X * 2) / REGION_STEP) * REGION_STEP;
+  const h = Math.ceil((bottom + REGION_MARGIN_Y) / REGION_STEP) * REGION_STEP;
+  return { w: Math.min(w, max.w), h: Math.min(h, max.h) };
+}
+
+// The size the strip is SET to when it changes: what is needed plus the headroom, never more than the biggest strip.
+function paddedRegion(): { w: number; h: number } {
+  const need = neededRegion();
+  const max = maxRegion();
+  return { w: Math.min(need.w + REGION_HEADROOM_X, max.w), h: Math.min(need.h + REGION_HEADROOM_Y, max.h) };
+}
+
+// Choose the captured rectangle (a strip at the top, centred) and tell Rust. Also size the canvas to it. Without numbers it takes the padded size the island needs now.
+function placeRegion(width?: number, height?: number): void {
   if (!canvas) return;
   const dpr = window.devicePixelRatio || 1;
-  // Wide enough for the widest island (Home can grow very wide with many widgets, a strip of only 1100 px cut the glass off at the sides), tall enough for its height plus the gap. The whole window width, but never more than 2600 px so a 4K screen does not copy too much every picture.
-  regionW = Math.min(window.innerWidth, 2600);
-  regionH = Math.min(window.innerHeight, 480);
+  const size = paddedRegion();
+  regionW = width ?? size.w;
+  regionH = height ?? size.h;
   // The canvas has one pixel per real screen dot, so the picture stays sharp.
   canvas.width = Math.round(regionW * dpr);
   canvas.height = Math.round(regionH * dpr);
-  // Resizing clears the canvas, so it must be drawn again.
+  // Resizing clears the canvas, so it must be drawn again (the old picture is drawn until the new one arrives).
   lastKey = "";
+  pictureDirty = true;
+  shrinkSince = 0;
   canvas.style.width = `${regionW}px`;
   canvas.style.height = `${regionH}px`;
   // The canvas starts at the middle of the window minus half its width.
@@ -362,6 +413,30 @@ function placeRegion(): void {
   // Rust wants the rectangle in real dots from the window's top-left corner.
   const x = Math.round(((window.innerWidth - regionW) / 2) * dpr);
   invoke("glass_set_region", { x, y: 0, w: canvas.width, h: canvas.height }).catch(() => {});
+}
+
+// The window was resized: place the strip again from scratch (a named function with no arguments, because the browser would pass the resize event as the first argument of placeRegion).
+function onResize(): void {
+  placeRegion();
+}
+
+// Called every frame: grow the strip at once when the island no longer fits, shrink it only after the island stayed small for a while.
+function followIsland(now: number): void {
+  const need = neededRegion();
+  // Does not fit any more: grow now (the island is opening).
+  if (need.w > regionW || need.h > regionH) {
+    placeRegion();
+    return;
+  }
+  // Much smaller than the strip: wait, then shrink (the island closed).
+  const padded = paddedRegion();
+  if (padded.w <= regionW - 400 || padded.h <= regionH - 200) {
+    if (!shrinkSince) shrinkSince = now;
+    else if (now - shrinkSince > REGION_SHRINK_DELAY) placeRegion();
+  } else {
+    // About the right size: stop waiting.
+    shrinkSince = 0;
+  }
 }
 
 // Fetch the newest desktop picture from Rust and put it on the graphics card.
@@ -399,6 +474,8 @@ function frame(now: number): void {
   // Hide the glass until the first picture arrived.
   wrapper.style.visibility = hasPicture ? "visible" : "hidden";
   if (!hasPicture) return;
+  // Keep the captured strip the right size for the island (grow when it opens, shrink after it closed).
+  followIsland(now);
   // The island's box in CSS pixels, relative to the canvas (the canvas starts at the top of the window, centred).
   const rect = islandEl.getBoundingClientRect();
   const offsetX = (window.innerWidth - regionW) / 2;
@@ -479,7 +556,7 @@ export function setGlassTheme(theme: "default" | GlassTheme): void {
     unlistenCursor = null;
     bulgeK = 0;
     hasPicture = false;
-    window.removeEventListener("resize", placeRegion);
+    window.removeEventListener("resize", onResize);
     if (wrapper) wrapper.style.visibility = "hidden";
     invoke("glass_set_enabled", { on: false }).catch(() => {});
     return;
@@ -515,6 +592,6 @@ export function setGlassTheme(theme: "default" | GlassTheme): void {
       else stop();
     })
     .catch(() => {});
-  window.addEventListener("resize", placeRegion);
+  window.addEventListener("resize", onResize);
   loopId = requestAnimationFrame(frame);
 }
