@@ -295,6 +295,42 @@ fn log(text: &str) {
     }
     // Print it with a prefix so it is easy to find.
     eprintln!("glass: {text}");
+    // Also write it to a file, so it can be read without the console: %APPDATA%\Lyrrs-Notch\glass.log (UTC time, and nothing more is written once the file passes 200 KB).
+    if let Some(base) = std::env::var_os("APPDATA") {
+        let dir = std::path::PathBuf::from(base).join("Lyrrs-Notch");
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("glass.log");
+        if std::fs::metadata(&path).map(|m| m.len() < 200_000).unwrap_or(true) {
+            if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+                use std::io::Write;
+                let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) % 86400;
+                let _ = writeln!(file, "[{:02}:{:02}:{:02} UTC] {text}", secs / 3600, (secs / 60) % 60, secs % 60);
+            }
+        }
+    }
+}
+
+// Pictures published since the last rate line, and when counting began (diagnosis only: it tells how many desktop pictures per second the page gets).
+static PUB_COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static PUB_SINCE: Mutex<Option<Instant>> = Mutex::new(None);
+
+// Called every time a new picture is published. About every 2 seconds of steady publishing it writes one line: pictures per second, which way (DXGI or GDI) and the picture size.
+fn note_publish(way: &str, w: i32, h: i32) {
+    let n = PUB_COUNT.fetch_add(1, Ordering::Relaxed) + 1;
+    if let Ok(mut since) = PUB_SINCE.lock() {
+        // The first picture after a quiet time starts a new count.
+        if n == 1 {
+            *since = Some(Instant::now());
+        }
+        if let Some(start) = *since {
+            let secs = start.elapsed().as_secs_f32();
+            if secs >= 2.0 {
+                log(&format!("pictures/s: {:.1} via {way}, picture {w}x{h}", n as f32 / secs));
+                PUB_COUNT.store(0, Ordering::Relaxed);
+                *since = None;
+            }
+        }
+    }
 }
 
 // Remember the new state text (and log it when it changed).
@@ -689,6 +725,7 @@ fn gdi_step(app: &AppHandle, rect: &RECT, gdi: &mut Option<Gdi>, last_region: &m
     }
     // Tell the page there is a new picture.
     if let Some(seq) = seq {
+        note_publish("GDI", w, h);
         let _ = app.emit_to("main", "glass:frame", seq);
     }
     // Keep to the slower pace of the backup way.
@@ -836,6 +873,7 @@ pub fn start(app: AppHandle) {
                                 }
                                 // A new picture: tell the page.
                                 if let Some(seq) = seq {
+                                    note_publish("DXGI", local.right - local.left, local.bottom - local.top);
                                     let _ = app.emit_to("main", "glass:frame", seq);
                                 }
                             }
