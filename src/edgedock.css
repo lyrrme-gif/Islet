@@ -22,24 +22,34 @@
   background: color-mix(in srgb, var(--notch-bg) var(--ed-alpha, 100%), transparent);
   box-shadow: 0 0 0 0.4px rgb(0 0 0 / 0.45);
   color: #fff;
-  /* Hidden: no clicks and see-through until the class "show" is added. */
+  /* Hidden: no clicks until the class "show" is added. It stays VISIBLE though: a thin sliver (--ed-peek) of it is left on the screen edge, like the hidden island. */
   pointer-events: none;
-  opacity: 0;
+  opacity: 1;
+  /* How much of a hidden dock still shows: a thin line (the same 3 pixels as the hidden island's --peek). */
+  --ed-peek: 3px;
   user-select: none;
   /* The slide, the fade and the width change (show names) use the island's own speed curve. */
   transition: transform var(--ed-speed, 400ms) var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)), opacity 200ms ease, width 260ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)), box-shadow 160ms ease;
 }
-/* The left dock: flat on the left edge, round corners on the inner side. It waits one full width to the left, off the screen. */
+/* The left dock: flat on the left edge, round corners on the inner side. Hidden, it waits one full width to the left, except for the thin peek that stays on the screen. */
 .ed-dock[data-side="left"] {
   left: 0;
   border-radius: 0 var(--ed-radius, 18px) var(--ed-radius, 18px) 0;
-  transform: translateX(-100%);
+  transform: translateX(calc(-100% + var(--ed-peek)));
 }
 /* The right dock: the mirror of the left one. */
 .ed-dock[data-side="right"] {
   right: 0;
   border-radius: var(--ed-radius, 18px) 0 0 var(--ed-radius, 18px);
-  transform: translateX(100%);
+  transform: translateX(calc(100% - var(--ed-peek)));
+}
+/* The cursor touches the screen edge at the dock's height (the wait before it comes out): a bit more of it shows, like the hidden island does ("want me out?"). Not while the dock is already shown. */
+.ed-dock.peek:not(.show) {
+  --ed-peek: 12px;
+}
+/* A dock with no buttons, or switched off in the settings: nothing of it shows, not even the thin peek. */
+.ed-dock.away {
+  opacity: 0;
 }
 /* Shown: it takes clicks, is solid and slides onto the screen. */
 .ed-dock.show {

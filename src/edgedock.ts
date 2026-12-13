@@ -134,6 +134,8 @@ function applyLook(dock: Dock): void {
 // Draw the whole dock again from its list: the buttons, the size and the place.
 function render(dock: Dock): void {
   applyLook(dock);
+  // A dock with no buttons (or switched off) shows nothing at all, not even the thin hidden peek.
+  dock.el.classList.toggle("away", !enabled(dock.side));
   // One row for each item.
   const rows = dock.items.map((item) => {
     const row = document.createElement("div");
@@ -186,6 +188,8 @@ function show(dock: Dock): void {
   dock.hide = undefined;
   if (dock.shown || !enabled(dock.side)) return;
   dock.shown = true;
+  // Shown: the "peek" look is over (the dock slides all the way out).
+  dock.el.classList.remove("peek");
   dock.el.classList.add("show");
   layoutDock(dock);
 }
@@ -224,8 +228,12 @@ function pointer(x: number, y: number): void {
     if (!dock.shown) {
       // Resting on the edge long enough brings the dock out; leaving the spot cancels the wait.
       if (atEdge && inBand) {
+        // While waiting, a bit more of the dock shows (like the hidden island does when the cursor touches the top edge).
+        dock.el.classList.add("peek");
         if (dock.dwell === undefined) dock.dwell = window.setTimeout(() => show(dock), look.dwell);
       } else {
+        // The cursor left the spot: back to the thin peek.
+        dock.el.classList.remove("peek");
         window.clearTimeout(dock.dwell);
         dock.dwell = undefined;
       }
@@ -345,7 +353,8 @@ export function initEdgeDock(): void {
       const dock = docks[side];
       if (!dock) continue;
       if (!enabled(side)) hideNow(dock);
-      else render(dock);
+      // Always redraw (also when it was already hidden), so the "away" look follows the setting at once.
+      render(dock);
     }
   });
   // The settings window changed what is on a dock (we hear it through the browser storage).
