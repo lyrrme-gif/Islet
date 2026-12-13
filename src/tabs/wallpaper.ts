@@ -21,6 +21,15 @@ let stopBtn: HTMLButtonElement;
 let grid: HTMLElement;
 let noteText: HTMLElement;
 
+// Which of the two lists is on screen: the live videos or the pictures (the normal Windows wallpaper).
+type Section = "video" | "picture";
+// The section shown right now (it starts with the videos).
+let section: Section = "video";
+// The two switch buttons at the top (Videos | Pictures).
+let videosBtn: HTMLButtonElement;
+let picturesBtn: HTMLButtonElement;
+// The picture that was set as the Windows wallpaper from this tab (empty = none). It is only kept while the app runs.
+let currentPic = "";
 // The video that is playing as the wallpaper right now (empty = none). It is only kept while the app runs.
 let current = "";
 // The list now on screen, as a short text, so an unchanged list is not drawn again.
@@ -52,26 +61,37 @@ function assetUrl(path: string): string {
   return "http://asset.localhost/" + encodeURIComponent(path);
 }
 
+// The name of the setting that holds the folder of the shown section.
+function folderSetting(): string {
+  // Videos and pictures each have their own folder.
+  return section === "video" ? "wallpaperFolder" : "wallpaperPicFolder";
+}
+
 // The folder from the setting, or an empty text when none is chosen.
 function folder(): string {
   // The setting can be missing, so turn it into text and cut off spaces.
-  return String(getSetting("wallpaperFolder") ?? "").trim();
+  return String(getSetting(folderSetting()) ?? "").trim();
 }
 
-// Mark the picture of the playing video, and enable or disable the stop button.
+// Mark the lit picture (the playing video, or the picture set last), and enable or disable the stop button.
 function paintCurrent(): void {
-  // Every picture is lit when its path is the playing one.
-  for (const tile of grid.querySelectorAll<HTMLElement>(".wp-tile")) tile.dataset.on = String(tile.dataset.path === current);
-  // The stop button only works while a wallpaper plays.
+  // Which path counts as "lit" in the shown section.
+  const lit = section === "video" ? current : currentPic;
+  // Every picture is lit when its path is that one.
+  for (const tile of grid.querySelectorAll<HTMLElement>(".wp-tile")) tile.dataset.on = String(lit !== "" && tile.dataset.path === lit);
+  // The stop button only works while a live video plays (it never touches a normal picture wallpaper).
   stopBtn.disabled = current === "";
+  // The switch buttons: the one of the shown section is lit.
+  videosBtn.dataset.on = String(section === "video");
+  picturesBtn.dataset.on = String(section === "picture");
 }
 
 // Draw the grid of videos.
 function paintList(files: WallFile[]): void {
   // Only the newest ones.
   const shown = files.slice(0, MAX_SHOWN);
-  // A short text that changes when the list changes (names + sizes).
-  const key = shown.map((file) => `${file.path}|${file.size}`).join(";");
+  // A short text that changes when the list changes (section + names + sizes), so switching section always redraws.
+  const key = section + ":" + shown.map((file) => `${file.path}|${file.size}`).join(";");
   // Nothing new: only the lit picture may differ.
   if (key === listKey) {
     paintCurrent();
@@ -81,13 +101,13 @@ function paintList(files: WallFile[]): void {
   listKey = key;
   // Empty the grid.
   grid.textContent = "";
-  // No videos: say so.
+  // No files: say so (the words depend on the section).
   if (shown.length === 0) {
-    grid.innerHTML = `<div class="wp-empty">No videos in this folder.<br>mp4, webm and mov are shown.</div>`;
+    grid.innerHTML = section === "video" ? `<div class="wp-empty">No videos in this folder.<br>mp4, webm and mov are shown.</div>` : `<div class="wp-empty">No pictures in this folder.<br>jpg, png and bmp are shown.</div>`;
     paintCurrent();
     return;
   }
-  // One picture for each video.
+  // One picture for each file.
   for (const file of shown) {
     // The picture is a button, so the keyboard can reach it too.
     const tile = document.createElement("button");
@@ -95,12 +115,15 @@ function paintList(files: WallFile[]): void {
     tile.className = "wp-tile";
     tile.dataset.path = file.path;
     tile.title = file.name;
-    // The small picture is the video itself, paused at 0.5 s ("#t=0.5" asks for that frame); "preload=metadata" loads almost nothing else, so the grid stays light.
-    tile.innerHTML = `<video muted preload="metadata" playsinline src="${assetUrl(file.path)}#t=0.5"></video><span class="wp-name"></span>`;
+    // The small picture. A video: the video itself, paused at 0.5 s ("#t=0.5" asks for that frame); "preload=metadata" loads almost nothing else. A picture: the image itself, loaded lazily (only when it scrolls near) and decoded off the main thread, so the grid stays light.
+    tile.innerHTML =
+      section === "video"
+        ? `<video muted preload="metadata" playsinline src="${assetUrl(file.path)}#t=0.5"></video><span class="wp-name"></span>`
+        : `<img loading="lazy" decoding="async" alt="" src="${assetUrl(file.path)}"><span class="wp-name"></span>`;
     // The name goes in as text (not as markup), so a strange file name cannot break the page.
     tile.querySelector<HTMLElement>(".wp-name")!.textContent = file.name.replace(/\.[^.]+$/, "");
-    // A click plays this video as the wallpaper.
-    tile.addEventListener("click", () => void apply(file));
+    // A click plays this video, or sets this picture as the wallpaper.
+    tile.addEventListener("click", () => void (section === "video" ? apply(file) : applyPicture(file)));
     // Put it in the grid.
     grid.appendChild(tile);
   }
@@ -108,13 +131,16 @@ function paintList(files: WallFile[]): void {
   paintCurrent();
 }
 
-// Ask Rust for the videos of the folder and draw them.
+// Ask Rust for the files of the folder (videos or pictures, by the shown section) and draw them.
 async function refresh(): Promise<void> {
   // The folder from the setting.
   const dir = folder();
-  // No folder yet: show the hint.
-  folderText.textContent = dir ? dir.split(/[\\/]/).filter(Boolean).pop() ?? dir : "No folder chosen";
-  if (!dir) {
+  // The section this answer is for (the user may switch while Rust is still reading).
+  const asked = section;
+  // The folder's name on screen. Pictures with no folder use Windows' own pictures folder (Rust picks it), so that is not an error.
+  folderText.textContent = dir ? dir.split(/[\\/]/).filter(Boolean).pop() ?? dir : asked === "picture" ? "Pictures\\Wallpapers" : "No folder chosen";
+  // Videos need a folder; without one show the hint.
+  if (!dir && asked === "video") {
     listKey = "";
     grid.innerHTML = `<div class="wp-empty">Choose a folder with your wallpaper videos.</div>`;
     paintCurrent();
@@ -122,7 +148,10 @@ async function refresh(): Promise<void> {
   }
   // Ask Rust. A folder that is gone gives a message instead.
   try {
-    paintList(await invoke<WallFile[]>("wallpaper_list", { folder: dir }));
+    const files = await invoke<WallFile[]>("wallpaper_list", { folder: dir, kind: asked });
+    // The user switched section while we waited: this answer is old, drop it (the new section reads its own list).
+    if (asked !== section) return;
+    paintList(files);
   } catch (reason) {
     listKey = "";
     grid.innerHTML = "";
@@ -144,6 +173,21 @@ async function apply(file: WallFile): Promise<void> {
   }
 }
 
+// Set one picture as the normal Windows wallpaper (Rust also closes the live video, so the picture is not hidden).
+async function applyPicture(file: WallFile): Promise<void> {
+  try {
+    // Ask Rust to set it.
+    await invoke("wallpaper_set_picture", { path: file.path });
+    // No live video plays any more; this picture is the wallpaper now.
+    current = "";
+    currentPic = file.path;
+    paintCurrent();
+  } catch (reason) {
+    // It failed: show why.
+    note(String(reason), true);
+  }
+}
+
 // Stop the live wallpaper (the normal picture of Windows shows again).
 async function stop(): Promise<void> {
   // Ask Rust to close the wallpaper window.
@@ -153,6 +197,22 @@ async function stop(): Promise<void> {
   paintCurrent();
 }
 
+// Show the other section (Videos or Pictures): remember it, clear the old list and read the new folder.
+function switchTo(next: Section): void {
+  // Same section: nothing to do.
+  if (next === section) return;
+  // Remember the choice.
+  section = next;
+  // Forget the old list, so the new one is drawn even if it looks the same.
+  listKey = "";
+  // Empty the grid at once, so the old tiles do not show while the new list loads.
+  grid.textContent = "";
+  // Light the right switch button.
+  paintCurrent();
+  // Read the new section's folder.
+  void refresh();
+}
+
 // Let the user choose the folder with the Windows folder window.
 function chooseFolder(): void {
   // "pick_path" with kind "folder" opens the standard folder window and answers with the path (or null when cancelled).
@@ -160,8 +220,8 @@ function chooseFolder(): void {
     .then((path) => {
       // Cancelled: nothing changes.
       if (!path) return;
-      // Save it. The setting-change listener below then reads the list again.
-      setSetting("wallpaperFolder", path);
+      // Save it in the shown section's folder setting. The setting-change listener below then reads the list again.
+      setSetting(folderSetting(), path);
     })
     .catch((reason) => note(String(reason), true));
 }
@@ -179,10 +239,14 @@ export const wallpaperTab: Tab = {
     // The page box.
     page = document.createElement("div");
     page.className = "wp";
-    // Its parts: a top row (folder button + folder name + stop button), a message line, and the grid.
+    // Its parts: a switch row (Videos | Pictures), a top row (folder button + folder name + stop button), a message line, and the grid.
     page.innerHTML = `
+      <div class="wp-switch">
+        <button class="wp-sw-video" type="button">Videos</button>
+        <button class="wp-sw-picture" type="button">Pictures</button>
+      </div>
       <div class="wp-top">
-        <button class="wp-folder" type="button" title="Choose the folder with your videos"></button>
+        <button class="wp-folder" type="button" title="Choose the folder with your files"></button>
         <span class="wp-folder-name"></span>
         <button class="wp-stop" type="button" title="Stop the live wallpaper"></button>
       </div>
@@ -199,15 +263,20 @@ export const wallpaperTab: Tab = {
     stopBtn = get(".wp-stop");
     grid = get(".wp-grid");
     noteText = get(".wp-note");
+    videosBtn = get(".wp-sw-video");
+    picturesBtn = get(".wp-sw-picture");
     // The icons and labels of the two buttons.
     folderBtn.innerHTML = `${ICONS.folder}<span>Folder</span>`;
     stopBtn.innerHTML = `${ICONS.stop}<span>Stop</span>`;
     // Button presses.
     folderBtn.addEventListener("click", chooseFolder);
     stopBtn.addEventListener("click", () => void stop());
-    // A changed folder setting (from this tab or from the settings window) reads the list again.
+    // The two switch buttons: show that section's list.
+    videosBtn.addEventListener("click", () => switchTo("video"));
+    picturesBtn.addEventListener("click", () => switchTo("picture"));
+    // A changed folder setting (from this tab or from the settings window) reads the list again, but only when it is the shown section's folder.
     onSettingChange((id) => {
-      if (id === "wallpaperFolder") void refresh();
+      if (id === folderSetting()) void refresh();
     });
     // First look: no folder text and no playing video yet.
     paintCurrent();
