@@ -80,12 +80,26 @@
       // The battery information of this PC (null until the browser has answered, and forever null on a PC without a battery or in a browser that has no battery function).
       let battery = null;
 
-      // Play or pause the video depending on the power. Called at the start, after every setting change and whenever the charger is plugged or unplugged.
+      // The facts from Rust: is a game running, is the screen locked. wallpaper.rs hands over the start values before the page starts and calls __setState whenever one changes.
+      let state = window.__WALLPAPER_STATE__ || { game: false, locked: false };
+      // Rust calls this with the newest facts. Remember them and decide again.
+      window.__setState = function (next) {
+        state = next;
+        updatePause();
+      };
+
+      // Play or pause the video depending on the power, a running game and the lock. Called at the start, after every setting change and whenever one of those facts changes.
       function updatePause() {
-        // Should the video stop? Only when the setting is on, the battery information exists, and the charger is NOT plugged in.
-        const stop = readSettings().wallpaperPauseBattery === "on" && battery !== null && !battery.charging;
-        // Stop the video (the last picture stays on the screen).
-        if (stop) {
+        // The newest settings.
+        const s = readSettings();
+        // Reason 1: the setting is on, the battery information exists, and the charger is NOT plugged in.
+        const onBattery = s.wallpaperPauseBattery === "on" && battery !== null && !battery.charging;
+        // Reason 2: a game runs (the setting is on unless the user switched it off).
+        const gaming = s.wallpaperPauseGame !== "off" && state.game === true;
+        // Reason 3: the screen is locked (the setting is on unless the user switched it off).
+        const locked = s.wallpaperPauseLock !== "off" && state.locked === true;
+        // Stop the video (the last picture stays on the screen) when any reason is true.
+        if (onBattery || gaming || locked) {
           video.pause();
         } else {
           // Play it again. A refusal is ignored (the video then stays as it was).

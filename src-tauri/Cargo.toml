@@ -115,6 +115,8 @@ windows = { version = "0.61", features = [
   # Controls tab (controls.rs): the radios of the PC (Wi-Fi and Bluetooth switches), and the power functions (power mode, battery and charger status).
   "Devices_Radios",
   "Win32_System_Power",
+  # Live wallpaper (wallpaper.rs): "is the screen locked?" asks Windows for the desktop that gets the keyboard (OpenInputDesktop).
+  "Win32_System_StationsAndDesktops",
   # Battery widget (btbattery.rs): the device list functions (find a device, read one of its properties) and the property key type.
   "Win32_Devices_DeviceAndDriverInstallation",
   "Win32_Devices_Properties",

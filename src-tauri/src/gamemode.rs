@@ -195,6 +195,8 @@ fn act(step: Step) {
     eprintln!("game mode: on {} front {} {}", message.on, message.front, message.exe);
     // Send "game-changed" to the pages.
     if let Some(handle) = APP.get() {
+        // Tell the live wallpaper whether a game runs (it can pause its video, see the wallpaper settings).
+        crate::wallpaper::set_game(handle, message.on);
         let _ = handle.emit("game-changed", message);
     }
 }

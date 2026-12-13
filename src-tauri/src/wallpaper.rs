@@ -12,9 +12,81 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 // "w!" turns a text into the wide text Windows functions want. "PCWSTR" is that text's type (an empty one = "any title").
 use windows::core::{w, PCWSTR};
+// AtomicBool = a yes / no value that several threads may read and write safely. Once = "do this only the first time" (used to start the lock watcher a single time).
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Once;
+// CloseDesktop closes what OpenInputDesktop opened. OpenInputDesktop opens "the desktop that gets the keyboard and mouse right now". DESKTOP_SWITCHDESKTOP is the right we ask for. DESKTOP_CONTROL_FLAGS builds the (empty) flags value.
+use windows::Win32::System::StationsAndDesktops::{CloseDesktop, OpenInputDesktop, DESKTOP_CONTROL_FLAGS, DESKTOP_SWITCHDESKTOP};
 
 // The name of the wallpaper window. start() and stop() both use it to find it.
 const LABEL: &str = "wallpaper";
+
+// true while one of the user's games is running (told by gamemode.rs through set_game).
+static GAME_ON: AtomicBool = AtomicBool::new(false);
+// true while the screen is locked (found by the watcher thread below).
+static LOCKED: AtomicBool = AtomicBool::new(false);
+// Makes sure the lock watcher thread is started only once.
+static WATCHER: Once = Once::new();
+
+// The two facts as a small piece of script text, for example "{game:true,locked:false}". The wallpaper page reads it and decides what to do with the settings.
+fn state_text() -> String {
+    // Read both flags and write them as true / false words (JavaScript understands them).
+    format!("{{game:{},locked:{}}}", GAME_ON.load(Ordering::Relaxed), LOCKED.load(Ordering::Relaxed))
+}
+
+// Tell the wallpaper page the newest facts. Does nothing when there is no wallpaper window.
+fn push_state(app: &AppHandle) {
+    // Only when the window exists.
+    if let Some(window) = app.get_webview_window(LABEL) {
+        // Run a line of script inside the page: call its __setState function (if the page already has it).
+        let _ = window.eval(format!("window.__setState && window.__setState({});", state_text()));
+    }
+}
+
+// gamemode.rs calls this whenever a game starts or closes. "on" = a game is running.
+pub fn set_game(app: &AppHandle, on: bool) {
+    // Remember it, and only when it really changed tell the page.
+    if GAME_ON.swap(on, Ordering::Relaxed) != on {
+        push_state(app);
+    }
+}
+
+// Is the screen locked right now? Windows only lets us open the "input desktop" while the normal desktop is in front; on the lock screen (or the password prompt) opening it fails.
+fn screen_is_locked() -> bool {
+    // Talking to Windows, which Rust cannot check: "unsafe".
+    unsafe {
+        // Try to open the desktop that currently gets the keyboard.
+        match OpenInputDesktop(DESKTOP_CONTROL_FLAGS(0), false, DESKTOP_SWITCHDESKTOP) {
+            // It opened: the normal desktop is in front. Close it again and say "not locked".
+            Ok(desktop) => {
+                let _ = CloseDesktop(desktop);
+                false
+            }
+            // It was refused: the lock screen is in front.
+            Err(_) => true,
+        }
+    }
+}
+
+// Start (once) a small thread that looks every 2 seconds whether the screen got locked or unlocked, and tells the wallpaper page when that changes. Looking costs almost nothing.
+fn start_lock_watcher(app: &AppHandle) {
+    // A copy of the app pointer for the thread to keep.
+    let app = app.clone();
+    // Only the first call starts the thread.
+    WATCHER.call_once(move || {
+        // Run on its own thread so nothing else waits for it.
+        std::thread::spawn(move || loop {
+            // Look now.
+            let locked = screen_is_locked();
+            // Only when it changed: remember it and tell the page.
+            if LOCKED.swap(locked, Ordering::Relaxed) != locked {
+                push_state(&app);
+            }
+            // Wait 2 seconds before the next look.
+            std::thread::sleep(std::time::Duration::from_secs(2));
+        });
+    });
+}
 
 // Put the (already created) window INTO the desktop, directly under the icons. Returns a short error text when a step fails.
 fn attach_behind_icons(window: &tauri::WebviewWindow) -> Result<(), String> {
@@ -49,8 +121,10 @@ fn attach_behind_icons(window: &tauri::WebviewWindow) -> Result<(), String> {
 pub fn start(app: &AppHandle, path: &str) -> Result<(), String> {
     // An old wallpaper window may still exist: close it first, so there is only ever one.
     stop(app);
-    // The page (wallpaper.html) needs to know which file to play. We hand it over as a small script that runs before the page starts. serde_json adds the quotes and escapes backslashes, so a Windows path stays valid.
-    let script = format!("window.__WALLPAPER_PATH__ = {};", serde_json::to_string(path).map_err(|e| e.to_string())?);
+    // The page (wallpaper.html) needs to know which file to play, and whether a game runs or the screen is locked right now. We hand both over as a small script that runs before the page starts. serde_json adds the quotes and escapes backslashes, so a Windows path stays valid.
+    let script = format!("window.__WALLPAPER_PATH__ = {}; window.__WALLPAPER_STATE__ = {};", serde_json::to_string(path).map_err(|e| e.to_string())?, state_text());
+    // Make sure the lock watcher runs (it is started only the first time).
+    start_lock_watcher(app);
     // Build the window. It loads wallpaper.html (our third page).
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("wallpaper.html".into()))
         // The page reads the file path from the script above.
