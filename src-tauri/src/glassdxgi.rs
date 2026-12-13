@@ -45,8 +45,8 @@ use windows::Win32::Graphics::Dxgi::{
 use windows::Win32::Graphics::Gdi::{
     // Copy a block of the screen, make a memory drawing surface, make a bitmap we can read, delete those, get / release the screen's drawing surface, choose what a surface draws on, the bitmap description.
     BitBlt, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
-    // Also copy see-through windows, the "colours" mode, the handle types, and the plain "copy" operation.
-    CAPTUREBLT, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ, ROP_CODE, SRCCOPY,
+    // The "colours" mode, the handle types, and the plain "copy" operation. (CAPTUREBLT, which also copies see-through windows, is NOT used any more: it makes the mouse pointer flicker at every copy.)
+    DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ, SRCCOPY,
 };
 // Window functions: read / set whether a window may be captured, a window's rectangle, whether it is visible.
 use windows::Win32::UI::WindowsAndMessaging::{GetWindowDisplayAffinity, GetWindowRect, IsWindowVisible, SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WINDOW_DISPLAY_AFFINITY};
@@ -605,8 +605,8 @@ impl Gdi {
         unsafe {
             // Borrow the screen's surface.
             let screen = GetDC(None);
-            // Copy (also see-through windows).
-            let ok = BitBlt(self.dc, 0, 0, self.w, self.h, Some(screen), x, y, ROP_CODE(SRCCOPY.0 | CAPTUREBLT.0)).is_ok();
+            // Plain copy. No CAPTUREBLT on purpose: it copies see-through windows too, but it makes the mouse pointer flicker at every copy (20 times a second). Without it the pointer stays calm; see-through windows (tooltips) are just missing in the blurred glass picture.
+            let ok = BitBlt(self.dc, 0, 0, self.w, self.h, Some(screen), x, y, SRCCOPY).is_ok();
             // Give it back.
             ReleaseDC(None, screen);
             ok
