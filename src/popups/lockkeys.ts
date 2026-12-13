@@ -2,6 +2,8 @@
 
 // Bring in listen: it lets this page hear the messages the Rust side sends (here "lockkey-changed" from lockkeys.rs).
 import { listen } from "@tauri-apps/api/event";
+// invoke = call a Rust command (here: start the unlock watcher).
+import { invoke } from "@tauri-apps/api/core";
 // Bring in the activity manager: registerActivity tells it this pop-up exists, showActivity asks it to show the pop-up.
 import { registerActivity, showActivity } from "../activities";
 // Bring in getSetting: the pop-up reads its settings (on / off, how long) each time it is needed, so a change in the settings window works at once.
@@ -55,8 +57,25 @@ export function showLockKey(on: boolean, at: number = Date.now()): void {
   showActivity("lockkeys", Number(getSetting("lockKeysSeconds")) * 1000);
 }
 
+// Show the "Unlocked" pop-up (task 101, step 5c): the screen was just unlocked. It reuses this box with an OPEN padlock (data-on false) and the word "Unlocked", so it needs no extra look.
+export function showUnlocked(): void {
+  // The setting "off" means: never show this pop-up.
+  if (getSetting("lockKeysUnlocked") === "off") return;
+  // The words: the name slot says "Unlocked", the state slot stays empty.
+  name.textContent = "Unlocked";
+  state.textContent = "";
+  // An open padlock (style.css shows the open shackle when data-on is false).
+  box.dataset.on = "false";
+  // Show it for the same time as the Caps Lock pop-up.
+  showActivity("lockkeys", Number(getSetting("lockKeysSeconds")) * 1000);
+}
+
 // Start listening to the Rust side. main.ts calls this once.
 export function initLockKeys(): void {
+  // Ask Rust to start watching for an unlock (it starts only once). The ".catch" keeps a plain browser tab from showing an error.
+  invoke("lockscreen_watch_unlock").catch(() => {});
+  // Rust sends "screen-unlocked" when the screen is unlocked.
+  listen("screen-unlocked", () => showUnlocked()).catch(() => {});
   // Rust sends "lockkey-changed" with on and at. The ".catch" keeps a plain browser tab (no Tauri) from showing an error: there is simply no hook there.
   listen<{ on: boolean; at: number }>("lockkey-changed", (event) => showLockKey(event.payload.on, event.payload.at)).catch(() => {});
 }

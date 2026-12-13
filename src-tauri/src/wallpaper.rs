@@ -52,7 +52,7 @@ pub fn set_game(app: &AppHandle, on: bool) {
 }
 
 // Is the screen locked right now? Windows only lets us open the "input desktop" while the normal desktop is in front; on the lock screen (or the password prompt) opening it fails.
-fn screen_is_locked() -> bool {
+pub(crate) fn screen_is_locked() -> bool {
     // Talking to Windows, which Rust cannot check: "unsafe".
     unsafe {
         // Try to open the desktop that currently gets the keyboard.

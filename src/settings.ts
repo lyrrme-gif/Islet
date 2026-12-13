@@ -141,6 +141,8 @@ export const SETTINGS: Setting[] = [
   { id: "copiedSeconds", section: "popups", label: "Copied chip stays for", kind: "number", default: 1.5, min: 0.5, max: 5, step: 0.5, unit: "s" },
   // Whether pressing Caps Lock shows a pop-up on the island.
   { id: "lockKeysEnabled", section: "popups", label: "Caps Lock pop-up", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+  // The small "Unlocked" pop-up on the island when the Windows lock screen is unlocked (task 101, step 5c). It uses the Caps Lock pop-up's time on screen.
+  { id: "lockKeysUnlocked", section: "popups", label: "Unlocked pop-up", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // How many seconds the Caps Lock pop-up stays on the island after the last key press.
   { id: "lockKeysSeconds", section: "popups", label: "Caps Lock pop-up stays for", kind: "number", default: 1.5, min: 0.5, max: 10, step: 0.5, unit: "s" },
   // Whether a running timer, pomodoro or stopwatch shows on the closed island (a pill with a small ring and the time; when something else has the main pill it becomes a small side pill).

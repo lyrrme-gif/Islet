@@ -5,6 +5,9 @@
 
 // Folder paths.
 use std::path::PathBuf;
+// Once = a switch that lets the unlock watcher start only one time. Emitter = lets us send a message (an event) to the page.
+use std::sync::Once;
+use tauri::{AppHandle, Emitter};
 // Interface = lets us turn one Windows object into another kind (cast).
 use windows::core::{Interface, HSTRING};
 // StorageFile = a file the way Windows' own picture functions want it. IStorageFile = its general kind.
@@ -102,4 +105,33 @@ pub async fn lockscreen_restore() -> Result<(), String> {
 pub fn lockscreen_has_original() -> bool {
     // True when the saved file exists.
     original_path().map(|p| p.is_file()).unwrap_or(false)
+}
+
+// Makes sure the unlock watcher thread starts only once, however often the page asks.
+static UNLOCK_WATCHER: Once = Once::new();
+
+// The page asks once at start: tell me when the screen gets UNLOCKED (for the small "Unlocked" pop-up on the island). A tiny thread looks every 2 seconds, which costs almost nothing.
+#[tauri::command]
+pub fn lockscreen_watch_unlock(app: AppHandle) {
+    // Only the first call starts the thread.
+    UNLOCK_WATCHER.call_once(move || {
+        // Run on its own thread so nothing else waits for it.
+        std::thread::spawn(move || {
+            // What we saw the last time (the app starts on an unlocked desktop).
+            let mut was_locked = false;
+            loop {
+                // Look now (same check the live wallpaper uses).
+                let locked = crate::wallpaper::screen_is_locked();
+                // Locked before and not any more = the user just unlocked: tell the page.
+                if was_locked && !locked {
+                    // The event carries nothing; the page only needs to know it happened.
+                    let _ = app.emit("screen-unlocked", ());
+                }
+                // Remember for the next look.
+                was_locked = locked;
+                // Wait 2 seconds.
+                std::thread::sleep(std::time::Duration::from_secs(2));
+            }
+        });
+    });
 }
