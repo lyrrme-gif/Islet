@@ -103,3 +103,48 @@ pub fn wallpaper_stop(app: AppHandle) {
     // Hand over to stop() above.
     stop(&app);
 }
+
+// One video of the library, as the page gets it.
+#[derive(serde::Serialize)]
+pub struct WallFile {
+    // The file name without the folder (shown under the thumbnail).
+    name: String,
+    // The full path (handed back to wallpaper_start when the user picks it).
+    path: String,
+    // The size in bytes.
+    size: u64,
+}
+
+// The page asks for the videos inside a folder (not the folders inside it). Only endings the page's video player can play: mp4, m4v, webm, mov. The newest file comes first. "async" = it does not freeze the page while it reads.
+#[tauri::command]
+pub async fn wallpaper_list(folder: String) -> Result<Vec<WallFile>, String> {
+    // Read the folder; a folder that does not exist or cannot be read becomes a clear text for the page.
+    let entries = std::fs::read_dir(&folder).map_err(|e| format!("Cannot read the folder: {e}"))?;
+    // The answer, together with each file's last-change time (only used for sorting).
+    let mut files: Vec<(std::time::SystemTime, WallFile)> = Vec::new();
+    // Every entry in the folder ("flatten" drops the unreadable ones).
+    for entry in entries.flatten() {
+        // Where it is.
+        let path = entry.path();
+        // The ending in small letters ("MP4" and "mp4" are the same). A file without an ending is skipped.
+        let Some(ending) = path.extension().map(|e| e.to_string_lossy().to_lowercase()) else { continue };
+        // Only video endings the page can play.
+        if !["mp4", "m4v", "webm", "mov"].contains(&ending.as_str()) {
+            continue;
+        }
+        // Its details (a file we cannot read the details of is skipped, and so are folders that are called like a video).
+        let Ok(meta) = entry.metadata() else { continue };
+        if !meta.is_file() {
+            continue;
+        }
+        // Remember it with its last-change time.
+        files.push((
+            meta.modified().unwrap_or(std::time::UNIX_EPOCH),
+            WallFile { name: entry.file_name().to_string_lossy().into_owned(), path: path.to_string_lossy().into_owned(), size: meta.len() },
+        ));
+    }
+    // Newest first.
+    files.sort_by(|a, b| b.0.cmp(&a.0));
+    // Give the page only the file details.
+    Ok(files.into_iter().map(|(_, file)| file).collect())
+}
