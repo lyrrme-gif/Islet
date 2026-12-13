@@ -83,7 +83,7 @@ static LAST_ERROR: AtomicI32 = AtomicI32::new(0);
 static WAKE: (Mutex<()>, Condvar) = (Mutex::new(()), Condvar::new());
 
 // At most this many pictures per second (60 = as often as a normal screen refreshes).
-const MAX_FPS: u64 = 60;
+const MAX_FPS: u64 = 30; // was 60: glass.log showed up to 35 pictures per second of 1920x600 (4.6 MB each) while the mouse moved over the open island; the blur is soft, so 30 looks the same
 // After excluding the window, wait this long before taking a picture, so the island is not in it.
 const EXCLUDE_SETTLE: Duration = Duration::from_millis(150);
 // How long a sleeping thread waits if nobody wakes it (every change also wakes it).
