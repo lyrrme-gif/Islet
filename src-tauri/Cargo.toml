@@ -34,7 +34,7 @@ png = "0.18"
 base64 = "0.23"
 # ureq makes web calls (HTTPS) from Rust. lyrics.rs uses it to ask the lyrics services (LRCLIB, later NetEase, Apple, Kugou). Small and simple: one call waits for its answer, which is fine because lyrics are searched on their own thread.
 ureq = "2"
-# unicode-normalization splits an accented letter into the letter and its accent (é -> e + ´). lyrics.rs uses it to compare song names: "Titi Me Preguntó" and "Titi Me Pregunto" are the same song.
+# unicode-normalization splits an accented letter into the letter and its accent (Ã© -> e + Â´). lyrics.rs uses it to compare song names: "Titi Me PreguntÃ³" and "Titi Me Pregunto" are the same song.
 unicode-normalization = "0.1"
 # aes + md5: NetEase's word-by-word lyrics address only answers requests that are locked (encrypted) the way NetEase's own desktop app does it. aes does the locking (AES-128), md5 makes the small check code that goes inside.
 aes = "0.8"
@@ -120,4 +120,7 @@ windows = { version = "0.61", features = [
   # Battery widget (btbattery.rs): the device list functions (find a device, read one of its properties) and the property key type.
   "Win32_Devices_DeviceAndDriverInstallation",
   "Win32_Devices_Properties",
+  # Lock screen (lockscreen.rs): the lock screen picture object (System_UserProfile) and the file type Windows wants for it (Storage).
+  "System_UserProfile",
+  "Storage",
 ] }
