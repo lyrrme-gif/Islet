@@ -14,7 +14,7 @@ import { invoke } from "@tauri-apps/api/core";
 // Read and write one setting (the videos folder).
 import { getSetting, setSetting, onSettingChange } from "../settingsStore";
 // What the tab remembers: the live video that plays, the last wallpaper used, and the favourites.
-import { getLive, setLive, getLast, setLast } from "../wallpaperState";
+import { getLive, setLive, getLast, setLast, isFavourite, toggleFavourite } from "../wallpaperState";
 
 // One video, as wallpaper.rs sends it.
 type WallFile = { name: string; path: string; size: number };
@@ -43,11 +43,29 @@ let currentPic = "";
 let current = "";
 // The list now on screen, as a short text, so an unchanged list is not drawn again.
 let listKey = "";
+// The files Rust gave for the shown section (before the favourites filter), and the ones actually drawn now (after it). Previous / next / shuffle walk through the drawn ones.
+let allFiles: WallFile[] = [];
+let shownFiles: WallFile[] = [];
+// True = only the favourites are shown (the star button at the top). Only kept while the app runs.
+let onlyFavs = false;
+// The buttons next to the switch: favourites filter, previous, next, shuffle.
+let favFilterBtn: HTMLButtonElement;
+let prevBtn: HTMLButtonElement;
+let nextBtn: HTMLButtonElement;
+let shuffleBtn: HTMLButtonElement;
 // The timer that wipes the short message.
 let noteTimer = 0;
 
 // Small icons (14 x 14 grid, drawn in the text colour).
 const ICONS = {
+  // A star (favourites). Drawn as an outline; the CSS fills it when it is lit.
+  star: `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.8l1.6 3.3 3.6.5-2.6 2.5.6 3.6L7 10l-3.2 1.7.6-3.6L1.8 5.6l3.6-.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>`,
+  // A bar with a triangle pointing left (previous).
+  prev: `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M10.6 3.2v7.6L5.2 7z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><path d="M3.4 3.2v7.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+  // A triangle pointing right with a bar (next).
+  next: `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.4 3.2v7.6L8.8 7z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><path d="M10.6 3.2v7.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+  // Two arrows that cross (shuffle).
+  shuffle: `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4h2.2c3 0 3.6 6 6.6 6H12M2 10h2.2c1 0 1.7-.7 2.3-1.6M8.2 5.6c.6-.9 1.4-1.6 2.6-1.6H12M10.6 2.4L12 4l-1.4 1.6M10.6 8.4L12 10l-1.4 1.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   // A folder.
   folder: `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4.2a1 1 0 0 1 1-1h2.4l1.2 1.3H11a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
   // A square (the stop button).
@@ -100,10 +118,16 @@ function paintCurrent(): void {
 
 // Draw the grid of videos.
 function paintList(files: WallFile[]): void {
+  // Remember what Rust gave (the star filter can redraw from it without asking again).
+  allFiles = files;
+  // With the star filter on, only the favourites stay.
+  const pool = onlyFavs ? files.filter((file) => isFavourite(file.path)) : files;
   // Only the newest ones.
-  const shown = files.slice(0, MAX_SHOWN);
-  // A short text that changes when the list changes (section + names + sizes), so switching section always redraws.
-  const key = section + ":" + shown.map((file) => `${file.path}|${file.size}`).join(";");
+  const shown = pool.slice(0, MAX_SHOWN);
+  // Previous / next / shuffle walk through exactly these.
+  shownFiles = shown;
+  // A short text that changes when the list changes (section + filter + names + sizes), so switching section or filter always redraws.
+  const key = section + ":" + onlyFavs + ":" + shown.map((file) => `${file.path}|${file.size}`).join(";");
   // Nothing new: only the lit picture may differ.
   if (key === listKey) {
     paintCurrent();
@@ -115,7 +139,9 @@ function paintList(files: WallFile[]): void {
   grid.textContent = "";
   // No files: say so (the words depend on the section).
   if (shown.length === 0) {
-    grid.innerHTML = section === "video" ? `<div class="wp-empty">No videos in this folder.<br>mp4, webm and mov are shown.</div>` : `<div class="wp-empty">No pictures in ${folder() ? "this folder" : "the default Pictures\\Wallpapers folder"}.<br>${folder() ? "jpg, png and bmp are shown." : "Press Folder to choose where your pictures are."}</div>`;
+    // Star filter on and nothing starred yet: explain how to star something.
+    if (onlyFavs) grid.innerHTML = `<div class="wp-empty">No favourites here yet.<br>Press the star on a tile to add it.</div>`;
+    else grid.innerHTML = section === "video" ? `<div class="wp-empty">No videos in this folder.<br>mp4, webm and mov are shown.</div>` : `<div class="wp-empty">No pictures in ${folder() ? "this folder" : "the default Pictures\\Wallpapers folder"}.<br>${folder() ? "jpg, png and bmp are shown." : "Press Folder to choose where your pictures are."}</div>`;
     paintCurrent();
     return;
   }
@@ -136,6 +162,22 @@ function paintList(files: WallFile[]): void {
     tile.querySelector<HTMLElement>(".wp-name")!.textContent = file.name.replace(/\.[^.]+$/, "");
     // A click plays this video, or sets this picture as the wallpaper.
     tile.addEventListener("click", () => void (section === "video" ? apply(file) : applyPicture(file)));
+    // The star in the corner: a small round button (a span, because a button may not sit inside a button). It lights when the file is a favourite.
+    const star = document.createElement("span");
+    star.className = "wp-star";
+    star.setAttribute("role", "button");
+    star.title = "Favourite";
+    star.innerHTML = ICONS.star;
+    star.dataset.on = String(isFavourite(file.path));
+    // A click on the star only toggles the favourite; it must not also apply the wallpaper (the tile's own click).
+    star.addEventListener("click", (event) => {
+      event.stopPropagation();
+      // Flip it and light or unlight the star.
+      star.dataset.on = String(toggleFavourite(file.path));
+      // With the star filter on, an unstarred tile disappears at once: draw the list again.
+      if (onlyFavs) paintList(allFiles);
+    });
+    tile.appendChild(star);
     // Put it in the grid.
     grid.appendChild(tile);
   }
@@ -215,6 +257,38 @@ async function stop(): Promise<void> {
   paintCurrent();
 }
 
+// Move to another wallpaper of the shown list: "prev" = the one before, "next" = the one after (both go round at the ends), "random" = a different one at random. It applies it like a click would.
+function pick(move: "prev" | "next" | "random"): void {
+  // The list on screen (after the star filter). Nothing to pick from: say so.
+  const list = shownFiles;
+  if (list.length === 0) {
+    note("Nothing to pick from here.", true);
+    return;
+  }
+  // The path that is lit now (the live video, or the last picture set) and its place in the list (-1 = none of them).
+  const lit = section === "video" ? current : currentPic;
+  const index = list.findIndex((file) => file.path === lit);
+  // The place to go to.
+  let target: number;
+  if (move === "random") {
+    // A random place; with more than one file, never the same one again.
+    target = Math.floor(Math.random() * list.length);
+    if (list.length > 1 && target === index) target = (target + 1) % list.length;
+  } else if (index < 0) {
+    // Nothing is lit yet: "next" starts at the first file, "prev" at the last.
+    target = move === "next" ? 0 : list.length - 1;
+  } else {
+    // One step forward or back, going round at the ends.
+    target = (index + (move === "next" ? 1 : -1) + list.length) % list.length;
+  }
+  // The file to apply.
+  const file = list[target];
+  // Apply it like a click on its tile.
+  void (section === "video" ? apply(file) : applyPicture(file));
+  // Scroll its tile into view, so you see which one it is.
+  grid.querySelector<HTMLElement>(`[data-path="${CSS.escape(file.path)}"]`)?.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
+}
+
 // Show the other section (Videos or Pictures): remember it, clear the old list and read the new folder.
 function switchTo(next: Section): void {
   // Same section: nothing to do.
@@ -223,6 +297,8 @@ function switchTo(next: Section): void {
   section = next;
   // Forget the old list, so the new one is drawn even if it looks the same.
   listKey = "";
+  allFiles = [];
+  shownFiles = [];
   // Empty the grid at once, so the old tiles do not show while the new list loads.
   grid.textContent = "";
   // Light the right switch button.
@@ -262,6 +338,11 @@ export const wallpaperTab: Tab = {
       <div class="wp-switch">
         <button class="wp-sw-video" type="button">Videos</button>
         <button class="wp-sw-picture" type="button">Pictures</button>
+        <span class="wp-spacer"></span>
+        <button class="wp-ic wp-fav-filter" type="button" title="Only favourites"></button>
+        <button class="wp-ic wp-prev" type="button" title="Previous"></button>
+        <button class="wp-ic wp-next" type="button" title="Next"></button>
+        <button class="wp-ic wp-shuffle" type="button" title="Random"></button>
       </div>
       <div class="wp-top">
         <button class="wp-folder" type="button" title="Choose the folder with your files"></button>
@@ -283,6 +364,25 @@ export const wallpaperTab: Tab = {
     noteText = get(".wp-note");
     videosBtn = get(".wp-sw-video");
     picturesBtn = get(".wp-sw-picture");
+    favFilterBtn = get(".wp-fav-filter");
+    prevBtn = get(".wp-prev");
+    nextBtn = get(".wp-next");
+    shuffleBtn = get(".wp-shuffle");
+    // The icons of the four small buttons.
+    favFilterBtn.innerHTML = ICONS.star;
+    prevBtn.innerHTML = ICONS.prev;
+    nextBtn.innerHTML = ICONS.next;
+    shuffleBtn.innerHTML = ICONS.shuffle;
+    // Previous, next and random pick another wallpaper of the shown list.
+    prevBtn.addEventListener("click", () => pick("prev"));
+    nextBtn.addEventListener("click", () => pick("next"));
+    shuffleBtn.addEventListener("click", () => pick("random"));
+    // The star button switches the favourites filter on or off and draws the list again from what Rust gave.
+    favFilterBtn.addEventListener("click", () => {
+      onlyFavs = !onlyFavs;
+      favFilterBtn.dataset.on = String(onlyFavs);
+      paintList(allFiles);
+    });
     // The icons and labels of the two buttons.
     folderBtn.innerHTML = `${ICONS.folder}<span>Folder</span>`;
     stopBtn.innerHTML = `${ICONS.stop}<span>Stop</span>`;

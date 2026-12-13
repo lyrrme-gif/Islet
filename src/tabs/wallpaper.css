@@ -195,3 +195,81 @@
   /* The picture is only for looking: clicks go to the button. */
   pointer-events: none;
 }
+/* The switch row also holds the small round buttons on the right, so its items line up in the middle. */
+.wp-switch {
+  align-items: center;
+}
+/* An empty piece that takes all the free room, so the small buttons sit at the right end. */
+.wp-spacer {
+  flex: 1;
+}
+/* The small buttons (favourites filter, previous, next, random): soft round pills with one icon. */
+.wp-ic {
+  flex: none;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.wp-ic:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+/* Their icons: 14 x 14, with the soft 0.5px glow in their own colour (the "nothing pixelated" rule). */
+.wp-ic svg {
+  width: 14px;
+  height: 14px;
+  filter: drop-shadow(0 0 0.5px currentColor);
+}
+/* The favourites filter when it is on: a brighter pill with a filled yellow star. */
+.wp-fav-filter[data-on="true"] {
+  background: rgb(255 255 255 / 0.26);
+}
+.wp-fav-filter[data-on="true"] svg path {
+  fill: #ffd25a;
+  stroke: #ffd25a;
+}
+
+/* The star in the corner of a tile: a small round dark button, always a little visible, clearer under the pointer. */
+.wp-star {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.45);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.55;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+.wp-tile:hover .wp-star,
+.wp-star:hover {
+  opacity: 1;
+}
+.wp-star:hover {
+  background: rgb(0 0 0 / 0.7);
+}
+.wp-star svg {
+  width: 14px;
+  height: 14px;
+  filter: drop-shadow(0 0 0.5px currentColor);
+}
+/* A favourite: always clearly visible, with a filled yellow star. */
+.wp-star[data-on="true"] {
+  opacity: 1;
+}
+.wp-star[data-on="true"] svg path {
+  fill: #ffd25a;
+  stroke: #ffd25a;
+}
