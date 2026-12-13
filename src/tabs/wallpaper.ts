@@ -13,6 +13,8 @@ let grown = false;
 import { invoke } from "@tauri-apps/api/core";
 // Read and write one setting (the videos folder).
 import { getSetting, setSetting, onSettingChange } from "../settingsStore";
+// What the tab remembers: the live video that plays, the last wallpaper used, and the favourites.
+import { getLive, setLive, getLast, setLast } from "../wallpaperState";
 
 // One video, as wallpaper.rs sends it.
 type WallFile = { name: string; path: string; size: number };
@@ -82,6 +84,9 @@ function folder(): string {
 
 // Mark the lit picture (the playing video, or the picture set last), and enable or disable the stop button.
 function paintCurrent(): void {
+  // Take over what the rest of the app knows: the live video that plays now (the app may have started it at launch) and the last picture set.
+  current = getLive();
+  currentPic = getLast().kind === "picture" ? getLast().path : "";
   // Which path counts as "lit" in the shown section.
   const lit = section === "video" ? current : currentPic;
   // Every picture is lit when its path is that one.
@@ -171,7 +176,9 @@ async function apply(file: WallFile): Promise<void> {
   // Ask Rust to open the wallpaper window with this file.
   try {
     await invoke("wallpaper_start", { path: file.path });
-    // It works: remember it and light its picture.
+    // It works: remember it (for the next start too) and light its picture.
+    setLive(file.path);
+    setLast("video", file.path);
     current = file.path;
     paintCurrent();
   } catch (reason) {
@@ -185,7 +192,9 @@ async function applyPicture(file: WallFile): Promise<void> {
   try {
     // Ask Rust to set it.
     await invoke("wallpaper_set_picture", { path: file.path });
-    // No live video plays any more; this picture is the wallpaper now.
+    // No live video plays any more; this picture is the wallpaper now (remembered, so the next start does not bring a video back).
+    setLive("");
+    setLast("picture", file.path);
     current = "";
     currentPic = file.path;
     paintCurrent();
@@ -199,7 +208,9 @@ async function applyPicture(file: WallFile): Promise<void> {
 async function stop(): Promise<void> {
   // Ask Rust to close the wallpaper window.
   await invoke("wallpaper_stop").catch(() => {});
-  // Nothing plays any more.
+  // Nothing plays any more (remembered, so the next start stays with the normal wallpaper).
+  setLive("");
+  setLast("none", "");
   current = "";
   paintCurrent();
 }

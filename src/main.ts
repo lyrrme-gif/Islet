@@ -74,6 +74,8 @@ import { musicTab } from "./tabs/music";
 import { controlsTab } from "./tabs/controls";
 // The Wallpaper tab (live video wallpaper behind the desktop icons; its engine is src-tauri/src/wallpaper.rs).
 import { wallpaperTab } from "./tabs/wallpaper";
+// Starts the last live wallpaper again at launch.
+import { initWallpaperBoot } from "./wallpaperBoot";
 // Every tab, in the order of the dock. It is defined HERE, above the settings code, because applySetting (below) already needs it while the saved settings are applied. A new tab = add it to this list and give it a "tabOn_<id>" switch in settings.ts.
 const allTabs = [homeTab, musicTab, timerTab, todoTab, clipboardTab, recordTab, controlsTab, wallpaperTab];
 
@@ -178,6 +180,8 @@ initTabs(allTabs, tabArea, dock);
 applyTabs();
 // Start click-through: from now on Rust knows where the island is, and clicks next to it reach the apps below the window.
 initClickThrough(notch);
+// Start the last live wallpaper again (only when the setting is on and its video file still exists; wallpaperBoot.ts checks that). "void" = we do not wait for it.
+void initWallpaperBoot();
 // Start the activity manager: from now on pop-ups can take the island (each pop-up file registers itself with it).
 initActivities();
 // Start the volume pop-up: from now on a change of the speaker volume or mute shows on the island.
