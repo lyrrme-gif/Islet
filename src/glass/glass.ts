@@ -253,6 +253,11 @@ let wantPicture = false;
 let fetching = false;
 // Speed fix (2026-12-13): the glass is only DRAWN again when something it shows changed (a new desktop picture, the island's size or place, the cursor swell, the dock or lens). Before, it was drawn 60 times a second even when nothing moved, which kept the graphics card and Windows' window manager busy for nothing. "lastKey" is the text of the numbers of the last drawing; "pictureDirty" is true when a new picture (or a resized canvas) needs a drawing.
 let lastKey = "";
+// Swell throttle (2026-12-13, GPU load): the numbers of the cursor swell (position + strength) of the last drawing, and when the last drawing happened. While ONLY the swell changes (the mouse moves over the island), the glass is drawn at most every SWELL_MIN_MS, not on every display frame.
+let lastSwellKey = "";
+let lastDrawTime = 0;
+// The shortest time between two drawings that only follow the cursor swell (33 ms = 30 drawings a second; the swell is soft, so it looks the same).
+const SWELL_MIN_MS = 33;
 let pictureDirty = true;
 // True once at least one picture has been loaded.
 let hasPicture = false;
@@ -511,7 +516,7 @@ function frame(now: number): void {
   gl.uniform3f(slot.shape, radius, shoulder, attached ? 1 : 0);
   gl.uniform3f(slot.bul, bulgeX, bulgeY, bulgeK);
   gl.uniform1f(slot.frost, active === "frost" ? 1 : 0);
-  sig.push(regionW, regionH, centerX, rect.top, rect.width, rect.height, radius, shoulder, attached ? 1 : 0, bulgeX, bulgeY, bulgeK, active === "frost" ? 1 : 0);
+  sig.push(regionW, regionH, centerX, rect.top, rect.width, rect.height, radius, shoulder, attached ? 1 : 0, active === "frost" ? 1 : 0);
   // THE DOCK AND ITS LENS: tell the shader where they are on screen and how visible they are. The rectangles come from the page (they include the dock's slide-in and the lens' growing), the visibility from the dock's fade and the lens' own number (tabs.ts writes it as data-k).
   const dockEl = document.getElementById("dock");
   const lensEl = document.getElementById("dock-lens");
@@ -535,10 +540,16 @@ function frame(now: number): void {
   }
   gl.uniform2f(slot.dk, dockOpacity, lensOpacity);
   sig.push(dockOpacity, lensOpacity);
-  // Nothing changed since the last drawing and no new picture: the canvas still shows the right image, so do not draw (this is what saves the graphics card).
+  // Nothing changed since the last drawing and no new picture: the canvas still shows the right image, so do not draw (this is what saves the graphics card). The cursor swell is kept apart from the other numbers (the island's box, the dock, the lens), so it can be throttled on its own.
   const key = sig.join(",");
-  if (key === lastKey && !pictureDirty) return;
+  const swellKey = `${bulgeX},${bulgeY},${bulgeK}`;
+  const sameShape = key === lastKey;
+  if (sameShape && swellKey === lastSwellKey && !pictureDirty) return;
+  // Only the cursor swell changed (the island itself did not move, no new picture): draw at most 30 times a second. The skipped drawing is not lost, the next frame sees the swell numbers still differ and draws then.
+  if (sameShape && !pictureDirty && now - lastDrawTime < SWELL_MIN_MS) return;
   lastKey = key;
+  lastSwellKey = swellKey;
+  lastDrawTime = now;
   pictureDirty = false;
   gl.drawArrays(gl.TRIANGLES, 0, 6);
 }
