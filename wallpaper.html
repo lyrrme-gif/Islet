@@ -73,6 +73,36 @@
           // Silent.
           video.muted = true;
         }
+        // Last: decide again whether the video should play or wait for the charger (the setting may just have changed, and the play() above must not undo a pause).
+        updatePause();
+      }
+
+      // The battery information of this PC (null until the browser has answered, and forever null on a PC without a battery or in a browser that has no battery function).
+      let battery = null;
+
+      // Play or pause the video depending on the power. Called at the start, after every setting change and whenever the charger is plugged or unplugged.
+      function updatePause() {
+        // Should the video stop? Only when the setting is on, the battery information exists, and the charger is NOT plugged in.
+        const stop = readSettings().wallpaperPauseBattery === "on" && battery !== null && !battery.charging;
+        // Stop the video (the last picture stays on the screen).
+        if (stop) {
+          video.pause();
+        } else {
+          // Play it again. A refusal is ignored (the video then stays as it was).
+          video.play().catch(function () {});
+        }
+      }
+
+      // Ask the browser for the battery. The function is missing in some browsers, so check first. On a desktop PC it may answer with a battery that is always "charging", which is fine.
+      if (navigator.getBattery) {
+        navigator.getBattery().then(function (info) {
+          // Remember it.
+          battery = info;
+          // The charger was plugged in or out: decide again.
+          info.addEventListener("chargingchange", updatePause);
+          // Decide now, with the real information.
+          updatePause();
+        }).catch(function () {});
       }
 
       // Apply once now, and again when the video has loaded (the speed is reset by some players when a new file loads).

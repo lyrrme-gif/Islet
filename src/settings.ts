@@ -253,6 +253,8 @@ export const SETTINGS: Setting[] = [
   { id: "wallpaperSpeed", section: "tabs", label: "Wallpaper: speed", kind: "number", default: 1, min: 0.25, max: 2, step: 0.25, unit: "x", control: "slider", help: "1 = normal speed. Lower is slow motion." },
   // Sound of the live video (a wallpaper is silent by default).
   { id: "wallpaperMute", section: "tabs", label: "Wallpaper: mute", kind: "choice", default: "on", control: "toggle", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "On: the live video is silent. Off: it plays its sound (Windows may block sound until you click once)." },
+  // Whether the live video stops while the laptop runs on battery (saves power; it plays again when plugged in).
+  { id: "wallpaperPauseBattery", section: "tabs", label: "Wallpaper: pause on battery", kind: "choice", default: "off", control: "toggle", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "On: the live video pauses while the charger is unplugged, and plays again when you plug it in. Saves battery." },
   // Where OBS is. Almost always this PC.
   { id: "obsHost", section: "tabs", label: "OBS address", kind: "text", default: "127.0.0.1", help: "127.0.0.1 = OBS on this PC." },
   // The port of OBS' WebSocket server (OBS shows it in its settings).
