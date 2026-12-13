@@ -81,6 +81,8 @@ export const SETTINGS: Setting[] = [
   { id: "theme", section: "island", label: "Theme", kind: "choice", default: "default", options: [{ value: "default", label: "Default (black)" }, { value: "glass", label: "Glass" }, { value: "frost", label: "Frost" }], help: "Glass shows the desktop behind the island bent like a lens. Frost is blurred, and only its bottom part bends. While a glass theme is on, screen recorders do not see the island." },
   { id: "blackSwell", section: "island", label: "Water edge (black theme)", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "The black island swells toward the cursor like a drop of water. Glass and Frost always do this by themselves." }, // task 50: kept on the user's request, can be switched off
   // The island's sizes are NOT settings (user, 2026-12-12): they always stay at the defaults written in style.css.
+  // Task 99: optional auto-close of the OPEN island. 0 = off (only a click closes it).
+  { id: "autoCloseSeconds", section: "island", label: "Close automatically after", kind: "number", default: 0, min: 0, max: 600, step: 1, unit: "sec", help: "0 = off: only a click closes the open island. Any other number: the open island also closes by itself after that many seconds. The count only runs while the cursor is off the island, and typing in it starts the count again." },
 
   // ---- Idle section ----
   // How many minutes the closed island waits, untouched, before it shrinks to the mini pill.

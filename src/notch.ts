@@ -10,6 +10,12 @@ let idleDelayMs = 3 * 60 * 1000;
 // The browser's number for the waiting idle timer, so we can cancel it. undefined = no timer is waiting.
 let idleTimer: number | undefined;
 
+// How long the OPEN island stays open by itself before it closes, in milliseconds. 0 = never (only a click closes it). Set by the "Close automatically after" setting (setAutoClose below).
+let autoCloseMs = 0;
+
+// The browser's number for the waiting auto-close timer, so we can cancel it. undefined = no timer is waiting.
+let closeTimer: number | undefined;
+
 // What the island becomes when the idle time is over: "mini" (the tiny pill) or "hidden" (slid away). Set by the "Idle look" setting (setIdleLook below).
 let idleLook: "mini" | "hidden" = "mini";
 
@@ -135,6 +141,39 @@ function applyMode(mode: Mode): void {
   moveTo(mode);
 }
 
+// Is the cursor on the open island (or on the dock under it)? Used so the auto-close never closes it under the cursor.
+function cursorOnIsland(): boolean {
+  // The island box and the dock under it each answer ":hover" (true while the cursor is on them or on something inside them).
+  return Boolean(island?.matches(":hover") || document.querySelector("#dock")?.matches(":hover"));
+}
+
+// (Re)start the auto-close timer. First cancel the old one. Then, only if the island is OPEN, the setting is not 0 and the cursor is off the island, wait autoCloseMs and close it.
+function restartCloseTimer(): void {
+  // Cancel the timer that is waiting (if none is waiting this does nothing).
+  window.clearTimeout(closeTimer);
+  // Forget the old timer number.
+  closeTimer = undefined;
+  // Only an open island closes by itself, and only when the setting is on (not 0).
+  if (state.mode !== "open" || autoCloseMs <= 0) return;
+  // While the cursor is on the island the count does not run; it starts when the cursor leaves (the mouseleave listener in initNotch calls this function again).
+  if (cursorOnIsland()) return;
+  closeTimer = window.setTimeout(() => {
+    // The timer is spent.
+    closeTimer = undefined;
+    // Someone may have closed it meanwhile.
+    if (state.mode !== "open") return;
+    // The cursor came back, or something in the island is being typed in (a text box has the focus): do not close, count again from now.
+    const active = document.activeElement as HTMLElement | null;
+    const typing = Boolean(active && island?.contains(active) && active.matches("input, textarea, select, [contenteditable]"));
+    if (cursorOnIsland() || typing) {
+      restartCloseTimer();
+      return;
+    }
+    // Close it, exactly like a click would.
+    setMode("closed");
+  }, autoCloseMs);
+}
+
 // (Re)start the idle timer. First cancel the old one. Then, only if the island is closed, wait idleDelayMs and shrink to mini. In open or mini mode no timer runs.
 function restartIdleTimer(): void {
   // Cancel the timer that is waiting (if none is waiting this does nothing).
@@ -155,6 +194,8 @@ function setMode(mode: Mode): void {
   applyMode(state.mode);
   // Every mode change restarts the idle timer (it only really runs while closed).
   restartIdleTimer();
+  // An island that just opened starts counting towards its auto-close (if the setting is on); any other mode cancels it.
+  restartCloseTimer();
   // Tell activities.ts that the mode changed: an open island has no room for pop-ups, so it hides them, and shows them again when the island closes.
   window.dispatchEvent(new Event("notch-mode-changed"));
 }
@@ -309,6 +350,16 @@ export function setIdleDelay(ms: number): void {
   restartIdleTimer();
 }
 
+// Change how long the OPEN island stays open before it closes by itself, in milliseconds. 0 = never (only a click closes it). Example: setAutoClose(5000) = 5 seconds. Set by the "Close automatically after" setting.
+export function setAutoClose(ms: number): void {
+  // Refuse numbers that make no sense (not a number, infinite or negative), with a clear message.
+  if (!Number.isFinite(ms) || ms < 0) throw new Error(`setAutoClose needs 0 or more milliseconds, got ${ms}`);
+  // Remember the new time.
+  autoCloseMs = ms;
+  // Start counting again with it (or stop counting when it is 0).
+  restartCloseTimer();
+}
+
 // Wake the island up: if it is the mini pill or hidden, go back to the closed (idle-full) island. In any other mode nothing happens.
 function wake(): void {
   // Only the mini pill or a hidden island can be woken, so in any other mode stop here.
@@ -443,5 +494,19 @@ export function initNotch(el: HTMLElement): void {
   // (Only the MINI pill wakes by touch. A hidden island has its own rule: the cursor must rest on the top edge, so its thin line does not pop out the moment the cursor passes over it.)
   el.addEventListener("mouseenter", () => {
     if (state.mode === "mini") wake();
+  });
+  // Auto-close: the count stops while the cursor is on the island or its dock, and starts again when it leaves. (The dock may sit outside the island box, so it gets the same two listeners.)
+  for (const part of [el, document.querySelector<HTMLElement>("#dock")]) {
+    part?.addEventListener("mouseenter", () => {
+      // Cursor on the island: stop counting.
+      window.clearTimeout(closeTimer);
+      closeTimer = undefined;
+    });
+    // Cursor left: count from now (a short pause lets the cursor cross from the island to its dock without a restart).
+    part?.addEventListener("mouseleave", () => window.setTimeout(restartCloseTimer, 30));
+  }
+  // Typing inside the open island starts the count again (a to-do being written must not vanish).
+  window.addEventListener("keydown", () => {
+    if (state.mode === "open") restartCloseTimer();
   });
 }
