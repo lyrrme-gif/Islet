@@ -5,7 +5,7 @@
 import { SETTINGS, findSetting, defaultValues, cleanValue, type SettingValue } from "./settings";
 
 // The name under which everything is saved in the browser storage. Changing it would make old saved values invisible.
-const STORAGE_KEY = "lyrrs-notch-settings";
+const STORAGE_KEY = "islet-settings";
 
 // The current values, for example { openWidth: 420, look: "attached", ... }. Only this file may change it.
 let values: Record<string, SettingValue> = defaultValues();

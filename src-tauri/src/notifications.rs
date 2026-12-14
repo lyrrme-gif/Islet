@@ -322,7 +322,7 @@ fn run(handle: &AppHandle) -> Result<(), String> {
         return Err(format!("notification database not found in {}", dir.display()));
     }
     // A private folder for the temporary copies.
-    let tmp = std::env::temp_dir().join("lyrrs-notch-wpn");
+    let tmp = std::env::temp_dir().join("islet-wpn");
     // Make sure it exists.
     fs::create_dir_all(&tmp).map_err(|error| format!("could not create {}: {error}", tmp.display()))?;
     // The pipe: the file watcher sends "something changed", the loop below receives it.
@@ -391,7 +391,7 @@ fn run(handle: &AppHandle) -> Result<(), String> {
         // Go through the new toasts, oldest first.
         for row in rows {
             // Ignore toasts of this program itself.
-            if row.app_id.to_ascii_lowercase().contains("lyrrs") {
+            if row.app_id.to_ascii_lowercase().contains("islet") {
                 continue;
             }
             // Understand the XML; skip toasts without text.
@@ -504,7 +504,7 @@ mod tests {
     fn dump_real_database() {
         // The real folder and a private temp folder.
         let dir = db_dir().expect("no LOCALAPPDATA");
-        let tmp = std::env::temp_dir().join("lyrrs-notch-wpn-test");
+        let tmp = std::env::temp_dir().join("islet-wpn-test");
         fs::create_dir_all(&tmp).unwrap();
         // Everything stored.
         let (rows, top) = read_now(&dir, &tmp, 0).expect("could not read the database");

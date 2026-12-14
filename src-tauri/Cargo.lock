@@ -1596,6 +1596,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 
 [[package]]
+name = "islet"
+version = "0.0.0"
+dependencies = [
+ "aes",
+ "base64 0.23.1",
+ "flate2",
+ "md5",
+ "notify",
+ "png",
+ "roxmltree",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "unicode-normalization",
+ "ureq",
+ "windows 0.61.3",
+ "windows-core 0.61.2",
+ "winreg",
+]
+
+[[package]]
 name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1926,29 +1949,6 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
-
-[[package]]
-name = "lyrrs-notch"
-version = "0.0.0"
-dependencies = [
- "aes",
- "base64 0.23.1",
- "flate2",
- "md5",
- "notify",
- "png",
- "roxmltree",
- "rusqlite",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "unicode-normalization",
- "ureq",
- "windows 0.61.3",
- "windows-core 0.61.2",
- "winreg",
-]
 
 [[package]]
 name = "markup5ever"

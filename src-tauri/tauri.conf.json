@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Lyrrs Notch",
+  "productName": "Islet",
   "version": "0.0.0",
-  "identifier": "com.lyrrs.notch",
+  "identifier": "com.lyrrs.islet",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5173",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Lyrrs Notch",
+        "title": "Islet",
         "width": 480,
         "height": 190,
         "center": true,

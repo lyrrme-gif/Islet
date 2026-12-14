@@ -20,7 +20,7 @@ use windows::Win32::System::Diagnostics::Etw::{
 };
 
 // The name of our session. Windows keeps sessions by name, so this must be unique to us.
-const SESSION_NAME: &str = "LyrrsNotchFps";
+const SESSION_NAME: &str = "IsletFps";
 
 // The graphics event source of Direct3D 10/11/12 (DXGI). Its event number 42 = "Present started" = one picture handed to the screen.
 const DXGI: GUID = GUID::from_u128(0xCA11C036_0102_4A2D_A6AD_F03CFED5D3C9);

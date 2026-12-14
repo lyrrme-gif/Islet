@@ -20,7 +20,7 @@ export type Placement = { id: string; x: number; y: number; w: number; h: number
 export type Metrics = { cellW: number; cellH: number; maxW: number; maxH: number };
 
 // The name under which the layout is saved in the browser storage.
-const KEY = "lyrrs-notch-home-layout";
+const KEY = "islet-home-layout";
 
 // Widgets that were merged (2026-12-11): the OLD saved id on the left becomes the NEW widget on the right. The two clocks are one Clock now and the Date is the small form of the Calendar. When an old layout had two of them, only the first one is kept (a widget may only be placed once).
 const OLD_IDS: Record<string, string> = { "clock-analog": "clock", "clock-digital": "clock", date: "calendar" };

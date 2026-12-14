@@ -29,7 +29,7 @@ use tauri::{AppHandle, Emitter};
 // The address of LRCLIB's web service.
 const LRCLIB: &str = "https://lrclib.net/api";
 // How we introduce ourselves to the services (LRCLIB asks apps to say who they are).
-const USER_AGENT: &str = "Lyrrs-Notch/0.1 (personal desktop island)";
+const USER_AGENT: &str = "Islet/0.1 (personal desktop island)";
 // How long one web call may take before we give up on it, in seconds.
 const TIMEOUT_S: u64 = 8;
 // A song that NO service had is searched again after this many seconds (3 days): lyrics get added to the services over time.
@@ -746,12 +746,12 @@ pub fn song_id(title: &str, artist: &str) -> String {
     format!("{hash:016x}")
 }
 
-// The folder where lyrics are saved: %APPDATA%\Lyrrs-Notch\lyrics (made if missing). None = no AppData folder.
+// The folder where lyrics are saved: %APPDATA%\Islet\lyrics (made if missing). None = no AppData folder.
 fn store_dir() -> Option<PathBuf> {
     // The user's AppData folder.
     let base = std::env::var_os("APPDATA")?;
     // Our lyrics folder inside it.
-    let dir = PathBuf::from(base).join("Lyrrs-Notch").join("lyrics");
+    let dir = PathBuf::from(base).join("Islet").join("lyrics");
     // Make sure it exists.
     std::fs::create_dir_all(&dir).ok()?;
     // Hand it out.

@@ -148,7 +148,7 @@ fn open_settings(app: &AppHandle) {
     // No settings window yet: build one. It loads settings.html (our second page), has no title bar, and is NOT always on top or see-through, so it behaves like any normal Windows window.
     let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
         // The text in the window's title bar.
-        .title("Lyrrs Notch settings")
+        .title("Islet settings")
         // No Windows title bar (so no minimize / maximize): the page draws its own close button.
         .decorations(false)
         // Double-clicking the drag strip must not maximize it either.
@@ -418,7 +418,7 @@ fn main() {
                 // Use the same icon as the window (from the icons folder in tauri.conf.json).
                 .icon(app.default_window_icon().expect("no app icon found").clone())
                 // The text shown when the mouse rests on the icon.
-                .tooltip("Lyrrs Notch")
+                .tooltip("Islet")
                 // Show our menu when the icon is clicked.
                 .menu(&menu)
                 // Run this code whenever a menu line is clicked. "event.id" tells which line it was.
@@ -447,5 +447,5 @@ fn main() {
         // Run it. "generate_context" reads tauri.conf.json (window size, transparent, always on top...) and hands it to Tauri.
         .run(tauri::generate_context!())
         // If the app cannot start, stop and print this message so we can see why.
-        .expect("could not start the Lyrrs Notch window");
+        .expect("could not start the Islet window");
 }

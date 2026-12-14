@@ -64,7 +64,7 @@ type Filter = "all" | "images" | "files" | "folders";
 type Entry = { kind: "card"; card: Card } | { kind: "folder"; folder: Folder };
 
 // Where the folders are saved (this window's own storage).
-const FOLDERS_KEY = "lyrrs-notch-clipboard-folders";
+const FOLDERS_KEY = "islet-clipboard-folders";
 // The chips, in order.
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },

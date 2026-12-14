@@ -1,6 +1,6 @@
 // lockscreen.rs: change the Windows LOCK SCREEN picture (task 101, step 5a).
 // Only a STILL picture is possible: Windows draws the lock screen itself, so no video, no clicks, no live lyrics there.
-// Before the first change we save the picture that is there now (lockscreen-original.jpg in %APPDATA%\Lyrrs-Notch) so the "restore" button can put it back.
+// Before the first change we save the picture that is there now (lockscreen-original.jpg in %APPDATA%\Islet) so the "restore" button can put it back.
 // Known Windows limit: if the user had "Windows spotlight", restore sets that saved normal picture, not spotlight again.
 
 // Folder paths.
@@ -22,12 +22,12 @@ use windows::Storage::Streams::DataReader;
 // LockScreen = the Windows object that knows the lock screen picture.
 use windows::System::UserProfile::LockScreen;
 
-// Our folder: %APPDATA%\Lyrrs-Notch (None = this PC has no AppData folder).
+// Our folder: %APPDATA%\Islet (None = this PC has no AppData folder).
 fn folder() -> Option<PathBuf> {
     // The user's AppData folder.
     let base = std::env::var_os("APPDATA")?;
     // Our own folder inside it.
-    Some(PathBuf::from(base).join("Lyrrs-Notch"))
+    Some(PathBuf::from(base).join("Islet"))
 }
 
 // Where the saved original picture lives.

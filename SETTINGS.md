@@ -49,7 +49,7 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | 12-hour / 24-hour (digital clock widget; the Timer's "Rings at" follows it) | choice | 24 | NOW (clockFormat) |
 | Show seconds (digital clock digits and analog second hand) | on / off | on | NOW (clockSeconds) |
 | Clock style (digits and face / digits only / face only) | - | - | REMOVED 2026-12-11: replaced by ONE Clock widget: small = digital time, medium / big = analog face |
-| Which widgets are on Home and where (4 x 2 grid; Edit button: drag, red minus; "+ Add widget" list) | layout | clock, calendar | NOW (saved in localStorage "lyrrs-notch-home-layout", src/home/layout.ts; not a settings-window entry on purpose, it is edited on Home itself) |
+| Which widgets are on Home and where (4 x 2 grid; Edit button: drag, red minus; "+ Add widget" list) | layout | clock, calendar | NOW (saved in localStorage "islet-home-layout", src/home/layout.ts; not a settings-window entry on purpose, it is edited on Home itself) |
 | Widgets so far (2026-12-11, merged): Clock (small digital 1x1 / medium analog 2x2 / big analog + time and date 4x2), Calendar (small = date look 1x1 / medium month 2x2 / big month + today 4x2, Monday first), Music (small cover 1x1 / medium 2x2 / big 3x2; the time line look follows Settings > Music > Music tab: time line) | - | - | NOW |
 | Calendar: week starts on Monday / Sunday | choice | Monday | IDEA |
 | Date widget: format (weekday + day month) | choice | long | IDEA |

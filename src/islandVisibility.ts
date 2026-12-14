@@ -91,7 +91,7 @@ function note(reason: string, details = ""): void {
   if (reason === lastNote) return;
   // Remember it.
   lastNote = reason;
-  // Rust adds the line to %TEMP%\lyrrs-touch.log. An error is ignored.
+  // Rust adds the line to %TEMP%\islet-touch.log. An error is ignored.
   invoke("touch_log", { line: `${new Date().toISOString()} ${reason} ${details}` }).catch(() => {});
 }
 

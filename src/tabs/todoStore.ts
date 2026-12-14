@@ -11,7 +11,7 @@ export interface Todo {
 }
 
 // The name the list is saved under in the browser's storage.
-const KEY = "lyrrs-notch-todos";
+const KEY = "islet-todos";
 // The longest text a to-do can have (the typing field stops at the same number).
 export const TODO_MAX = 120;
 

@@ -17,7 +17,7 @@ Updated every phase. Written for someone who is learning, so nothing is skipped.
 
 ### The files
 - **package.json**: the project's ID card. JSON files cannot hold comments, so here it is line by line:
-  - `"name": "lyrrs-notch"`: the project's name. It has no apostrophe because npm does not allow one.
+  - `"name": "islet"`: the project's name. It has no apostrophe because npm does not allow one.
   - `"private": true`: never publish this to the public npm website by accident.
   - `"version": "0.0.0"`: the project's version number; we do not use it.
   - `"type": "module"`: our files use the modern `import ... from` style.
@@ -33,7 +33,7 @@ Updated every phase. Written for someone who is learning, so nothing is skipped.
 - **PLAN.md**: the phases and the decisions.
 - **HANDOFF.md**: the rules for working across several Claude accounts, and the live task notes.
 - **NOTES.md**: this file.
-- **Start_Notch.bat**: double-click it to start the project: it opens the folder it lives in, downloads the tools if they are missing (first run only), starts the Vite server and opens the page in your browser. Close its window to stop the server. Like Start_Lyra.bat, but with no backend to wait for. In Phase 7 it will start the real window instead of the browser.
+- **Start_Islet.bat**: double-click it to start the project: it opens the folder it lives in, downloads the tools if they are missing (first run only), starts the Vite server and opens the page in your browser. Close its window to stop the server. Like Start_Lyra.bat, but with no backend to wait for. In Phase 7 it will start the real window instead of the browser.
 
 ## Phase 1: the floating pill
 
@@ -193,7 +193,7 @@ The island window is 420x190 and transparent, but the empty part around the smal
 - A click on the mini pill still does nothing (`toggle` ignores it), only the hover wakes it.
 
 ### How we checked
-`npx tsc --noEmit` and `npx vite build` pass. A headless Chrome script (idle delay 300 ms) checked 3 things, all passed: the island starts closed, it shrinks to mini after the idle delay, and moving the cursor onto the mini pill brings it back to closed. The real click-through (clicking an app next to the island) can only be seen in the real window, with Start_Notch.bat.
+`npx tsc --noEmit` and `npx vite build` pass. A headless Chrome script (idle delay 300 ms) checked 3 things, all passed: the island starts closed, it shrinks to mini after the idle delay, and moving the cursor onto the mini pill brings it back to closed. The real click-through (clicking an app next to the island) can only be seen in the real window, with Start_Islet.bat.
 
 ### The window is the whole screen (2026-12-09)
 The window used to be a fixed 480x190 (width and height in tauri.conf.json). Now main.rs (setup) makes it exactly as big as the screen it starts on (`set_size` with the monitor size) and puts its top-left corner on the screen corner (`set_position`). The numbers 480 and 190 in tauri.conf.json are only the starting size for a split second. The island is still centred at the top by the CSS (flex), and click-through lets every click outside the island fall through, so the big empty window blocks nothing. Result: a bigger island later needs no window change. If the Windows taskbar ever hides itself while the island runs, make the height one dot smaller than the screen.

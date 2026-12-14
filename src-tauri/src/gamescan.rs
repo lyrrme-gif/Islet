@@ -386,7 +386,7 @@ mod tests {
     // A fresh empty folder for one test (its own name, so tests never share files).
     fn temp(name: &str) -> PathBuf {
         // Inside Windows' temp folder.
-        let dir = std::env::temp_dir().join(format!("lyrrs-gamescan-{name}"));
+        let dir = std::env::temp_dir().join(format!("islet-gamescan-{name}"));
         // Remove what an earlier run left, then create it again.
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();

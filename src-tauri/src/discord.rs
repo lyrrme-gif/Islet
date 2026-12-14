@@ -232,12 +232,12 @@ fn send_raw_pong(text: &str) -> Result<(), String> {
     Ok(())
 }
 
-// Where we keep the login token between runs: %APPDATA%\Lyrrs-Notch\discord_token.json.
+// Where we keep the login token between runs: %APPDATA%\Islet\discord_token.json.
 fn token_path() -> Option<std::path::PathBuf> {
     // The user's AppData folder.
     let base = std::env::var_os("APPDATA")?;
     // Our own folder inside it.
-    let dir = std::path::PathBuf::from(base).join("Lyrrs-Notch");
+    let dir = std::path::PathBuf::from(base).join("Islet");
     // Make sure it exists.
     std::fs::create_dir_all(&dir).ok()?;
     // The file.

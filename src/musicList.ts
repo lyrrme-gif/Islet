@@ -4,7 +4,7 @@
 export type MusicApp = { app: string; enabled: boolean };
 
 // The name the list is saved under.
-const KEY = "lyrrs-notch.music-apps";
+const KEY = "islet.music-apps";
 // Functions to call when the list changes in THIS window.
 const listeners = new Set<() => void>();
 

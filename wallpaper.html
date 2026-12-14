@@ -5,7 +5,7 @@
     <!-- The page's text is UTF-8, so every letter shows correctly. -->
     <meta charset="UTF-8" />
     <!-- The name in the window's title (never seen, the window has no title bar). -->
-    <title>Lyrrs Notch wallpaper</title>
+    <title>Islet wallpaper</title>
     <style>
       /* The page fills the window, has no gaps, and is black before the first video picture. */
       html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
@@ -79,7 +79,7 @@
       }
 
       // The name under which the island saves all its settings in the browser storage (the same name as in src/settingsStore.ts). This page shares that storage with the island and the settings window.
-      const SETTINGS_KEY = "lyrrs-notch-settings";
+      const SETTINGS_KEY = "islet-settings";
 
       // Read the saved settings as an object (an empty object when nothing is saved or the text is broken).
       function readSettings() {
@@ -172,7 +172,7 @@
 
       // ---- Music scene (task 101, step 4b) ----
       // The storage key under which the island writes the song (the same text as in src/wallpaperMusic.ts).
-      const MUSIC_KEY = "lyrrs-notch-wallpaper-music";
+      const MUSIC_KEY = "islet-wallpaper-music";
       // The parts of the scene.
       const sceneEl = document.getElementById("music");
       const sceneBg = document.getElementById("music-bg");

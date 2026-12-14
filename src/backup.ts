@@ -1,16 +1,16 @@
 // backup.ts: the page's side of the BACKUP FILE (the file itself is written by src-tauri/src/backup.rs).
 // Two jobs:
-//  1. startBackup(): whenever something of ours changes in the browser storage (settings, Home layout, to-dos, weather, clipboard folders ...), a copy of ALL our saved data is sent to Rust, which keeps it in %APPDATA%\Lyrrs-Notch\backup.json.
+//  1. startBackup(): whenever something of ours changes in the browser storage (settings, Home layout, to-dos, weather, clipboard folders ...), a copy of ALL our saved data is sent to Rust, which keeps it in %APPDATA%\Islet\backup.json.
 //  2. restoreIfWiped(): at the very start, BEFORE anything reads its data, if the storage has none of the important data but the backup file has, the data is put back.
 // Everything is best effort: a failing backup never stops the island.
 
 // invoke = call a Rust command.
 import { invoke } from "@tauri-apps/api/core";
 
-// Every key of ours in the storage starts with this ("lyrrs-notch-settings", "lyrrs-notch.games" ...). Other things in the storage are not ours and are never copied.
-const PREFIX = "lyrrs-notch";
+// Every key of ours in the storage starts with this ("islet-settings", "islet.games" ...). Other things in the storage are not ours and are never copied.
+const PREFIX = "islet";
 // The keys that hold the user's own work. "Wiped" means none of these exists; a snapshot without any of them is never written (it would only replace a good backup with an empty picture).
-const IMPORTANT = ["lyrrs-notch-settings", "lyrrs-notch-home-layout", "lyrrs-notch-todos"];
+const IMPORTANT = ["islet-settings", "islet-home-layout", "islet-todos"];
 // After a change we wait this long for more changes before writing, so a burst of changes (dragging a widget) makes one write.
 const DELAY_MS = 1500;
 
@@ -18,6 +18,41 @@ const DELAY_MS = 1500;
 let timer: number | undefined;
 // The data of the last copy we sent (to skip a write when nothing changed).
 let lastKeysText = "";
+
+// The project was called Lyrrs-Notch before. This is how its saved keys started.
+const OLD_PREFIX = "lyrrs-notch";
+
+// Give an old key its new name (a new name stays as it is).
+function newName(key: string): string {
+  // Old start: swap it for the new start. Anything else: unchanged.
+  return key.startsWith(OLD_PREFIX) ? PREFIX + key.slice(OLD_PREFIX.length) : key;
+}
+
+// Saved file paths may point into the old AppData folder: point them at the new one.
+function newPaths(value: string): string {
+  // Only the folder right after "Roaming" is touched, so your own texts stay as they are.
+  return value.replace(/(Roaming[\\/]+)Lyrrs-Notch/g, "$1Islet");
+}
+
+// One time: move everything saved under the old names to the new names. Must run before anything reads its data.
+export function moveOldKeys(): void {
+  // The storage can be blocked, so guard it.
+  try {
+    // List the old keys first (changing the storage while walking through it would skip some).
+    const old = Object.keys(localStorage).filter((key) => key.startsWith(OLD_PREFIX));
+    // Move them one by one.
+    for (const key of old) {
+      // The saved text.
+      const value = localStorage.getItem(key);
+      // Save it under the new name, unless something is already there.
+      if (value !== null && localStorage.getItem(newName(key)) === null) localStorage.setItem(newName(key), newPaths(value));
+      // The old name is not needed any more.
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Could not move: carry on, the next start tries again.
+  }
+}
 
 // Is the Rust side there? (In a plain browser, for example in tests, it is not: then there is no backup at all.)
 function hasRust(): boolean {
@@ -100,14 +135,16 @@ export async function restoreIfWiped(): Promise<void> {
     // Not what we expect: leave it alone.
     if (typeof keys !== "object" || keys === null) return;
     // Put every saved key back that is still missing.
-    for (const [key, value] of Object.entries(keys)) {
+    for (const [oldKey, value] of Object.entries(keys)) {
+      // The key under its new name.
+      const key = newName(oldKey);
       // Only our own keys, and only plain texts.
       if (!key.startsWith(PREFIX) || typeof value !== "string") continue;
       // Do not overwrite anything that is already there.
-      if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, newPaths(value));
     }
     // Say so in the console (for whoever looks).
-    console.info("Lyrrs-Notch: the saved data was empty, restored it from the backup file.");
+    console.info("Islet: the saved data was empty, restored it from the backup file.");
   } catch {
     // No restore this time.
   }

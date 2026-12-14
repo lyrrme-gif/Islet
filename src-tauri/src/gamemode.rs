@@ -313,9 +313,9 @@ pub fn set_games(games: Vec<GameEntry>) {
 pub fn start(handle: AppHandle) {
     // Store the app pointer for the event function.
     let _ = APP.set(handle);
-    // While developing only: LYRRS_TEST_GAME=notepad.exe makes that program a pretend game, so detection can be tested without the page.
+    // While developing only: ISLET_TEST_GAME=notepad.exe makes that program a pretend game, so detection can be tested without the page.
     if cfg!(debug_assertions) {
-        if let Ok(test) = std::env::var("LYRRS_TEST_GAME") {
+        if let Ok(test) = std::env::var("ISLET_TEST_GAME") {
             *GAMES.lock().unwrap() = Some(table(vec![GameEntry { name: "Test game".into(), exes: vec![test] }]));
         }
     }

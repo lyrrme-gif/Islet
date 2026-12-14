@@ -1,7 +1,7 @@
 # The package: the name and version of our Rust program.
 [package]
 # The program's name (like package.json "name"). No apostrophes allowed here either.
-name = "lyrrs-notch"
+name = "islet"
 # Its version number.
 version = "0.0.0"
 # Which edition (generation) of the Rust language we write in. 2021 is the same one Lyra uses.

@@ -7,7 +7,7 @@ import { musicNow } from "./popups/music";
 import { getSetting } from "./settingsStore";
 
 // The storage key the wallpaper page reads (wallpaper.html uses the same text).
-const KEY = "lyrrs-notch-wallpaper-music";
+const KEY = "islet-wallpaper-music";
 
 // One lyric line as the wallpaper page gets it: when it starts (milliseconds from the start of the song) and its text.
 type Line = { t: number; text: string };

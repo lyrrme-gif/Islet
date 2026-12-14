@@ -14,7 +14,7 @@ export const BUILTIN: { value: "clipboard" | "shazam" | "record"; label: string 
 export const MAX_ITEMS = 12;
 
 // The key in the browser storage for one side (the backup file keeps these).
-export const storageKey = (side: Side): string => `lyrrs-notch-edge-${side}`;
+export const storageKey = (side: Side): string => `islet-edge-${side}`;
 
 // A short name for an app, folder or link: the file name without its ending, or the site name.
 export function nameOf(target: string): string {

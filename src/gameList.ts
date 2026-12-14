@@ -20,9 +20,9 @@ export type Game = {
 type Found = { name: string; exe: string; exes: string[]; source: string };
 
 // The saved list lives under this name in localStorage.
-const LIST_KEY = "lyrrs-notch.games";
+const LIST_KEY = "islet.games";
 // This flag is set after the first scan, so the automatic scan happens only once.
-const SCANNED_KEY = "lyrrs-notch.games.scanned";
+const SCANNED_KEY = "islet.games.scanned";
 
 // The functions to call when the list changes in THIS window (the "storage" message only comes from OTHER windows).
 const listeners = new Set<() => void>();

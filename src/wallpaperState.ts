@@ -1,7 +1,7 @@
 // wallpaperState.ts: what the Wallpaper tab remembers (task 101): which wallpaper was used last, which live video plays right now, and the favourites. Kept in the browser storage under its own name, so it survives a restart. The Wallpaper tab and wallpaperBoot.ts both use it.
 
 // The name under which this is saved in the browser storage (not the settings name, so it never shows up in the settings window).
-const STORAGE_KEY = "lyrrs-notch-wallpaper";
+const STORAGE_KEY = "islet-wallpaper";
 
 // What the last use was: a live "video", a "picture" set as the Windows wallpaper, or "none" (the live video was stopped).
 export type LastKind = "video" | "picture" | "none";

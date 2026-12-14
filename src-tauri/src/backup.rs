@@ -1,6 +1,6 @@
 // backup.rs: the BACKUP FILE of everything the page saves (settings, Home layout, to-dos, weather, clipboard folders ...).
 // Why it exists (task 88): the page keeps its data in the browser storage of the window. That storage can be damaged or emptied (it happened on 2026-12-12 when the app was force-killed). So the page also hands a copy of its data to this file, and when it starts and finds its storage empty it asks for the copy back.
-// The file lives in %APPDATA%\Lyrrs-Notch: backup.json (the newest copy) and backup.prev.json (an older copy, refreshed at most once an hour, in case the newest one is ever bad). This file only stores and returns TEXT; the page decides what is in it.
+// The file lives in %APPDATA%\Islet: backup.json (the newest copy) and backup.prev.json (an older copy, refreshed at most once an hour, in case the newest one is ever bad). This file only stores and returns TEXT; the page decides what is in it.
 
 // Paths and folders.
 use std::path::PathBuf;
@@ -12,12 +12,12 @@ const MAX_BYTES: usize = 5 * 1024 * 1024;
 // The older copy is only renewed when it is at least this old, so it really is "older" and not a twin of the newest one.
 const PREV_MIN_AGE: Duration = Duration::from_secs(60 * 60);
 
-// Our folder: %APPDATA%\Lyrrs-Notch (None = this PC has no AppData folder).
+// Our folder: %APPDATA%\Islet (None = this PC has no AppData folder).
 fn folder() -> Option<PathBuf> {
     // The user's AppData folder.
     let base = std::env::var_os("APPDATA")?;
     // Our own folder inside it.
-    Some(PathBuf::from(base).join("Lyrrs-Notch"))
+    Some(PathBuf::from(base).join("Islet"))
 }
 
 // Is this text a valid JSON text? (A half-written or cut-off file must never be given back as a backup.)
@@ -96,7 +96,7 @@ mod tests {
     #[test]
     fn save_load_and_fallback() {
         // A fresh empty folder to pretend to be AppData.
-        let temp = std::env::temp_dir().join(format!("lyrrs-backup-test-{}", std::process::id()));
+        let temp = std::env::temp_dir().join(format!("islet-backup-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&temp);
         std::fs::create_dir_all(&temp).unwrap();
         std::env::set_var("APPDATA", &temp);
@@ -112,7 +112,7 @@ mod tests {
         backup_save("{\"v\":2}".to_string()).unwrap();
         assert_eq!(backup_load(), Some("{\"v\":2}".to_string()));
         // Damage the newest file (a cut-off text): the older copy is given back.
-        std::fs::write(temp.join("Lyrrs-Notch").join("backup.json"), "{\"v\":").unwrap();
+        std::fs::write(temp.join("Islet").join("backup.json"), "{\"v\":").unwrap();
         assert_eq!(backup_load(), Some("{\"v\":1}".to_string()));
         // Tidy up.
         let _ = std::fs::remove_dir_all(&temp);

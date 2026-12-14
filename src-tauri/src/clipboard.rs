@@ -1,7 +1,7 @@
 // clipboard.rs: the CLIPBOARD TAB's engine. It watches the Windows clipboard and keeps a list of what was copied (text, files, pictures), so the tab can show them as cards.
 // Windows has a "change counter" for the clipboard. We look at it every 350 ms (cheap) and only read the clipboard when the counter moved.
 // The page talks to us with five commands (clipboard_snapshot, clipboard_action, clipboard_clear, clipboard_add_files, clipboard_set_keep) and hears one event: "clipboard-items" (the whole list, every time it changes).
-// Copied files are copied again into our own folder (%APPDATA%\Lyrrs-Notch\clipboard), so a card still works after the original file is deleted. That folder is emptied at every start, unless the "keep" setting is on.
+// Copied files are copied again into our own folder (%APPDATA%\Islet\clipboard), so a card still works after the original file is deleted. That folder is emptied at every start, unless the "keep" setting is on.
 // Copies made by password managers (they ask Windows to keep the copy private) are never stored.
 
 // A hash (a short number made from some data) tells us quickly whether two copies are the same.
@@ -150,12 +150,12 @@ fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
-// Our folder: %APPDATA%\Lyrrs-Notch\clipboard (None = this PC has no AppData folder).
+// Our folder: %APPDATA%\Islet\clipboard (None = this PC has no AppData folder).
 fn base_dir() -> Option<PathBuf> {
     // The user's AppData folder.
     let base = std::env::var_os("APPDATA")?;
     // Our own folder inside it, made if missing.
-    let folder = PathBuf::from(base).join("Lyrrs-Notch").join("clipboard");
+    let folder = PathBuf::from(base).join("Islet").join("clipboard");
     std::fs::create_dir_all(&folder).ok()?;
     Some(folder)
 }

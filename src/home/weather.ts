@@ -29,7 +29,7 @@ const CODES: Record<number, [string, Kind]> = {
 const FRESH_MS = 15 * 60_000;
 const RETRY_MS = 30_000;
 // The name under which the last answer is saved in the browser storage.
-const KEY = "lyrrs-notch-weather";
+const KEY = "islet-weather";
 
 // ---- Pictures (24 x 24, soft round shapes, colours of their own) ----
 // A cloud shape (the colour is given by the caller).

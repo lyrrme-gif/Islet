@@ -1,5 +1,5 @@
 @echo off
-rem Starts Lyrrs-Notch as a desktop window (Tauri). Close the window to stop it.
+rem Starts Islet as a desktop window (Tauri). Close the window to stop it.
 
 rem Go to the folder this file is in (%~dp0 = the folder of this .bat); /d also switches the drive if needed.
 cd /d "%~dp0"
@@ -15,7 +15,7 @@ if not exist node_modules (
 )
 
 rem Tell the user the window is starting.
-echo Starting Lyrrs-Notch as a desktop window...
+echo Starting Islet as a desktop window...
 
 rem Start Tauri: it starts the Vite server (beforeDevCommand in tauri.conf.json) and then opens the window.
 call npm run tauri dev

@@ -263,12 +263,12 @@ pub fn recognise(sound: &[i16]) -> Track {
 
 // ---------------------------------------------------------------- the history file
 
-// The history file: %APPDATA%\Lyrrs-Notch\shazam_history.json (None = this PC has no AppData folder).
+// The history file: %APPDATA%\Islet\shazam_history.json (None = this PC has no AppData folder).
 fn history_file() -> Option<std::path::PathBuf> {
     // The user's AppData folder.
     let base = std::env::var_os("APPDATA")?;
     // Our own folder inside it (made if missing).
-    let folder = std::path::PathBuf::from(base).join("Lyrrs-Notch");
+    let folder = std::path::PathBuf::from(base).join("Islet");
     std::fs::create_dir_all(&folder).ok()?;
     // The file in it.
     Some(folder.join("shazam_history.json"))
