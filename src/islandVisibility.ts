@@ -29,6 +29,58 @@ let buttonDown = false;
 // The island's mode the last time it changed, to notice "was open, now closed" (task 110).
 let previousMode = state.mode;
 
+// FULL SCREEN (task 111). true while an app fills the whole screen (Rust says so).
+let fullscreen = false;
+// true while the island is out in full screen because the cursor was held on its spot.
+let fullOut = false;
+// The waiting "come out" or "go back" timer of full screen (undefined = none).
+let fullTimer: number | undefined;
+
+// Is the full screen rule in charge right now? ("Desktop only" is stricter and stays as it is.)
+function fullRule(): boolean {
+  // Full screen, the switch is on, and not "Desktop only".
+  return fullscreen && getSetting("islandFullscreenHide") !== "off" && !options().desktopOnly;
+}
+
+// Stop the full screen timer.
+function cancelFull(): void {
+  // Cancel it (does nothing when none is waiting).
+  window.clearTimeout(fullTimer);
+  // Forget its number.
+  fullTimer = undefined;
+}
+
+// In full screen the island is away unless it was held out or it is open.
+function fullApply(): void {
+  // Slide it away or bring it back.
+  setTouchAway(!fullOut && state.mode !== "open");
+}
+
+// The cursor moved while the full screen rule is in charge.
+function fullMoved(x: number, y: number): void {
+  // An open island is in use.
+  if (state.mode === "open") return cancelFull();
+  // Is the cursor on the island's spot?
+  const box = shapeRect();
+  const inside = box !== null && within(box, x, y);
+  // Hidden and on the spot, or out and off it: a change is coming, after a wait.
+  if (inside !== fullOut) {
+    // Already counting.
+    if (fullTimer !== undefined) return;
+    // Come out after the hold time; go back a short moment after leaving (so a wobble does not count).
+    fullTimer = window.setTimeout(() => {
+      fullTimer = undefined;
+      fullOut = !fullOut;
+      // An island that went idle must really come out.
+      if (fullOut) wake();
+      fullApply();
+    }, fullOut ? 600 : options().holdMs);
+  } else {
+    // Back where it was: stop counting.
+    cancelFull();
+  }
+}
+
 // TEMPORARY (task 109): the last thing written to the touch log, so the same reason is not written again and again.
 let lastNote = "";
 
@@ -111,6 +163,19 @@ function refresh(): void {
   const { desktopOnly, appHide } = options();
   // "Desktop only" and an app is in front: the island is away.
   setDesktopAway(desktopOnly && !onDesktop);
+  // Full screen takes over from the touch-hide (task 111).
+  if (fullRule()) {
+    // Forget any touch-hide in progress.
+    cancelHold();
+    touchRect = null;
+    waitForLeave = false;
+    fullApply();
+    return;
+  }
+  // No full screen rule: forget its state, and show the island unless a touch hides it.
+  cancelFull();
+  fullOut = false;
+  setTouchAway(touchRect !== null);
   // The touch-hide only works with "Always shown", inside an app, and when its own switch is on. Otherwise a hidden island must come back.
   if (touchRect && (desktopOnly || !appHide || onDesktop)) showAgain(false);
   // The same reset for the "must leave first" flag.
@@ -121,6 +186,8 @@ function refresh(): void {
 function cursorMoved(x: number, y: number): void {
   // The current settings.
   const { desktopOnly, appHide, holdMs } = options();
+  // Full screen has its own rule.
+  if (fullRule()) return fullMoved(x, y);
   // The touch-hide is not wanted right now (wrong setting, or the desktop is in front): nothing to do.
   if (desktopOnly || !appHide || onDesktop) {
     // TEMPORARY log: which of the three stopped it.
@@ -195,6 +262,21 @@ export function initIslandVisibility(): void {
     onDesktop = value;
     refresh();
   }).catch(() => {});
+  // Ask once if an app is in full screen already.
+  invoke<boolean>("foreground_fullscreen").then((value) => {
+    fullscreen = value;
+    refresh();
+  }).catch(() => {});
+  // Full screen started or ended.
+  listen<boolean>("foreground-fullscreen", (event) => {
+    // Nothing new.
+    if (event.payload === fullscreen) return;
+    // Remember it and start from "hidden".
+    fullscreen = event.payload;
+    fullOut = false;
+    cancelFull();
+    refresh();
+  }).catch(() => {});
   // Rust sends "foreground-desktop" (true / false) whenever the front window flips between the desktop and an app.
   listen<boolean>("foreground-desktop", (event) => {
     // Remember the new answer.
@@ -224,7 +306,7 @@ export function initIslandVisibility(): void {
   // A change of one of our three settings: work everything out again.
   onSettingChange((id) => {
     // Only our own settings matter.
-    if (id === "islandVisibility" || id === "islandAppHide" || id === "islandHoldSeconds") refresh();
+    if (id === "islandVisibility" || id === "islandAppHide" || id === "islandHoldSeconds" || id === "islandFullscreenHide") refresh();
   });
   // The island opened by itself (a shortcut, a drag) while hidden by a touch: bring it back, an open island must be visible.
   window.addEventListener("notch-mode-changed", () => {
@@ -232,6 +314,15 @@ export function initIslandVisibility(): void {
     if (state.mode === "open" && touchRect) showAgain(false);
     // The person just closed the island: it must not run away under the same cursor.
     if (previousMode === "open" && state.mode === "closed") waitForLeave = true;
+    // Full screen: an open island shows; a just closed one stays only while the cursor is still on it.
+    if (fullRule() && previousMode !== state.mode) {
+      cancelFull();
+      if (previousMode === "open") {
+        const box = shapeRect();
+        fullOut = box !== null && lastCursor !== null && within(box, lastCursor[0], lastCursor[1]);
+      }
+      fullApply();
+    }
     // Remember the mode for next time.
     previousMode = state.mode;
   });
