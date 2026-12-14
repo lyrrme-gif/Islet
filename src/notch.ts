@@ -414,8 +414,9 @@ export function setTouchAway(away: boolean): void {
   applyAway();
 }
 
+// (Exported for islandVisibility.ts, task 110.)
 // Wake the island up: if it is the mini pill or hidden, go back to the closed (idle-full) island. In any other mode nothing happens.
-function wake(): void {
+export function wake(): void {
   // Only the mini pill or a hidden island can be woken, so in any other mode stop here.
   if (state.mode !== "mini" && state.mode !== "hidden") return;
   // Go back to closed. setMode also restarts the idle timer, so the island can shrink again later.
@@ -447,7 +448,12 @@ export function setEdgeTouch(touching: boolean): void {
   // Only a touch on a hidden island starts the count (a cursor already resting there before the island hid does not count, it has to come back to the edge).
   if (!touching || state.mode !== "hidden") return;
   // After the rest time, wake the island (wake itself checks it is still hidden).
-  wakeTimer = window.setTimeout(wake, wakeDwellMs);
+  wakeTimer = window.setTimeout(() => {
+    // Tell islandVisibility.ts that the person asked for the island on purpose, so it must not hide again under this cursor (task 110).
+    if (state.mode === "hidden") window.dispatchEvent(new Event("notch-woken-by-edge"));
+    // Bring it out.
+    wake();
+  }, wakeDwellMs);
 }
 
 // How many normal clicks the island box has seen so far. The safety nets compare this number before and after a tap.

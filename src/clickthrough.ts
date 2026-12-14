@@ -15,7 +15,7 @@ let lastDockSent = "";
 // Send the island's rectangle to Rust, but only if it changed. Returns true if something new was sent.
 function report(island: HTMLElement): boolean {
   // Ask the browser where the island is right now: distances in CSS pixels from the top-left corner of the window. We measure the black SHAPE (it is wider than the island box, because of the shoulders), so clicks on the shoulders count as "on the island". If the shape is not there, we measure the island box itself. While the island is AWAY (task 106, slid out of the screen) it takes no clicks at all, so we report an empty rectangle.
-  const box = document.documentElement.dataset.away === "true" ? { left: 0, top: 0, width: 0, height: 0 } : (document.querySelector("#notch-shape path") ?? island).getBoundingClientRect();
+  const box = document.documentElement.dataset.away === "true" || document.documentElement.dataset.touched === "true" ? { left: 0, top: 0, width: 0, height: 0 } : (document.querySelector("#notch-shape path") ?? island).getBoundingClientRect();
   // Turn the four numbers into one short text, so comparing with the last one is easy.
   const text = `${box.left},${box.top},${box.width},${box.height}`;
   // Same as last time: nothing to tell Rust, so stop here.

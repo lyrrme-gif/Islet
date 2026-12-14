@@ -208,6 +208,11 @@ export function initShortcuts(): void {
     el?.addEventListener("mouseenter", enter);
     el?.addEventListener("mouseleave", leave);
   }
+  // A touch-hide takes the island from under the cursor without a "mouseleave", so forget the touch (task 110).
+  window.addEventListener("notch-reshaped", () => {
+    // Only for a touch-hide.
+    if (document.documentElement.dataset.touched === "true") touching = false;
+  });
   // The island opens, closes or goes mini: show or hide.
   window.addEventListener("notch-mode-changed", update);
   // The island slid away or came back (notch.ts sends "notch-reshaped" then): show or hide the pills too.

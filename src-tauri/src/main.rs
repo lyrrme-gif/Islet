@@ -340,6 +340,10 @@ fn main() {
                     let want_ignore = !(inside || on_side || on_edge || drag_hold);
                     // TAP WATCH: is the left mouse button held down right now? (GetAsyncKeyState asks Windows directly, so it works even while our window lets clicks fall through. The top bit means "down".)
                     let down = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) } as u16 & 0x8000 != 0;
+                    // Tell the page when the button goes down or up: the touch-hide must not run away from a drag (task 110).
+                    if down != was_down {
+                        let _ = handle.emit("mouse-button", down);
+                    }
                     // The button was just pressed (it was up in the last round, it is down now).
                     if down && !was_down {
                         // The press is "blind" when it lands on the island but the window was (or had only just stopped) ignoring clicks, so the page may never receive it.

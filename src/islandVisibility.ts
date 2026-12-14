@@ -11,7 +11,7 @@ import { getSetting, onSettingChange } from "./settingsStore";
 // The island's state (closed, open ...).
 import { state } from "./state";
 // The two switches that slide the island away.
-import { setDesktopAway, setTouchAway, popupShowing } from "./notch";
+import { setDesktopAway, setTouchAway, popupShowing, wake } from "./notch";
 
 // True while the desktop (or the taskbar) is in front. It starts true, like foreground.rs, so the island is shown until we know better.
 let onDesktop = true;
@@ -23,6 +23,11 @@ let touchRect: { left: number; top: number; right: number; bottom: number } | nu
 let holdTimer: number | undefined;
 // true after the island came back because the cursor was HELD on it: it must not hide again until the cursor has left that spot once.
 let waitForLeave = false;
+
+// true while the left mouse button is held down anywhere on the screen (main.rs tells us). Something is being dragged then, so the island must not run away (task 110).
+let buttonDown = false;
+// The island's mode the last time it changed, to notice "was open, now closed" (task 110).
+let previousMode = state.mode;
 
 // TEMPORARY (task 109): the last thing written to the touch log, so the same reason is not written again and again.
 let lastNote = "";
@@ -49,26 +54,31 @@ function options(): { desktopOnly: boolean; appHide: boolean; holdMs: number } {
   return { desktopOnly, appHide, holdMs };
 }
 
-// Where the island's black shape SETTLES, as four edges. null when the page has no shape yet. While the island is still sliding (coming back after a touch-hide) its live box is higher up than its real place, so we take the current slide away again: touching the place where the island is going to be counts at once (task 108).
+// Where the island SETTLES, as four edges, worked out from the size notch.ts asked for. The picture on screen may still be sliding or growing, so we do not measure it (tasks 108 and 110). null when there is no island yet.
 function shapeRect(): { left: number; top: number; right: number; bottom: number } | null {
-  // The black shape (it includes the shoulders, like the click rectangle that clickthrough.ts sends to Rust).
-  const shape = document.querySelector("#notch-shape path");
+  // The island box; notch.ts writes its final width and height on it at once.
+  const island = document.getElementById("notch");
+  // The final width and height.
+  const width = parseFloat(island?.style.width ?? "");
+  const height = parseFloat(island?.style.height ?? "");
   // Not there yet: no answer.
-  if (!shape) return null;
-  // Ask the browser for its box.
-  const box = shape.getBoundingClientRect();
-  // How far the shape is slid up right now (style.css moves the whole #notch-shape picture with a transform). 0 when it is not moving.
-  let slide = 0;
-  // The picture that carries the slide.
-  const picture = document.getElementById("notch-shape");
-  if (picture) {
-    // The transform as text ("none" or "matrix(...)").
-    const transform = getComputedStyle(picture).transform;
-    // The vertical move is the number "m42" of the matrix.
-    if (transform && transform !== "none") slide = new DOMMatrixReadOnly(transform).m42;
-  }
-  // Give the four edges back, moved down by the slide so they are the settled place.
-  return { left: box.left, top: box.top - slide, right: box.right, bottom: box.bottom - slide };
+  if (!width || !height) return null;
+  // The page's size variables.
+  const root = getComputedStyle(document.documentElement);
+  // The empty space above the island (0 when attached).
+  const gap = parseFloat(root.getPropertyValue("--notch-gap")) || 0;
+  // The shoulders of the attached look stick out on both sides.
+  const shoulder = state.look === "floating" ? 0 : parseFloat(root.getPropertyValue("--notch-shoulder")) || 0;
+  // Half of the full width.
+  const half = width / 2 + shoulder;
+  // The island is always in the middle of the window.
+  return { left: window.innerWidth / 2 - half, top: gap, right: window.innerWidth / 2 + half, bottom: gap + height };
+}
+
+// Is the point (x, y) inside these four edges?
+function within(box: { left: number; top: number; right: number; bottom: number }, x: number, y: number): boolean {
+  // All four sides must agree.
+  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
 }
 
 // Stop waiting for the hold time (if a timer is waiting).
@@ -91,6 +101,8 @@ function showAgain(held: boolean): void {
   waitForLeave = held;
   // Slide the island back in.
   setTouchAway(false);
+  // The cursor was held to get it back: an island that went idle (mini or hidden) meanwhile must really come out (task 110).
+  if (held) wake();
 }
 
 // Work out everything again from the settings and the front window. Called when a setting changes and when the front window flips.
@@ -119,7 +131,10 @@ function cursorMoved(x: number, y: number): void {
   // The island is already hidden by a touch: watch where the cursor is.
   if (touchRect) {
     // Is the cursor still on the spot where the island was?
-    const inside = x >= touchRect.left && x <= touchRect.right && y >= touchRect.top && y <= touchRect.bottom;
+    // (The island may have grown meanwhile, for example a mini pill that woke up: its new place counts too, so it does not flicker.)
+    const now = shapeRect();
+    // On the old place or the new one.
+    const inside = within(touchRect, x, y) || (now !== null && within(now, x, y));
     // It left: the island comes back at once.
     if (!inside) showAgain(false);
     // Done for this move.
@@ -142,7 +157,7 @@ function cursorMoved(x: number, y: number): void {
     return;
   }
   // Is the cursor on the island?
-  const inside = x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  const inside = within(box, x, y);
   // The cursor is off the island: it may hide again next time (the "must leave first" rule is over).
   if (!inside) {
     // TEMPORARY log: the cursor is judged to be off the island.
@@ -157,6 +172,8 @@ function cursorMoved(x: number, y: number): void {
     // Stop here.
     return;
   }
+  // A drag is going on (a file on its way to the island, for example): stay.
+  if (buttonDown) return;
   // TEMPORARY log: the hide starts.
   note("HIDE", `cursor=${x},${y}`);
   // Touched: remember where the island is, slide it away and start counting the hold time.
@@ -187,6 +204,16 @@ export function initIslandVisibility(): void {
     // The cursor may be resting on the island's spot while you switch into an app: no new "cursor-pos" comes then, so check its last place now (task 108).
     if (lastCursor) cursorMoved(lastCursor[0], lastCursor[1]);
   }).catch(() => {});
+  // Rust says when the left mouse button goes down or up.
+  listen<boolean>("mouse-button", (event) => {
+    // Remember it.
+    buttonDown = event.payload;
+  }).catch(() => {});
+  // The top edge woke a hidden island: leave it out until the cursor has left it once.
+  window.addEventListener("notch-woken-by-edge", () => {
+    // Same rule as after a hold.
+    waitForLeave = true;
+  });
   // Rust sends the cursor place as [x, y].
   listen<[number, number]>("cursor-pos", (event) => {
     // Remember the place for the re-check above.
@@ -203,6 +230,10 @@ export function initIslandVisibility(): void {
   window.addEventListener("notch-mode-changed", () => {
     // Open and hidden by a touch: show it again.
     if (state.mode === "open" && touchRect) showAgain(false);
+    // The person just closed the island: it must not run away under the same cursor.
+    if (previousMode === "open" && state.mode === "closed") waitForLeave = true;
+    // Remember the mode for next time.
+    previousMode = state.mode;
   });
   // Use the saved settings right away.
   refresh();
