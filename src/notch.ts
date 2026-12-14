@@ -214,6 +214,12 @@ export function setActivitySize(size: { width: number; height: number } | null):
   applyMode(state.mode);
 }
 
+// Is a pop-up (music, recording ...) showing on the island right now? A mini or hidden island with one looks like the normal island, so islandVisibility.ts must treat it as on screen (task 109).
+export function popupShowing(): boolean {
+  // activitySize is only set while a pop-up is up.
+  return activitySize !== null;
+}
+
 // Flip the island: if it is closed make it open, otherwise make it closed.
 function toggle(): void {
   // A mini or hidden island that is showing a pop-up (a music pill ...) is visible, so a click on it opens the island at once (task 32), without waiting for the hover / top edge wake-up.

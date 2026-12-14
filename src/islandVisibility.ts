@@ -11,7 +11,7 @@ import { getSetting, onSettingChange } from "./settingsStore";
 // The island's state (closed, open ...).
 import { state } from "./state";
 // The two switches that slide the island away.
-import { setDesktopAway, setTouchAway } from "./notch";
+import { setDesktopAway, setTouchAway, popupShowing } from "./notch";
 
 // True while the desktop (or the taskbar) is in front. It starts true, like foreground.rs, so the island is shown until we know better.
 let onDesktop = true;
@@ -125,8 +125,8 @@ function cursorMoved(x: number, y: number): void {
     // Done for this move.
     return;
   }
-  // The island is shown. Only a closed or mini island hides by touch (an open island is in use, a hidden-idle island is already a thin line).
-  if (state.mode !== "closed" && state.mode !== "mini") {
+  // The island is shown. An open island is in use, and a hidden-idle island with no pop-up is already a thin line. A hidden-idle island that shows a pop-up (recording, music) looks like a normal island, so it hides by touch too (task 109).
+  if (state.mode === "open" || (state.mode === "hidden" && !popupShowing())) {
     // TEMPORARY log: the mode that stopped it.
     note(`skip mode ${state.mode}`);
     // Stop here.
