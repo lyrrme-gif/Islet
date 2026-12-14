@@ -380,15 +380,15 @@ export function setAutoClose(ms: number): void {
 // ISLAND VISIBILITY (task 106). "Away" = the island is slid fully up out of the screen and takes no clicks. Two different reasons can send it away, so they are two flags: desktopAway = the setting is "Desktop only" and an app is in front; touchAway = the cursor touched the island inside an app ("Hide when touched"). islandVisibility.ts sets both.
 let desktopAway = false;
 let touchAway = false;
-// The third reason (task 112): an app fills the whole screen. Nothing at all shows then, not even the thin line.
+// The third reason (task 112): an app fills the whole screen. The island hides like a touch-hide, leaving the thin line.
 let fullAway = false;
 
 // Write the combined answer on the page root as "data-away" (style.css slides the island up for "true"), and tell clickthrough.ts so it stops reporting the island's place.
 function applyAway(): void {
   // The full slide-out ("away") is only for the "Desktop only" reason.
-  const away = desktopAway || fullAway;
+  const away = desktopAway;
   // A touch-hide looks EXACTLY like the Hidden idle look (thin line left, no fade), so it gets its own flag "data-touched" that style.css treats like data-hidden.
-  const touched = touchAway;
+  const touched = touchAway || fullAway; // full screen uses the same hidden look: the thin line stays
   // Nothing changed: do nothing.
   if (document.documentElement.dataset.away === String(away) && document.documentElement.dataset.touched === String(touched)) return;
   // Write both for style.css.
