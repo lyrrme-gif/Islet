@@ -1,5 +1,5 @@
 // foreground.rs: tells the page whether the user is on the DESKTOP (nothing in front but the desktop or the taskbar) or INSIDE AN APP (a normal window is in front). The "Island visibility" setting uses it (task 106).
-// How: a small thread looks at the front window about 6 times a second and sends the message "foreground-desktop" (true / false) only when the answer changes.
+// How: a small thread looks at the front window about 20 times a second and sends the message "foreground-desktop" (true / false) only when the answer changes.
 
 // Tauri's "Emitter" lets us send a message to the pages.
 use tauri::{AppHandle, Emitter};
@@ -63,8 +63,8 @@ pub fn start(app: AppHandle) {
         let mut pending: Option<bool> = None;
         // Repeat forever.
         loop {
-            // About 6 looks per second: cheap, and fast enough for a person.
-            std::thread::sleep(Duration::from_millis(150));
+            // About 20 looks per second: still very cheap, and an answer (two looks) takes about 0.1 s, so touch-hide is not late right after switching into an app (task 108).
+            std::thread::sleep(Duration::from_millis(50));
             // Look. Nothing useful: try again next time.
             let Some(now) = look() else { pending = None; continue };
             // Same as the answer we already told the page: nothing to do.

@@ -15,6 +15,8 @@ import { setDesktopAway, setTouchAway } from "./notch";
 
 // True while the desktop (or the taskbar) is in front. It starts true, like foreground.rs, so the island is shown until we know better.
 let onDesktop = true;
+// The newest cursor place Rust sent ([x, y]). null = none yet. Kept so a cursor that is RESTING can be checked again when the front window flips (task 108).
+let lastCursor: [number, number] | null = null;
 // Where the island was (CSS pixels from the top-left of the window) when the cursor touched it. null = the island is not hidden by a touch.
 let touchRect: { left: number; top: number; right: number; bottom: number } | null = null;
 // The waiting "bring it back" timer (undefined = none is waiting).
@@ -34,7 +36,7 @@ function options(): { desktopOnly: boolean; appHide: boolean; holdMs: number } {
   return { desktopOnly, appHide, holdMs };
 }
 
-// Where the island's black shape is right now, as four edges. null when the page has no shape yet.
+// Where the island's black shape SETTLES, as four edges. null when the page has no shape yet. While the island is still sliding (coming back after a touch-hide) its live box is higher up than its real place, so we take the current slide away again: touching the place where the island is going to be counts at once (task 108).
 function shapeRect(): { left: number; top: number; right: number; bottom: number } | null {
   // The black shape (it includes the shoulders, like the click rectangle that clickthrough.ts sends to Rust).
   const shape = document.querySelector("#notch-shape path");
@@ -42,8 +44,18 @@ function shapeRect(): { left: number; top: number; right: number; bottom: number
   if (!shape) return null;
   // Ask the browser for its box.
   const box = shape.getBoundingClientRect();
-  // Give the four edges back.
-  return { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+  // How far the shape is slid up right now (style.css moves the whole #notch-shape picture with a transform). 0 when it is not moving.
+  let slide = 0;
+  // The picture that carries the slide.
+  const picture = document.getElementById("notch-shape");
+  if (picture) {
+    // The transform as text ("none" or "matrix(...)").
+    const transform = getComputedStyle(picture).transform;
+    // The vertical move is the number "m42" of the matrix.
+    if (transform && transform !== "none") slide = new DOMMatrixReadOnly(transform).m42;
+  }
+  // Give the four edges back, moved down by the slide so they are the settled place.
+  return { left: box.left, top: box.top - slide, right: box.right, bottom: box.bottom - slide };
 }
 
 // Stop waiting for the hold time (if a timer is waiting).
@@ -131,9 +143,16 @@ export function initIslandVisibility(): void {
     onDesktop = event.payload;
     // Update the island.
     refresh();
+    // The cursor may be resting on the island's spot while you switch into an app: no new "cursor-pos" comes then, so check its last place now (task 108).
+    if (lastCursor) cursorMoved(lastCursor[0], lastCursor[1]);
   }).catch(() => {});
   // Rust sends the cursor place as [x, y].
-  listen<[number, number]>("cursor-pos", (event) => cursorMoved(event.payload[0], event.payload[1])).catch(() => {});
+  listen<[number, number]>("cursor-pos", (event) => {
+    // Remember the place for the re-check above.
+    lastCursor = event.payload;
+    // React to the move.
+    cursorMoved(event.payload[0], event.payload[1]);
+  }).catch(() => {});
   // A change of one of our three settings: work everything out again.
   onSettingChange((id) => {
     // Only our own settings matter.
