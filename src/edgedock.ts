@@ -230,7 +230,7 @@ function pointer(x: number, y: number): void {
       if (atEdge && inBand) {
         // While waiting, a bit more of the dock shows (like the hidden island does when the cursor touches the top edge).
         dock.el.classList.add("peek");
-        if (dock.dwell === undefined) dock.dwell = window.setTimeout(() => show(dock), look.dwell);
+        if (dock.dwell === undefined) dock.dwell = window.setTimeout(() => show(dock), document.documentElement.dataset.fullscreen === "true" ? Math.max(look.dwell, Number(getSetting("islandHoldSeconds") ?? 0.6) * 1000) : look.dwell); // full screen: as long as the island's hold (task 112)
       } else {
         // The cursor left the spot: back to the thin peek.
         dock.el.classList.remove("peek");

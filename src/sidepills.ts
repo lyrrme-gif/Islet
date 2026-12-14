@@ -99,7 +99,7 @@ function layout(): boolean {
   }
   // The click area for Rust: one rectangle around all shown pills, or an empty one when there are none (or the island is hidden at the top edge).
   // (A touch-hide, task 107, counts as hidden too: the pills are see-through then and must not take clicks.)
-  const hidden = document.documentElement.dataset.hidden === "true" || document.documentElement.dataset.touched === "true";
+  const hidden = document.documentElement.dataset.hidden === "true" || document.documentElement.dataset.touched === "true" || document.documentElement.dataset.away === "true";
   let area = { x: 0, y: 0, width: 0, height: 0 };
   if (shown.length > 0 && !hidden) {
     // The outer edges of all shown pills.

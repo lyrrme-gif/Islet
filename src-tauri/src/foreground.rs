@@ -71,6 +71,11 @@ fn look() -> Option<(bool, bool)> {
         if length <= 0 {
             return None;
         }
+        // Alt+Tab and Task view cover the screen for a moment: keep the old answer (task 112).
+        let name = String::from_utf16_lossy(&buffer[..length as usize]);
+        if matches!(name.as_str(), "XamlExplorerHostIslandWindow" | "MultitaskingViewFrame" | "ForegroundStaging" | "TaskSwitcherWnd") {
+            return None;
+        }
         // Turn the letters into normal text and check it against the desktop kinds.
         let desktop = is_desktop_class(&String::from_utf16_lossy(&buffer[..length as usize]));
         // The desktop covers the screen too, but it is not a full screen app.

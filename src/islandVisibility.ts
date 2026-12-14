@@ -11,7 +11,7 @@ import { getSetting, onSettingChange } from "./settingsStore";
 // The island's state (closed, open ...).
 import { state } from "./state";
 // The two switches that slide the island away.
-import { setDesktopAway, setTouchAway, popupShowing, wake } from "./notch";
+import { setDesktopAway, setTouchAway, popupShowing, wake, setFullAway, closeForDrop } from "./notch";
 
 // True while the desktop (or the taskbar) is in front. It starts true, like foreground.rs, so the island is shown until we know better.
 let onDesktop = true;
@@ -53,7 +53,7 @@ function cancelFull(): void {
 // In full screen the island is away unless it was held out or it is open.
 function fullApply(): void {
   // Slide it away or bring it back.
-  setTouchAway(!fullOut && state.mode !== "open");
+  setFullAway(!fullOut && state.mode !== "open");
 }
 
 // The cursor moved while the full screen rule is in charge.
@@ -62,7 +62,9 @@ function fullMoved(x: number, y: number): void {
   if (state.mode === "open") return cancelFull();
   // Is the cursor on the island's spot?
   const box = shapeRect();
-  const inside = box !== null && within(box, x, y);
+  // While it is out, the pills beside it belong to it, so you can reach them.
+  const onPill = fullOut && Array.from(document.querySelectorAll('.side-pill, #side-layer [data-show="true"]')).some((pill) => within(pill.getBoundingClientRect(), x, y));
+  const inside = onPill || (box !== null && within(box, x, y));
   // Hidden and on the spot, or out and off it: a change is coming, after a wait.
   if (inside !== fullOut) {
     // Already counting.
@@ -163,18 +165,22 @@ function refresh(): void {
   const { desktopOnly, appHide } = options();
   // "Desktop only" and an app is in front: the island is away.
   setDesktopAway(desktopOnly && !onDesktop);
+  // Tell the other parts (edge docks) whether the full screen rule is on (task 112).
+  document.documentElement.dataset.fullscreen = String(fullRule());
   // Full screen takes over from the touch-hide (task 111).
   if (fullRule()) {
     // Forget any touch-hide in progress.
     cancelHold();
     touchRect = null;
     waitForLeave = false;
+    setTouchAway(false);
     fullApply();
     return;
   }
   // No full screen rule: forget its state, and show the island unless a touch hides it.
   cancelFull();
   fullOut = false;
+  setFullAway(false);
   setTouchAway(touchRect !== null);
   // The touch-hide only works with "Always shown", inside an app, and when its own switch is on. Otherwise a hidden island must come back.
   if (touchRect && (desktopOnly || !appHide || onDesktop)) showAgain(false);
@@ -275,6 +281,8 @@ export function initIslandVisibility(): void {
     fullscreen = event.payload;
     fullOut = false;
     cancelFull();
+    // An island left open must not stay on top of the video or game.
+    if (fullRule()) closeForDrop();
     refresh();
   }).catch(() => {});
   // Rust sends "foreground-desktop" (true / false) whenever the front window flips between the desktop and an app.

@@ -496,7 +496,7 @@ function frame(now: number): void {
   const outX = Math.max(rect.left - offsetX - mx, 0, mx - (rect.right - offsetX));
   const outY = Math.max(rect.top - mouseY, 0, mouseY - rect.bottom);
   const out = Math.hypot(outX, outY);
-  const target = out >= BULGE_REACH ? 0 : 1 - out / BULGE_REACH;
+  const target = document.documentElement.dataset.away === "true" || out >= BULGE_REACH ? 0 : 1 - out / BULGE_REACH;
   // Swelling in from nothing: start right under the cursor.
   if (bulgeK < 0.01 && target > 0) {
     bulgeX = mx;
@@ -606,3 +606,16 @@ export function setGlassTheme(theme: "default" | GlassTheme): void {
   window.addEventListener("resize", onResize);
   loopId = requestAnimationFrame(frame);
 }
+
+// While the island is away (full screen, "Desktop only") nobody sees the glass: stop copying the screen, so a game keeps its speed (task 112).
+let copyPaused = false;
+window.addEventListener("notch-reshaped", () => {
+  // Is the island away now?
+  const away = document.documentElement.dataset.away === "true";
+  // Only with a glass theme on, and only when it changed.
+  if (!active || away === copyPaused) return;
+  // Remember it.
+  copyPaused = away;
+  // Tell Rust to stop or start the copying.
+  invoke("glass_set_enabled", { on: !away }).catch(() => {});
+});
