@@ -56,31 +56,30 @@ function fullApply(): void {
   setFullAway(!fullOut && state.mode !== "open");
 }
 
-// The cursor moved while the full screen rule is in charge.
-function fullMoved(x: number, y: number): void {
-  // An open island is in use.
-  if (state.mode === "open") return cancelFull();
-  // Is the cursor on the island's spot?
+// Is the cursor still on the island that is out in full screen? The top edge zone that woke it (160 pixels each side of the middle, see main.rs) and the pills count too.
+function onIsland(x: number, y: number): boolean {
+  // The island's place.
   const box = shapeRect();
-  // While it is out, the pills beside it belong to it, so you can reach them.
-  const onPill = fullOut && Array.from(document.querySelectorAll('.side-pill, #side-layer [data-show="true"]')).some((pill) => within(pill.getBoundingClientRect(), x, y));
-  const inside = onPill || (box !== null && within(box, x, y));
-  // Hidden and on the spot, or out and off it: a change is coming, after a wait.
-  if (inside !== fullOut) {
-    // Already counting.
-    if (fullTimer !== undefined) return;
-    // Come out after the hold time; go back a short moment after leaving (so a wobble does not count).
-    fullTimer = window.setTimeout(() => {
-      fullTimer = undefined;
-      fullOut = !fullOut;
-      // An island that went idle must really come out.
-      if (fullOut) wake();
-      fullApply();
-    }, fullOut ? 600 : options().holdMs);
-  } else {
-    // Back where it was: stop counting.
-    cancelFull();
-  }
+  // Half of its width, but never less than the wake zone.
+  const inZone = box !== null && y <= box.bottom && Math.abs(x - window.innerWidth / 2) <= Math.max((box.right - box.left) / 2, 160);
+  // Or on a pill beside it.
+  return inZone || Array.from(document.querySelectorAll('.side-pill, #side-layer [data-show="true"]')).some((pill) => within(pill.getBoundingClientRect(), x, y));
+}
+
+// The cursor moved while the full screen rule is in charge. Coming out is the top edge's job (notch.ts); here we only send it back.
+function fullMoved(x: number, y: number): void {
+  // Tucked away already, open, or still on it: nothing to send back.
+  if (!fullOut || state.mode === "open" || onIsland(x, y)) return cancelFull();
+  // Already counting.
+  if (fullTimer !== undefined) return;
+  // Go back a short moment after leaving, so a wobble does not count.
+  fullTimer = window.setTimeout(() => {
+    // The timer is spent.
+    fullTimer = undefined;
+    // Tuck it away.
+    fullOut = false;
+    fullApply();
+  }, 600);
 }
 
 // TEMPORARY (task 109): the last thing written to the touch log, so the same reason is not written again and again.
@@ -303,6 +302,12 @@ export function initIslandVisibility(): void {
   window.addEventListener("notch-woken-by-edge", () => {
     // Same rule as after a hold.
     waitForLeave = true;
+    // In full screen: bring the tucked island out (task 115).
+    if (fullRule()) {
+      cancelFull();
+      fullOut = true;
+      fullApply();
+    }
   });
   // Rust sends the cursor place as [x, y].
   listen<[number, number]>("cursor-pos", (event) => {
@@ -331,11 +336,14 @@ export function initIslandVisibility(): void {
       }
       fullApply();
     }
-    // Full screen, held out, and the idle time passed (mini or hidden): count as gone, so the next hold brings it out again (task 114).
+    // Full screen, out, and the idle time passed (mini or hidden). Cursor still on it: keep it out. Cursor gone: tuck it away.
     if (fullRule() && fullOut && (state.mode === "mini" || state.mode === "hidden")) {
-      cancelFull();
-      fullOut = false;
-      fullApply();
+      if (lastCursor && onIsland(lastCursor[0], lastCursor[1])) window.setTimeout(wake, 0);
+      else {
+        cancelFull();
+        fullOut = false;
+        fullApply();
+      }
     }
     // Remember the mode for next time.
     previousMode = state.mode;

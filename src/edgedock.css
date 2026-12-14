@@ -153,7 +153,3 @@
   text-overflow: ellipsis;
   cursor: pointer;
 }
-/* Full screen (task 112): not even the thin line of a hidden dock shows over a video or game. Resting on the edge still brings it out. */
-html[data-fullscreen="true"] .ed-dock:not(.show) {
-  opacity: 0;
-}

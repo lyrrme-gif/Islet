@@ -450,20 +450,21 @@ export function setWakeDwell(ms: number): void {
 // Called by main.ts with true when the cursor touches the middle of the top edge of the screen and false when it leaves. A cursor that RESTS there for WAKE_DWELL_MS brings a hidden island back.
 export function setEdgeTouch(touching: boolean): void {
   // A hidden island shows a bit more of itself (data-peek, read by style.css) while the cursor touches the top edge, like asking "want me out?".
-  // In full screen the line never grows and the top edge does not wake: the hold on the island's spot is the only way out (task 114).
-  if (document.documentElement.dataset.fullscreen === "true") touching = false;
-  document.documentElement.dataset.peek = String(touching && state.mode === "hidden");
+  // In full screen the island is tucked away (data-touched) whatever its mode: it counts as hidden here (task 115).
+  const tucked = document.documentElement.dataset.fullscreen === "true" && document.documentElement.dataset.touched === "true";
+  // The line grows while the cursor touches the top edge.
+  document.documentElement.dataset.peek = String(touching && (state.mode === "hidden" || tucked));
   // Cancel any wake timer that is waiting (a new touch or a leave starts the count again).
   window.clearTimeout(wakeTimer);
   // Forget the old timer number.
   wakeTimer = undefined;
-  // Only a touch on a hidden island starts the count (a cursor already resting there before the island hid does not count, it has to come back to the edge).
-  if (!touching || state.mode !== "hidden") return;
-  // After the rest time, wake the island (wake itself checks it is still hidden).
+  // Only a touch on a hidden or tucked island starts the count.
+  if (!touching || (state.mode !== "hidden" && !tucked)) return;
+  // After the rest time, bring it out.
   wakeTimer = window.setTimeout(() => {
-    // Tell islandVisibility.ts that the person asked for the island on purpose, so it must not hide again under this cursor (task 110).
-    if (state.mode === "hidden") window.dispatchEvent(new Event("notch-woken-by-edge"));
-    // Bring it out.
+    // Tell islandVisibility.ts that the person asked for the island on purpose.
+    window.dispatchEvent(new Event("notch-woken-by-edge"));
+    // Wake a hidden or mini island (does nothing otherwise).
     wake();
   }, wakeDwellMs);
 }
