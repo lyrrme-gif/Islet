@@ -24,6 +24,19 @@ let holdTimer: number | undefined;
 // true after the island came back because the cursor was HELD on it: it must not hide again until the cursor has left that spot once.
 let waitForLeave = false;
 
+// TEMPORARY (task 109): the last thing written to the touch log, so the same reason is not written again and again.
+let lastNote = "";
+
+// TEMPORARY (task 109): write one line to the touch log when the reason changes. Remove when the late hide is fixed.
+function note(reason: string, details = ""): void {
+  // Same reason as the line before: nothing new to say.
+  if (reason === lastNote) return;
+  // Remember it.
+  lastNote = reason;
+  // Rust adds the line to %TEMP%\lyrrs-touch.log. An error is ignored.
+  invoke("touch_log", { line: `${new Date().toISOString()} ${reason} ${details}` }).catch(() => {});
+}
+
 // Read the three settings in one go, with safe fallbacks.
 function options(): { desktopOnly: boolean; appHide: boolean; holdMs: number } {
   // "desktop" = the island shows only on the desktop.
@@ -68,6 +81,8 @@ function cancelHold(): void {
 
 // Bring the island back after a touch-hide. "held" = true when it came back because the cursor stayed (then it must not hide again until the cursor leaves).
 function showAgain(held: boolean): void {
+  // TEMPORARY log: why the island comes back.
+  note(held ? "SHOW after hold" : "SHOW cursor left or reset", `cursor=${lastCursor}`);
   // No more waiting.
   cancelHold();
   // Forget where it was hidden.
@@ -95,7 +110,12 @@ function cursorMoved(x: number, y: number): void {
   // The current settings.
   const { desktopOnly, appHide, holdMs } = options();
   // The touch-hide is not wanted right now (wrong setting, or the desktop is in front): nothing to do.
-  if (desktopOnly || !appHide || onDesktop) return;
+  if (desktopOnly || !appHide || onDesktop) {
+    // TEMPORARY log: which of the three stopped it.
+    note("skip setting or desktop", `desktopOnly=${desktopOnly} appHide=${appHide} onDesktop=${onDesktop}`);
+    // Stop here.
+    return;
+  }
   // The island is already hidden by a touch: watch where the cursor is.
   if (touchRect) {
     // Is the cursor still on the spot where the island was?
@@ -106,20 +126,39 @@ function cursorMoved(x: number, y: number): void {
     return;
   }
   // The island is shown. Only a closed or mini island hides by touch (an open island is in use, a hidden-idle island is already a thin line).
-  if (state.mode !== "closed" && state.mode !== "mini") return;
+  if (state.mode !== "closed" && state.mode !== "mini") {
+    // TEMPORARY log: the mode that stopped it.
+    note(`skip mode ${state.mode}`);
+    // Stop here.
+    return;
+  }
   // Where the island is right now.
   const box = shapeRect();
   // No shape yet: nothing to touch.
-  if (!box) return;
+  if (!box) {
+    // TEMPORARY log: no shape found.
+    note("skip no shape");
+    // Stop here.
+    return;
+  }
   // Is the cursor on the island?
   const inside = x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
   // The cursor is off the island: it may hide again next time (the "must leave first" rule is over).
   if (!inside) {
+    // TEMPORARY log: the cursor is judged to be off the island.
+    note("outside", `cursor=${x},${y} box=${box.left},${box.top},${box.right},${box.bottom}`);
     waitForLeave = false;
     return;
   }
   // The island just came back by a hold and the cursor has not left yet: leave it shown.
-  if (waitForLeave) return;
+  if (waitForLeave) {
+    // TEMPORARY log: waiting for the cursor to leave first.
+    note("skip waitForLeave");
+    // Stop here.
+    return;
+  }
+  // TEMPORARY log: the hide starts.
+  note("HIDE", `cursor=${x},${y}`);
   // Touched: remember where the island is, slide it away and start counting the hold time.
   touchRect = box;
   setTouchAway(true);
@@ -131,6 +170,8 @@ function cursorMoved(x: number, y: number): void {
 export function initIslandVisibility(): void {
   // Outside the desktop window (a plain browser tab) there is no Rust to ask, so do nothing at all.
   if (!("__TAURI_INTERNALS__" in window)) return;
+  // TEMPORARY log: the page itself felt the cursor arrive on the island (to compare with what the check above decided).
+  document.getElementById("notch")?.addEventListener("mouseenter", (event) => note("mouseenter", `page=${event.clientX},${event.clientY} rust=${lastCursor} onDesktop=${onDesktop} mode=${state.mode} touched=${touchRect !== null}`));
   // Ask Rust once who is in front right now, so we do not wait for the first message. An error is ignored (we keep "desktop").
   invoke<boolean>("foreground_desktop").then((value) => {
     // Remember the answer and update the island.
