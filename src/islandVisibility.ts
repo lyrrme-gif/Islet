@@ -1,5 +1,5 @@
 // islandVisibility.ts: the setting "Island visibility" (task 106). It decides when the island is on screen at all.
-// 1) "Desktop only": the island is away (slid up out of the screen) while an app window is in front, and shown while the desktop is in front.
+// 1) "Desktop only": inside an app the island hides like the Hidden idle look (thin line, rest on the top edge to bring it out), and it is shown while the desktop is in front.
 // 2) "Always shown" + "Hide when touched inside an app": inside an app the island slides away when the cursor reaches it, so you can click what is behind it. If the cursor STAYS on that spot for the hold time, the island comes back out. If the cursor leaves the spot, it comes back at once.
 // Rust (foreground.rs) says whether the desktop or an app is in front. notch.ts does the sliding (setDesktopAway / setTouchAway).
 
@@ -11,7 +11,7 @@ import { getSetting, onSettingChange } from "./settingsStore";
 // The island's state (closed, open ...).
 import { state } from "./state";
 // The two switches that slide the island away.
-import { setDesktopAway, setTouchAway, popupShowing, wake, setFullAway, closeForDrop } from "./notch";
+import { setTouchAway, popupShowing, wake, setFullAway, closeForDrop } from "./notch";
 
 // True while the desktop (or the taskbar) is in front. It starts true, like foreground.rs, so the island is shown until we know better.
 let onDesktop = true;
@@ -36,10 +36,12 @@ let fullOut = false;
 // The waiting "come out" or "go back" timer of full screen (undefined = none).
 let fullTimer: number | undefined;
 
-// Is the full screen rule in charge right now? ("Desktop only" is stricter and stays as it is.)
+// Must the island be tucked away (thin line, top edge brings it out) right now? Used for full screen and for "Desktop only".
 function fullRule(): boolean {
-  // Full screen, the switch is on, and not "Desktop only".
-  return fullscreen && getSetting("islandFullscreenHide") !== "off" && !options().desktopOnly;
+  // "Desktop only": tucked whenever an app is in front.
+  if (options().desktopOnly) return !onDesktop;
+  // Otherwise: tucked in full screen, when that switch is on.
+  return fullscreen && getSetting("islandFullscreenHide") !== "off";
 }
 
 // Stop the full screen timer.
@@ -162,8 +164,6 @@ function showAgain(held: boolean): void {
 function refresh(): void {
   // The current settings.
   const { desktopOnly, appHide } = options();
-  // "Desktop only" and an app is in front: the island is away.
-  setDesktopAway(desktopOnly && !onDesktop);
   // Tell the other parts (edge docks) whether the full screen rule is on (task 112).
   document.documentElement.dataset.fullscreen = String(fullRule());
   // Full screen takes over from the touch-hide (task 111).
@@ -288,6 +288,12 @@ export function initIslandVisibility(): void {
   listen<boolean>("foreground-desktop", (event) => {
     // Remember the new answer.
     onDesktop = event.payload;
+    // "Desktop only" and you just went into an app: start tucked, and close an open island (task 118).
+    if (options().desktopOnly && !onDesktop) {
+      cancelFull();
+      fullOut = false;
+      closeForDrop();
+    }
     // Update the island.
     refresh();
     // The cursor may be resting on the island's spot while you switch into an app: no new "cursor-pos" comes then, so check its last place now (task 108).
