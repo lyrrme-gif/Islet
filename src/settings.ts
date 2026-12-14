@@ -83,6 +83,12 @@ export const SETTINGS: Setting[] = [
   // The island's sizes are NOT settings (user, 2026-12-12): they always stay at the defaults written in style.css.
   // Task 99: optional auto-close of the OPEN island. 0 = off (only a click closes it).
   { id: "autoCloseSeconds", section: "island", label: "Close automatically after", kind: "number", default: 0, min: 0, max: 600, step: 1, unit: "sec", help: "0 = off: only a click closes the open island. Any other number: the open island also closes by itself after that many seconds. The count only runs while the cursor is off the island, and typing in it starts the count again." },
+  // Task 106: when is the island on screen at all? Always, or only while the desktop is in front (no app window on top).
+  { id: "islandVisibility", section: "island", label: "Island visibility", kind: "choice", default: "always", options: [{ value: "always", label: "Always shown" }, { value: "desktop", label: "Desktop only" }], help: "Always shown: the island is there in every app. Desktop only: the island slides away while an app window is in front and comes back when you are on the desktop again." },
+  // Task 106: for "Always shown" only: hide the island when the cursor touches it inside an app, so the thing behind it can be clicked.
+  { id: "islandAppHide", section: "island", label: "Hide when touched inside an app", kind: "choice", default: "off", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Only for Always shown. While an app is in front, the island slides away when the cursor reaches it, so you can click what is behind it. Hold the cursor on the same spot and it comes back out." },
+  // Task 106: how long the cursor must be held on the hidden island's spot before it comes back out.
+  { id: "islandHoldSeconds", section: "island", label: "Hold time to bring it back", kind: "number", default: 0.6, min: 0.1, max: 10, step: 0.1, unit: "sec", help: "Only for Hide when touched: how long the cursor must stay on the island's spot before it comes back out." },
 
   // ---- Idle section ----
   // How many minutes the closed island waits, untouched, before it shrinks to the mini pill.

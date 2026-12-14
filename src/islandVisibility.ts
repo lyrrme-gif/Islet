@@ -1,0 +1,149 @@
+// islandVisibility.ts: the setting "Island visibility" (task 106). It decides when the island is on screen at all.
+// 1) "Desktop only": the island is away (slid up out of the screen) while an app window is in front, and shown while the desktop is in front.
+// 2) "Always shown" + "Hide when touched inside an app": inside an app the island slides away when the cursor reaches it, so you can click what is behind it. If the cursor STAYS on that spot for the hold time, the island comes back out. If the cursor leaves the spot, it comes back at once.
+// Rust (foreground.rs) says whether the desktop or an app is in front. notch.ts does the sliding (setDesktopAway / setTouchAway).
+
+// invoke = call a Rust command; listen = hear a message from Rust.
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+// The settings: read now and hear about changes.
+import { getSetting, onSettingChange } from "./settingsStore";
+// The island's state (closed, open ...).
+import { state } from "./state";
+// The two switches that slide the island away.
+import { setDesktopAway, setTouchAway } from "./notch";
+
+// True while the desktop (or the taskbar) is in front. It starts true, like foreground.rs, so the island is shown until we know better.
+let onDesktop = true;
+// Where the island was (CSS pixels from the top-left of the window) when the cursor touched it. null = the island is not hidden by a touch.
+let touchRect: { left: number; top: number; right: number; bottom: number } | null = null;
+// The waiting "bring it back" timer (undefined = none is waiting).
+let holdTimer: number | undefined;
+// true after the island came back because the cursor was HELD on it: it must not hide again until the cursor has left that spot once.
+let waitForLeave = false;
+
+// Read the three settings in one go, with safe fallbacks.
+function options(): { desktopOnly: boolean; appHide: boolean; holdMs: number } {
+  // "desktop" = the island shows only on the desktop.
+  const desktopOnly = getSetting("islandVisibility") === "desktop";
+  // "on" = hide when touched inside an app (only used with "Always shown").
+  const appHide = getSetting("islandAppHide") === "on";
+  // The hold time in seconds, turned into milliseconds (never below 100 ms).
+  const holdMs = Math.max(100, Number(getSetting("islandHoldSeconds") ?? 0.6) * 1000);
+  // Give the three answers back.
+  return { desktopOnly, appHide, holdMs };
+}
+
+// Where the island's black shape is right now, as four edges. null when the page has no shape yet.
+function shapeRect(): { left: number; top: number; right: number; bottom: number } | null {
+  // The black shape (it includes the shoulders, like the click rectangle that clickthrough.ts sends to Rust).
+  const shape = document.querySelector("#notch-shape path");
+  // Not there yet: no answer.
+  if (!shape) return null;
+  // Ask the browser for its box.
+  const box = shape.getBoundingClientRect();
+  // Give the four edges back.
+  return { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+}
+
+// Stop waiting for the hold time (if a timer is waiting).
+function cancelHold(): void {
+  // Cancel the timer (does nothing when none is waiting).
+  window.clearTimeout(holdTimer);
+  // Forget its number.
+  holdTimer = undefined;
+}
+
+// Bring the island back after a touch-hide. "held" = true when it came back because the cursor stayed (then it must not hide again until the cursor leaves).
+function showAgain(held: boolean): void {
+  // No more waiting.
+  cancelHold();
+  // Forget where it was hidden.
+  touchRect = null;
+  // Remember that the cursor must leave before the next hide (only after a hold).
+  waitForLeave = held;
+  // Slide the island back in.
+  setTouchAway(false);
+}
+
+// Work out everything again from the settings and the front window. Called when a setting changes and when the front window flips.
+function refresh(): void {
+  // The current settings.
+  const { desktopOnly, appHide } = options();
+  // "Desktop only" and an app is in front: the island is away.
+  setDesktopAway(desktopOnly && !onDesktop);
+  // The touch-hide only works with "Always shown", inside an app, and when its own switch is on. Otherwise a hidden island must come back.
+  if (touchRect && (desktopOnly || !appHide || onDesktop)) showAgain(false);
+  // The same reset for the "must leave first" flag.
+  if (desktopOnly || !appHide || onDesktop) waitForLeave = false;
+}
+
+// The cursor moved (Rust sends its place in CSS pixels, about as often as the mouse moves).
+function cursorMoved(x: number, y: number): void {
+  // The current settings.
+  const { desktopOnly, appHide, holdMs } = options();
+  // The touch-hide is not wanted right now (wrong setting, or the desktop is in front): nothing to do.
+  if (desktopOnly || !appHide || onDesktop) return;
+  // The island is already hidden by a touch: watch where the cursor is.
+  if (touchRect) {
+    // Is the cursor still on the spot where the island was?
+    const inside = x >= touchRect.left && x <= touchRect.right && y >= touchRect.top && y <= touchRect.bottom;
+    // It left: the island comes back at once.
+    if (!inside) showAgain(false);
+    // Done for this move.
+    return;
+  }
+  // The island is shown. Only a closed or mini island hides by touch (an open island is in use, a hidden-idle island is already a thin line).
+  if (state.mode !== "closed" && state.mode !== "mini") return;
+  // Where the island is right now.
+  const box = shapeRect();
+  // No shape yet: nothing to touch.
+  if (!box) return;
+  // Is the cursor on the island?
+  const inside = x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  // The cursor is off the island: it may hide again next time (the "must leave first" rule is over).
+  if (!inside) {
+    waitForLeave = false;
+    return;
+  }
+  // The island just came back by a hold and the cursor has not left yet: leave it shown.
+  if (waitForLeave) return;
+  // Touched: remember where the island is, slide it away and start counting the hold time.
+  touchRect = box;
+  setTouchAway(true);
+  // If the cursor stays on that spot this long, the island comes back out (a move out of the spot cancels it in the lines above).
+  holdTimer = window.setTimeout(() => showAgain(true), holdMs);
+}
+
+// Start everything. main.ts calls this once.
+export function initIslandVisibility(): void {
+  // Outside the desktop window (a plain browser tab) there is no Rust to ask, so do nothing at all.
+  if (!("__TAURI_INTERNALS__" in window)) return;
+  // Ask Rust once who is in front right now, so we do not wait for the first message. An error is ignored (we keep "desktop").
+  invoke<boolean>("foreground_desktop").then((value) => {
+    // Remember the answer and update the island.
+    onDesktop = value;
+    refresh();
+  }).catch(() => {});
+  // Rust sends "foreground-desktop" (true / false) whenever the front window flips between the desktop and an app.
+  listen<boolean>("foreground-desktop", (event) => {
+    // Remember the new answer.
+    onDesktop = event.payload;
+    // Update the island.
+    refresh();
+  }).catch(() => {});
+  // Rust sends the cursor place as [x, y].
+  listen<[number, number]>("cursor-pos", (event) => cursorMoved(event.payload[0], event.payload[1])).catch(() => {});
+  // A change of one of our three settings: work everything out again.
+  onSettingChange((id) => {
+    // Only our own settings matter.
+    if (id === "islandVisibility" || id === "islandAppHide" || id === "islandHoldSeconds") refresh();
+  });
+  // The island opened by itself (a shortcut, a drag) while hidden by a touch: bring it back, an open island must be visible.
+  window.addEventListener("notch-mode-changed", () => {
+    // Open and hidden by a touch: show it again.
+    if (state.mode === "open" && touchRect) showAgain(false);
+  });
+  // Use the saved settings right away.
+  refresh();
+}

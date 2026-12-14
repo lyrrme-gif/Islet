@@ -345,6 +345,21 @@ html[data-peek="true"] {
   --peek: 12px;
 }
 
+/* AWAY (task 106, setting "Island visibility"): the island and its black shape slide ALL the way up out of the screen (the hidden look above leaves a thin line, this leaves nothing). notch.ts writes data-away on the page root. 40 extra pixels cover the shoulders. It sits after the hidden rule, so it wins when both are on. */
+html[data-away="true"] #notch,
+html[data-away="true"] #notch-shape {
+  /* Slide straight up: the island's height, the gap, and 40 pixels more. */
+  transform: translateY(calc(-1 * (var(--notch-cur-h, 36px) + var(--notch-gap) + 40px)));
+  /* Fade too, so nothing is left behind (a pop-up or a glow). */
+  opacity: 0;
+}
+/* The other things that hang around the island go away with it: the game bar, the side pills and the shortcut pills. */
+html[data-away="true"] #gamemode-light,
+html[data-away="true"] #side-layer {
+  /* Gone. */
+  opacity: 0;
+}
+
 /* The shape picture glides up and fades with the same time and curve as the island box. (The island box gets the same two properties added to its own transition list below.) */
 #notch-shape {
   /* Glide the slide and the fade. */

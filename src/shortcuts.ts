@@ -160,6 +160,8 @@ function wanted(): boolean {
   const mode = getSetting("shortcutsMode");
   // Switched off, or the island is not closed (open, mini or hidden): no.
   if (mode === "off" || state.mode !== "closed") return false;
+  // The island is slid away (task 106: "Desktop only" inside an app, or hidden by a touch): no pills either.
+  if (document.documentElement.dataset.away === "true") return false;
   // Always mode: yes. Touch mode: only while the cursor is on the island or a pill.
   return mode === "always" || touching;
 }
@@ -208,6 +210,8 @@ export function initShortcuts(): void {
   }
   // The island opens, closes or goes mini: show or hide.
   window.addEventListener("notch-mode-changed", update);
+  // The island slid away or came back (notch.ts sends "notch-reshaped" then): show or hide the pills too.
+  window.addEventListener("notch-reshaped", update);
   // A setting changed (in the settings window too): rebuild the buttons or re-decide when to show.
   onSettingChange((id) => {
     if (id === "shortcutsLeft") fill("left");

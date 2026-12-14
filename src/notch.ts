@@ -371,6 +371,40 @@ export function setAutoClose(ms: number): void {
   restartCloseTimer();
 }
 
+// ISLAND VISIBILITY (task 106). "Away" = the island is slid fully up out of the screen and takes no clicks. Two different reasons can send it away, so they are two flags: desktopAway = the setting is "Desktop only" and an app is in front; touchAway = the cursor touched the island inside an app ("Hide when touched"). islandVisibility.ts sets both.
+let desktopAway = false;
+let touchAway = false;
+
+// Write the combined answer on the page root as "data-away" (style.css slides the island up for "true"), and tell clickthrough.ts so it stops reporting the island's place.
+function applyAway(): void {
+  // The island is away when either reason is on.
+  const away = desktopAway || touchAway;
+  // Nothing changed: do nothing.
+  if (document.documentElement.dataset.away === String(away)) return;
+  // Write it for style.css.
+  document.documentElement.dataset.away = String(away);
+  // An open island cannot stay open while the desktop-only rule has sent it away: close it first (the slide-up then starts from the small size).
+  if (desktopAway && state.mode === "open") setMode("closed");
+  // The island moves without a normal size change, so tell clickthrough.ts to report the new place to Rust.
+  window.dispatchEvent(new Event("notch-reshaped"));
+}
+
+// Turn the "Desktop only" reason on or off. true = an app is in front and the setting says desktop only.
+export function setDesktopAway(away: boolean): void {
+  // Remember it.
+  desktopAway = away;
+  // Update the screen.
+  applyAway();
+}
+
+// Turn the "touched inside an app" reason on or off. true = the cursor touched the island and it hides.
+export function setTouchAway(away: boolean): void {
+  // Remember it.
+  touchAway = away;
+  // Update the screen.
+  applyAway();
+}
+
 // Wake the island up: if it is the mini pill or hidden, go back to the closed (idle-full) island. In any other mode nothing happens.
 function wake(): void {
   // Only the mini pill or a hidden island can be woken, so in any other mode stop here.
