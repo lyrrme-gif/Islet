@@ -377,12 +377,15 @@ let touchAway = false;
 
 // Write the combined answer on the page root as "data-away" (style.css slides the island up for "true"), and tell clickthrough.ts so it stops reporting the island's place.
 function applyAway(): void {
-  // The island is away when either reason is on.
-  const away = desktopAway || touchAway;
+  // The full slide-out ("away") is only for the "Desktop only" reason.
+  const away = desktopAway;
+  // A touch-hide looks EXACTLY like the Hidden idle look (thin line left, no fade), so it gets its own flag "data-touched" that style.css treats like data-hidden.
+  const touched = touchAway;
   // Nothing changed: do nothing.
-  if (document.documentElement.dataset.away === String(away)) return;
-  // Write it for style.css.
+  if (document.documentElement.dataset.away === String(away) && document.documentElement.dataset.touched === String(touched)) return;
+  // Write both for style.css.
   document.documentElement.dataset.away = String(away);
+  document.documentElement.dataset.touched = String(touched);
   // An open island cannot stay open while the desktop-only rule has sent it away: close it first (the slide-up then starts from the small size).
   if (desktopAway && state.mode === "open") setMode("closed");
   // The island moves without a normal size change, so tell clickthrough.ts to report the new place to Rust.

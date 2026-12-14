@@ -332,8 +332,11 @@ html.no-glide #notch-shape path {
   transition: none;
 }
 /* HIDDEN (Idle look = hidden): the island and its black shape slide up out of the screen and fade away. notch.ts writes data-hidden on the page root. 300 pixels is more than the tallest closed or mini island plus its gap and shoulders, so nothing stays visible. */
+/* data-touched (task 107, "Hide when touched inside an app") uses the very same rule, so a touch-hide looks exactly like the Hidden idle look. */
 html[data-hidden="true"] #notch,
-html[data-hidden="true"] #notch-shape {
+html[data-hidden="true"] #notch-shape,
+html[data-touched="true"] #notch,
+html[data-touched="true"] #notch-shape {
   /* Slide straight up until only a thin line (the --peek amount) of the bottom of the island is left at the top of the screen. --notch-cur-h is the island's height right now (notch.ts writes it), the gap is 0 when attached. The Glass canvas does not need this rule: it draws the island at wherever the island box is. */
   transform: translateY(calc(-1 * (var(--notch-cur-h, 36px) + var(--notch-gap)) + var(--peek)));
 }
@@ -1052,7 +1055,8 @@ html[data-away="true"] #side-layer {
 
 /* While the island is open (or hidden away at the top) the bar is not wanted. */
 #notch[data-mode="open"] ~ #gamemode-light,
-html[data-hidden="true"] #gamemode-light {
+html[data-hidden="true"] #gamemode-light,
+html[data-touched="true"] #gamemode-light {
   /* Gone. */
   opacity: 0;
 }
@@ -1736,7 +1740,8 @@ img {
   /* Fade when the island hides. */
   transition: opacity var(--notch-time) var(--notch-ease);
 }
-html[data-hidden="true"] #side-layer {
+html[data-hidden="true"] #side-layer,
+html[data-touched="true"] #side-layer {
   /* See-through while the island is hidden at the top edge. */
   opacity: 0;
 }

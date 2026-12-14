@@ -161,7 +161,7 @@ function wanted(): boolean {
   // Switched off, or the island is not closed (open, mini or hidden): no.
   if (mode === "off" || state.mode !== "closed") return false;
   // The island is slid away (task 106: "Desktop only" inside an app, or hidden by a touch): no pills either.
-  if (document.documentElement.dataset.away === "true") return false;
+  if (document.documentElement.dataset.away === "true" || document.documentElement.dataset.touched === "true") return false;
   // Always mode: yes. Touch mode: only while the cursor is on the island or a pill.
   return mode === "always" || touching;
 }
