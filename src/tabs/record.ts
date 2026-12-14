@@ -4,7 +4,7 @@
 // Bring in the Tab type.
 import type { Tab } from "./tabs";
 // The shared recording state and the OBS connection (also used by the Record widget on Home).
-import { askObs, holdObs, onRec, onRecSaved, recLinkMessage, launchAndRecord, recSeconds, recState, togglePause } from "./recordStore";
+import { applyRecordFolder, askObs, holdObs, onRec, onRecSaved, recLinkMessage, launchAndRecord, recSeconds, recState, togglePause } from "./recordStore";
 // Read one setting (the recordings folder).
 import { getSetting, onSettingChange } from "../settingsStore";
 // invoke = call a Rust command.
@@ -128,6 +128,8 @@ function paint(): void {
 async function findFolder(): Promise<string> {
   const chosen = String(getSetting("recordFolder") ?? "").trim();
   if (chosen) return chosen;
+  // No folder chosen: first let OBS get its own folder back (after a reset), then ask for it.
+  await applyRecordFolder();
   try {
     const answer = await askObs("GetRecordDirectory");
     return String(answer.recordDirectory ?? "").replace(/\//g, "\\");

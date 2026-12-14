@@ -77,6 +77,47 @@ export function askObs(type: string): Promise<Record<string, unknown>> {
   return obs.request(type);
 }
 
+// Where we remember the folder OBS had before we changed it, so "Reset" can give it back.
+const OLD_FOLDER_KEY = "islet-record-obs-folder";
+
+// Tell OBS to record into the folder from the settings. Gives back an error sentence, or "" when all is well.
+export async function applyRecordFolder(): Promise<string> {
+  // Only possible while OBS is connected (otherwise it happens at the next connection).
+  if (!obs || state.link !== "ready") return "";
+  // The folder chosen in Settings (empty = none chosen).
+  const chosen = String(getSetting("recordFolder") ?? "").trim();
+  // The folder OBS had before our first change (null = we never changed it).
+  const before = localStorage.getItem(OLD_FOLDER_KEY);
+  // Nothing chosen and nothing to give back: leave OBS alone.
+  if (!chosen && before === null) return "";
+  try {
+    // Ask OBS where it records now.
+    const answer = await obs.request("GetRecordDirectory");
+    const current = String(answer.recordDirectory ?? "");
+    // The folder OBS should use: the chosen one, or its own old one after a reset.
+    const wanted = chosen || String(before);
+    // Compare without caring about the kind of slash or capital letters.
+    const plain = (path: string): string => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+    if (plain(current) !== plain(wanted)) {
+      // Remember OBS' own folder before the first change.
+      if (chosen && before === null) localStorage.setItem(OLD_FOLDER_KEY, current);
+      // Change it in OBS.
+      await obs.request("SetRecordDirectory", { recordDirectory: wanted });
+    }
+    // After a reset there is nothing left to remember.
+    if (!chosen) localStorage.removeItem(OLD_FOLDER_KEY);
+    return "";
+  } catch (reason) {
+    // OBS said no (while recording, for example).
+    return `OBS did not take the folder: ${(reason as Error).message}`;
+  }
+}
+
+// A new folder in Settings goes to OBS at once.
+onSettingChange((id) => {
+  if (id === "recordFolder") void applyRecordFolder();
+});
+
 // Read the OBS settings.
 function config(): { host: string; port: number; password: string } {
   return {
@@ -106,7 +147,9 @@ function onLink(next: ObsLink, message: string): void {
   state.link = next;
   linkMessage = message;
   if (next === "ready") {
-    // Connected: read the state.
+    // Connected: make sure OBS records into the chosen folder.
+    void applyRecordFolder();
+    // And read the state.
     void syncRecStatus();
   } else {
     // Not connected: nothing is known about a recording any more.
@@ -171,6 +214,11 @@ export async function toggleRecord(): Promise<string> {
   emit();
   let problem = "";
   try {
+    // Before a start: make sure the folder is right. If OBS refuses it, do not record into the wrong place.
+    if (!state.recording) {
+      const folderProblem = await applyRecordFolder();
+      if (folderProblem) throw new Error(folderProblem);
+    }
     // OBS answers at once; the real state arrives as an event a moment later.
     await obs.request(state.recording ? "StopRecord" : "StartRecord");
   } catch (reason) {

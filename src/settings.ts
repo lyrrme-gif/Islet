@@ -281,7 +281,7 @@ export const SETTINGS: Setting[] = [
   // The password of OBS' WebSocket server, if it has one. Saved on this PC only.
   { id: "obsPassword", section: "tabs", label: "OBS password", kind: "text", secret: true, default: "", help: "Only needed if OBS asks for one. Kept on this PC." },
   // The folder the recordings are listed from. Empty = the folder OBS itself records into.
-  { id: "recordFolder", section: "tabs", label: "Recordings folder", kind: "text", default: "", control: "folder", maxLength: 1000, help: "Reset goes back to the folder OBS records into." },
+  { id: "recordFolder", section: "tabs", label: "Recordings folder", kind: "text", default: "", control: "folder", maxLength: 1000, help: "OBS records into this folder. Reset gives OBS its old folder back." },
   // Which tab is shown when the app starts.
   { id: "tabStart", section: "tabs", label: "Start tab", kind: "choice", default: "home", options: [{ value: "home", label: "Home" }, { value: "music", label: "Music" }, { value: "timer", label: "Timer" }, { value: "todo", label: "To-do" }, { value: "clipboard", label: "Clipboard" }, { value: "record", label: "Record" }, { value: "controls", label: "Controls" }, { value: "wallpaper", label: "Wallpaper" }], help: "The tab shown when the app starts. If that tab is switched off, the first tab that is on is shown." },
   // Does the island open on the Home tab every time (yes), or on the tab you used last (no)?
