@@ -450,6 +450,8 @@ export function setWakeDwell(ms: number): void {
 // Called by main.ts with true when the cursor touches the middle of the top edge of the screen and false when it leaves. A cursor that RESTS there for WAKE_DWELL_MS brings a hidden island back.
 export function setEdgeTouch(touching: boolean): void {
   // A hidden island shows a bit more of itself (data-peek, read by style.css) while the cursor touches the top edge, like asking "want me out?".
+  // In full screen the line never grows and the top edge does not wake: the hold on the island's spot is the only way out (task 114).
+  if (document.documentElement.dataset.fullscreen === "true") touching = false;
   document.documentElement.dataset.peek = String(touching && state.mode === "hidden");
   // Cancel any wake timer that is waiting (a new touch or a leave starts the count again).
   window.clearTimeout(wakeTimer);

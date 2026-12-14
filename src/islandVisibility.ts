@@ -331,6 +331,12 @@ export function initIslandVisibility(): void {
       }
       fullApply();
     }
+    // Full screen, held out, and the idle time passed (mini or hidden): count as gone, so the next hold brings it out again (task 114).
+    if (fullRule() && fullOut && (state.mode === "mini" || state.mode === "hidden")) {
+      cancelFull();
+      fullOut = false;
+      fullApply();
+    }
     // Remember the mode for next time.
     previousMode = state.mode;
   });
