@@ -1004,6 +1004,8 @@ body {
 /* The small line that says if a key is set. */
 .keystatus {
   min-width: 70px;
+  max-width: 260px;
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-size: 12px;
 }

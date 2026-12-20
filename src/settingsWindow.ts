@@ -234,6 +234,40 @@ function makeKey(setting: Setting): HTMLElement {
   return box;
 }
 
+// The Test button of the engine (task 103): asks the chosen provider and model for one tiny answer and writes the answer (or the error) next to the button.
+function makeTest(): HTMLElement {
+  // The box around the parts.
+  const box = make("div", "keybox");
+  // The button.
+  const button = make("button", "reset", "Test");
+  button.type = "button";
+  // The line that shows the result.
+  const result = make("span", "keystatus");
+  // A click starts the test.
+  button.addEventListener("click", () => {
+    // Which provider is chosen, and its model name.
+    const provider = String(getSetting("engineProvider"));
+    const model = String(getSetting("engineModel_" + provider));
+    // Show that we are waiting, and do not let a second click start another test.
+    result.textContent = "Asking " + provider + "...";
+    result.classList.remove("set");
+    button.disabled = true;
+    // Rust makes the call (with the locked key) and sends back the answer or an error text.
+    invoke<string>("engine_test", { provider, model })
+      .then((answer) => {
+        result.textContent = "Works: " + answer;
+        result.classList.add("set");
+      })
+      .catch((error) => (result.textContent = String(error)))
+      // Either way the button works again.
+      .finally(() => (button.disabled = false));
+  });
+  // Put them into the box.
+  box.append(button, result);
+  // Done.
+  return box;
+}
+
 // The card with the buttons of one edge dock.
 function dockCard(side: Side): HTMLElement[] {
   const card = make("div", "card");
@@ -266,6 +300,8 @@ function makeControl(setting: Setting): HTMLElement {
   if (look === "folder") return makeFolder(setting);
   // An engine API key (task 103).
   if (look === "key") return makeKey(setting);
+  // The engine Test button (task 103).
+  if (look === "test") return makeTest();
   // A number setting: a number box.
   if (setting.kind === "number") {
     // Create the box.
@@ -352,7 +388,7 @@ function makeRow(setting: Setting): HTMLElement {
   // Put this one setting back to its default (the store announces the change, which redraws the rows).
   reset.addEventListener("click", () => resetSetting(setting.id));
   // Put the reset button into the right part (not for a key row).
-  if (setting.control !== "key") control.append(reset);
+  if (setting.control !== "key" && setting.control !== "test") control.append(reset);
   // Put both parts into the row.
   row.append(left, control);
   // Done.

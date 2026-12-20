@@ -40,8 +40,9 @@ export type Setting = {
   group?: string;
   // How the settings window draws the control (optional). "segments" = a row of buttons for a choice, "toggle" = an on / off switch for a choice whose values are on and off, "slider" = a slider for a number (see also below). Without it: a drop-down or a number box.
   // "buttons" = a list of buttons chosen from options (shortcut pills), "folder" = a folder chosen in the Windows window.
-  control?: "segments" | "toggle" | "slider" | "buttons" | "folder" | "key";
+  control?: "segments" | "toggle" | "slider" | "buttons" | "folder" | "key" | "test";
   // "key" = an API key of the engine (task 103): a password box with Save / Remove. The key goes to Rust (enginekeys.rs) and is NEVER kept in these settings, so the saved value of such a setting stays empty.
+  // "test" = the Test button of the engine (task 103): asks the chosen provider and model for one tiny answer and shows the result. Not a value either.
   // For text settings: the most characters kept (optional, 200 without it).
   maxLength?: number;
 };
@@ -356,6 +357,8 @@ export const SETTINGS: Setting[] = [
   // ---- Engine section (task 103) ----
   // Which provider answers when you give the island a command. Every provider needs its own key (below).
   { id: "engineProvider", section: "engine", group: "Brain", label: "Provider", kind: "choice", default: "openrouter", options: [{ value: "openrouter", label: "OpenRouter" }, { value: "groq", label: "Groq" }, { value: "gemini", label: "Gemini" }, { value: "openai", label: "OpenAI" }, { value: "claude", label: "Claude" }], help: "The AI service that answers. It runs in the cloud with your own key: nothing runs on this PC. Switch any time." },
+  // The Test button: asks the provider above (with its model and key) for one tiny answer, so you know the key and the model name work.
+  { id: "engineTest", section: "engine", group: "Brain", label: "Test connection", kind: "text", default: "", control: "test", help: "Sends one tiny question to the chosen provider and shows the answer or the error." },
   // The model of each provider. Names change over time: if a model stops working, type another name from that provider's own model list.
   { id: "engineModel_openrouter", section: "engine", group: "Models", label: "OpenRouter model", kind: "text", default: "openrouter/auto", maxLength: 120, help: "A model name from openrouter.ai/models, for example openrouter/auto (OpenRouter picks one)." },
   { id: "engineModel_groq", section: "engine", group: "Models", label: "Groq model", kind: "text", default: "llama-3.3-70b-versatile", maxLength: 120, help: "A model name from console.groq.com." },
