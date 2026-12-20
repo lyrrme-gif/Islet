@@ -5,3 +5,6 @@ import "./time";
 
 // P3: to-do and named lists.
 import "./todo";
+
+// P4: Shazam by voice.
+import "./shazam";

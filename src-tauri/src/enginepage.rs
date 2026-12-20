@@ -18,6 +18,15 @@ use crate::enginetools::Outcome;
 // How long Rust waits for the page's answer (seconds). The page answers in a blink, so this is only a safety net.
 const WAIT_SECONDS: u64 = 6;
 
+// How long Rust waits for one tool's answer, in seconds: slow tools (listening to the PC's sound) wait longer than the quick ones.
+fn wait_for(name: &str) -> u64 {
+    match name {
+        // Shazam records up to 12 seconds and then asks the network.
+        "shazam_identify" => 30,
+        _ => WAIT_SECONDS,
+    }
+}
+
 // One row of the page tool table: name, description for the model (it says WHEN to use the tool) and the arguments as a JSON schema.
 pub struct PageDef {
     pub name: &'static str,
@@ -42,6 +51,12 @@ pub const PAGE_DEFS: &[PageDef] = &[
         name: "reminder_set",
         description: "Set an alarm or a reminder that pops up on the island at a time (\"remind me to call mum at 6\", \"wake me at 7\", \"remind me in 20 minutes\"). For an alarm leave text empty or use \"Wake up\". Give EITHER in_minutes OR when.",
         schema: r#"{"type":"object","properties":{"text":{"type":"string","description":"What to remind. Short."},"in_minutes":{"type":"number","description":"Minutes from now."},"when":{"type":"string","description":"Local date and time as YYYY-MM-DD HH:MM (24 hour), or only HH:MM for the next time the clock shows it. Work it out from the current time you were given."}}}"#,
+    },
+    // ---- P4: Shazam by voice (src/engineTools/shazam.ts) ----
+    PageDef {
+        name: "shazam_identify",
+        description: "Find out which song is playing on this PC (\"what song is this\", \"shazam this\", \"what is playing\"). It listens for several seconds, then you get the title and artist. Say the answer in one short sentence.",
+        schema: r#"{"type":"object","properties":{}}"#,
     },
     // ---- P3: to-do and lists (src/engineTools/todo.ts) ----
     PageDef {
@@ -113,7 +128,7 @@ pub fn call(name: &str, args: &Value) -> Outcome {
         return Outcome { ok: false, text: "The island page could not be reached.".to_string() };
     }
     // Wait for the answer (or the time limit).
-    let got = rx.recv_timeout(Duration::from_secs(WAIT_SECONDS));
+    let got = rx.recv_timeout(Duration::from_secs(wait_for(name)));
     // Nobody waits any more.
     waiting().retain(|(i, _)| *i != id);
     match got {
@@ -167,6 +182,12 @@ mod tests {
         // (In the tests nobody ever sets the app.)
         let outcome = call("anything", &json!({}));
         assert!(!outcome.ok);
+    }
+
+    // A slow tool waits longer than the quick ones.
+    #[test]
+    fn slow_tools_wait_longer() {
+        assert!(wait_for("shazam_identify") > wait_for("timer_set"));
     }
 
     // Every page tool has a schema that parses and a name that is not used twice.
