@@ -51,6 +51,9 @@ uniform vec3 dsw;
 uniform vec4 brA;
 // The bridge's half width at its thinnest, in the middle.
 uniform float brW;
+// The Music tab's colour wash on the dock (task 131): tintA = the main colour (red, green, blue in 0..1) and how strongly it lies on the glass (0 = no wash at all); tintB = its partner colour at the other end.
+uniform vec4 tintA;
+uniform vec3 tintB;
 
 // Distance from a point to the island's body (a box with round corners): negative inside, positive outside.
 float sdBody(vec2 p) {
@@ -169,6 +172,16 @@ vec3 dockColor(vec2 p, float d) {
   vec3 col = blurAt((p - g * rim * 18.0) / size, 3.0);
   // The desktop's own colour: no tint, no brightening, no sheen (the island has none either). Only the island's faint light rim along the edge (within 3 px).
   col += smoothstep(-3.0, 0.0, d) * 0.12 * (brA.w > 0.05 ? smoothstep(brA.y, brA.y + 3.0, p.y) : 1.0); // (no light line where the water bridge starts under the island)
+  // The Music tab's colour wash (task 131): laid over the glass on the capsule AND on its water (swollen edge, neck, bridge), so no clear rim is left around a coloured dock.
+  if (tintA.a > 0.0) {
+    // How far along the wash gradient this dot lies (100 degrees: mostly left to right, a little downward), 0 at the start and 1 at the end of the dock's box: the same rule as the CSS wash.
+    vec2 dir = vec2(0.9848, 0.1736); // the gradient's direction (sin and -cos of 100 degrees)
+    float glen = abs(dock.z * dir.x) + abs(dock.w * dir.y); // the length of the gradient line
+    float t = clamp(dot(p - vec2(dock.x, dock.y + dock.w * 0.5), dir) / glen + 0.5, 0.0, 1.0); // the place along it
+    // On the bridge or neck above the dock the wash fades in from the island's clear glass (top) to full strength at the dock's top edge, so there is no coloured stripe under the island.
+    float fade = (brA.w > 0.05 && p.y < dock.y) ? smoothstep(brA.y, dock.y, p.y) : 1.0;
+    col = mix(col, mix(tintA.rgb, tintB, t), tintA.a * fade); // the wash colour over the glass picture, as strong as the setting says
+  }
   return col;
 }
 
@@ -323,7 +336,7 @@ export function glassSwell(): { x: number; y: number; k: number } | null {
 }
 
 // The black theme's water edge (task 50, blackSwell.ts), so the wave can follow it there too.
-import { demoSwell, dockWater, DOCK_SWELL } from "./blackSwell"; // (dockWater + DOCK_SWELL: the dock's swell, bridge and neck numbers for the shader, task 129)
+import { demoSwell, dockWater, DOCK_SWELL, dockTintNow, WASH_GLASS } from "./blackSwell"; // (dockWater + DOCK_SWELL: the dock's swell, bridge and neck numbers for the shader, task 129; dockTintNow + WASH_GLASS: the Music tab's colour wash on the dock, task 131)
 // Make one shader (a program part) from its text, or null when it fails to compile.
 function compile(type: number, source: string): WebGLShader | null {
   const shader = gl!.createShader(type)!;
@@ -374,7 +387,7 @@ function build(): boolean {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  for (const name of ["tex", "size", "box", "shape", "bul", "frost", "dock", "lens", "dk", "dsw", "brA", "brW"]) slot[name] = gl.getUniformLocation(program, name);
+  for (const name of ["tex", "size", "box", "shape", "bul", "frost", "dock", "lens", "dk", "dsw", "brA", "brW", "tintA", "tintB"]) slot[name] = gl.getUniformLocation(program, name);
   gl.uniform1i(slot.tex, 0);
   return true;
 }
@@ -579,6 +592,12 @@ function frame(now: number): void {
   const waterNums = [ws.x - offsetX, ws.y, ws.k, br ? br.cx - offsetX : 0, br ? br.top : 0, br ? br.bottom : 0, br ? br.halfEnd : 0, br ? br.halfWaist : 0];
   if (waterLive) waterKey += `|${waterNums.join(",")}`;
   else sig.push(...waterNums);
+  // The Music tab's colour wash on the dock (task 131): two colours (0..1) and how strongly they lie on the glass; strength 0 = no wash. While it glides the numbers change, so they go into the normal key and the glass redraws until the glide ends.
+  const tint = dockTintNow(); // the live wash numbers (null = none)
+  const tintNums = tint ? [tint.a[0] / 255, tint.a[1] / 255, tint.a[2] / 255, WASH_GLASS * tint.k, tint.b[0] / 255, tint.b[1] / 255, tint.b[2] / 255] : [0, 0, 0, 0, 0, 0, 0]; // main colour + strength, then the partner colour
+  gl.uniform4f(slot.tintA, tintNums[0], tintNums[1], tintNums[2], tintNums[3]); // main colour and strength
+  gl.uniform3f(slot.tintB, tintNums[4], tintNums[5], tintNums[6]); // partner colour
+  sig.push(...tintNums.map((v) => Math.round(v * 200) / 200)); // rounded a little so a tiny invisible change does not cause a drawing
   if (lensEl) {
     // The lens is fully visible at k = 0.625 already (the same 1.6 factor tabs.ts uses for the magnified items).
     lensOpacity = Math.min(1, (parseFloat(lensEl.dataset.k ?? "0") || 0) * 1.6);

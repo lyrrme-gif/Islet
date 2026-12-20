@@ -304,8 +304,4 @@ html[data-theme="default"] #dock {
   /* The same soft shadow as before, plus the faint glow in the main cover colour. */
   box-shadow: 0 10px 28px rgb(0 0 0 / 0.45), 0 0 16px color-mix(in srgb, var(--dock-tint-a) calc(var(--dock-tint) * 40%), transparent);
 }
-/* Glass and Frost: the capsule itself is drawn by glass.ts (the real desktop behind it), so only a light wash lies on top of it (up to 28 percent). */
-html[data-theme="glass"] #dock,
-html[data-theme="frost"] #dock {
-  background: linear-gradient(100deg, color-mix(in srgb, var(--dock-tint-a) calc(var(--dock-tint) * 28%), transparent), color-mix(in srgb, var(--dock-tint-b) calc(var(--dock-tint) * 28%), transparent));
-}
+/* Glass and Frost: the wash is NOT done in CSS. The capsule, its swollen edge, the drop neck and the hover bridge are one glass shape drawn by glass.ts, and its shader lays the same wash (up to 28 percent) over all of it, so no clear rim is left around a coloured dock (task 131). */
