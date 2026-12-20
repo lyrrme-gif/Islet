@@ -1,5 +1,5 @@
 // enginetools.rs: THE TOOLS THE ENGINE CAN USE (task 103, step E5). A tool is one thing Islet can DO for the user: change the volume, pause the music, open an app ... The model never touches Windows itself: it asks for a tool by name with some arguments, and this file does it.
-// Every tool has a PERMISSION: Safe = runs at once; Confirm = the user must say yes first (step E6); Blocked = never runs. The model gets the tool list as real "tool calling" (names, descriptions and a JSON schema for the arguments), so nothing is parsed from free text.
+// Every tool has a PERMISSION: Safe = runs at once; Blocked = never runs. The model gets the tool list as real "tool calling" (names, descriptions and a JSON schema for the arguments), so nothing is parsed from free text.
 // The same tools are used by the fast path (fastpath.rs), which runs simple commands without asking the model at all.
 
 // JSON values and the json! macro.
@@ -19,8 +19,6 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 pub enum Permission {
     // Runs at once.
     Safe,
-    // The user must say yes first (spoken, see engine.rs).
-    Confirm,
     // Never runs (kept for tools that are listed but switched off).
     #[allow(dead_code)]
     Blocked,
@@ -55,7 +53,7 @@ struct Def {
 }
 
 // All the tools. Descriptions are short and say WHEN to use the tool, because the model picks by reading them.
-const DEFS: [Def; 15] = [
+const DEFS: [Def; 13] = [
     Def { name: "volume_set", permission: Permission::Safe, description: "Set the speaker volume to an exact percent (0 to 100).", schema: r#"{"type":"object","properties":{"percent":{"type":"number","description":"0 to 100"}},"required":["percent"]}"# },
     Def { name: "volume_change", permission: Permission::Safe, description: "Make the speaker volume louder or quieter by an amount in percent points (positive = louder, negative = quieter). Use 10 when the user gives no amount.", schema: r#"{"type":"object","properties":{"delta":{"type":"number","description":"-100 to 100"}},"required":["delta"]}"# },
     Def { name: "mute", permission: Permission::Safe, description: "Mute (on = true) or unmute (on = false) the speakers.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
@@ -65,8 +63,6 @@ const DEFS: [Def; 15] = [
     Def { name: "now_playing", permission: Permission::Safe, description: "Find out which song (title and artist) is playing right now.", schema: r#"{"type":"object","properties":{}}"# },
     Def { name: "open_app", permission: Permission::Safe, description: "Open an installed app by its name, as it appears in the Start menu (for example Spotify, Discord, Notepad, Google Chrome).", schema: r#"{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}"# },
     Def { name: "open_url", permission: Permission::Safe, description: "Open a web address (http or https) in the default browser.", schema: r#"{"type":"object","properties":{"url":{"type":"string"}},"required":["url"]}"# },
-    Def { name: "wifi_set", permission: Permission::Confirm, description: "Switch Wi-Fi on or off.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
-    Def { name: "bluetooth_set", permission: Permission::Confirm, description: "Switch Bluetooth on or off.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
     Def { name: "night_light_set", permission: Permission::Safe, description: "Switch Windows Night light (warm screen colours) on or off.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
     Def { name: "focus_set", permission: Permission::Safe, description: "Switch Focus (do not disturb: no notification pop-ups) on or off.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
     Def { name: "power_mode_set", permission: Permission::Safe, description: "Set the Windows power mode: saver (best battery life), balanced or performance (best performance).", schema: r#"{"type":"object","properties":{"mode":{"type":"string","enum":["saver","balanced","performance"]}},"required":["mode"]}"# },
@@ -83,18 +79,6 @@ pub fn specs() -> Vec<ToolSpec> {
 // The permission of a tool (None = there is no such tool).
 pub fn permission(name: &str) -> Option<Permission> {
     DEFS.iter().find(|d| d.name == name).map(|d| d.permission)
-}
-
-// The question shown when a tool needs a yes ("Turn Wi-Fi off?"). Only Confirm tools need a nice sentence; the others get a generic one.
-pub fn question(name: &str, args: &Value) -> String {
-    // On or off, for the switches.
-    let on = args.get("on").and_then(|v| v.as_bool()).unwrap_or(true);
-    let word = if on { "on" } else { "off" };
-    match name {
-        "wifi_set" => format!("Turn Wi-Fi {word}?"),
-        "bluetooth_set" => format!("Turn Bluetooth {word}?"),
-        other => format!("Run {}?", other.replace('_', " ")),
-    }
 }
 
 // A number argument (None when it is missing or not a number).
@@ -249,11 +233,9 @@ pub fn run(name: &str, args: &Value) -> Outcome {
             }
         }
         // Switches.
-        "wifi_set" | "bluetooth_set" | "night_light_set" | "focus_set" => {
+        "night_light_set" | "focus_set" => {
             let on = args.get("on").and_then(|v| v.as_bool()).unwrap_or(true);
             let (kind, label) = match name {
-                "wifi_set" => ("wifi", "Wi-Fi"),
-                "bluetooth_set" => ("bluetooth", "Bluetooth"),
                 "night_light_set" => ("nightLight", "Night light"),
                 _ => ("focus", "Focus"),
             };
@@ -320,7 +302,7 @@ mod tests {
         assert!(!safe_url("https://example.com/\"x"));
     }
 
-    // Every tool has a schema that parses, a name nobody else uses, and Wi-Fi / Bluetooth need a yes.
+    // Every tool has a schema that parses, a name nobody else uses.
     #[test]
     fn tool_table_is_sound() {
         let list = specs();
@@ -335,17 +317,8 @@ mod tests {
             let schema: Value = serde_json::from_str(d.schema).expect(d.name);
             assert_eq!(schema["type"], "object", "{}", d.name);
         }
-        assert_eq!(permission("wifi_set"), Some(Permission::Confirm));
-        assert_eq!(permission("bluetooth_set"), Some(Permission::Confirm));
         assert_eq!(permission("volume_set"), Some(Permission::Safe));
         assert_eq!(permission("nope"), None);
-    }
-
-    // The yes / no question reads well.
-    #[test]
-    fn questions_read_well() {
-        assert_eq!(question("wifi_set", &json!({ "on": false })), "Turn Wi-Fi off?");
-        assert_eq!(question("bluetooth_set", &json!({ "on": true })), "Turn Bluetooth on?");
     }
 
     // A made-up tool and missing arguments fail politely (these never touch Windows).

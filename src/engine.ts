@@ -6,7 +6,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 // Read the chosen provider and model from the settings.
-import { getSetting, setSetting } from "./settingsStore";
+import { getSetting } from "./settingsStore";
 
 // Everything that can happen to a question, in one type. "turn" is the question's number (the same number engine_ask gave back).
 export type EngineEvent =
@@ -17,9 +17,7 @@ export type EngineEvent =
   // Something went wrong; "message" is a short plain text (no key, no internet, a provider error ...).
   | { kind: "error"; turn: number; message: string }
   // A tool ran (the volume changed, the music paused ...). "ok" says whether it worked.
-  | { kind: "tool"; turn: number; name: string; ok: boolean; text: string }
-  // A tool needs a spoken yes before it runs; "question" is what to show ("Turn Wi-Fi off?").
-  | { kind: "approval"; turn: number; question: string };
+  | { kind: "tool"; turn: number; name: string; ok: boolean; text: string };
 
 // Everyone who wants to hear about the engine.
 const listeners = new Set<(event: EngineEvent) => void>();
@@ -50,15 +48,6 @@ function startListening(): void {
   listen<{ turn: number; message: string }>("engine-error", (e) => emit({ kind: "error", ...e.payload })).catch(() => {});
   // A tool ran.
   listen<{ turn: number; name: string; ok: boolean; text: string }>("engine-tool", (e) => emit({ kind: "tool", ...e.payload })).catch(() => {});
-  // A tool waits for a spoken yes.
-  listen<{ turn: number; question: string }>("engine-approval", (e) => emit({ kind: "approval", ...e.payload })).catch(() => {});
-  // The user said "always" to a tool: remember it in the settings (names separated by |), so it is never asked again.
-  listen<{ tool: string }>("engine-always", (e) => {
-    // The tools allowed so far.
-    const list = String(getSetting("engineAlways")).split("|").map((s) => s.trim()).filter(Boolean);
-    // Add this one once.
-    if (!list.includes(e.payload.tool)) setSetting("engineAlways", [...list, e.payload.tool].join("|"));
-  }).catch(() => {});
 }
 
 // Hear every engine event. Gives back a function that stops listening.
@@ -79,10 +68,9 @@ export function askEngine(text: string): Promise<number> {
   const provider = String(getSetting("engineProvider"));
   const model = String(getSetting("engineModel_" + provider));
   // Rust does the rest.
-  // The tools allowed for good (names separated by |) and the fast path switch (plain commands run without the model).
-  const alwaysAllow = String(getSetting("engineAlways"));
+  // The fast path switch (plain commands run without the model).
   const fastPath = getSetting("engineFastPath") !== "off";
-  return invoke<number>("engine_ask", { text, provider, model, alwaysAllow, fastPath });
+  return invoke<number>("engine_ask", { text, provider, model, fastPath });
 }
 
 // Stop the answer that is being written (what came so far stays).

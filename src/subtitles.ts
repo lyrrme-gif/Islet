@@ -130,10 +130,6 @@ export function initSubtitles(): void {
       if (event.text.trim()) showSubtitle(event.text);
       else hideLater();
     }
-    // A tool needs a spoken yes: show the question until the answer comes (the box stays).
-    else if (event.kind === "approval") {
-      showSubtitle(event.question + " Say yes or no.", true);
-    }
     // Something went wrong: say it in plain words, so the user knows why nothing happened.
     else if (event.kind === "error") {
       // The next answer starts fresh.
