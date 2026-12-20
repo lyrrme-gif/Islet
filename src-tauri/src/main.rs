@@ -98,6 +98,8 @@ mod enginetools;
 mod enginepage;
 // Per-app volume (the Volume Mixer sessions) for the voice engine.
 mod appvolume;
+// The list of ways back for "undo that".
+mod engineundo;
 // Window and desktop control (minimize, snap, lock ...) for the voice engine.
 mod windowsctl;
 mod fastpath;

@@ -154,6 +154,12 @@ pub const PAGE_DEFS: &[PageDef] = &[
         description: "Move the window in front or the desktop: minimize / maximize / restore it, snap it to the left or right half, show the desktop, lock the PC, open the screenshot bar, open task view (\"minimize this\", \"snap it right\", \"lock my computer\", \"take a screenshot\"). It cannot close windows.",
         schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["minimize","maximize","restore","snap_left","snap_right","show_desktop","lock","screenshot","task_view"]}},"required":["action"]}"#,
     },
+    // ---- P13: the page's way back for "undo that" (hidden from the model, see specs()) ----
+    PageDef {
+        name: "undo_page",
+        description: "Internal.",
+        schema: r#"{"type":"object","properties":{}}"#,
+    },
 ];
 
 // The running app, remembered the first time the engine is used (so a tool can talk to the page).
@@ -182,6 +188,8 @@ pub fn has(name: &str) -> bool {
 pub fn specs() -> Vec<ToolSpec> {
     PAGE_DEFS
         .iter()
+        // undo_page is only called by "undo that" (engineundo.rs), never chosen by the model.
+        .filter(|d| d.name != "undo_page")
         .map(|d| ToolSpec { name: d.name.to_string(), description: d.description.to_string(), params: serde_json::from_str(d.schema).unwrap_or_else(|_| json!({ "type": "object", "properties": {} })) })
         .collect()
 }

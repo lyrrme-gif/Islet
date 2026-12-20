@@ -7,12 +7,15 @@ import { listen } from "@tauri-apps/api/event";
 import { showEngineChip, type EngineChip } from "./popups/engineChip";
 
 // What an action gives back: did it work, one short sentence for the model, and (optional) the chip to show on the island.
-export type ActionResult = { ok: boolean; text: string; chip?: EngineChip };
+// undo (optional): how to take the action back; it is kept on the page's undo list for "undo that" (task 139, P13).
+export type ActionResult = { ok: boolean; text: string; chip?: EngineChip; undo?: () => ActionResult | Promise<ActionResult> };
 // An action: gets the arguments the model chose and does the work (it may take a moment).
 export type EngineAction = (args: Record<string, unknown>) => ActionResult | Promise<ActionResult>;
 
 // All registered actions, by the tool's name.
 const actions = new Map<string, EngineAction>();
+// The ways back of the actions done so far (newest last, at most 10). Rust keeps a marker for each one in engineundo.rs.
+const undoStack: Array<() => ActionResult | Promise<ActionResult>> = [];
 
 // Add one action. The name must be the same as in the PAGE_DEFS table of enginepage.rs.
 export function registerEngineAction(name: string, action: EngineAction): void {
@@ -24,6 +27,18 @@ export function registerEngineAction(name: string, action: EngineAction): void {
 // Run the action for one call and work out the answer (never throws: a crash becomes a failure sentence).
 async function run(name: string, args: Record<string, unknown>): Promise<ActionResult> {
   // Find the action.
+  // The hidden tool undo_page: take the newest action back.
+  if (name === "undo_page") {
+    const back = undoStack.pop();
+    if (!back) return { ok: false, text: "There is nothing to undo." };
+    try {
+      const undone = await back();
+      if (undone.chip) showEngineChip(undone.chip);
+      return undone;
+    } catch (error) {
+      return { ok: false, text: `Undo failed: ${error instanceof Error ? error.message : String(error)}` };
+    }
+  }
   const action = actions.get(name);
   if (!action) return { ok: false, text: `The page has no action called ${name}.` };
   try {
@@ -31,6 +46,11 @@ async function run(name: string, args: Record<string, unknown>): Promise<ActionR
     const result = await action(args);
     // Give the work its face on the island (only a finished job gets a chip).
     if (result.chip) showEngineChip(result.chip);
+    // A job that can be taken back leaves its way back on the list.
+    if (result.ok && result.undo) {
+      undoStack.push(result.undo);
+      if (undoStack.length > 10) undoStack.shift();
+    }
     return result;
   } catch (error) {
     // Something broke inside the action: tell the model plainly.

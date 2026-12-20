@@ -34,11 +34,18 @@ registerEngineAction("todo_add", (args) => {
   const list = listOf(args);
   // Add each one.
   let added = 0;
-  for (const thing of things) if (addTodo(thing.slice(0, TODO_MAX), undefined, list)) added++;
+  const ids: string[] = [];
+  for (const thing of things) {
+    const todo = addTodo(thing.slice(0, TODO_MAX), undefined, list);
+    if (todo) {
+      added++;
+      ids.push(todo.id);
+    }
+  }
   // The chip says how many and where.
   const where = list || "to-do";
   const chip = { text: added === 1 ? `Added to ${where}` : `Added ${added} to ${where}`, icon: "list", tone: "good" as const };
-  return { ok: true, text: `Added ${added === 1 ? `"${things[0]}"` : `${added} things`} to ${listWords(list)}.`, chip };
+  return { ok: true, text: `Added ${added === 1 ? `"${things[0]}"` : `${added} things`} to ${listWords(list)}.`, chip, undo: () => { for (const id of ids) removeTodo(id); return { ok: true, text: "Undone. The added things are removed.", chip: { text: "Removed", icon: "cross", tone: "info" as const } }; } };
 });
 
 // todo_done: tick one thing (or untick it with done: false).

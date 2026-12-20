@@ -5,7 +5,7 @@ import { registerEngineAction } from "../engineActions";
 // The calendar's events.
 import { addEvent, removeEvent, eventsBetween, findEvent, eventWhen, EVENT_TITLE_MAX } from "../calendarStore";
 // A reminder is a to-do with a due time.
-import { addTodo } from "../tabs/todoStore";
+import { addTodo, removeTodo } from "../tabs/todoStore";
 // Reading the model's arguments.
 import { num, str, parseWhen, parseDay } from "./args";
 
@@ -31,12 +31,13 @@ registerEngineAction("event_add", (args) => {
   // An optional reminder before it starts (not for whole-day events, and not in the past).
   const before = num(args, "remind_minutes_before");
   let reminded = "";
+  let reminderId: string | undefined;
   if (before !== undefined && before >= 0 && !event.allDay && event.start - before * 60_000 > Date.now()) {
-    addTodo(title, event.start - before * 60_000);
+    reminderId = addTodo(title, event.start - before * 60_000)?.id;
     reminded = ` with a reminder ${before} minutes before`;
   }
   const label = eventWhen(event);
-  return { ok: true, text: `Added "${title}" on ${label}${reminded}.`, chip: { text: `${title} · ${label}`, icon: "calendar", tone: "good" } };
+  return { ok: true, text: `Added "${title}" on ${label}${reminded}.`, chip: { text: `${title} · ${label}`, icon: "calendar", tone: "good" }, undo: () => { removeEvent(event.id); if (reminderId) removeTodo(reminderId); return { ok: true, text: "Undone. The event is removed.", chip: { text: "Event removed", icon: "cross", tone: "info" as const } }; } };
 });
 
 // event_list: what is in the calendar from a day on, for a number of days (today, 1 day, when not said).

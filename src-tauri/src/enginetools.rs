@@ -53,7 +53,7 @@ struct Def {
 }
 
 // All the tools. Descriptions are short and say WHEN to use the tool, because the model picks by reading them.
-const DEFS: [Def; 15] = [
+const DEFS: [Def; 16] = [
     Def { name: "volume_set", permission: Permission::Safe, description: "Set the speaker volume to an exact percent (0 to 100).", schema: r#"{"type":"object","properties":{"percent":{"type":"number","description":"0 to 100"}},"required":["percent"]}"# },
     Def { name: "volume_change", permission: Permission::Safe, description: "Make the speaker volume louder or quieter by an amount in percent points (positive = louder, negative = quieter). Use 10 when the user gives no amount.", schema: r#"{"type":"object","properties":{"delta":{"type":"number","description":"-100 to 100"}},"required":["delta"]}"# },
     Def { name: "mute", permission: Permission::Safe, description: "Mute (on = true) or unmute (on = false) the speakers.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
@@ -68,6 +68,7 @@ const DEFS: [Def; 15] = [
     Def { name: "night_light_set", permission: Permission::Safe, description: "Switch Windows Night light (warm screen colours) on or off.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
     Def { name: "focus_set", permission: Permission::Safe, description: "Switch Focus (do not disturb: no notification pop-ups) on or off.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
     Def { name: "power_mode_set", permission: Permission::Safe, description: "Set the Windows power mode: saver (best battery life), balanced or performance (best performance).", schema: r#"{"type":"object","properties":{"mode":{"type":"string","enum":["saver","balanced","performance"]}},"required":["mode"]}"# },
+    Def { name: "undo_that", permission: Permission::Safe, description: "Take back the last thing you did for the user (\"undo that\", \"never mind\", \"put it back\"). Works for volume, brightness, switches, play / pause, timers, reminders, list items, calendar events, an app's volume and island settings. Call it again to undo the one before.", schema: r#"{"type":"object","properties":{}}"# },
     Def { name: "get_status", permission: Permission::Safe, description: "Read the PC's current state: volume, mute, brightness, battery percent, charging, Wi-Fi, Bluetooth, night light, focus and power mode. Use it for questions like 'what is my battery'.", schema: r#"{"type":"object","properties":{}}"# },
 ];
 
@@ -190,6 +191,25 @@ pub fn safe_url(url: &str) -> bool {
 
 // The one place that runs a tool. The permission has already been checked by the caller (engine.rs); this only does the work. Never panics on bad arguments: it answers with a failure sentence the model can read.
 pub fn run(name: &str, args: &Value) -> Outcome {
+    // "Undo that" takes the newest way back (engineundo.rs) and never writes a note of its own.
+    if name == "undo_that" {
+        return crate::engineundo::undo();
+    }
+    // Work out the way back while the old value is still there.
+    let way_back = crate::engineundo::inverse(name, args);
+    // Do the work.
+    let outcome = run_plain(name, args);
+    // Only a job that worked leaves a note.
+    if outcome.ok {
+        if let Some(entry) = way_back {
+            crate::engineundo::push(entry);
+        }
+    }
+    outcome
+}
+
+// The same as run, but writes no undo note (used by undo itself, so undoing does not pile up new notes).
+pub fn run_plain(name: &str, args: &Value) -> Outcome {
     match name {
         // Volume.
         "volume_set" => match number(args, "percent") {
@@ -318,7 +338,8 @@ mod tests {
     #[test]
     fn tool_table_is_sound() {
         let list = specs();
-        assert_eq!(list.len(), DEFS.len() + crate::enginepage::PAGE_DEFS.len());
+        // One page tool (undo_page) is hidden from the model.
+        assert_eq!(list.len(), DEFS.len() + crate::enginepage::PAGE_DEFS.len() - 1);
         // Names are unique.
         let mut names: Vec<&str> = DEFS.iter().map(|d| d.name).collect();
         names.sort();

@@ -8,7 +8,7 @@ import { registerEngineAction } from "../engineActions";
 import { num, str } from "./args";
 
 // What the Rust command app_volume_control sends back.
-type AppVolumeResult = { ok: boolean; text: string; app: string; percent: number; muted: boolean };
+type AppVolumeResult = { ok: boolean; text: string; app: string; percent: number; muted: boolean; prev_percent: number; prev_muted: boolean };
 
 // app_volume: set, change, mute or read the volume of one app.
 registerEngineAction("app_volume", async (args) => {
@@ -31,5 +31,5 @@ registerEngineAction("app_volume", async (args) => {
   if (!got.app || (percent === undefined && change === undefined && muted === undefined)) return { ok: true, text: got.text };
   // A muted app shows "muted", otherwise its new volume.
   const words = got.muted ? `${got.app} muted` : `${got.app} ${got.percent}%`;
-  return { ok: true, text: got.text, chip: { text: words, icon: got.muted ? "mute" : "volume", tone: "good" as const } };
+  return { ok: true, text: got.text, chip: { text: words, icon: got.muted ? "mute" : "volume", tone: "good" as const }, undo: got.prev_percent < 0 ? undefined : async () => { const back = await invoke<AppVolumeResult>("app_volume_control", { app: got.app, percent: got.prev_percent, change: null, muted: got.prev_muted }); return { ok: back.ok, text: back.ok ? `Undone. ${back.text}` : back.text, chip: back.ok ? { text: back.muted ? `Back: ${back.app} muted` : `Back: ${back.app} ${back.percent}%`, icon: back.muted ? "mute" : "volume", tone: "info" as const } : undefined }; } };
 });

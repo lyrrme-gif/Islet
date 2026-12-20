@@ -6,7 +6,7 @@ import { registerEngineAction } from "../engineActions";
 // The timer's state and the things that change it.
 import { startTimerMs, controlMode, runInfo, clockText, stopwatchText, VOICE_MAX_MS, MODE_LABELS, type Mode, type ModeAction } from "../tabs/timerStore";
 // The to-do list (a reminder is a to-do with a due time) and the short text for a due time.
-import { addTodo, dueLabel, TODO_MAX } from "../tabs/todoStore";
+import { addTodo, removeTodo, dueLabel, TODO_MAX } from "../tabs/todoStore";
 // Reading the model's arguments.
 import { num, str, parseWhen, lengthWords } from "./args";
 
@@ -26,7 +26,7 @@ registerEngineAction("timer_set", (args) => {
   const label = str(args, "label");
   const words = lengthWords(ms);
   const shown = label ? `${label} · ${words}` : `Timer ${words}`;
-  return { ok: true, text: `Timer set for ${words}${replaced ? " (the earlier timer was replaced)" : ""}.`, chip: { text: shown, icon: "timer", tone: "good" } };
+  return { ok: true, text: `Timer set for ${words}${replaced ? " (the earlier timer was replaced)" : ""}.`, chip: { text: shown, icon: "timer", tone: "good" }, undo: () => { controlMode("timer", "stop"); return { ok: true, text: "Undone. The timer is stopped.", chip: { text: "Timer cancelled", icon: "cross", tone: "info" as const } }; } };
 });
 
 // The modes the model may name.
@@ -76,8 +76,8 @@ registerEngineAction("reminder_set", (args) => {
   // A time that is already past (more than a minute ago) is a mistake, not a reminder.
   if (due < Date.now() - 60_000) return { ok: false, text: "That time has already passed." };
   // Save it (the to-do reminder pop-up rings it).
-  addTodo(text, due);
+  const saved = addTodo(text, due);
   // The words for the time: "18:30", "Tomorrow 18:30" ...
   const label = dueLabel(due).trim();
-  return { ok: true, text: `Reminder set for ${label}: ${text}.`, chip: { text: `Reminder · ${label}`, icon: "bell", tone: "good" } };
+  return { ok: true, text: `Reminder set for ${label}: ${text}.`, chip: { text: `Reminder · ${label}`, icon: "bell", tone: "good" }, undo: () => { if (saved) removeTodo(saved.id); return { ok: true, text: "Undone. The reminder is deleted.", chip: { text: "Reminder cancelled", icon: "cross", tone: "info" as const } }; } };
 });

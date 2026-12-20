@@ -20,6 +20,8 @@ pub enum Fast {
     BrightnessSet(f64),
     // Brightness brighter / dimmer by this many points.
     BrightnessChange(f64),
+    // "Undo that": take the last thing back (engineundo.rs).
+    Undo,
 }
 
 // Split a sentence into clean lower-case words: letters and digits stay (accents too), everything else is a space.
@@ -35,6 +37,8 @@ const FILLER: [&str; 31] = [
 // The phrase lists. A phrase is the cleaned words joined by one space.
 const PAUSE: [&str; 11] = ["pause", "pause music", "pause song", "pause it", "stop", "stop music", "stop song", "stop playing", "mets en pause", "met en pause", "mets pause"];
 const PLAY: [&str; 14] = ["play", "play music", "play song", "resume", "resume music", "resume playing", "continue", "joue", "joue musique", "lecture", "reprends", "reprendre", "mets musique", "lance musique"];
+// "Undo that" and its friends.
+const UNDO: [&str; 12] = ["undo", "undo that", "undo it", "undo this", "never mind", "nevermind", "revert", "revert that", "put it back", "annule", "annule ca", "annuler"];
 const NEXT: [&str; 13] = ["next", "next song", "next track", "skip", "skip song", "skip track", "skip this song", "skip this track", "suivant", "chanson suivante", "morceau suivant", "musique suivante", "passe"];
 const PREVIOUS: [&str; 10] = ["previous", "previous song", "previous track", "last song", "last track", "go back", "précédent", "chanson précédente", "morceau précédent", "musique précédente"];
 const MUTE: [&str; 8] = ["mute", "mute sound", "mute volume", "mute audio", "coupe son", "mets en sourdine", "sourdine", "silence"];
@@ -65,6 +69,10 @@ pub fn parse(text: &str) -> Option<Fast> {
     }
     // The phrase to look up.
     let phrase = words.join(" ");
+    // Undo.
+    if has(&UNDO, &phrase) {
+        return Some(Fast::Undo);
+    }
     // Music.
     if has(&PAUSE, &phrase) {
         return Some(Fast::Media("pause"));
@@ -130,6 +138,7 @@ pub fn to_call(fast: &Fast) -> (&'static str, Value) {
         Fast::VolumeChange(d) => ("volume_change", json!({ "delta": d })),
         Fast::BrightnessSet(p) => ("brightness_set", json!({ "percent": p })),
         Fast::BrightnessChange(d) => ("brightness_change", json!({ "delta": d })),
+        Fast::Undo => ("undo_that", json!({})),
     }
 }
 
@@ -139,6 +148,14 @@ mod tests {
     use super::*;
 
     // Plain music commands, with capitals, punctuation and filler.
+    #[test]
+    fn undo_commands() {
+        assert_eq!(parse("Undo that"), Some(Fast::Undo));
+        assert_eq!(parse("never mind"), Some(Fast::Undo));
+        assert_eq!(to_call(&Fast::Undo).0, "undo_that");
+    }
+
+    // Plain music commands (second group).
     #[test]
     fn music_commands() {
         assert_eq!(parse("Pause."), Some(Fast::Media("pause")));

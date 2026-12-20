@@ -34,11 +34,14 @@ pub struct AppVolumeResult {
     pub percent: i32,
     // True when the app is muted now.
     pub muted: bool,
+    // The volume and mute switch BEFORE the change, so "undo that" can put them back (-1 = unknown).
+    pub prev_percent: i32,
+    pub prev_muted: bool,
 }
 
 // A failure result with a plain sentence.
 fn fail(text: impl Into<String>) -> AppVolumeResult {
-    AppVolumeResult { ok: false, text: text.into(), app: String::new(), percent: -1, muted: false }
+    AppVolumeResult { ok: false, text: text.into(), app: String::new(), percent: -1, muted: false, prev_percent: -1, prev_muted: false }
 }
 
 // Lower-case the words and keep only letters and digits, so "Google Chrome", "google-chrome" and "chrome" compare fairly.
@@ -178,7 +181,7 @@ pub fn control(app: &str, percent: Option<f64>, change: Option<f64>, muted: Opti
     if query.is_empty() {
         let names = app_names(&all);
         let text = if names.is_empty() { "No app is making sound right now.".to_string() } else { format!("Apps with sound: {}.", names.join(", ")) };
-        return AppVolumeResult { ok: true, text, app: String::new(), percent: -1, muted: false };
+        return AppVolumeResult { ok: true, text, app: String::new(), percent: -1, muted: false, prev_percent: -1, prev_muted: false };
     }
     // The sessions of the named app (one app can have many, like the tabs of a browser).
     let found: Vec<&Session> = all.iter().filter(|s| matches(&query, &s.stem)).collect();
@@ -191,7 +194,7 @@ pub fn control(app: &str, percent: Option<f64>, change: Option<f64>, muted: Opti
     // The shown name of the app.
     let shown = found[0].name.clone();
     // The first session's volume is the base for "change".
-    let (base, _) = read(found[0]);
+    let (base, base_muted) = read(found[0]);
     // The new volume, when one was asked for: an exact percent, or the old one moved by "change".
     let target: Option<f32> = match (percent, change) {
         (Some(p), _) => Some((p.clamp(0.0, 100.0) / 100.0) as f32),
@@ -227,7 +230,7 @@ pub fn control(app: &str, percent: Option<f64>, change: Option<f64>, muted: Opti
     } else {
         format!("{shown} volume is now {now}%.")
     };
-    AppVolumeResult { ok: true, text, app: shown, percent: now, muted: is_muted }
+    AppVolumeResult { ok: true, text, app: shown, percent: now, muted: is_muted, prev_percent: base, prev_muted: base_muted }
 }
 
 // The command the page calls. It is a plain (not async) command, so Tauri runs it on its own thread and the page never waits on it.

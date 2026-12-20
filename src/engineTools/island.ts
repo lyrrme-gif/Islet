@@ -60,20 +60,23 @@ registerEngineAction("island_set", (args) => {
   // Game mode on / off.
   if (what === "game_mode") {
     if (value !== "on" && value !== "off") return { ok: false, text: "Game mode can be on or off." };
+    const was = String(getSetting("gameModeEnabled"));
     setSetting("gameModeEnabled", value);
-    return { ok: true, text: `Game mode is ${value}.`, chip: { text: `Game mode ${value}`, icon: "check", tone: value === "on" ? ("good" as const) : ("info" as const) } };
+    return { ok: true, text: `Game mode is ${value}.`, chip: { text: `Game mode ${value}`, icon: "check", tone: value === "on" ? ("good" as const) : ("info" as const) }, undo: () => { setSetting("gameModeEnabled", was); return { ok: true, text: `Undone. Game mode is ${was}.`, chip: { text: `Game mode ${was}`, icon: "check", tone: "info" as const } }; } };
   }
   // The look: attached notch or floating pill.
   if (what === "look") {
     if (value !== "attached" && value !== "floating") return { ok: false, text: "The look can be attached or floating." };
+    const was = String(getSetting("look"));
     setSetting("look", value);
-    return { ok: true, text: `The island is ${value} now.`, chip: { text: value === "attached" ? "Attached" : "Floating", icon: "check", tone: "good" as const } };
+    return { ok: true, text: `The island is ${value} now.`, chip: { text: value === "attached" ? "Attached" : "Floating", icon: "check", tone: "good" as const }, undo: () => { setSetting("look", was); return { ok: true, text: `Undone. The island is ${was} again.`, chip: { text: was === "attached" ? "Attached" : "Floating", icon: "check", tone: "info" as const } }; } };
   }
   // The idle look: a small pill, or hidden to a thin line.
   if (what === "idle_look") {
     if (value !== "mini" && value !== "hidden") return { ok: false, text: "The idle look can be mini or hidden." };
+    const was = String(getSetting("idleLook"));
     setSetting("idleLook", value);
-    return { ok: true, text: `The idle island is ${value === "mini" ? "a small pill" : "hidden"} now.`, chip: { text: value === "mini" ? "Small pill" : "Hidden", icon: "check", tone: "good" as const } };
+    return { ok: true, text: `The idle island is ${value === "mini" ? "a small pill" : "hidden"} now.`, chip: { text: value === "mini" ? "Small pill" : "Hidden", icon: "check", tone: "good" as const }, undo: () => { setSetting("idleLook", was); return { ok: true, text: `Undone. The idle look is ${was} again.`, chip: { text: was === "mini" ? "Small pill" : "Hidden", icon: "check", tone: "info" as const } }; } };
   }
   return { ok: false, text: "I can change game mode, the look or the idle look." };
 });
