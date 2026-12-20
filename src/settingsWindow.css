@@ -988,3 +988,26 @@ body {
 #sidebar {
   padding-top: 32px;
 }
+
+/* ENGINE API KEYS (task 103): the password box, its Save / Remove buttons and the "Key saved" line. */
+.keybox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+/* The password box is a little narrower here so the two buttons fit beside it. */
+.keybox input[type="password"] {
+  width: 150px;
+}
+/* The small line that says if a key is set. */
+.keystatus {
+  min-width: 70px;
+  color: var(--muted);
+  font-size: 12px;
+}
+/* A saved key shows in green. */
+.keystatus.set {
+  color: #5fd38a;
+}

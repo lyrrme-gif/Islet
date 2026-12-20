@@ -175,6 +175,65 @@ function makeFolder(setting: Setting): HTMLElement {
   return box;
 }
 
+// An API key of the engine (task 103): a password box, Save and Remove buttons and a line that says if a key is set. The key goes straight to Rust (enginekeys.rs) and is never stored in the settings or read back.
+function makeKey(setting: Setting): HTMLElement {
+  // The provider name is the end of the setting id ("engineKey_openai" -> "openai").
+  const provider = setting.id.replace("engineKey_", "");
+  // The box around the parts.
+  const box = make("div", "keybox");
+  // The password box (what is typed is hidden).
+  const input = make("input");
+  input.type = "password";
+  // Do not let the browser fill in or remember it.
+  input.autocomplete = "off";
+  // A hint inside the empty box.
+  input.placeholder = "Paste the key here";
+  // The line that says if a key is set.
+  const status = make("span", "keystatus", "Checking...");
+  // Ask Rust which providers have a key and write the answer into the status line.
+  const refresh = (): void => {
+    invoke<Record<string, boolean>>("engine_key_status")
+      .then((all) => {
+        // Set or not set.
+        status.textContent = all[provider] ? "Key saved" : "No key";
+        // The colour follows (css .keystatus.set).
+        status.classList.toggle("set", Boolean(all[provider]));
+      })
+      // Rust is not there (a plain browser): say so instead of lying.
+      .catch(() => (status.textContent = "Needs the app"));
+  };
+  // Save: send the typed key to Rust, empty the box (so the key is not left on screen), then refresh the status.
+  const save = make("button", "reset", "Save");
+  save.type = "button";
+  save.addEventListener("click", () => {
+    // Nothing typed: nothing to save.
+    if (!input.value.trim()) return;
+    invoke("engine_key_set", { provider, key: input.value })
+      .then(() => {
+        input.value = "";
+        refresh();
+      })
+      .catch((error) => (status.textContent = String(error)));
+  });
+  // Remove: an empty key tells Rust to delete this provider's key.
+  const remove = make("button", "reset", "Remove");
+  remove.type = "button";
+  remove.addEventListener("click", () => {
+    invoke("engine_key_set", { provider, key: "" })
+      .then(refresh)
+      .catch((error) => (status.textContent = String(error)));
+  });
+  // Enter in the box = Save.
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") save.click();
+  });
+  // Put the parts into the box, and show the real status.
+  box.append(input, save, remove, status);
+  refresh();
+  // Done.
+  return box;
+}
+
 // The card with the buttons of one edge dock.
 function dockCard(side: Side): HTMLElement[] {
   const card = make("div", "card");
@@ -205,6 +264,8 @@ function makeControl(setting: Setting): HTMLElement {
   if (look === "slider") return makeSlider(setting);
   if (look === "buttons") return makeButtons(setting);
   if (look === "folder") return makeFolder(setting);
+  // An engine API key (task 103).
+  if (look === "key") return makeKey(setting);
   // A number setting: a number box.
   if (setting.kind === "number") {
     // Create the box.
@@ -284,14 +345,14 @@ function makeRow(setting: Setting): HTMLElement {
   control.append(makeControl(setting));
   // The unit (for example px), or an empty space so the reset buttons line up. A slider writes its unit itself.
   if (!controlOf(setting)) control.append(make("span", "unit", setting.unit ?? ""));
-  // The small reset button of this row.
+  // The small reset button of this row (a key row has none: its own Remove button does that job, and a key is not a setting value).
   const reset = make("button", "reset", "Reset");
   // A button inside no form: say so, so it never tries to submit anything.
   reset.type = "button";
   // Put this one setting back to its default (the store announces the change, which redraws the rows).
   reset.addEventListener("click", () => resetSetting(setting.id));
-  // Put the reset button into the right part.
-  control.append(reset);
+  // Put the reset button into the right part (not for a key row).
+  if (setting.control !== "key") control.append(reset);
   // Put both parts into the row.
   row.append(left, control);
   // Done.

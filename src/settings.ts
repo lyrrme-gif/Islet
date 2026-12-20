@@ -40,7 +40,8 @@ export type Setting = {
   group?: string;
   // How the settings window draws the control (optional). "segments" = a row of buttons for a choice, "toggle" = an on / off switch for a choice whose values are on and off, "slider" = a slider for a number (see also below). Without it: a drop-down or a number box.
   // "buttons" = a list of buttons chosen from options (shortcut pills), "folder" = a folder chosen in the Windows window.
-  control?: "segments" | "toggle" | "slider" | "buttons" | "folder";
+  control?: "segments" | "toggle" | "slider" | "buttons" | "folder" | "key";
+  // "key" = an API key of the engine (task 103): a password box with Save / Remove. The key goes to Rust (enginekeys.rs) and is NEVER kept in these settings, so the saved value of such a setting stays empty.
   // For text settings: the most characters kept (optional, 200 without it).
   maxLength?: number;
 };
@@ -67,6 +68,8 @@ export const SECTIONS: Section[] = [
   { id: "shortcuts", label: "Shortcuts" },
   // The edge docks: tall pills on the left and right edge of the screen (task 92).
   { id: "edge", label: "Edge docks" },
+  // The engine (task 103): which AI provider and model answer commands, and the API keys of the providers.
+  { id: "engine", label: "Engine" },
 ];
 
 // The size of the open island in pixels (the same numbers as --notch-open-w / -h in style.css). The Home tab uses them to work out its widget grid.
@@ -350,6 +353,21 @@ export const SETTINGS: Setting[] = [
   { id: "edgeSpeed", section: "edge", group: "Behaviour", control: "segments", label: "Slide speed", kind: "choice", default: "normal", options: [{ value: "fast", label: "Fast" }, { value: "normal", label: "Normal" }, { value: "slow", label: "Slow" }] },
   { id: "edgeDragShow", section: "edge", group: "Behaviour", control: "toggle", label: "Come out when dragging a file", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Drag a file toward the edge and the dock slides out to catch it." },
   { id: "edgeCloseAfter", section: "edge", group: "Behaviour", control: "toggle", label: "Close after using a button", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+  // ---- Engine section (task 103) ----
+  // Which provider answers when you give the island a command. Every provider needs its own key (below).
+  { id: "engineProvider", section: "engine", group: "Brain", label: "Provider", kind: "choice", default: "openrouter", options: [{ value: "openrouter", label: "OpenRouter" }, { value: "groq", label: "Groq" }, { value: "gemini", label: "Gemini" }, { value: "openai", label: "OpenAI" }, { value: "claude", label: "Claude" }], help: "The AI service that answers. It runs in the cloud with your own key: nothing runs on this PC. Switch any time." },
+  // The model of each provider. Names change over time: if a model stops working, type another name from that provider's own model list.
+  { id: "engineModel_openrouter", section: "engine", group: "Models", label: "OpenRouter model", kind: "text", default: "openrouter/auto", maxLength: 120, help: "A model name from openrouter.ai/models, for example openrouter/auto (OpenRouter picks one)." },
+  { id: "engineModel_groq", section: "engine", group: "Models", label: "Groq model", kind: "text", default: "llama-3.3-70b-versatile", maxLength: 120, help: "A model name from console.groq.com." },
+  { id: "engineModel_gemini", section: "engine", group: "Models", label: "Gemini model", kind: "text", default: "gemini-2.5-flash", maxLength: 120, help: "A model name from ai.google.dev." },
+  { id: "engineModel_openai", section: "engine", group: "Models", label: "OpenAI model", kind: "text", default: "gpt-4o-mini", maxLength: 120, help: "A model name from platform.openai.com." },
+  { id: "engineModel_claude", section: "engine", group: "Models", label: "Claude model", kind: "text", default: "claude-haiku-5-5", maxLength: 120, help: "A model name from docs.claude.com." },
+  // The keys. Each is saved by Rust, locked with Windows DPAPI: only this Windows user on this PC can read it. It is not in the backup file and the page can never read it back.
+  { id: "engineKey_openrouter", section: "engine", group: "API keys", label: "OpenRouter key", kind: "text", default: "", control: "key", help: "Locked on this PC. Paste it, press Save." },
+  { id: "engineKey_groq", section: "engine", group: "API keys", label: "Groq key", kind: "text", default: "", control: "key" },
+  { id: "engineKey_gemini", section: "engine", group: "API keys", label: "Gemini key", kind: "text", default: "", control: "key" },
+  { id: "engineKey_openai", section: "engine", group: "API keys", label: "OpenAI key", kind: "text", default: "", control: "key" },
+  { id: "engineKey_claude", section: "engine", group: "API keys", label: "Claude key", kind: "text", default: "", control: "key" },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.

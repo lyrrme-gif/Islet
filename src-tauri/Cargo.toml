@@ -123,4 +123,6 @@ windows = { version = "0.61", features = [
   # Lock screen (lockscreen.rs): the lock screen picture object (System_UserProfile) and the file type Windows wants for it (Storage).
   "System_UserProfile",
   "Storage",
+  # Engine keys (enginekeys.rs): DPAPI (CryptProtectData / CryptUnprotectData) locks each API key so only this Windows user can read it.
+  "Win32_Security_Cryptography",
 ] }
