@@ -2,7 +2,6 @@
 import type { Tab } from "./tabs"; // what a tab must provide
 import { musicNow } from "../popups/music"; // the song playing now (shared with the music pill)
 import { invoke } from "@tauri-apps/api/core"; // calls a Rust function
-import { listen } from "@tauri-apps/api/event"; // hears the messages Rust sends (here the sound level)
 import { setOpenExtraWidth } from "../notch"; // makes the open island wider
 import { getSetting } from "../settingsStore"; // reads a saved setting
 import { createLine } from "./musicLine"; // draws the time line on a canvas every frame
@@ -10,6 +9,7 @@ import { createAura, auraLook } from "./musicAura"; // the colour background beh
 import { createWave } from "./musicWave"; // draws the white wave along the bottom edge (optional effect)
 import { createBars } from "./musicBars"; // equalizer bars along the bottom edge (the other choice besides the wave)
 import { coverPalette, FALLBACK, type Palette } from "./coverColour"; // picks two vivid colours from the cover, for the wave and the time line (FALLBACK = the pair for a cover without colour)
+import { soundLevel, resetSoundLevel, createBeat } from "../soundLevel"; // the shared sound loudness, its reset and a beat detector (task 123)
 import { audioWatch } from "../audioWatch"; // the shared on / off of the sound feed from Rust (the music pill uses it too)
 
 const LYRICS_WIDTH = 240; // extra pixels while the lyrics are shown
@@ -51,8 +51,7 @@ let open = false; // are the lyrics shown
 let palette: Palette | null = FALLBACK; // the cover's two colours for the wave and the time line (the fallback pair until the cover is measured, so no song stays white)
 let colourFor = ""; // the cover that the palette is being measured for
 let beat = 0; // 1 right at a beat of the music, fading to 0 (drives the aura, the cover glow and the play button glow)
-let beatAvg = 0; // the sound level's own slow average (a beat is a level well above it)
-let beatAt = -1000; // when the last beat happened
+const nextBeat = createBeat(); // this tab's own beat detector (it reads the shared sound level)
 let lastAccent = ""; // the --mt-accent value set on the tab right now (music.css lyric glow)
 let active = false; // is the tab on screen
 let shownAt = -10000; // when the tab last came on screen (performance.now). A click right after that is the click that opened the island, not a wish to jump in the song (task 122)
@@ -180,20 +179,13 @@ const tilt = find(".mt-tilt"); // the box around it that leans toward the mouse
 let angle = 0; // how far the record has turned
 let frame = 0; // the animation request
 let last = 0; // time of the last frame
-let soundLevel = 0; // how loud the sound is right now, 0..1 (filled by the "audio-level" messages from Rust)
-let loudest = 0.15; // the loudest reading lately; the level is measured against it, so a quiet volume setting still moves the wave
-listen<number>("audio-level", (event) => { // Rust sends the speaker's peak about 30 times a second while we asked for it
-  const raw = Math.sqrt(Math.max(0, event.payload)); // the square root lifts quiet sounds, like our ears do
-  loudest = Math.max(raw, loudest * 0.997, 0.12); // the reference falls very slowly (about 8 seconds to halve), never below 0.12 so silence stays silent
-  soundLevel = Math.min(1, raw / loudest); // 1 = as loud as it has been lately
-}).catch(() => {}); // ignored in a plain browser
 let watching = false; // did we ask Rust for the sound level
-function syncWatch(): void { // ask Rust for the level only while it is useful: tab on screen and the wave switched on
-  const want = active && getSetting("tabMusicWave") !== "off"; // both must be true
+function syncWatch(): void { // ask Rust for the level only while it is useful: tab on screen and something that moves with the sound is switched on (the bottom effect or the colour background)
+  const want = active && (getSetting("tabMusicWave") !== "off" || getSetting("tabMusicBackdrop") !== "off"); // the tab is shown and at least one of the two wants the sound
   if (want === watching) return; // nothing changed
   watching = want; // remember
   audioWatch("tab", want); // tell Rust through the shared switch (the music pill may want the feed too)
-  if (!want) soundLevel = 0; // stopped: no stale loudness for the next time
+  if (!want) resetSoundLevel(); // stopped: no stale loudness for the next time
 }
 
 // ---- the cover leans toward the mouse and a soft glare follows it (idea from Lyra's coverTilt.ts) ----
@@ -303,20 +295,18 @@ function animate(time: number): void { // every frame while the tab is seen
   const turning = style === "sleeve" ? find(".mt-disc") : disc; // sleeve: only the record turns
   turning.style.rotate = `${angle}deg`; // apply
   tiltStep(dt); // lean toward the mouse
-  const prog = now?.duration ? Math.min(shownPosition(now.position), now.duration) / now.duration : 0; const coverOn = getSetting("tabMusicWaveColour") === "cover"; const accent = coverOn && palette ? `rgb(${palette.a.map(Math.round).join(",")})` : ""; if (accent !== lastAccent) { lastAccent = accent; if (accent) page.style.setProperty("--mt-accent", accent); else page.style.removeProperty("--mt-accent"); } drawLine({ progress: prog, palette: coverOn ? palette : null, level: soundLevel, playing: now?.playing ?? false, style: String(getSetting("tabMusicLine")), seed: now?.title ?? "", time }); // redraw the time line (60 times a second, so it flows); while the record is scratched it shows the scratched place
+  const sound = soundLevel(); // the shared loudness right now, 0..1 (read once per frame)
+  const prog = now?.duration ? Math.min(shownPosition(now.position), now.duration) / now.duration : 0; const coverOn = getSetting("tabMusicWaveColour") === "cover"; const accent = coverOn && palette ? `rgb(${palette.a.map(Math.round).join(",")})` : ""; if (accent !== lastAccent) { lastAccent = accent; if (accent) page.style.setProperty("--mt-accent", accent); else page.style.removeProperty("--mt-accent"); } drawLine({ progress: prog, palette: coverOn ? palette : null, level: sound, playing: now?.playing ?? false, style: String(getSetting("tabMusicLine")), seed: now?.title ?? "", time }); // redraw the time line (60 times a second, so it flows); while the record is scratched it shows the scratched place
   if (style === "sleeve") { // the needle arm of the record style
     const share = now?.duration ? Math.min(1, shownPosition(now.position) / now.duration) : 0; // how far into the song, 0..1
     armPart.style.setProperty("--arm", `${(14 + share * 20).toFixed(2)}deg`); // leans from 14 to 34 degrees as the song goes on (music.css uses it while playing)
     if (scratch) { times[0].textContent = clock(scratch.pos); times[1].textContent = "-" + clock((now?.duration ?? 0) - scratch.pos); } // the times follow the hand at once (draw() only runs 5 times a second)
   }
-  beatAvg += (soundLevel - beatAvg) * (1 - Math.exp(-dt / 450)); // the slow average
-  beat *= Math.exp(-dt / 200); // the beat fades
-  if (coverOn && palette && now?.playing && soundLevel > 0.22 && soundLevel - beatAvg > 0.12 && time - beatAt > 220) { beat = 1; beatAt = time; } // the sound jumps above its own average: a beat
-  if (!coverOn || !palette) beat = 0; // no cover colours: no beat effects
-  const lvl = coverOn && palette && now?.playing ? soundLevel : 0; // loudness for the glow (0 when nothing should glow)
+  beat = nextBeat(time, dt, now?.playing ?? false, coverOn && !!palette); // the beat: only with the cover colours on and a song playing (0 otherwise)
+  const lvl = coverOn && palette && now?.playing ? sound : 0; // loudness for the glow (0 when nothing should glow)
   artBox.style.setProperty("--mt-beat", beat.toFixed(3)); toggle.style.setProperty("--mt-beat", beat.toFixed(3)); toggle.style.setProperty("--mt-level", lvl.toFixed(3)); // only these two get the variables (cheap: a few children)
-  drawAura({ time, playing: now?.playing ?? false, level: soundLevel, beat, palette: coverOn ? palette : null }); // the aura behind everything
-  if (page.dataset.wave === "bars") drawBars({ time, playing: now?.playing ?? false, level: soundLevel, beat, palette: coverOn ? palette : null }); else if (page.dataset.wave !== "off") drawWave({ time, playing: now?.playing ?? false, level: soundLevel, palette: coverOn ? palette : null, progress: prog }); // the bottom wave, only when it is switched on
+  drawAura({ time, playing: now?.playing ?? false, level: sound, beat, palette: coverOn ? palette : null }); // the aura behind everything
+  if (page.dataset.wave === "bars") drawBars({ time, playing: now?.playing ?? false, level: sound, beat, palette: coverOn ? palette : null }); else if (page.dataset.wave !== "off") drawWave({ time, playing: now?.playing ?? false, level: sound, palette: coverOn ? palette : null, progress: prog }); // the bottom wave, only when it is switched on
   const words = shownLines[sungIndex]?.words; // words of the sung line (the same line drawLyrics chose, so a wobble in the position cannot light words of the wrong line)
   if (open && words) { // light the words one by one
     const spans = lyricsBox.querySelectorAll(".sung span"); // the word boxes of the sung line
