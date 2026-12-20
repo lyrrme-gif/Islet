@@ -17,7 +17,7 @@ export function initPillWash(box: HTMLElement): void {
   const canvas = document.createElement("canvas"); // the picture behind the pill
   canvas.className = "mu-wash"; // style.css places it over the island and hides it unless data-on is set
   document.getElementById("notch")!.prepend(canvas); // on the island itself, so it has the island's size also while it glides
-  const draw = createAura(canvas, () => auraLook(getSetting("musicPillGlow"))); // the drawing function; the look is read on every frame, so a change in Settings shows at once
+  const draw = createAura(canvas, () => auraLook(getSetting("musicPillGlow")), { strength: 0.8, quiet: 0.8 }); // the drawing function; the look is read on every frame, so a change in Settings shows at once
   const nextBeat = createBeat(); // this pill's own beat detector
   let last = 0; // time of the previous frame
 

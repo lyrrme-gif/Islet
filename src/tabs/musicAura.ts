@@ -39,7 +39,10 @@ function islandShape(): Path2D | null {
 }
 
 // Makes the drawing function for one canvas. The returned function is called on every frame. "look" says which look is wanted right now (read on every frame, so a change in the settings shows at once); the Music tab and the pill each pass their own.
-export function createAura(canvas: HTMLCanvasElement, look: () => AuraLook = () => "aura"): (input: AuraInput) => void {
+// "opts" is for a place with words on top (the music pill): strength = how much of the colour is kept (0..1), quiet = how much the middle is faded out (0..1) so the words there stay readable while the colour stays strong at both ends.
+export function createAura(canvas: HTMLCanvasElement, look: () => AuraLook = () => "aura", opts: { strength?: number; quiet?: number } = {}): (input: AuraInput) => void {
+  const keep = opts.strength ?? 1; // how much colour is kept
+  const quiet = opts.quiet ?? 0; // how much the middle is faded
   const ctx = canvas.getContext("2d")!; // the pen
   const colA = [255, 255, 255]; // main colour right now (glides toward the wanted one)
   const colB = [255, 255, 255]; // partner colour right now
@@ -123,7 +126,16 @@ export function createAura(canvas: HTMLCanvasElement, look: () => AuraLook = () 
       paint.fillRect(0, 0, pw, ph);
     }
     ctx.clearRect(0, 0, fw, fh);
+    ctx.globalAlpha = keep; // a place with words on top keeps only part of the colour
     ctx.drawImage(soft, 0, 0, pw * SCALE * dpr, ph * SCALE * dpr); // stretch the soft colour to full size
+    ctx.globalAlpha = 1; // back to full
+    if (quiet > 0) { // fade the middle out, where the words are (the two ends keep their colour)
+      const hole = ctx.createLinearGradient(0, 0, fw, 0); // left to right across the whole picture
+      hole.addColorStop(0, "rgba(0,0,0,0)"); hole.addColorStop(0.2, `rgba(0,0,0,${quiet * 0.6})`); hole.addColorStop(0.35, `rgba(0,0,0,${quiet})`); hole.addColorStop(0.65, `rgba(0,0,0,${quiet})`); hole.addColorStop(0.8, `rgba(0,0,0,${quiet * 0.6})`); hole.addColorStop(1, "rgba(0,0,0,0)"); // none at the ends, full in the middle
+      ctx.globalCompositeOperation = "destination-out"; // erase by this much
+      ctx.fillStyle = hole; ctx.fillRect(0, 0, fw, fh); // apply
+      ctx.globalCompositeOperation = "source-over"; // back to normal
+    }
     ctx.globalCompositeOperation = "destination-in"; // keep only what lies inside the island shape
     ctx.drawImage(mask, 0, 0);
     ctx.globalCompositeOperation = "source-over"; // back to normal
