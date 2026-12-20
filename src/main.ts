@@ -136,6 +136,8 @@ function applySetting(id: string): void {
       setGlassTheme(theme);
     }
   }
+  // The screen the island lives on: "main" = the main screen, "1" ... "4" = that screen in Windows' order. Rust moves the window (a missing screen = the main one).
+  else if (id === "islandScreen") invoke("set_island_screen", { index: getSetting("islandScreen") === "main" ? 0 : Number(getSetting("islandScreen")) || 0 }).catch(() => {});
   // The island shadow (black theme): write on / off on the page's top element as data-shadow, style.css draws the shadow from it.
   else if (id === "islandShadow") document.documentElement.dataset.shadow = getSetting("islandShadow") === "off" ? "off" : "on";
   // The dock switch, the "open on Home every time" switch or one of the tab switches ("tabOn_home", "tabOn_timer" ...): work out again which tabs are on and whether the dock shows.

@@ -2,7 +2,7 @@
 // How: a small thread looks at the front window about 20 times a second and sends the message "foreground-desktop" (true / false) only when the answer changes.
 
 // Tauri's "Emitter" lets us send a message to the pages.
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 // A true / false box that two threads can share safely, and the order they must be read in.
 use std::sync::atomic::{AtomicBool, Ordering};
 // How long to wait between two looks.
@@ -11,7 +11,7 @@ use std::time::Duration;
 use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, GWL_STYLE, WS_CAPTION};
 // The window's place (a rectangle) and the facts about the screen it is on.
 use windows::Win32::Foundation::{HWND, RECT};
-use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST};
 
 // The newest answer: true = the desktop is in front. It starts true (nothing is in front yet), so the island is shown until we know better.
 static ON_DESKTOP: AtomicBool = AtomicBool::new(true);
@@ -19,8 +19,8 @@ static ON_DESKTOP: AtomicBool = AtomicBool::new(true);
 // The newest answer about full screen: true = the front app covers the whole main screen (task 111).
 static FULLSCREEN: AtomicBool = AtomicBool::new(false);
 
-// Is this window in full screen: no title bar and covering the whole MAIN screen (the island lives there)? A maximized window keeps its title bar style, so it does not count.
-unsafe fn covers_screen(hwnd: HWND) -> bool {
+// Is this window in full screen: no title bar and covering the whole screen the island is on ("island" = that screen; None = not known yet, then the main screen counts)? A maximized window keeps its title bar style, so it does not count.
+unsafe fn covers_screen(hwnd: HWND, island: Option<HMONITOR>) -> bool {
     // A window with a title bar is a normal or maximized window.
     if GetWindowLongW(hwnd, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0 {
         return false;
@@ -32,13 +32,19 @@ unsafe fn covers_screen(hwnd: HWND) -> bool {
     }
     // How big its screen is (the box must say its own size first).
     let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
-    if !GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut info).as_bool() {
+    // The screen this window is on.
+    let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    if !GetMonitorInfoW(monitor, &mut info).as_bool() {
         return false;
     }
     // The whole screen, taskbar included.
     let screen = info.rcMonitor;
-    // Bit 1 of the flags = the main screen; then all four edges must be covered.
-    info.dwFlags & 1 == 1 && window.left <= screen.left && window.top <= screen.top && window.right >= screen.right && window.bottom >= screen.bottom
+    // It must be the island's screen (when we do not know it yet: bit 1 of the flags = the main screen); then all four edges must be covered.
+    let right_screen = match island {
+        Some(m) => m == monitor,
+        None => info.dwFlags & 1 == 1,
+    };
+    right_screen && window.left <= screen.left && window.top <= screen.top && window.right >= screen.right && window.bottom >= screen.bottom
 }
 
 // The "kinds" of window that mean "the user is on the desktop": the desktop itself (Progman and WorkerW), the main taskbar and the taskbars of other screens.
@@ -47,8 +53,8 @@ fn is_desktop_class(class: &str) -> bool {
     matches!(class, "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd")
 }
 
-// Look at the front window once. Returns Some((desktop, full screen)), None = cannot tell or it is one of OUR windows (then the old answer stays).
-fn look() -> Option<(bool, bool)> {
+// Look at the front window once. Returns Some((desktop, full screen)), None = cannot tell or it is one of OUR windows (then the old answer stays). An app on ANOTHER screen than the island counts as "desktop" (nothing in front of the island's screen), task 125.
+fn look(app: &AppHandle) -> Option<(bool, bool)> {
     unsafe {
         // The window that is in front right now.
         let hwnd = GetForegroundWindow();
@@ -78,8 +84,12 @@ fn look() -> Option<(bool, bool)> {
         }
         // Turn the letters into normal text and check it against the desktop kinds.
         let desktop = is_desktop_class(&String::from_utf16_lossy(&buffer[..length as usize]));
+        // The screen the island is on right now (read every look, so moving the island to another screen is noticed). None = the island window is not ready yet.
+        let island = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| MonitorFromWindow(HWND(h.0), MONITOR_DEFAULTTONEAREST)); // tauri uses another version of the windows library, so its window handle is copied into ours (same pointer inside)
+        // The front app sits on ANOTHER screen: for the island it is as if only the desktop was there.
+        let elsewhere = !desktop && island.is_some_and(|m| MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) != m);
         // The desktop covers the screen too, but it is not a full screen app.
-        Some((desktop, !desktop && covers_screen(hwnd)))
+        Some((desktop || elsewhere, !desktop && !elsewhere && covers_screen(hwnd, island)))
     }
 }
 
@@ -122,7 +132,7 @@ pub fn start(app: AppHandle) {
             // About 20 looks per second: still very cheap, and an answer (two looks) takes about 0.1 s, so touch-hide is not late right after switching into an app (task 108).
             std::thread::sleep(Duration::from_millis(50));
             // Look. Nothing useful: try again next time.
-            let Some(now) = look() else { pending = None; continue };
+            let Some(now) = look(&app) else { pending = None; continue };
             // Same as the answer we already told the page: nothing to do.
             if now == (ON_DESKTOP.load(Ordering::Relaxed), FULLSCREEN.load(Ordering::Relaxed)) {
                 pending = None;

@@ -194,6 +194,32 @@ fn settle_window_alpha(window: &tauri::WebviewWindow) {
     }
 }
 
+// Put the island on a chosen screen (task 125). index 0 = the main screen, 1 and up = the Nth screen in the order Windows lists them; a number with no screen falls back to the main screen. The window always covers its whole screen, so it takes that screen's position and size.
+#[tauri::command]
+fn set_island_screen(window: tauri::WebviewWindow, index: i32) -> Result<(), String> {
+    // Every screen, in Windows' order.
+    let screens = window.available_monitors().map_err(|e| e.to_string())?;
+    // The wanted screen: only when a number of 1 or more was asked and that screen exists.
+    let wanted = if index >= 1 { screens.get((index - 1) as usize).cloned() } else { None };
+    // Otherwise the main screen.
+    let monitor = match wanted {
+        Some(m) => m,
+        None => window.primary_monitor().map_err(|e| e.to_string())?.ok_or("no main screen found")?,
+    };
+    // The screen's top-left corner and size in real dots.
+    let position = *monitor.position();
+    let size = *monitor.size();
+    // Twice: when the new screen has another display scale, Windows may change the window size once while it moves, so the second round puts it right.
+    for _ in 0..2 {
+        // Top-left corner onto the screen's top-left corner.
+        window.set_position(position).map_err(|e| e.to_string())?;
+        // As big as the whole screen.
+        window.set_size(size).map_err(|e| e.to_string())?;
+    }
+    // Done.
+    Ok(())
+}
+
 fn main() {
     // Make a new Tauri app with the default settings.
     tauri::Builder::default()
@@ -207,7 +233,7 @@ fn main() {
         .manage(EdgeRects(Mutex::new([Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }; 2])))
         // Tell Tauri which commands the page is allowed to call.
         // set_island_rect: the island page reports where the island is. gamescan::scan_games: the settings page asks for the list of installed games. gamemode::set_games: the page hands game mode the list of games to react to.
-        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, set_edge_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, controls::controls_get, controls::controls_set, btbattery::bluetooth_batteries, backup::backup_load, backup::backup_save, shortcuts::shortcut_open, shortcuts::shortcut_icon, picker::list_apps, picker::pick_path, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status, wallpaper::wallpaper_start, wallpaper::wallpaper_stop, wallpaper::wallpaper_list, wallpaper::wallpaper_set_picture, lockscreen::lockscreen_set, lockscreen::lockscreen_restore, lockscreen::lockscreen_has_original, lockscreen::lockscreen_watch_unlock, lockscreen::lockscreen_set_art, foreground::foreground_desktop, foreground::foreground_fullscreen, foreground::touch_log])
+        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, set_edge_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, controls::controls_get, controls::controls_set, btbattery::bluetooth_batteries, backup::backup_load, backup::backup_save, shortcuts::shortcut_open, shortcuts::shortcut_icon, picker::list_apps, picker::pick_path, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status, wallpaper::wallpaper_start, wallpaper::wallpaper_stop, wallpaper::wallpaper_list, wallpaper::wallpaper_set_picture, lockscreen::lockscreen_set, lockscreen::lockscreen_restore, lockscreen::lockscreen_has_original, lockscreen::lockscreen_watch_unlock, lockscreen::lockscreen_set_art, foreground::foreground_desktop, foreground::foreground_fullscreen, foreground::touch_log, set_island_screen])
         // The address http://glass.localhost/capture answers with the newest desktop picture (raw bytes), so the page can read it fast without going through JSON.
         .register_uri_scheme_protocol("glass", |_ctx, _request| glassdxgi::capture_response())
         // "setup" runs ONE time, right when the app starts and the window exists.
