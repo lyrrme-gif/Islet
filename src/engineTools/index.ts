@@ -20,3 +20,6 @@ import "./record";
 
 // P8: wallpaper (next, previous, random, stop the live one).
 import "./wallpaper";
+
+// P9: the island itself (open, close, tabs, game mode, look).
+import "./island";

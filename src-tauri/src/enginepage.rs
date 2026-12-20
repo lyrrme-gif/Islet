@@ -99,6 +99,17 @@ pub const PAGE_DEFS: &[PageDef] = &[
         description: "Change the desktop wallpaper: next, previous or a random one from the user's wallpaper folder, or stop the live (video) wallpaper. Use for \"next wallpaper\", \"change my wallpaper\", \"random wallpaper\", \"go back\", \"turn off the live wallpaper\".",
         schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["next","previous","random","stop"]},"kind":{"type":"string","enum":["video","picture"],"description":"Only when the user says live / video wallpaper or picture wallpaper. Leave out otherwise."}},"required":["action"]}"#,
     },
+    // ---- P9: the island itself (src/engineTools/island.ts) ----
+    PageDef {
+        name: "island_control",
+        description: "Open or close the island, and optionally show one of its tabs (\"open the island\", \"close the island\", \"show my clipboard\", \"open the timer tab\", \"go to the to-do list tab\"). Naming a tab opens the island on it.",
+        schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["open","close"],"description":"Open when a tab is named."},"tab":{"type":"string","enum":["home","music","timer","todo","clipboard","record","controls","wallpaper"]}}}"#,
+    },
+    PageDef {
+        name: "island_set",
+        description: "Change an island setting: game mode on or off (\"turn game mode off\"), the look attached or floating (\"make the island floating\"), the idle look mini or hidden (\"hide the island when idle\").",
+        schema: r#"{"type":"object","properties":{"setting":{"type":"string","enum":["game_mode","look","idle_look"]},"value":{"type":"string","description":"on / off for game_mode, attached / floating for look, mini / hidden for idle_look."}},"required":["setting","value"]}"#,
+    },
     // ---- P3: to-do and lists (src/engineTools/todo.ts) ----
     PageDef {
         name: "todo_add",
