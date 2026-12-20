@@ -1796,6 +1796,18 @@ html[data-touched="true"] #side-layer {
 #music-popup .mu-slot { position: relative; z-index: 1; }
 #music-popup .mu-text { color: color-mix(in srgb, var(--mu-a, #fff) 30%, #fff); text-shadow: 0 0 10px color-mix(in srgb, var(--mu-a, transparent) 70%, transparent); }
 #music-popup .mu-wave i { background: var(--mu-a, #e8e8ea); box-shadow: 0 0 0.5px var(--mu-a, #e8e8ea); }
+/* ONE LOOK PER THEME on the music pill (task 121). Black (default) keeps everything above. The theme word sits on the page's top element (main.ts). pillWash.ts reads the same word for the wash strength. */
+/* GLASS = "crystal": the island is see-through, so the cover, words and bars carry their own light and stay readable on any wallpaper. */
+html[data-theme="glass"] #music-popup .mu-art { box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3); } /* the cover gets a thin bright glass rim (0.5px = soft edge, never pixelated) and a small soft shadow */
+html[data-theme="glass"] #music-popup .mu-text { text-shadow: 0 0 8px color-mix(in srgb, var(--mu-a, transparent) 40%, transparent), 0 1px 5px rgba(0, 0, 0, 0.45); } /* the words get a soft dark halo (a bright wallpaper must not wash them out) plus a lighter colour glow than in Black */
+html[data-theme="glass"] #music-popup .mu-wave i { box-shadow: 0 0 0.5px var(--mu-a, #e8e8ea), 0 0 5px color-mix(in srgb, var(--mu-a, #e8e8ea) 65%, transparent), 0 1px 2px rgba(0, 0, 0, 0.35); } /* the bars keep their 0.5px soft edge, and glow like little lit crystals with a tiny shadow under them */
+/* FROST = "ice": the top of the island is plain black, only the lower part is milky glass, so the colour lives in the lower part. */
+html[data-theme="glass"] #music-popup[data-art="sleeve"] .mu-art { box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.5), 3px 0 6px rgba(0, 0, 0, 0.7); } /* the record-sleeve cover keeps its shadow toward the record AND gets the glass rim (else the rim above would replace that shadow) */
+html[data-theme="frost"] #music-popup[data-art="sleeve"] .mu-art { box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.3), 3px 0 6px rgba(0, 0, 0, 0.7); } /* the same for Frost, with the fainter icy rim */
+html[data-theme="frost"] #notch > .mu-wash { -webkit-mask-image: linear-gradient(to bottom, transparent 25%, #000 85%); mask-image: linear-gradient(to bottom, transparent 25%, #000 85%); } /* the colour wash fades out toward the top (the black part) and is strongest at the bottom */
+html[data-theme="frost"] #music-popup .mu-art { box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.3), 0 2px 6px rgba(0, 0, 0, 0.45); } /* the cover gets a faint icy rim (0.5px soft edge) and a small shadow */
+html[data-theme="frost"] #music-popup .mu-text { color: color-mix(in srgb, var(--mu-a, #fff) 18%, #f4f7ff); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5), 0 0 8px color-mix(in srgb, var(--mu-a, transparent) 45%, transparent); } /* the words are a cool pastel white with a dark halo (the milky bottom is brighter than Black) */
+html[data-theme="frost"] #music-popup .mu-wave i { background: color-mix(in srgb, var(--mu-a, #e8e8ea) 60%, #fff); box-shadow: 0 0 0.5px color-mix(in srgb, var(--mu-a, #e8e8ea) 60%, #fff); } /* the bars are a pastel mix of the cover colour and white, with the 0.5px soft edge in the same colour */
 /* CLOSING: the clock row and the pop-up pills fade in only after the island has started to shrink (they used to show through the fading tab). */
 #notch:not([data-mode="open"]) > #idle,
 #notch:not([data-mode="open"]) > .activity.on,
