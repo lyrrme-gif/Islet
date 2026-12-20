@@ -73,14 +73,20 @@ const DEFS: [Def; 15] = [
 
 // The tool list in the shape the model wants (name, description, schema).
 pub fn specs() -> Vec<ToolSpec> {
-    DEFS.iter()
+    // The tools Rust runs itself ...
+    let mut list: Vec<ToolSpec> = DEFS
+        .iter()
         .map(|d| ToolSpec { name: d.name.to_string(), description: d.description.to_string(), params: serde_json::from_str(d.schema).unwrap_or_else(|_| json!({ "type": "object", "properties": {} })) })
-        .collect()
+        .collect();
+    // ... and the tools the page runs (enginepage.rs).
+    list.extend(crate::enginepage::specs());
+    list
 }
 
 // The permission of a tool (None = there is no such tool).
 pub fn permission(name: &str) -> Option<Permission> {
-    DEFS.iter().find(|d| d.name == name).map(|d| d.permission)
+    // A page tool is always allowed (nothing asks the user: task 137).
+    DEFS.iter().find(|d| d.name == name).map(|d| d.permission).or_else(|| crate::enginepage::has(name).then_some(Permission::Safe))
 }
 
 // A number argument (None when it is missing or not a number).
@@ -265,6 +271,8 @@ pub fn run(name: &str, args: &Value) -> Outcome {
                 .to_string(),
             )
         }
+        // A tool of the page (timer, to-do ...): the bridge asks the page to do it.
+        other if crate::enginepage::has(other) => crate::enginepage::call(other, args),
         // A tool the model made up.
         other => bad(format!("There is no tool called {other}.")),
     }
@@ -310,7 +318,7 @@ mod tests {
     #[test]
     fn tool_table_is_sound() {
         let list = specs();
-        assert_eq!(list.len(), DEFS.len());
+        assert_eq!(list.len(), DEFS.len() + crate::enginepage::PAGE_DEFS.len());
         // Names are unique.
         let mut names: Vec<&str> = DEFS.iter().map(|d| d.name).collect();
         names.sort();

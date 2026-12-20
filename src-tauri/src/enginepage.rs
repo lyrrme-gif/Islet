@@ -1,0 +1,147 @@
+// enginepage.rs: TOOLS THAT LIVE IN THE PAGE (task 139, step P1).
+// Some things the engine can do are not done by Rust but by the island's page, because the page owns the data and the pop-ups: the timer, the to-do list, the calendar, the clipboard cards, the wallpaper tab ... This file is the BRIDGE: when the model asks for such a tool, Rust sends the page the event "engine-page-tool" (an id, the tool's name and its arguments), the page does the work, shows its small island output (a chip like "Timer set") and answers with the command engine_page_result. Rust waits for that answer for a few seconds, so the model still gets a normal result sentence.
+// New page tools are added in two places only: the table PAGE_DEFS below (name, description for the model, schema) and a registerEngineAction call in the page (src/engineActions.ts).
+
+// JSON values and the json! macro.
+use serde_json::{json, Value};
+// A counter and a pipe between threads (the page's answer travels through the pipe).
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{mpsc, Mutex, OnceLock};
+// Lengths of time.
+use std::time::Duration;
+// AppHandle points at the running app; Emitter sends events to the page.
+use tauri::{AppHandle, Emitter};
+// What the model is shown about a tool, and the result sentence of a tool.
+use crate::engineapi::ToolSpec;
+use crate::enginetools::Outcome;
+
+// How long Rust waits for the page's answer (seconds). The page answers in a blink, so this is only a safety net.
+const WAIT_SECONDS: u64 = 6;
+
+// One row of the page tool table: name, description for the model (it says WHEN to use the tool) and the arguments as a JSON schema.
+pub struct PageDef {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub schema: &'static str,
+}
+
+// All the tools that live in the page. Each step of task 139 adds its rows here.
+pub const PAGE_DEFS: &[PageDef] = &[];
+
+// The running app, remembered the first time the engine is used (so a tool can talk to the page).
+static APP: OnceLock<AppHandle> = OnceLock::new();
+// Counts the calls (1, 2, 3 ...), so every answer finds its question.
+static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+// The calls that wait for an answer: the call's number and the pipe to answer through.
+static WAITING: Mutex<Vec<(u64, mpsc::Sender<Outcome>)>> = Mutex::new(Vec::new());
+
+// Takes the waiting list even if a thread once crashed while holding it.
+fn waiting() -> std::sync::MutexGuard<'static, Vec<(u64, mpsc::Sender<Outcome>)>> {
+    WAITING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+// Remember the app (does nothing after the first time).
+pub fn set_app(app: &AppHandle) {
+    let _ = APP.set(app.clone());
+}
+
+// Is this a tool of the page?
+pub fn has(name: &str) -> bool {
+    PAGE_DEFS.iter().any(|d| d.name == name)
+}
+
+// The page tools in the shape the model wants.
+pub fn specs() -> Vec<ToolSpec> {
+    PAGE_DEFS
+        .iter()
+        .map(|d| ToolSpec { name: d.name.to_string(), description: d.description.to_string(), params: serde_json::from_str(d.schema).unwrap_or_else(|_| json!({ "type": "object", "properties": {} })) })
+        .collect()
+}
+
+// Ask the page to run a tool and wait for its answer. Always gives back a sentence (a failure sentence when the page does not answer).
+pub fn call(name: &str, args: &Value) -> Outcome {
+    // Without the app there is nobody to ask.
+    let Some(app) = APP.get() else {
+        return Outcome { ok: false, text: "The island page is not ready.".to_string() };
+    };
+    // A number for this call, and the pipe for the answer.
+    let id = NEXT_ID.fetch_add(1, Ordering::SeqCst) + 1;
+    let (tx, rx) = mpsc::channel();
+    // Now the answer may arrive.
+    waiting().push((id, tx));
+    // Send the call to the page.
+    if app.emit("engine-page-tool", json!({ "id": id, "name": name, "args": args })).is_err() {
+        waiting().retain(|(i, _)| *i != id);
+        return Outcome { ok: false, text: "The island page could not be reached.".to_string() };
+    }
+    // Wait for the answer (or the time limit).
+    let got = rx.recv_timeout(Duration::from_secs(WAIT_SECONDS));
+    // Nobody waits any more.
+    waiting().retain(|(i, _)| *i != id);
+    match got {
+        Ok(outcome) => outcome,
+        Err(_) => Outcome { ok: false, text: "The island did not answer in time.".to_string() },
+    }
+}
+
+// Hand an answer to the call that waits for it. Gives back false when nobody waits (too late, or a wrong number).
+fn deliver(id: u64, outcome: Outcome) -> bool {
+    // Find the waiting call.
+    let guard = waiting();
+    match guard.iter().find(|(i, _)| *i == id) {
+        // Send the answer through its pipe.
+        Some((_, tx)) => tx.send(outcome).is_ok(),
+        None => false,
+    }
+}
+
+// The page's answer to a call: did it work, and a short sentence for the model.
+#[tauri::command]
+pub fn engine_page_result(id: u64, ok: bool, text: String) {
+    // Keep the sentence short (the model reads it).
+    let text: String = text.chars().take(400).collect();
+    deliver(id, Outcome { ok, text });
+}
+
+#[cfg(test)]
+mod tests {
+    // Use everything above.
+    use super::*;
+
+    // An answer reaches the call that waits for it, and only that one.
+    #[test]
+    fn answer_finds_its_call() {
+        // A call that waits with number 9001.
+        let (tx, rx) = mpsc::channel();
+        waiting().push((9001, tx));
+        // A wrong number finds nobody.
+        assert!(!deliver(9002, Outcome { ok: true, text: "x".to_string() }));
+        // The right number arrives.
+        assert!(deliver(9001, Outcome { ok: true, text: "Timer set.".to_string() }));
+        assert_eq!(rx.recv().unwrap().text, "Timer set.");
+        // Tidy up.
+        waiting().retain(|(i, _)| *i != 9001);
+    }
+
+    // Without the app a call fails politely instead of waiting.
+    #[test]
+    fn call_without_app_fails() {
+        // (In the tests nobody ever sets the app.)
+        let outcome = call("anything", &json!({}));
+        assert!(!outcome.ok);
+    }
+
+    // Every page tool has a schema that parses and a name that is not used twice.
+    #[test]
+    fn page_table_is_sound() {
+        let mut names: Vec<&str> = PAGE_DEFS.iter().map(|d| d.name).collect();
+        names.sort();
+        let count = names.len();
+        names.dedup();
+        assert_eq!(names.len(), count);
+        for d in PAGE_DEFS {
+            let schema: Value = serde_json::from_str(d.schema).expect(d.name);
+            assert_eq!(schema["type"], "object", "{}", d.name);
+        }
+    }
+}

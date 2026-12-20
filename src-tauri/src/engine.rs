@@ -101,6 +101,8 @@ pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String,
     if text.chars().count() > MAX_QUESTION {
         return Err("That question is too long.".to_string());
     }
+    // Remember the app, so the tools that live in the page can reach it (enginepage.rs).
+    crate::enginepage::set_app(&app);
     // A plain command: do it now, no model.
     if fast_path {
         if let Some(fast) = fastpath::parse(&text) {

@@ -382,6 +382,9 @@ export const SETTINGS: Setting[] = [
   // Engine behaviour (task 103, E7): the fast path.
   { id: "engineFastPath", section: "engine", group: "Brain", label: "Fast commands", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Plain commands like pause, next song, mute or volume 40 run at once without asking the AI (instant, free, no internet). Off = everything goes to the AI." },
   { id: "voiceShowHeard", section: "engine", group: "Voice", label: "Show what I said", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Shows the words that were understood as a subtitle, so you can see when the microphone heard something wrong." },
+  // Island output (task 139, P1): the small chip on the island that says what the engine just did ("Timer set", "Added to your list" ...).
+  { id: "engineChipMode", section: "engine", group: "Island output", label: "Done chip", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "When the voice engine does something with the island (sets a timer, adds to your list ...), the island shows a small chip with an icon and a short word. Off = no chip (Islet still does it)." },
+  { id: "engineChipSeconds", section: "engine", group: "Island output", label: "Done chip stays for", kind: "number", default: 2, min: 0.5, max: 8, step: 0.5, unit: "sec", help: "How long the chip stays on the island." },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.

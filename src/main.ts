@@ -52,6 +52,8 @@ import { initSubtitles, showSubtitle } from "./subtitles";
 import { initVoice } from "./voice";
 // Bring in the Copied chip: initCopied listens for new copies; showCopied is for the console test.
 import { initCopied, showCopied } from "./popups/copied";
+// Bring in the engine bridge (task 139, P1): initEngineActions lets the voice engine run tools that live in the page; testEngineAction is for the console test.
+import { initEngineActions, testEngineAction } from "./engineActions";
 
 // Bring in the game pill: initGameMode starts listening to game mode (which game runs, its FPS / CPU / GPU / RAM) and sends the list of games to Rust; testGameMode is for the console tests.
 import { initGameMode, testGameMode } from "./popups/gamemode";
@@ -255,6 +257,8 @@ initVoice();
 initDropOpen();
 // Start the Copied chip: from now on every new copy shows a small chip on the island.
 initCopied();
+// Start the engine bridge (task 139, P1): the voice engine can now run tools that live in the page and show their chip on the island.
+initEngineActions();
 
 // Start game mode: from now on, when one of your games is in front, the island becomes a slim pill with FPS, CPU, GPU and RAM. The first start also scans the PC for installed games.
 initGameMode();
@@ -289,6 +293,8 @@ window.addEventListener("keydown", (event) => {
 (window as unknown as { notch: Record<string, unknown> }).notch.todoReminder = testTodoReminder;
 // Console test for the Copied chip: notch.copied("text"), notch.copied("files") or notch.copied("image").
 (window as unknown as { notch: Record<string, unknown> }).notch.copied = showCopied;
+// Console test for the engine chip (task 139): notch.engineAction("some_tool", { ... }) runs a registered page action by hand and shows its chip.
+(window as unknown as { notch: Record<string, unknown> }).notch.engineAction = testEngineAction;
 // Console test for the Caps Lock pop-up: notch.lockkey(true) shows "Caps Lock On", notch.lockkey(false) shows "Caps Lock Off".
 (window as unknown as { notch: Record<string, unknown> }).notch.lockkey = showLockKey;
 // Console test for the notifications pop-up: notch.notification("Discord", "Mira", "Are we on tonight?") shows one. Call it several times quickly to see the line grow ("+N"). Add "call" or "reminder" as the last word for the other colours.
