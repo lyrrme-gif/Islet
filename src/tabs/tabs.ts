@@ -8,6 +8,8 @@
 // (The look of the tab area and the dock is in src/tabs/tabs.css, loaded by a link in index.html. The capsule itself is drawn by glass.ts in the Glass and Frost themes.)
 // Bring in the island's state: it remembers the mode (open / closed ...) and which tab is chosen.
 import { state } from "../state";
+// The song playing now (shared with the music pill), so the island can open on the Music tab while a song plays.
+import { musicNow } from "../popups/music";
 
 // What a tab is: a name for the code, a name for people, an icon, a function that builds its page once, and an optional switch that says "you are on screen now" or "you are not".
 export type Tab = {
@@ -342,8 +344,12 @@ export function initTabs(tabs: Tab[], area: HTMLElement, dock: HTMLElement): voi
   window.addEventListener("notch-mode-changed", () => {
     // Is the island open right now?
     const isOpen = state.mode === "open";
-    // It has just gone from not open to open, the setting is on and the Home tab exists and is on: show Home first. Things that open the island FOR a tab (shortcut pills, the edge dock, a file drag) choose their tab AFTER opening, so they still win.
-    if (isOpen && !wasOpen && homeOnOpen && list.some((tab) => tab.id === "home") && !off.has("home")) setTab("home");
+    // It has just gone from not open to open, the setting is on and the Home tab exists and is on: show Home first, but when a song is playing right now (and the Music tab is on) show the Music tab instead. Things that open the island FOR a tab (shortcut pills, the edge dock, a file drag) choose their tab AFTER opening, so they still win.
+    if (isOpen && !wasOpen && homeOnOpen && list.some((tab) => tab.id === "home") && !off.has("home")) {
+      // Is something playing right now (not paused) and is there a Music tab that is on?
+      const musicFirst = musicNow(false)?.playing === true && list.some((tab) => tab.id === "music") && !off.has("music");
+      setTab(musicFirst ? "music" : "home");
+    }
     // Remember how it is now, for the next change.
     wasOpen = isOpen;
     syncActive();

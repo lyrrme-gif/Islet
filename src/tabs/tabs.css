@@ -17,8 +17,8 @@
   /* Hidden and untouchable until the island is open. */
   opacity: 0;
   pointer-events: none;
-  /* Fade out quickly when the island closes. */
-  transition: opacity 0.12s ease;
+  /* Closing: fade out fast and change size only once invisible (a tab's extra width or height is dropped at close and used to squeeze the fading page). */
+  transition: opacity 0.08s linear, width 0s linear 0.08s, height 0s linear 0.08s;
 }
 
 /* While the island is open, show the tab area. It waits a moment (the delay) so the island has nearly landed before the content fades in. */

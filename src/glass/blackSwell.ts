@@ -29,12 +29,46 @@ export function demoSwell(): { x: number; y: number; k: number } | null {
   return { x: bulgeX, y: bulgeY, k: bulgeK }; // window pixels already
 }
 
+// The island box's outline in window pixels, pushed out by the swell. Used for the black water here and by musicAura.ts, so both have the same edge.
+export function swollenOutline(island: HTMLElement, swell: { x: number; y: number; k: number }): Path2D {
+  const rect = island.getBoundingClientRect(); // where the island is
+  const r = Math.max(0, Math.min(parseFloat(getComputedStyle(island).borderBottomLeftRadius) || 0, rect.width / 2, rect.height / 2)); // the bottom corner roundness
+  const floating = document.documentElement.dataset.look === "floating"; // the floating pill has ALL four corners round (the attached notch has a flat top)
+  const tr = floating ? Math.max(0, Math.min(parseFloat(getComputedStyle(island).borderTopLeftRadius) || r, rect.width / 2, rect.height / 2)) : 0; // the top corner roundness (0 when attached)
+  const x0 = rect.left; // left side
+  const x1 = rect.right; // right side
+  const y0 = rect.top; // top (flat and flush with the screen edge when attached, free with a gap when floating)
+  const y1 = rect.bottom; // bottom
+  const points: [number, number, number, number][] = []; // outline points: x, y and the outward direction (nx, ny)
+  const add = (x: number, y: number, nx: number, ny: number) => points.push([x, y, nx, ny]); // add one point
+  if (tr > 0) { // floating: the top left corner, from the left side round to the top edge (pushes outward along the curve)
+    for (let a = Math.PI; a <= Math.PI * 1.5; a += STEP / Math.max(tr, 1)) add(x0 + tr + Math.cos(a) * tr, y0 + tr + Math.sin(a) * tr, Math.cos(a), Math.sin(a));
+  }
+  for (let x = x0 + tr; x < x1 - tr; x += STEP) add(x, y0, 0, -1); // top edge, going right (pushes up)
+  if (tr > 0) { // floating: the top right corner
+    for (let a = Math.PI * 1.5; a <= Math.PI * 2; a += STEP / Math.max(tr, 1)) add(x1 - tr + Math.cos(a) * tr, y0 + tr + Math.sin(a) * tr, Math.cos(a), Math.sin(a));
+  }
+  for (let y = y0 + tr; y < y1 - r; y += STEP) add(x1, y, 1, 0); // right side, going down (pushes right)
+  for (let a = 0; a <= Math.PI / 2; a += STEP / Math.max(r, 1)) add(x1 - r + Math.cos(a) * r, y1 - r + Math.sin(a) * r, Math.cos(a), Math.sin(a)); // bottom right corner (pushes outward along the curve)
+  for (let x = x1 - r; x > x0 + r; x -= STEP) add(x, y1, 0, 1); // bottom edge, going left (pushes down)
+  for (let a = Math.PI / 2; a <= Math.PI; a += STEP / Math.max(r, 1)) add(x0 + r + Math.cos(a) * r, y1 - r + Math.sin(a) * r, Math.cos(a), Math.sin(a)); // bottom left corner
+  for (let y = y1 - r; y > y0 + tr; y -= STEP) add(x0, y, -1, 0); // left side, going up (pushes left); stops under the top left corner when floating
+  const path = new Path2D(); // the swollen shape
+  points.forEach(([x, y, nx, ny], i) => { // every point, moved outward by the swell bell
+    const dx = x - swell.x; // sideways distance to the swell's middle
+    const dy = y - swell.y; // vertical distance
+    const push = swell.k * SWELL_PX * Math.exp(-(dx * dx + dy * dy) / (2 * SWELL_SPREAD * SWELL_SPREAD)); // the same bell as the glass shader
+    if (i === 0) path.moveTo(x + nx * push, y + ny * push); else path.lineTo(x + nx * push, y + ny * push); // the outline
+  });
+  path.closePath(); // back to the start
+  return path;
+}
+
 // One frame: ease the swell toward the cursor, then draw the black swollen outline.
 function frame(now: number): void {
   requestAnimationFrame(frame); // come back next frame
   const island = document.getElementById("notch"); // the island box
   if (!canvas || !ctx || !island) return; // not built yet
-  const pen = ctx; // a copy that TypeScript knows is not null inside the loop below
   const rect = island.getBoundingClientRect(); // where the island is
   const dt = lastFrame ? Math.min(0.05, (now - lastFrame) / 1000) : 0.016; // seconds since the last frame
   lastFrame = now; // remember
@@ -64,29 +98,9 @@ function frame(now: number): void {
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // draw in CSS pixels
   ctx.clearRect(0, 0, w, h); // wipe the last frame
-  const r = Math.max(0, Math.min(parseFloat(getComputedStyle(island).borderBottomLeftRadius) || 0, rect.width / 2, rect.height / 2)); // the bottom corner roundness
-  const x0 = rect.left; // left side
-  const x1 = rect.right; // right side
-  const y0 = rect.top; // top (flat, attached to the screen edge)
-  const y1 = rect.bottom; // bottom
-  const points: [number, number, number, number][] = []; // outline points: x, y and the outward direction (nx, ny)
-  const add = (x: number, y: number, nx: number, ny: number) => points.push([x, y, nx, ny]); // add one point
-  for (let x = x0; x < x1; x += STEP) add(x, y0, 0, -1); // top edge, going right (pushes up)
-  for (let y = y0; y < y1 - r; y += STEP) add(x1, y, 1, 0); // right side, going down (pushes right)
-  for (let a = 0; a <= Math.PI / 2; a += STEP / Math.max(r, 1)) add(x1 - r + Math.cos(a) * r, y1 - r + Math.sin(a) * r, Math.cos(a), Math.sin(a)); // bottom right corner (pushes outward along the curve)
-  for (let x = x1 - r; x > x0 + r; x -= STEP) add(x, y1, 0, 1); // bottom edge, going left (pushes down)
-  for (let a = Math.PI / 2; a <= Math.PI; a += STEP / Math.max(r, 1)) add(x0 + r + Math.cos(a) * r, y1 - r + Math.sin(a) * r, Math.cos(a), Math.sin(a)); // bottom left corner
-  for (let y = y1 - r; y > y0; y -= STEP) add(x0, y, -1, 0); // left side, going up (pushes left)
-  ctx.beginPath(); // start the black shape
-  points.forEach(([x, y, nx, ny], i) => { // every point, moved outward by the swell bell
-    const dx = x - bulgeX; // sideways distance to the swell's middle
-    const dy = y - bulgeY; // vertical distance
-    const push = bulgeK * SWELL_PX * Math.exp(-(dx * dx + dy * dy) / (2 * SWELL_SPREAD * SWELL_SPREAD)); // the same bell as the glass shader
-    if (i === 0) pen.moveTo(x + nx * push, y + ny * push); else pen.lineTo(x + nx * push, y + ny * push); // the outline
-  });
-  ctx.closePath(); // back to the start
+  const shape = swollenOutline(island, { x: bulgeX, y: bulgeY, k: bulgeK }); // the island outline, pushed out toward the cursor
   ctx.fillStyle = "#000"; // the island's black
-  ctx.fill(); // fill it
+  ctx.fill(shape); // fill it
   drawn = true; // something is on the canvas now
 }
 

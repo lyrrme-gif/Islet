@@ -10,6 +10,9 @@ import { invoke } from "@tauri-apps/api/core";
 // Guessed word times for lines that have none.
 import { guessWords } from "../lyricsGuess";
 import { registerActivity, showActivity, endActivity } from "../activities";
+// The colours of the cover (tabs/coverColour.ts) tint the pill.
+import { coverPalette } from "../tabs/coverColour";
+import { initPillWash } from "./pillWash";
 // Bring in the settings store: getSetting reads a setting, onSettingChange tells us when one changes.
 import { getSetting, onSettingChange } from "../settingsStore";
 
@@ -106,6 +109,10 @@ const slots = PLACES.map((place) => {
 });
 // The session shown now (null = none).
 let shown: Session | null = null;
+
+initPillWash(box);
+// The cover whose colours the pill wears now.
+let colourFor = "";
 
 // Is the pill switched on in the settings?
 function enabled(): boolean {
@@ -374,6 +381,15 @@ function paint(): void {
   }
   // The class "has-art" tells style.css whether to show the image or the note.
   artBox.classList.toggle("has-art", data !== "");
+  // The pill wears the cover's colours (measured once per cover); style.css reads --mu-a and --mu-b.
+  if (colourFor !== data) {
+    colourFor = data;
+    void coverPalette(data).then((p) => {
+      if (colourFor !== data) return;
+      box.style.setProperty("--mu-a", `rgb(${p.a.join(",")})`);
+      box.style.setProperty("--mu-b", `rgb(${p.b.join(",")})`);
+    });
+  }
   // The small form: the same picture (only changed when it really changed), the title, and rest / move for the bars.
   if (sideImage.getAttribute("src") !== (data || null)) {
     // A picture: show it.

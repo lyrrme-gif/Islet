@@ -50,12 +50,15 @@ pub fn start(handle: AppHandle) {
         let mut meter: Option<IAudioMeterInformation> = None;
         // How many readings ago the meter was opened (it is opened again every ~2 seconds, so a new default speaker is followed).
         let mut age: u32 = 0;
+        // The pitch-range reader for the bars (None = not listening).
+        let mut spectrum: Option<crate::spectrum::Spectrum> = None;
         // Round and round, forever.
         loop {
             // Nobody wants the level: let go of the meter and sleep a while.
             if !WANTED.load(Ordering::Relaxed) {
                 // Drop the meter.
                 meter = None;
+                spectrum = None;
                 // Check the switch again in a moment.
                 std::thread::sleep(Duration::from_millis(200));
                 // Next round.
@@ -65,6 +68,7 @@ pub fn start(handle: AppHandle) {
             if meter.is_none() || age >= 60 {
                 // Open it (None when there is no speaker at all).
                 meter = open_meter().ok();
+                spectrum = crate::spectrum::Spectrum::open(); // reopened too, so a new speaker is followed
                 // Start counting again.
                 age = 0;
             }
@@ -76,6 +80,11 @@ pub fn start(handle: AppHandle) {
                 let peak = unsafe { open.GetPeakValue() }.unwrap_or(0.0);
                 // Send the message "audio-level" with the number.
                 let _ = handle.emit("audio-level", peak);
+            }
+            // The pitch ranges: send "audio-spectrum"; a failed reading closes the listener until the next reopen.
+            match spectrum.as_mut().and_then(|s| s.read()) {
+                Some(bands) => { let _ = handle.emit("audio-spectrum", bands); }
+                None => spectrum = None,
             }
             // About 30 readings a second is plenty for a wave.
             std::thread::sleep(Duration::from_millis(33));

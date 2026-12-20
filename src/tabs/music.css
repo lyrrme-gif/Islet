@@ -17,7 +17,7 @@
 .mt-names b, .mt-names span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* cut long names */
 .mt-names span, .mt-seek > span { opacity: 0.6; } /* quieter text */
 .mt-line { position: relative; height: 18px; cursor: pointer; } /* tall enough to click and for the tall looks (song shape, ticks, pulse) */
-.mt-line canvas { display: block; width: 100%; height: 100%; } /* the canvas fills the line, musicLine.ts draws on it every frame */
+.mt-line canvas { position: absolute; left: -12px; top: -12px; width: calc(100% + 24px); height: calc(100% + 24px); pointer-events: none; } /* 12px bigger than the line on every side, so the glow fades out (BLEED in musicLine.ts, which draws on it every frame) */
 .mt-seek { display: flex; align-items: center; gap: 8px; font: 11px system-ui, sans-serif; } .mt-seek .mt-line { flex: 1; } /* time, line, time left */
 .mt-buttons { display: flex; justify-content: center; align-items: center; gap: 18px; } /* row of buttons */
 .mt-buttons button { width: 34px; height: 34px; padding: 7px; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; } /* plain button */
@@ -52,9 +52,9 @@
 [data-lyrics="true"] .mt-buttons > b { width: 30px; } /* the empty balance box matches the lyrics button */
 [data-lyrics="true"] .mt-lyrics { flex: 1; width: auto; min-width: 0; font-size: 17px; font-weight: 700; line-height: 1.25; } /* lyrics take all the rest, bigger text */
 [data-lyrics="true"] .mt-lyrics p { margin: 0 0 12px; transition: opacity .3s, text-shadow .3s; } /* a little more air, glow can fade */
-.mt-lyrics p.sung { text-shadow: 0 0 14px rgba(255, 255, 255, .35); } /* the sung line glows softly (line style has no words) */
+.mt-lyrics p.sung { text-shadow: 0 0 14px color-mix(in srgb, var(--mt-accent, #fff) 35%, transparent); } /* the sung line glows softly (in the cover colour when the wave colour is the cover) (line style has no words) */
 .mt-lyrics p.sung span { text-shadow: none; transition: opacity .15s, text-shadow .2s; } /* words are dark until sung */
-.mt-lyrics p.sung span.now { text-shadow: 0 0 8px rgba(255, 255, 255, .9), 0 0 22px rgba(255, 255, 255, .55); } /* only the newest sung word glows */
+.mt-lyrics p.sung span.now { text-shadow: 0 0 8px color-mix(in srgb, var(--mt-accent, #fff) 90%, transparent), 0 0 22px color-mix(in srgb, var(--mt-accent, #fff) 55%, transparent); } /* only the newest sung word glows */
 .mt-lyrics p.sung:has(span) { text-shadow: none; } /* when words exist only the words glow, not the whole line */
 
 /* ---- glide between the big player and the small player + lyrics (task 28) ---- */
@@ -96,7 +96,7 @@
 
 /* ---- the white wave along the bottom edge (musicWave.ts), optional: Settings > Music ---- */
 .mt-wave { position: absolute; left: -20px; right: -20px; bottom: -20px; width: calc(100% + 40px); height: 84px; pointer-events: none; z-index: 1; } /* a strip along the bottom edge: 64px above the tab's bottom edge (the hills are at most 36px, the rest is room for the water) and 20px BELOW it (room for the glass edge that swells toward the cursor, see the rule below), in front of the lyrics and behind the player, never catches the mouse */
-#notch:has(.music-tab[data-active="true"]:not([data-wave="off"])) { overflow: clip; overflow-clip-margin: 20px; } /* every theme, Music tab with the wave on: the island may show up to 20px of its content outside its box, so the white wave can follow the island's edge when it swells toward the cursor (black water since task 50, and Glass / Frost) */
+#notch[data-mode="open"]:has(.music-tab[data-active="true"]) { overflow: clip; overflow-clip-margin: 20px; } /* every theme, Music tab (wave on or off): the island may show up to 20px of its content outside its box, so the colour aura and the white wave can follow the island's edge when it swells toward the cursor (black water since task 50, and Glass / Frost) */
 .music-tab[data-wave="off"] .mt-wave { display: none; } /* switched off in Settings: no strip at all */
 .music-tab:not([data-wave="off"]) { padding-bottom: 34px; } /* room for the hills, so the buttons are never hidden behind the white (the player and the lyrics shrink a little) */
 .mt-player { position: relative; z-index: 2; } /* the player sits in front of the wave (its buttons are never hidden behind the white) */
@@ -122,3 +122,12 @@
 [data-scratch="true"] .mt-arm { transition-duration: .1s; } /* while the record is dragged the arm follows quickly */
 @media (prefers-reduced-motion: reduce) { [data-art="sleeve"] .mt-art, .mt-arm { transition: none; } } /* no motion wanted: switch at once */
 [data-lyrics="true"][data-art="sleeve"] .mt-glare { right: 32px; } /* lyrics open: the cover is 62 px with 32 px of record room */
+
+/* ---- the cover-colour show: aura, beat glow on the cover, glow on the play button (music.ts sets --mt-accent / --mt-beat / --mt-level; without cover colours they are missing and nothing shows) ---- */
+.mt-aura { position: absolute; left: -48px; right: -48px; top: -24px; bottom: -24px; width: calc(100% + 96px); height: calc(100% + 48px); pointer-events: none; z-index: 0; } /* soft colour blobs behind the player and the lyrics (musicAura.ts) */
+.music-tab .mt-lyrics { position: relative; z-index: 2; } /* the lyrics sit in front of the aura */
+.mt-art img { scale: calc(1 + 0.035 * var(--mt-beat, 0)); box-shadow: 0 4px 14px rgba(0, 0, 0, .5), 0 0 calc(8px + 30px * var(--mt-beat, 0)) color-mix(in srgb, var(--mt-accent, transparent) calc(20% + 55% * var(--mt-beat, 0)), transparent); } /* the cover swells a little and glows at a beat */
+.mt-buttons [data-do="toggle"] { box-shadow: 0 0 calc(4px + 22px * var(--mt-level, 0)) color-mix(in srgb, var(--mt-accent, transparent) calc(25% + 55% * var(--mt-beat, 0)), transparent); } /* the play button glows with the sound */
+@media (prefers-reduced-motion: reduce) { .mt-art img { scale: none; } } /* no motion wanted: no pulse */
+.mt-bars { position: absolute; left: -48px; right: -48px; top: -24px; bottom: -24px; width: calc(100% + 96px); height: calc(100% + 48px); pointer-events: none; z-index: 1; } /* the bars round the island (musicBars.ts): behind the player and the lyrics */
+.music-tab:not([data-wave="bars"]) .mt-bars, .music-tab[data-wave="bars"] .mt-wave { display: none; } /* only the chosen effect shows */

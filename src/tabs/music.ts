@@ -6,7 +6,11 @@ import { listen } from "@tauri-apps/api/event"; // hears the messages Rust sends
 import { setOpenExtraWidth } from "../notch"; // makes the open island wider
 import { getSetting } from "../settingsStore"; // reads a saved setting
 import { createLine } from "./musicLine"; // draws the time line on a canvas every frame
+import { createAura } from "./musicAura"; // soft colour blobs behind the tab (cover colours)
 import { createWave } from "./musicWave"; // draws the white wave along the bottom edge (optional effect)
+import { createBars } from "./musicBars"; // equalizer bars along the bottom edge (the other choice besides the wave)
+import { coverPalette, FALLBACK, type Palette } from "./coverColour"; // picks two vivid colours from the cover, for the wave and the time line (FALLBACK = the pair for a cover without colour)
+import { audioWatch } from "../audioWatch"; // the shared on / off of the sound feed from Rust (the music pill uses it too)
 
 const LYRICS_WIDTH = 240; // extra pixels while the lyrics are shown
 const GLIDE_MS = 300; // how long the lyrics glide takes (faster than the island's usual 400)
@@ -23,7 +27,7 @@ const REPEAT_ONE = loop('<path d="M9.200 8.800l1.300-.800v4.600"/>'); // the sam
 
 const page = document.createElement("div"); // the tab's page
 page.className = "music-tab"; // for music.css
-page.innerHTML = `<canvas class="mt-wave"></canvas><div class="mt-player">
+page.innerHTML = `<canvas class="mt-aura"></canvas><canvas class="mt-wave"></canvas><canvas class="mt-bars"></canvas><div class="mt-player">
 <div class="mt-head"><div class="mt-tilt"><div class="mt-art" data-keep-open><i class="mt-disc"></i><img alt=""><i class="mt-arm"></i></div><span class="mt-glare"></span></div><div class="mt-names"><b></b><span></span></div></div>
 <div class="mt-seek"><span></span><div class="mt-line" data-keep-open><canvas></canvas></div><span></span></div>
 <div class="mt-buttons"><button class="mt-lyrics-button" title="Lyrics">${LYRICS}</button><button data-do="previous" title="Previous">${PREV}</button><button data-do="toggle" title="Play or pause"></button><button data-do="next" title="Next">${NEXT}</button><button class="mt-repeat-button" title="Repeat">${REPEAT}</button></div>
@@ -34,13 +38,22 @@ const title = find(".mt-names b"); // song name
 const artist = find(".mt-names span"); // artist name
 const line = find(".mt-line"); // the seek line
 const drawLine = createLine(find<HTMLCanvasElement>(".mt-line canvas")); // draws the line on its canvas, called every frame
-const drawWave = createWave(find<HTMLCanvasElement>(".mt-wave")); // draws the white wave along the bottom edge, called every frame (only when it is switched on)
+const drawAura = createAura(find<HTMLCanvasElement>(".mt-aura")); // the aura behind everything, called every frame (draws nothing without cover colours)
+const artBox = find(".mt-art"); // the cover box: it gets the beat glow (--mt-beat)
+const drawBars = createBars(find<HTMLCanvasElement>(".mt-bars")); // the bars hug the island outline on their own canvas
+  const drawWave = createWave(find<HTMLCanvasElement>(".mt-wave")); // draws the white wave along the bottom edge, called every frame (only when it is switched on)
 const times = page.querySelectorAll<HTMLElement>(".mt-seek > span"); // passed and total time
 const toggle = find('[data-do="toggle"]'); // play / pause button
 const lyricsBox = find(".mt-lyrics"); // lyrics column
 const repeatButton = find(".mt-repeat-button"); // repeat button (right end of the buttons)
 
 let open = false; // are the lyrics shown
+let palette: Palette | null = FALLBACK; // the cover's two colours for the wave and the time line (the fallback pair until the cover is measured, so no song stays white)
+let colourFor = ""; // the cover that the palette is being measured for
+let beat = 0; // 1 right at a beat of the music, fading to 0 (drives the aura, the cover glow and the play button glow)
+let beatAvg = 0; // the sound level's own slow average (a beat is a level well above it)
+let beatAt = -1000; // when the last beat happened
+let lastAccent = ""; // the --mt-accent value set on the tab right now (music.css lyric glow)
 let active = false; // is the tab on screen
 let timer = 0; // the repeating redraw
 let drawnLyrics = ""; // which lyrics are already built
@@ -73,6 +86,10 @@ function draw(): void { // copy the current song onto the page
   if (art.getAttribute("src") !== (now?.art || null)) { // only touch the picture when it changes
     if (now?.art) art.src = now.art; else art.removeAttribute("src"); // new cover or none
     page.style.setProperty("--mt-cover", now?.art ? `url("${now.art.replace(/["\\]/g, "\\$&")}")` : "none"); // the same picture for the label in the middle of the record (music.css, record style); quotes in the address are escaped so the url() stays whole
+    const src = now?.art ?? ""; // the cover now
+    colourFor = src; // remember which cover we are measuring (a slow answer for an older song is ignored)
+    if (!src) palette = FALLBACK; // no cover: the effects use the fallback colours (every song gets the effect)
+    else void coverPalette(src).then((p) => { if (colourFor !== src) return; palette = p; }); // measure it, the wave and the line glide to the new colours; the main colour also goes to music.css as --mt-accent (lyric glow)
   }
   const toggleIcon = now?.playing ? "pause" : "play"; // which icon fits
   if (toggle.dataset.icon !== toggleIcon) { toggle.dataset.icon = toggleIcon; toggle.innerHTML = now?.playing ? PAUSE : PLAY; } // swap only on change
@@ -172,7 +189,7 @@ function syncWatch(): void { // ask Rust for the level only while it is useful: 
   const want = active && getSetting("tabMusicWave") !== "off"; // both must be true
   if (want === watching) return; // nothing changed
   watching = want; // remember
-  invoke("audio_level_watch", { on: want }).catch(() => {}); // tell Rust (ignored in a plain browser)
+  audioWatch("tab", want); // tell Rust through the shared switch (the music pill may want the feed too)
   if (!want) soundLevel = 0; // stopped: no stale loudness for the next time
 }
 
@@ -282,13 +299,20 @@ function animate(time: number): void { // every frame while the tab is seen
   const turning = style === "sleeve" ? find(".mt-disc") : disc; // sleeve: only the record turns
   turning.style.rotate = `${angle}deg`; // apply
   tiltStep(dt); // lean toward the mouse
-  drawLine({ progress: now?.duration ? Math.min(shownPosition(now.position), now.duration) / now.duration : 0, playing: now?.playing ?? false, style: String(getSetting("tabMusicLine")), seed: now?.title ?? "", time }); // redraw the time line (60 times a second, so it flows); while the record is scratched it shows the scratched place
+  const prog = now?.duration ? Math.min(shownPosition(now.position), now.duration) / now.duration : 0; const coverOn = getSetting("tabMusicWaveColour") === "cover"; const accent = coverOn && palette ? `rgb(${palette.a.map(Math.round).join(",")})` : ""; if (accent !== lastAccent) { lastAccent = accent; if (accent) page.style.setProperty("--mt-accent", accent); else page.style.removeProperty("--mt-accent"); } drawLine({ progress: prog, palette: coverOn ? palette : null, level: soundLevel, playing: now?.playing ?? false, style: String(getSetting("tabMusicLine")), seed: now?.title ?? "", time }); // redraw the time line (60 times a second, so it flows); while the record is scratched it shows the scratched place
   if (style === "sleeve") { // the needle arm of the record style
     const share = now?.duration ? Math.min(1, shownPosition(now.position) / now.duration) : 0; // how far into the song, 0..1
     armPart.style.setProperty("--arm", `${(14 + share * 20).toFixed(2)}deg`); // leans from 14 to 34 degrees as the song goes on (music.css uses it while playing)
     if (scratch) { times[0].textContent = clock(scratch.pos); times[1].textContent = "-" + clock((now?.duration ?? 0) - scratch.pos); } // the times follow the hand at once (draw() only runs 5 times a second)
   }
-  if (page.dataset.wave !== "off") drawWave({ time, playing: now?.playing ?? false, level: soundLevel }); // the bottom wave, only when it is switched on
+  beatAvg += (soundLevel - beatAvg) * (1 - Math.exp(-dt / 450)); // the slow average
+  beat *= Math.exp(-dt / 200); // the beat fades
+  if (coverOn && palette && now?.playing && soundLevel > 0.22 && soundLevel - beatAvg > 0.12 && time - beatAt > 220) { beat = 1; beatAt = time; } // the sound jumps above its own average: a beat
+  if (!coverOn || !palette) beat = 0; // no cover colours: no beat effects
+  const lvl = coverOn && palette && now?.playing ? soundLevel : 0; // loudness for the glow (0 when nothing should glow)
+  artBox.style.setProperty("--mt-beat", beat.toFixed(3)); toggle.style.setProperty("--mt-beat", beat.toFixed(3)); toggle.style.setProperty("--mt-level", lvl.toFixed(3)); // only these two get the variables (cheap: a few children)
+  drawAura({ time, playing: now?.playing ?? false, level: soundLevel, beat, palette: coverOn ? palette : null }); // the aura behind everything
+  if (page.dataset.wave === "bars") drawBars({ time, playing: now?.playing ?? false, level: soundLevel, beat, palette: coverOn ? palette : null }); else if (page.dataset.wave !== "off") drawWave({ time, playing: now?.playing ?? false, level: soundLevel, palette: coverOn ? palette : null, progress: prog }); // the bottom wave, only when it is switched on
   const words = shownLines[sungIndex]?.words; // words of the sung line (the same line drawLyrics chose, so a wobble in the position cannot light words of the wrong line)
   if (open && words) { // light the words one by one
     const spans = lyricsBox.querySelectorAll(".sung span"); // the word boxes of the sung line

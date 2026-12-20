@@ -19,6 +19,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 mod volume;
 // The sound level (peak meter of the speaker) for the wave on the Music tab: the page switches it on and off with the command audio_level_watch.
 mod audiolevel;
+// The pitch ranges of the sound, for the bars on the Music tab.
+mod spectrum;
 // The brightness watcher lives in its own file, brightness.rs (Windows only).
 mod brightness;
 // The Bluetooth watcher lives in its own file, bluetooth.rs (Windows only).

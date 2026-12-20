@@ -1787,3 +1787,17 @@ html[data-touched="true"] #side-layer {
 .side-pill.in:active {
   transform: scale(0.96);
 }
+/* ALBUM COLOUR ON THE PILL: music.ts writes --mu-a / --mu-b from the cover. A soft wash of colour (no bars, no wave along the edge), a glow on the words and the small icon in the same colour. */
+/* The wash itself is painted by popups/pillWash.ts on a canvas that follows the water edge: the island may show 20px of it outside its box. */
+#notch:not([data-mode="open"]):has(> #music-popup.on) { overflow: clip; overflow-clip-margin: 20px; }
+#notch > #music-popup { overflow: visible; }
+#notch > .mu-wash { position: absolute; left: -20px; top: -20px; width: calc(100% + 40px); height: calc(100% + 40px); pointer-events: none; opacity: 0; }
+#notch:not([data-mode="open"]):has(> #music-popup.on) > .mu-wash { opacity: 1; }
+#music-popup .mu-slot { position: relative; z-index: 1; }
+#music-popup .mu-text { color: color-mix(in srgb, var(--mu-a, #fff) 30%, #fff); text-shadow: 0 0 10px color-mix(in srgb, var(--mu-a, transparent) 70%, transparent); }
+#music-popup .mu-wave i { background: var(--mu-a, #e8e8ea); box-shadow: 0 0 0.5px var(--mu-a, #e8e8ea); }
+/* CLOSING: the clock row and the pop-up pills fade in only after the island has started to shrink (they used to show through the fading tab). */
+#notch:not([data-mode="open"]) > #idle,
+#notch:not([data-mode="open"]) > .activity.on,
+#notch:not([data-mode="open"]):has(> #music-popup.on) > .mu-wash { animation: after-close 0.22s ease 0.14s backwards; }
+@keyframes after-close { from { opacity: 0; } }

@@ -41,7 +41,7 @@ pub struct Signature {
 // ---------------------------------------------------------------- FFT
 
 // A tiny FFT (fast Fourier transform) for exactly 2048 numbers. It answers "how much of each pitch is in this sound?".
-struct Fft {
+pub(crate) struct Fft {
     // Where each number goes first (the numbers are shuffled before the maths starts: "bit reversal").
     reverse: Vec<usize>,
     // The turning factors (cosine and sine) the maths uses.
@@ -51,7 +51,7 @@ struct Fft {
 
 impl Fft {
     // Prepare the shuffle order and the factors once.
-    fn new() -> Fft {
+    pub(crate) fn new() -> Fft {
         // 2048 = 2 to the power 11, so every position has 11 bits.
         let bits = FFT_SIZE.trailing_zeros();
         // For each position, its 11 bits written backwards.
@@ -64,7 +64,7 @@ impl Fft {
     }
 
     // Do the transform in place: "re" holds the sound going in, and the real and imaginary halves of each pitch coming out ("im" must start as zeros).
-    fn forward(&self, re: &mut [f32], im: &mut [f32]) {
+    pub(crate) fn forward(&self, re: &mut [f32], im: &mut [f32]) {
         // Shuffle the numbers into the starting order.
         for i in 0..FFT_SIZE {
             // Swap each pair only once (when the partner comes later).
