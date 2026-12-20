@@ -18,6 +18,16 @@ let canvas: HTMLCanvasElement | null = null; // the black drawing behind the isl
 let ctx: CanvasRenderingContext2D | null = null; // its pen
 let drawn = false; // is something drawn on the canvas right now (so we clear it only once)
 
+// ---- Task 128: the dock reacts to the cursor like water too ----
+const DOCK_SWELL_PX = 10; // how far the dock's edge swells out at most (the dock is small, so less than the island's 16)
+const DOCK_SWELL_SPREAD = 26; // how wide the dock's swell is (narrower than the island's 40)
+const dockSwell = { x: 0, y: 0, k: 0 }; // the dock's own swell: place and strength, like the island's bulgeX / bulgeY / bulgeK
+let bridgeX = 0; // where the water bridge between island and dock hangs, across
+let bridgeK = 0; // how strong the bridge is (a spring, so it wobbles like a drop; it can go a little over 1)
+let bridgeV = 0; // how fast the bridge strength is changing
+let pullX = 0; // how far the dock is leaning sideways toward the cursor now, in pixels
+let pullText = ""; // the last lean numbers written on the dock, so we write only when they change
+
 // Should this black water stay out of the way? Yes when a glass theme draws the real effect, or when the person switched the water edge off.
 function glassOn(): boolean {
   const theme = document.documentElement.dataset.theme; // the theme word on the page
@@ -54,15 +64,36 @@ export function swollenOutline(island: HTMLElement, swell: { x: number; y: numbe
   for (let x = x1 - r; x > x0 + r; x -= STEP) add(x, y1, 0, 1); // bottom edge, going left (pushes down)
   for (let a = Math.PI / 2; a <= Math.PI; a += STEP / Math.max(r, 1)) add(x0 + r + Math.cos(a) * r, y1 - r + Math.sin(a) * r, Math.cos(a), Math.sin(a)); // bottom left corner
   for (let y = y1 - r; y > y0 + tr; y -= STEP) add(x0, y, -1, 0); // left side, going up (pushes left); stops under the top left corner when floating
+  return bellPath(points, swell); // push every point outward by the swell bell and close the shape
+}
+
+// Push a list of outline points outward by a bell-shaped swell and return the closed shape. The island uses the big default swell, the dock a smaller one.
+function bellPath(points: [number, number, number, number][], swell: { x: number; y: number; k: number }, px = SWELL_PX, spread = SWELL_SPREAD): Path2D {
   const path = new Path2D(); // the swollen shape
   points.forEach(([x, y, nx, ny], i) => { // every point, moved outward by the swell bell
     const dx = x - swell.x; // sideways distance to the swell's middle
     const dy = y - swell.y; // vertical distance
-    const push = swell.k * SWELL_PX * Math.exp(-(dx * dx + dy * dy) / (2 * SWELL_SPREAD * SWELL_SPREAD)); // the same bell as the glass shader
+    const push = swell.k * px * Math.exp(-(dx * dx + dy * dy) / (2 * spread * spread)); // the same bell as the glass shader
     if (i === 0) path.moveTo(x + nx * push, y + ny * push); else path.lineTo(x + nx * push, y + ny * push); // the outline
   });
   path.closePath(); // back to the start
   return path;
+}
+
+// The dock's outline (a capsule: round at both ends) in window pixels, pushed out by the dock's own swell.
+function capsuleOutline(rect: DOMRect, swell: { x: number; y: number; k: number }): Path2D {
+  const r = Math.min(rect.height / 2, rect.width / 2); // the end roundness: half the height
+  const x0 = rect.left; // left side
+  const x1 = rect.right; // right side
+  const y0 = rect.top; // top
+  const y1 = rect.bottom; // bottom
+  const points: [number, number, number, number][] = []; // outline points: x, y and the outward direction
+  const add = (x: number, y: number, nx: number, ny: number) => points.push([x, y, nx, ny]); // add one point
+  for (let x = x0 + r; x < x1 - r; x += STEP) add(x, y0, 0, -1); // top edge, going right (pushes up)
+  for (let a = -Math.PI / 2; a <= Math.PI / 2; a += STEP / Math.max(r, 1)) add(x1 - r + Math.cos(a) * r, y0 + r + Math.sin(a) * r, Math.cos(a), Math.sin(a)); // the right end, round
+  for (let x = x1 - r; x > x0 + r; x -= STEP) add(x, y1, 0, 1); // bottom edge, going left (pushes down)
+  for (let a = Math.PI / 2; a <= Math.PI * 1.5; a += STEP / Math.max(r, 1)) add(x0 + r + Math.cos(a) * r, y0 + r + Math.sin(a) * r, Math.cos(a), Math.sin(a)); // the left end, round
+  return bellPath(points, swell, DOCK_SWELL_PX, DOCK_SWELL_SPREAD); // push out and close
 }
 
 // One frame: ease the swell toward the cursor, then draw the black swollen outline.
@@ -84,14 +115,17 @@ function frame(now: number): void {
     bulgeX += (mouseX - bulgeX) * (1 - Math.exp(-dt / 0.06)); // across
     bulgeY += (mouseY - bulgeY) * (1 - Math.exp(-dt / 0.06)); // down
   }
+  const dockBox = updateDock(rect, dt); // the dock reacts to the cursor too (its own swell, the water bridge, the lean); null = the dock is not out or not black
   const neck = neckPath(rect); // the thin black neck between the island and the dock while the dock drops out (null = none now)
-  if (bulgeK <= 0 && !neck) { // nothing swells and no neck: wipe the drawing once
+  const bridge = dockBox ? bridgePath(rect, dockBox) : null; // the water bridge that stretches between island and dock while the cursor is between them
+  const dockShape = dockBox && dockSwell.k > 0 ? capsuleOutline(dockBox, dockSwell) : null; // the dock's swollen outline
+  if (bulgeK <= 0 && !neck && !bridge && !dockShape) { // nothing swells, no neck, no bridge: wipe the drawing once
     if (drawn) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); drawn = false; } // clean canvas
     return; // done
   }
   const dpr = window.devicePixelRatio || 1; // screen pixel density
   const w = window.innerWidth; // window width in CSS pixels
-  const h = Math.ceil(rect.bottom + 80); // enough room below the island for the swell and the neck
+  const h = Math.ceil(Math.max(rect.bottom, dockBox ? dockBox.bottom : 0) + 80); // enough room below the island AND the dock for the swells, the neck and the bridge
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { // size changed
     canvas.width = Math.round(w * dpr); // real pixels across
     canvas.height = Math.round(h * dpr); // real pixels down
@@ -103,7 +137,91 @@ function frame(now: number): void {
   ctx.fillStyle = "#000"; // the island's black
   if (bulgeK > 0) ctx.fill(swollenOutline(island, { x: bulgeX, y: bulgeY, k: bulgeK })); // the island outline, pushed out toward the cursor
   if (neck) ctx.fill(neck); // the neck of the dock drop
+  if (dockShape) ctx.fill(dockShape); // the dock's own swell
+  if (bridge) ctx.fill(bridge); // the water bridge between island and dock
   drawn = true; // something is on the canvas now
+}
+
+// The dock reacts to the cursor like water (task 128): it swells toward the cursor, a wobbly bridge stretches from the island to it, and the dock leans, dips and grows a little. Black theme only (the glass themes draw their own). Returns the dock's box, or null when the dock is not out or this does not apply.
+function updateDock(island: DOMRect, dt: number): DOMRect | null {
+  const root = document.documentElement; // the page's top element holds the flags
+  const dock = document.getElementById("dock"); // the dock box
+  const notch = document.getElementById("notch"); // the island box (to know if it is open)
+  const box = dock ? dock.getBoundingClientRect() : null; // where the dock is now (it includes its drop, lean and growth)
+  const out = !!dock && !!box && !!notch && notch.dataset.mode === "open" && root.dataset.theme === "default" && !glassOn() && root.dataset.away !== "true" && dockDrop() > 0.85 && box.width > 0 && (root.dataset.dock !== "off" || root.dataset.homeEdit === "on"); // black theme, island open, dock landed and visible, water edge on
+  if (!dock || !box || !out) { // nothing to do: drop everything at once, so no black blob hangs around a fading dock
+    dockSwell.k = 0; bridgeK = 0; bridgeV = 0; // forget the swell and the bridge
+    if (dock) writePull(dock, 0, 0, 1, 0); // and put the dock back in its place
+    return null; // no dock water now
+  }
+  const outX = Math.max(box.left - mouseX, 0, mouseX - box.right); // how far the cursor is outside the dock, sideways
+  const outY = Math.max(box.top - mouseY, 0, mouseY - box.bottom); // and vertically
+  const near = Math.hypot(outX, outY); // straight distance outside the dock (0 = on the dock)
+  const target = near >= REACH ? 0 : 1 - near / REACH; // 1 on the dock, fading to 0 at the reach (the same reach as the island)
+  if (dockSwell.k < 0.01 && target > 0) { dockSwell.x = mouseX; dockSwell.y = mouseY; } // swelling in from nothing: start right under the cursor
+  dockSwell.k += (target - dockSwell.k) * (1 - Math.exp(-dt / 0.09)); // the strength follows with a little delay
+  if (dockSwell.k < 0.003 && target === 0) dockSwell.k = 0; // fully gone
+  if (dockSwell.k > 0) { // the place follows the cursor with a little delay
+    dockSwell.x += (mouseX - dockSwell.x) * (1 - Math.exp(-dt / 0.06)); // across
+    dockSwell.y += (mouseY - dockSwell.y) * (1 - Math.exp(-dt / 0.06)); // down
+  }
+  // The bridge: strong while the cursor is in the gap between the island and the dock, weaker on the dock, gone far away.
+  const gapX = Math.max(box.left - mouseX, 0, mouseX - box.right); // sideways distance to the gap (it is as wide as the dock)
+  const gapY = Math.max(island.bottom - mouseY, 0, mouseY - box.top); // vertical distance to the gap between island bottom and dock top
+  const gap = Math.hypot(gapX, gapY); // straight distance to the gap (0 = the cursor is in it)
+  const bTarget = gap >= REACH ? 0 : 1 - gap / REACH; // 1 in the gap, fading to 0 at the reach
+  bridgeV += (260 * (bTarget - bridgeK) - 15 * bridgeV) * dt; // a spring pulls the strength to its goal; the low friction lets it overshoot and wobble like a drop
+  bridgeK += bridgeV * dt; // move
+  if (bridgeK < 0) { bridgeK = 0; bridgeV = 0; } // never negative
+  if (bTarget === 0 && bridgeK < 0.01 && Math.abs(bridgeV) < 0.05) { bridgeK = 0; bridgeV = 0; } // arrived at nothing: stop exactly
+  if (bridgeK < 0.02) bridgeX = mouseX; // a new bridge starts right under the cursor
+  else bridgeX += (mouseX - bridgeX) * (1 - Math.exp(-dt / 0.07)); // then it follows the cursor with a little delay
+  // The lean: the dock is pulled sideways toward the cursor, sinks a little as the water stretches, and swells a hair while the cursor is on it.
+  const centre = box.left + box.width / 2 - pullX; // where the dock would be without the lean
+  const swellK = Math.min(1, dockSwell.k); // the dock's swell strength, capped at 1
+  const nextX = Math.max(-7, Math.min(7, (mouseX - centre) * 0.05)) * swellK; // sideways lean in pixels (at most 7)
+  const nextY = 3.5 * Math.min(bridgeK, 1.2); // how far it sinks, in pixels (follows the wobbling bridge)
+  writePull(dock, nextX, nextY, 1 + 0.035 * swellK, Math.max(Math.min(bridgeK, 1), swellK)); // write them on the dock for tabs.css (the last number fades the dock's faint edge while it is swollen or bridged)
+  return box; // the dock's box, for drawing
+}
+
+// Write the lean numbers on the dock as CSS variables (tabs.css turns them into movement), only when they changed, and tell click-through to look again so the dock's click box follows.
+function writePull(dock: HTMLElement, x: number, y: number, grow: number, bridge: number): void {
+  const text = `${x.toFixed(2)},${y.toFixed(2)},${grow.toFixed(3)},${bridge.toFixed(2)}`; // the four numbers as one short text
+  if (text === pullText) return; // nothing changed
+  pullText = text; // remember
+  pullX = x; // remember the lean, so the next frame can work out where the dock would be without it
+  dock.style.setProperty("--dock-pull-x", `${x.toFixed(2)}px`); // sideways lean
+  dock.style.setProperty("--dock-pull-y", `${y.toFixed(2)}px`); // sink
+  dock.style.setProperty("--dock-grow", grow.toFixed(3)); // growth factor
+  dock.style.setProperty("--dock-bridge", bridge.toFixed(2)); // how much the water bridge holds (the faint dock edge fades with it)
+  window.dispatchEvent(new Event("notch-reshaped")); // click-through must follow the dock while it leans
+}
+
+// The water bridge between the island's bottom and the dock's top: a short hourglass of black that wobbles with the spring and follows the cursor sideways. null = no bridge now.
+function bridgePath(island: DOMRect, box: DOMRect): Path2D | null {
+  const s = bridgeK; // the strength, 0 to a little over 1
+  if (s < 0.25) return null; // too weak: the water has already let go (a thinner bridge would only be a hairline thread)
+  const top = island.bottom - 3; // start 3 pixels inside the island, so no seam shows
+  const bottom = box.top + 3; // end 3 pixels inside the dock
+  if (bottom - top < 8) return null; // the dock still touches the island: no bridge to draw
+  const lo = Math.max(box.left + 20, island.left + 30); // the bridge stays 20 pixels inside the dock's ends and 30 inside the island's
+  const hi = Math.min(box.right - 20, island.right - 30); // the same on the right
+  const cx = lo < hi ? Math.max(lo, Math.min(hi, bridgeX)) : box.left + box.width / 2; // where it hangs (the middle if there is no room)
+  return waistPath(cx, top, bottom, 18 * s, 9 * s * s); // wide ends, thin waist (thinner faster as it weakens)
+}
+
+// An hourglass shape: wide at the top and bottom (halfEnd) and thin in the middle (halfWaist), centred on cx, from top to bottom. Used by the drop neck and the hover bridge.
+function waistPath(cx: number, top: number, bottom: number, halfEnd: number, halfWaist: number): Path2D {
+  const pull = 2 * halfWaist - halfEnd; // where the curve's control point sits so the middle gets exactly the waist width
+  const mid = (top + bottom) / 2; // halfway between top and bottom
+  const path = new Path2D(); // the shape
+  path.moveTo(cx - halfEnd, top); // start on the left, at the top
+  path.quadraticCurveTo(cx - pull, mid, cx - halfEnd, bottom); // the left side curves in to the waist and out again
+  path.lineTo(cx + halfEnd, bottom); // across the bottom end
+  path.quadraticCurveTo(cx + pull, mid, cx + halfEnd, top); // the right side curves in and out again
+  path.closePath(); // back to the start
+  return path;
 }
 
 // The thin black neck that joins the island and the dock while the dock drops out, like a drop of water that is about to let go (task 127). It is wide while the dock is close, thins to a waist as the dock falls away and is gone when the dock is in its place. null = draw nothing (other themes, drop switched off, dock not out, or no gap yet).
@@ -118,17 +236,7 @@ function neckPath(island: DOMRect): Path2D | null {
   const bottom = box.top + 2; // end 2 pixels inside the dock, for the same reason
   if (bottom - top < 6) return null; // the dock still touches the island: no neck to draw yet
   const cx = box.left + box.width / 2; // the middle of the dock (the neck hangs from the middle)
-  const halfEnd = 16 * strength; // half the width where the neck meets the island and the dock
-  const halfWaist = 8 * strength * strength; // half the width at the thinnest middle (thins faster than the ends)
-  const pull = 2 * halfWaist - halfEnd; // where the curve's control point sits so the middle gets exactly the waist width
-  const mid = (top + bottom) / 2; // halfway between the island and the dock
-  const path = new Path2D(); // the neck shape
-  path.moveTo(cx - halfEnd, top); // start on the left, at the island
-  path.quadraticCurveTo(cx - pull, mid, cx - halfEnd, bottom); // the left side curves in to the waist and out to the dock
-  path.lineTo(cx + halfEnd, bottom); // across the dock end
-  path.quadraticCurveTo(cx + pull, mid, cx + halfEnd, top); // the right side curves in and out again
-  path.closePath(); // back to the start
-  return path;
+  return waistPath(cx, top, bottom, 16 * strength, 8 * strength * strength); // wide ends, a waist that thins faster than the ends
 }
 
 // Start the demo. main.ts calls this once.

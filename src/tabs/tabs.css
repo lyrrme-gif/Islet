@@ -79,8 +79,13 @@
   top: calc(var(--notch-gap) + var(--notch-open-h) + var(--notch-open-extra-h) + 14px);
   /* Task 127: dockWater.ts writes --dock-drop on the dock every frame: 0 = tucked under the island, 1 = in its place, a little over 1 = the bounce. Before it runs the dock is tucked away. */
   --dock-drop: 0;
-  /* Tucked: 22 pixels higher (its top hides inside the island's bottom) and half size. Dropped: in place, full size. The size follows the same number, so the bounce also swells it a little. The dock hangs from the island's bottom edge, so it grows downward from its top middle. */
-  transform: translateY(calc((1 - var(--dock-drop)) * -22px)) scale(calc(0.5 + 0.5 * var(--dock-drop)));
+  /* Task 128: blackSwell.ts writes these while the cursor is near the dock (black theme): a sideways lean toward the cursor, a small sink while the water bridge stretches, a hair of growth, and how much the bridge holds. At rest they are neutral. */
+  --dock-pull-x: 0px;
+  --dock-pull-y: 0px;
+  --dock-grow: 1;
+  --dock-bridge: 0;
+  /* Tucked: 22 pixels higher (its top hides inside the island's bottom) and half size. Dropped: in place, full size. The size follows the same number, so the bounce also swells it a little. The dock hangs from the island's bottom edge, so it grows downward from its top middle. The lean, the sink and the growth of the water effect are added on top. */
+  transform: translate(var(--dock-pull-x), calc(var(--dock-pull-y) + (1 - var(--dock-drop)) * -22px)) scale(calc((0.5 + 0.5 * var(--dock-drop)) * var(--dock-grow)));
   transform-origin: 50% 0;
   /* Room between the capsule's edge and the items (24 px items + 3 + 3 + the 1 px border = 32 px tall; the user's screenshot size, a bit bigger). */
   padding: 3px;
@@ -254,8 +259,8 @@ html[data-dock="off"]:not([data-home-edit="on"]) #dock {
 html[data-theme="default"] #dock {
   /* Solid black, the same black as the island. */
   background: #000;
-  /* A very faint edge so the capsule still has a soft outline on a black window behind it. */
-  border-color: rgb(255 255 255 / 0.08);
+  /* A very faint edge so the capsule still has a soft outline on a black window behind it. It fades away while the water bridge holds the dock (task 128), so no line cuts across the black neck. */
+  border-color: rgb(255 255 255 / calc(0.08 * (1 - var(--dock-bridge))));
   /* No light glass lines on top; only the soft shadow below stays. */
   box-shadow: 0 10px 28px rgb(0 0 0 / 0.45);
   /* Nothing to blur behind a solid fill (also saves work every frame). */
