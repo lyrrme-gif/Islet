@@ -136,6 +136,8 @@ function applySetting(id: string): void {
       setGlassTheme(theme);
     }
   }
+  // The island shadow (black theme): write on / off on the page's top element as data-shadow, style.css draws the shadow from it.
+  else if (id === "islandShadow") document.documentElement.dataset.shadow = getSetting("islandShadow") === "off" ? "off" : "on";
   // The dock switch, the "open on Home every time" switch or one of the tab switches ("tabOn_home", "tabOn_timer" ...): work out again which tabs are on and whether the dock shows.
   else if (id === "tabsDock" || id === "tabStartHome" || id.startsWith("tabOn_")) applyTabs();
   // The Clipboard "keep" switch: tell the Rust clipboard engine (it saves the list to disk while this is on, and wipes it at the next start when it is off). If there is no Rust (a plain browser) the call fails, which is fine.

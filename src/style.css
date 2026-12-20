@@ -317,7 +317,11 @@ html, body {
   /* The line is 0.8 pixels thick; half of it sticks out past the shape, which is the soft edge. */
   stroke-width: 0.8px;
   /* Whenever notch.ts writes a new "d" (the drawing commands), glide from the old shape to the new one with the same time and speed curve as the island box, so the black and the content move together. This works because every shape uses the same list of commands, only with other numbers. */
-  transition: d var(--notch-time) var(--notch-ease), fill 160ms ease-out;
+  transition: d var(--notch-time) var(--notch-ease), fill 160ms ease-out, filter var(--notch-time) var(--notch-ease);
+}
+/* ISLAND SHADOW (black theme only, Settings > Island > Island shadow): a soft dark shadow under the black shape, so the pill and the open island lift off a bright wallpaper. It is a filter on the shape's path, so it follows the notch shoulders and the real curves, with soft (not pixelated) edges. Two layers: a wide faint one and a tight one right under the edge. It is off in Glass and Frost (see-through islands) and while the island hides or is away (no shadow without an island). */
+html[data-shadow="on"]:not([data-theme="glass"]):not([data-theme="frost"]):not([data-hidden="true"]):not([data-touched="true"]):not([data-away="true"]) #notch-shape path {
+  filter: drop-shadow(0 6px 12px rgb(0 0 0 / 0.38)) drop-shadow(0 1px 2px rgb(0 0 0 / 0.45));
 }
 /* The ATTACHED look sits flush against the top edge of the screen: no gap. notch.ts writes data-look on the page root. This rule is more specific than ":root" above, so it wins and sets the gap variable to 0 for everything that uses it (the #app padding and the shape's top). The FLOATING look keeps the normal gap from ":root". */
 html[data-look="attached"] {
