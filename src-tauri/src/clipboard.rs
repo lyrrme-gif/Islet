@@ -1114,6 +1114,82 @@ pub fn clipboard_set_keep(keep: bool) {
     publish();
 }
 
+// ---------------------------------------------------------------- for the voice engine (task 139, P6)
+
+// The most letters of a copied text the model gets to see in one go (a longer text is cut, and the answer says so).
+const ENGINE_TEXT_MAX: usize = 8000;
+
+// What the voice engine finds on the clipboard right now.
+#[derive(Serialize)]
+pub struct ClipRead {
+    // "text", "files", "image" or "empty" (nothing usable, or a private copy such as a password).
+    pub kind: String,
+    // The copied text (only for kind "text"), cut to ENGINE_TEXT_MAX letters.
+    pub text: String,
+    // True when the text was longer and got cut.
+    pub truncated: bool,
+    // The file names (only for kind "files").
+    pub names: Vec<String>,
+}
+
+// The engine asks: what is on the clipboard now? It reads the real clipboard (not the card list), so it is always the newest copy. Private copies (password managers) come back as "empty", exactly like the tab, which never stores them.
+#[tauri::command]
+pub fn clipboard_read_text() -> Result<ClipRead, String> {
+    // A box with nothing in it, filled in below.
+    let mut out = ClipRead { kind: "empty".to_string(), text: String::new(), truncated: false, names: Vec::new() };
+    // Look at the Windows clipboard.
+    match read_clipboard() {
+        // Another program held the clipboard the whole time.
+        Err(()) => return Err("The clipboard is busy, try again.".to_string()),
+        // Nothing we can use: stays "empty".
+        Ok(None) => {}
+        // A text: keep the first letters and remember whether we cut it.
+        Ok(Some((Captured::Text(text), _))) => {
+            out.kind = "text".to_string();
+            out.truncated = text.chars().count() > ENGINE_TEXT_MAX;
+            out.text = text.chars().take(ENGINE_TEXT_MAX).collect();
+        }
+        // Files: only their names go to the engine.
+        Ok(Some((Captured::Files(paths), _))) => {
+            out.kind = "files".to_string();
+            out.names = paths.iter().take(20).map(|p| Path::new(p).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()).collect();
+        }
+        // A picture: the engine only learns that there is one.
+        Ok(Some((Captured::Image { .. }, _))) => {
+            out.kind = "image".to_string();
+        }
+    }
+    Ok(out)
+}
+
+// The engine puts a text on the clipboard (a translation, a summary, a fixed text). It lands as a new card in the Clipboard tab too, so the user can see and reuse it.
+#[tauri::command]
+pub fn clipboard_write_text(text: String) -> Result<String, String> {
+    // Never longer than the tab keeps.
+    let text: String = text.chars().take(MAX_TEXT).collect();
+    // An empty text would only wipe the clipboard.
+    if text.trim().is_empty() {
+        return Err("There is no text to copy.".to_string());
+    }
+    // The hash of the text and a new card number, taken under one lock.
+    let sig = sig_text(&text);
+    let id = {
+        let mut state = lock();
+        let id = state.next_id;
+        state.next_id += 1;
+        id
+    };
+    // The card: the first 100 letters on one line as its title, "Islet" as the program that copied.
+    let mut item = new_item(id, "text", "clip", "Islet", sig);
+    item.label = text.replace(['\r', '\n'], " ").trim().chars().take(100).collect();
+    item.text = text;
+    // Put it on the Windows clipboard (this also tells the watcher "same as last time", so it adds no second card).
+    let message = put_on_clipboard(&item)?;
+    // Show the card in the tab.
+    insert_item(item);
+    Ok(message)
+}
+
 // ---------------------------------------------------------------- start
 
 // Start the clipboard watcher. Called once from main.rs.

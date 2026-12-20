@@ -11,3 +11,6 @@ import "./shazam";
 
 // P5: calendar events.
 import "./calendar";
+
+// P6: clipboard (read what was copied, put a result back).
+import "./clipboard";

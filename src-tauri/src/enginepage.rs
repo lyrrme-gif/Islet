@@ -73,7 +73,19 @@ pub const PAGE_DEFS: &[PageDef] = &[
         name: "event_remove",
         description: "Delete an event from the calendar (\"cancel the dentist\").",
         schema: r#"{"type":"object","properties":{"title":{"type":"string","description":"Words of the event's title."}},"required":["title"]}"#,
-    },    // ---- P3: to-do and lists (src/engineTools/todo.ts) ----
+    },
+    // ---- P6: clipboard (src/engineTools/clipboard.ts). Translate / summarize / fix = clipboard_read, the model does the work, clipboard_write. ----
+    PageDef {
+        name: "clipboard_read",
+        description: "Read the text the user last copied (\"what did I copy\", \"translate this\", \"summarize what I copied\", \"fix this text\"). For translating, summarizing or fixing: call this first, do the work yourself, then call clipboard_write with the result.",
+        schema: r#"{"type":"object","properties":{}}"#,
+    },
+    PageDef {
+        name: "clipboard_write",
+        description: "Put a text on the clipboard so the user can paste it with Ctrl+V (a translation, a summary, a fixed text, or any text they asked to copy). Give the complete final text, nothing else.",
+        schema: r#"{"type":"object","properties":{"text":{"type":"string","description":"The exact text to put on the clipboard."}},"required":["text"]}"#,
+    },
+    // ---- P3: to-do and lists (src/engineTools/todo.ts) ----
     PageDef {
         name: "todo_add",
         description: "Add one or several things to the to-do list or to a named list like Shopping (\"add milk and eggs to my shopping list\", \"add call the bank to my to-dos\"). Without a list name it goes on the plain to-do list.",
