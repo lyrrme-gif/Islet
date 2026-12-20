@@ -92,6 +92,9 @@ mod engine;
 mod ptt;
 // Speech to text (task 103, E4b): enginestt.rs sends the recorded voice to a Whisper service and gives back the words.
 mod enginestt;
+// The things the engine can DO (task 103, E5): enginetools.rs is the tool table and runs the tools. fastpath.rs (E7) runs plain commands without asking the model.
+mod enginetools;
+mod fastpath;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]

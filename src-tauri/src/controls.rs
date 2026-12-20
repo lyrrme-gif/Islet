@@ -31,27 +31,27 @@ use winreg::{RegKey, RegValue};
 #[derive(Clone, Default, Serialize)]
 pub struct ControlsState {
     // Screen brightness 0 to 100, or None when there is no built-in screen with brightness control.
-    brightness: Option<u32>,
+    pub brightness: Option<u32>,
     // Speaker volume 0 to 100.
-    volume: u32,
+    pub volume: u32,
     // True when the speaker is muted.
-    muted: bool,
+    pub muted: bool,
     // Wi-Fi switched on (Some(true)), off (Some(false)) or no Wi-Fi radio at all (None).
-    wifi: Option<bool>,
+    pub wifi: Option<bool>,
     // Bluetooth switched on, off, or no Bluetooth radio (None).
-    bluetooth: Option<bool>,
+    pub bluetooth: Option<bool>,
     // Night light on, off, or unreadable (None).
-    night_light: Option<bool>,
+    pub night_light: Option<bool>,
     // Focus ("Do not disturb") on or off.
-    focus: bool,
+    pub focus: bool,
     // Power mode: 0 = best battery life, 1 = balanced, 2 = best performance. None when Windows does not answer.
-    power_mode: Option<u8>,
+    pub power_mode: Option<u8>,
     // True when the charger is plugged in.
-    plugged: bool,
+    pub plugged: bool,
     // True when the battery is charging right now.
-    charging: bool,
+    pub charging: bool,
     // Battery percent, or None when there is no battery.
-    battery: Option<u32>,
+    pub battery: Option<u32>,
 }
 
 // The three power modes as Windows names them (the "overlay" ids of Windows 11).
@@ -323,7 +323,7 @@ fn power_mode_set(mode: u8) -> Result<()> {
 // ---------- everything together ----------
 
 // Read every control. Runs on its own thread (the caller makes it).
-fn read_all() -> ControlsState {
+pub fn read_all() -> ControlsState {
     // Windows' COM system must be switched on once for every thread that uses it; "already on" is fine, so the result is ignored.
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
@@ -367,38 +367,41 @@ pub async fn controls_get() -> ControlsState {
     tauri::async_runtime::spawn_blocking(read_all).await.unwrap_or_default()
 }
 
-// Flip one control. "kind" names it, "value" is the new value: a percent for brightness / volume, 0 or 1 for the switches, 0 / 1 / 2 for the power mode. Gives back an error text for the page to show, or nothing.
+// Flip one control on the CALLING thread (the page's command below runs it on a helper thread; the engine's tools call it directly). "kind" names it, "value" is the new value: a percent for brightness / volume, 0 or 1 for the switches, 0 / 1 / 2 for the power mode. Gives back an error text, or nothing.
+pub fn set_control(kind: &str, value: f64) -> std::result::Result<(), String> {
+    // COM must be on for this thread (an "already on" answer is fine).
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+    }
+    // The value as a switch (anything above 0.5 = on) and as a percent (kept between 0 and 100).
+    let on = value > 0.5;
+    let percent = value.round().clamp(0.0, 100.0) as u32;
+    // Do what the kind says.
+    match kind {
+        // Volume: set the level (0.0 to 1.0).
+        "volume" => unsafe { speaker().and_then(|speaker| speaker.SetMasterVolumeLevelScalar(percent as f32 / 100.0, std::ptr::null())) }.map_err(|error| error.to_string()),
+        // Mute switch.
+        "mute" => unsafe { speaker().and_then(|speaker| speaker.SetMute(on, std::ptr::null())) }.map_err(|error| error.to_string()),
+        // Brightness.
+        "brightness" => write_brightness(percent).map_err(|error| error.to_string()),
+        // The radios.
+        "wifi" => radio_set(RadioKind::WiFi, on).map_err(|error| error.to_string()),
+        "bluetooth" => radio_set(RadioKind::Bluetooth, on).map_err(|error| error.to_string()),
+        // Night light, focus.
+        "nightLight" => night_light_set(on).map_err(|error| error.to_string()),
+        "focus" => focus_set(on).map_err(|error| error.to_string()),
+        // Power mode (0, 1 or 2).
+        "powerMode" => power_mode_set(percent.min(2) as u8).map_err(|error| error.to_string()),
+        // Anything else is a mistake in the page.
+        other => Err(format!("unknown control: {other}")),
+    }
+}
+
+// The page flips one control (see set_control). It runs on its own thread because the Windows calls wait for answers.
 #[tauri::command]
 pub async fn controls_set(kind: String, value: f64) -> std::result::Result<(), String> {
-    // Run on its own thread (the Windows calls wait for answers).
-    tauri::async_runtime::spawn_blocking(move || -> std::result::Result<(), String> {
-        // COM must be on for this thread (an "already on" answer is fine).
-        unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-        }
-        // The value as a switch (anything above 0.5 = on) and as a percent (kept between 0 and 100).
-        let on = value > 0.5;
-        let percent = value.round().clamp(0.0, 100.0) as u32;
-        // Do what the kind says.
-        match kind.as_str() {
-            // Volume: set the level (0.0 to 1.0).
-            "volume" => unsafe { speaker().and_then(|speaker| speaker.SetMasterVolumeLevelScalar(percent as f32 / 100.0, std::ptr::null())) }.map_err(|error| error.to_string()),
-            // Mute switch.
-            "mute" => unsafe { speaker().and_then(|speaker| speaker.SetMute(on, std::ptr::null())) }.map_err(|error| error.to_string()),
-            // Brightness.
-            "brightness" => write_brightness(percent).map_err(|error| error.to_string()),
-            // The radios.
-            "wifi" => radio_set(RadioKind::WiFi, on).map_err(|error| error.to_string()),
-            "bluetooth" => radio_set(RadioKind::Bluetooth, on).map_err(|error| error.to_string()),
-            // Night light, focus.
-            "nightLight" => night_light_set(on).map_err(|error| error.to_string()),
-            "focus" => focus_set(on).map_err(|error| error.to_string()),
-            // Power mode (0, 1 or 2).
-            "powerMode" => power_mode_set(percent.min(2) as u8).map_err(|error| error.to_string()),
-            // Anything else is a mistake in the page.
-            other => Err(format!("unknown control: {other}")),
-        }
-    })
-    .await
-    .unwrap_or_else(|error| Err(error.to_string()))
+    // Run on its own thread and wait for it.
+    tauri::async_runtime::spawn_blocking(move || set_control(&kind, value))
+        .await
+        .unwrap_or_else(|error| Err(error.to_string()))
 }

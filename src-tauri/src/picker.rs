@@ -30,9 +30,8 @@ fn collect(folder: &Path, apps: &mut Vec<(String, String)>) {
     }
 }
 
-// The installed apps (the Start menu shortcuts), sorted by name. "async" = it does not freeze the window while it reads.
-#[tauri::command]
-pub async fn list_apps() -> Vec<(String, String)> {
+// The installed apps (the Start menu shortcuts), sorted by name, as (name, path). Plain function: the page's command below and the engine's open_app tool both use it.
+pub fn installed_apps() -> Vec<(String, String)> {
     // The answer.
     let mut apps = Vec::new();
     // The Start menu has two places: for everybody (ProgramData) and for this user (APPDATA).
@@ -46,6 +45,12 @@ pub async fn list_apps() -> Vec<(String, String)> {
     // The same name in both places is shown once.
     apps.dedup_by_key(|(name, _)| name.to_lowercase());
     apps
+}
+
+// The installed apps for the page. "async" = it does not freeze the window while it reads.
+#[tauri::command]
+pub async fn list_apps() -> Vec<(String, String)> {
+    installed_apps()
 }
 
 // Show the Windows pick window and wait for the answer. "owner" = the window it belongs to (0 = none). None = closed without choosing.
