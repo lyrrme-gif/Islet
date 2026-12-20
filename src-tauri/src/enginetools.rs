@@ -53,7 +53,7 @@ struct Def {
 }
 
 // All the tools. Descriptions are short and say WHEN to use the tool, because the model picks by reading them.
-const DEFS: [Def; 13] = [
+const DEFS: [Def; 15] = [
     Def { name: "volume_set", permission: Permission::Safe, description: "Set the speaker volume to an exact percent (0 to 100).", schema: r#"{"type":"object","properties":{"percent":{"type":"number","description":"0 to 100"}},"required":["percent"]}"# },
     Def { name: "volume_change", permission: Permission::Safe, description: "Make the speaker volume louder or quieter by an amount in percent points (positive = louder, negative = quieter). Use 10 when the user gives no amount.", schema: r#"{"type":"object","properties":{"delta":{"type":"number","description":"-100 to 100"}},"required":["delta"]}"# },
     Def { name: "mute", permission: Permission::Safe, description: "Mute (on = true) or unmute (on = false) the speakers.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
@@ -63,6 +63,8 @@ const DEFS: [Def; 13] = [
     Def { name: "now_playing", permission: Permission::Safe, description: "Find out which song (title and artist) is playing right now.", schema: r#"{"type":"object","properties":{}}"# },
     Def { name: "open_app", permission: Permission::Safe, description: "Open an installed app by its name, as it appears in the Start menu (for example Spotify, Discord, Notepad, Google Chrome).", schema: r#"{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}"# },
     Def { name: "open_url", permission: Permission::Safe, description: "Open a web address (http or https) in the default browser.", schema: r#"{"type":"object","properties":{"url":{"type":"string"}},"required":["url"]}"# },
+    Def { name: "wifi_set", permission: Permission::Safe, description: "Switch Wi-Fi on or off.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
+    Def { name: "bluetooth_set", permission: Permission::Safe, description: "Switch Bluetooth on or off.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
     Def { name: "night_light_set", permission: Permission::Safe, description: "Switch Windows Night light (warm screen colours) on or off.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
     Def { name: "focus_set", permission: Permission::Safe, description: "Switch Focus (do not disturb: no notification pop-ups) on or off.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
     Def { name: "power_mode_set", permission: Permission::Safe, description: "Set the Windows power mode: saver (best battery life), balanced or performance (best performance).", schema: r#"{"type":"object","properties":{"mode":{"type":"string","enum":["saver","balanced","performance"]}},"required":["mode"]}"# },
@@ -233,9 +235,11 @@ pub fn run(name: &str, args: &Value) -> Outcome {
             }
         }
         // Switches.
-        "night_light_set" | "focus_set" => {
+        "wifi_set" | "bluetooth_set" | "night_light_set" | "focus_set" => {
             let on = args.get("on").and_then(|v| v.as_bool()).unwrap_or(true);
             let (kind, label) = match name {
+                "wifi_set" => ("wifi", "Wi-Fi"),
+                "bluetooth_set" => ("bluetooth", "Bluetooth"),
                 "night_light_set" => ("nightLight", "Night light"),
                 _ => ("focus", "Focus"),
             };
