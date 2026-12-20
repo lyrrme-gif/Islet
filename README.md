@@ -116,8 +116,6 @@ src/engineTools/     the tools the voice assistant can use
 src-tauri/src/       Rust: everything that talks to Windows
 docs/screenshots/    the pictures in this README
 SETTINGS.md          the running list of every setting
-PLAN.md              the build plan and decisions
-ENGINE-PLAN.md       how the voice assistant is built
 ```
 
 ## Status

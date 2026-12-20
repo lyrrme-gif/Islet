@@ -4,3 +4,7 @@ node_modules
 dist
 # Folder where Rust puts compiled files (appears in Phase 7): huge, can be recreated.
 src-tauri/target
+# Private working notes (they mention this PC): kept on disk, never committed.
+HANDOFF.md
+PLAN.md
+ENGINE-PLAN.md
