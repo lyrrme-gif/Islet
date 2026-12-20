@@ -273,3 +273,39 @@ html[data-theme="default"] .dock-pill {
   /* No light glass line on top. */
   box-shadow: none;
 }
+
+/* ---- the dock wears the Music tab's colours (task 130, user 2026-12-20) ---- */
+/* While the Music tab is shown, music.ts writes three variables on the dock: --dock-tint (1 = tinted, 0 = normal) and the two cover colours --dock-tint-a / --dock-tint-b. They are REGISTERED here (a number and two colours) so the browser can fade them smoothly; a plain custom property would jump. At rest the tint is 0, so nothing changes on any other tab. */
+@property --dock-tint {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --dock-tint-a {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: rgb(0 0 0 / 0);
+}
+@property --dock-tint-b {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: rgb(0 0 0 / 0);
+}
+/* Fade the tint in and out, and glide from one song's colours to the next. Only these three variables move; position, size and see-through still come from the spring in dockWater.ts. */
+#dock {
+  transition: --dock-tint 0.45s ease, --dock-tint-a 0.9s ease, --dock-tint-b 0.9s ease;
+}
+/* Black theme: the solid black capsule gets a soft diagonal wash of the two cover colours (up to 55 percent) and a faint coloured glow under it. At --dock-tint 0 both are fully see-through, so it is the plain black dock again. */
+html[data-theme="default"] #dock {
+  /* The wash over the solid black. */
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--dock-tint-a) calc(var(--dock-tint) * 55%), transparent), color-mix(in srgb, var(--dock-tint-b) calc(var(--dock-tint) * 55%), transparent)),
+    #000;
+  /* The same soft shadow as before, plus the faint glow in the main cover colour. */
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.45), 0 0 16px color-mix(in srgb, var(--dock-tint-a) calc(var(--dock-tint) * 40%), transparent);
+}
+/* Glass and Frost: the capsule itself is drawn by glass.ts (the real desktop behind it), so only a light wash lies on top of it (up to 28 percent). */
+html[data-theme="glass"] #dock,
+html[data-theme="frost"] #dock {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--dock-tint-a) calc(var(--dock-tint) * 28%), transparent), color-mix(in srgb, var(--dock-tint-b) calc(var(--dock-tint) * 28%), transparent));
+}
