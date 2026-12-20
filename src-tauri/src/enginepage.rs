@@ -148,6 +148,12 @@ pub const PAGE_DEFS: &[PageDef] = &[
         description: "Work out any arithmetic exactly (percent, tips, splits, roots, powers, unit factors). ALWAYS use this instead of calculating in your head. Write the sum with numbers and + - * / ^ % ( ) and sqrt abs round floor ceil log ln sin cos tan pi, e.g. \"18% of 240\" or \"(52.5 + 18) / 3\".",
         schema: r#"{"type":"object","properties":{"expression":{"type":"string","description":"The sum to work out."}},"required":["expression"]}"#,
     },
+    // ---- P12: windows and desktop control (src/engineTools/windows.ts, Rust in windowsctl.rs) ----
+    PageDef {
+        name: "windows_control",
+        description: "Move the window in front or the desktop: minimize / maximize / restore it, snap it to the left or right half, show the desktop, lock the PC, open the screenshot bar, open task view (\"minimize this\", \"snap it right\", \"lock my computer\", \"take a screenshot\"). It cannot close windows.",
+        schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["minimize","maximize","restore","snap_left","snap_right","show_desktop","lock","screenshot","task_view"]}},"required":["action"]}"#,
+    },
 ];
 
 // The running app, remembered the first time the engine is used (so a tool can talk to the page).

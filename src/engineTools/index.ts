@@ -30,3 +30,6 @@ import "./appvolume";
 // P11: weather and quick math.
 import "./weather";
 import "./math";
+
+// P12: windows and desktop control (minimize, snap, lock ...).
+import "./windows";
