@@ -85,20 +85,19 @@ function washGradient(box: DOMRect, tint: DockTint): CanvasGradient {
   return g;
 }
 
-// What colour the washed black dock has at one place (black plus the wash): used for the bottom end of the neck and the bridge.
-function washedBlackAt(box: DOMRect, tint: DockTint, x: number, y: number): string {
+// What colour the washed black dock has at one place (black plus the wash), as red, green, blue 0..255: used for the bottom end of the neck and the bridge.
+function washedBlackAt(box: DOMRect, tint: DockTint, x: number, y: number): number[] {
   const t = washT(box, x, y); // where along the wash this place lies
   const s = WASH_BLACK * tint.k; // wash strength; over black the colour is simply the wash colour times its strength
-  const c = tint.a.map((v, i) => (v + (tint.b[i] - v) * t) * s); // the mix of the two colours, dimmed by the strength
-  return `rgb(${c.map(Math.round).join(",")})`; // as a canvas colour
+  return tint.a.map((v, i) => (v + (tint.b[i] - v) * t) * s); // the mix of the two colours, dimmed by the strength
 }
 
-// How to fill a neck or a bridge: plain black normally, or a soft fade from the island's black (top) to the dock's washed colour (bottom) while the dock is washed, so the water has no black stripe between island and dock.
+// How to fill a neck or a bridge: plain black normally. While the dock is washed it is a fade from the island's black (top) to the dock's washed colour, but the dock colour takes over EARLY (full by 60 percent of the way down) and only the part next to the island fades, so the water looks like the dock reaching up, not a dark rod stuck on a lighter dock (task 132).
 function waterFill(w: WaistParams, tint: DockTint | null, box: DOMRect | null): string | CanvasGradient {
   if (!tint || !box || !ctx) return "#000"; // no wash: plain black
+  const c = washedBlackAt(box, tint, w.cx, box.top + 2); // the dock's colour at the place where it hangs
   const g = ctx.createLinearGradient(0, w.top, 0, w.bottom); // from the island's bottom to the dock's top
-  g.addColorStop(0, "#000"); // the island's black
-  g.addColorStop(1, washedBlackAt(box, tint, w.cx, box.top + 2)); // the dock's colour at the place where it hangs
+  for (const [at, part] of [[0, 0], [0.2, 0.3], [0.4, 0.75], [0.6, 1], [1, 1]]) g.addColorStop(at, `rgb(${c.map((v) => Math.round(v * part)).join(",")})`); // black at the island, then an eased rise to the full dock colour (the same colour all the way into the dock)
   return g;
 }
 

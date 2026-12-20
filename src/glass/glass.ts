@@ -179,7 +179,7 @@ vec3 dockColor(vec2 p, float d) {
     float glen = abs(dock.z * dir.x) + abs(dock.w * dir.y); // the length of the gradient line
     float t = clamp(dot(p - vec2(dock.x, dock.y + dock.w * 0.5), dir) / glen + 0.5, 0.0, 1.0); // the place along it
     // On the bridge or neck above the dock the wash fades in from the island's clear glass (top) to full strength at the dock's top edge, so there is no coloured stripe under the island.
-    float fade = (brA.w > 0.05 && p.y < dock.y) ? smoothstep(brA.y, dock.y, p.y) : 1.0;
+    float fade = (brA.w > 0.05 && p.y < dock.y) ? smoothstep(brA.y, brA.y + (dock.y - brA.y) * 0.6, p.y) : 1.0; // full strength by 60 percent of the way down, so the water looks like the dock reaching up (task 132)
     col = mix(col, mix(tintA.rgb, tintB, t), tintA.a * fade); // the wash colour over the glass picture, as strong as the setting says
   }
   return col;
