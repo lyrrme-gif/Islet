@@ -8,12 +8,15 @@ export interface Todo {
   at: number; // when it was added (used to keep the order)
   due?: number; // optional: the moment it is due (milliseconds on the computer's clock)
   reminded?: boolean; // true once the reminder pop-up was shown for it (so it shows only once)
+  list?: string; // optional: the name of the list it belongs to ("Shopping"); no name = the plain to-do list
 }
 
 // The name the list is saved under in the browser's storage.
 const KEY = "islet-todos";
 // The longest text a to-do can have (the typing field stops at the same number).
 export const TODO_MAX = 120;
+// The longest list name.
+export const LIST_MAX = 24;
 
 // The list in memory (the saved text is read once, at start).
 let items: Todo[] = load();
@@ -32,7 +35,8 @@ function load(): Todo[] {
     // Keep only the entries that look right (so one broken entry cannot break the rest).
     return data
       .filter((it): it is Todo => !!it && typeof it.id === "string" && typeof it.text === "string" && typeof it.done === "boolean" && typeof it.at === "number")
-      .map((it) => ({ id: it.id, text: it.text.slice(0, TODO_MAX), done: it.done, at: it.at, ...(typeof it.due === "number" ? { due: it.due, reminded: it.reminded === true } : {}) }));
+      
+      .map((it) => ({ id: it.id, text: it.text.slice(0, TODO_MAX), done: it.done, at: it.at, ...(typeof (it as Todo).list === "string" && (it as Todo).list ? { list: ((it as Todo).list as string).slice(0, LIST_MAX) } : {}), ...(typeof it.due === "number" ? { due: it.due, reminded: it.reminded === true } : {}) }));
   } catch {
     // Storage is not available or the text was broken: start empty.
     return [];
@@ -65,15 +69,66 @@ export function todoCounts(): { open: number; total: number } {
 }
 
 // Add a to-do. Empty text is ignored. The same words twice are allowed (two "call mum" days apart are two things).
-export function addTodo(text: string, due?: number): void {
+export function addTodo(text: string, due?: number, list?: string): Todo | undefined {
   // Remove the spaces around the words and cut it to the longest allowed text.
   const clean = text.trim().slice(0, TODO_MAX);
   // Nothing typed: nothing to add.
-  if (!clean) return;
+  if (!clean) return undefined;
+  // The list name (none = the plain to-do list).
+  const listName = (list ?? "").trim().slice(0, LIST_MAX);
   // The time doubles as the id; the random part keeps two quick adds apart.
   const now = Date.now();
-  items.push({ id: `${now}-${Math.random().toString(36).slice(2, 7)}`, text: clean, done: false, at: now, ...(typeof due === "number" && Number.isFinite(due) ? { due, reminded: false } : {}) });
+  const item: Todo = { id: `${now}-${Math.random().toString(36).slice(2, 7)}`, text: clean, done: false, at: now, ...(listName ? { list: listName } : {}), ...(typeof due === "number" && Number.isFinite(due) ? { due, reminded: false } : {}) };
+  items.push(item);
   commit();
+  return item;
+}
+
+// Lower case and no spaces around, so "Milk " and "milk" match.
+function norm(text: string): string {
+  return text.trim().toLowerCase();
+}
+
+// Does a to-do belong to the asked list? (No list asked = every list matches.)
+function inList(it: Todo, list?: string): boolean {
+  return !list || norm(it.list ?? "") === norm(list);
+}
+
+// The names of all lists that have at least one to-do (without the plain list).
+export function listNames(): string[] {
+  const names = new Map<string, string>();
+  for (const it of items) if (it.list && !names.has(norm(it.list))) names.set(norm(it.list), it.list);
+  return [...names.values()];
+}
+
+// Find the to-do a person means by some words: an exact match first, then one that contains the words (or the words contain it). Only open ones, unless includeDone. Gives the best one, or undefined.
+export function findTodo(query: string, list?: string, includeDone = false): Todo | undefined {
+  // The words to look for.
+  const q = norm(query);
+  if (!q) return undefined;
+  // The candidates: in the list, open (or all).
+  const pool = items.filter((it) => (includeDone || !it.done) && inList(it, list));
+  // Exact first.
+  const exact = pool.find((it) => norm(it.text) === q);
+  if (exact) return exact;
+  // Then the shortest that contains the words (the closest one), or is contained in them.
+  const loose = pool.filter((it) => norm(it.text).includes(q) || q.includes(norm(it.text)));
+  return loose.sort((a, b) => a.text.length - b.text.length)[0];
+}
+
+// The to-dos of one list (or of every list when none is asked), open ones first, like the tab shows them.
+export function todosOf(list?: string): Todo[] {
+  return getTodos().filter((it) => inList(it, list));
+}
+
+// Delete every ticked to-do of one list only (the tab's "Clear done" clears all lists).
+export function clearDoneIn(list?: string): number {
+  const next = items.filter((x) => !(x.done && inList(x, list)));
+  const removed = items.length - next.length;
+  if (removed === 0) return 0;
+  items = next;
+  commit();
+  return removed;
 }
 
 // Tick or untick one to-do.

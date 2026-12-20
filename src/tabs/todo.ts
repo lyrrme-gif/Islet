@@ -77,14 +77,18 @@ function paint(): void {
     text.className = "todo-text";
     text.textContent = it.text;
     text.title = it.text;
+    // The list name (only for to-dos that belong to a named list, like Shopping): a small tag after the words.
+    const tag = document.createElement("span");
+    tag.className = "todo-list";
+    tag.textContent = it.list ?? "";
     // The due time (only for to-dos that have one): a small label, red when it is past and still open.
     if (typeof it.due === "number") {
       const due = document.createElement("span");
       due.className = "todo-due" + (!it.done && it.due < Date.now() ? " late" : "");
       due.textContent = dueLabel(it.due);
-      row.append(tick, text, due);
+      row.append(tick, text, ...(it.list ? [tag] : []), due);
     } else {
-      row.append(tick, text);
+      row.append(tick, text, ...(it.list ? [tag] : []));
     }
     // The delete x.
     const del = document.createElement("button");

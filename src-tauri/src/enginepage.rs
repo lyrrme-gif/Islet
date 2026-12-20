@@ -43,6 +43,27 @@ pub const PAGE_DEFS: &[PageDef] = &[
         description: "Set an alarm or a reminder that pops up on the island at a time (\"remind me to call mum at 6\", \"wake me at 7\", \"remind me in 20 minutes\"). For an alarm leave text empty or use \"Wake up\". Give EITHER in_minutes OR when.",
         schema: r#"{"type":"object","properties":{"text":{"type":"string","description":"What to remind. Short."},"in_minutes":{"type":"number","description":"Minutes from now."},"when":{"type":"string","description":"Local date and time as YYYY-MM-DD HH:MM (24 hour), or only HH:MM for the next time the clock shows it. Work it out from the current time you were given."}}}"#,
     },
+    // ---- P3: to-do and lists (src/engineTools/todo.ts) ----
+    PageDef {
+        name: "todo_add",
+        description: "Add one or several things to the to-do list or to a named list like Shopping (\"add milk and eggs to my shopping list\", \"add call the bank to my to-dos\"). Without a list name it goes on the plain to-do list.",
+        schema: r#"{"type":"object","properties":{"items":{"type":"array","items":{"type":"string"},"description":"The things to add, each short. Use this for several things."},"text":{"type":"string","description":"A single thing (when there is only one)."},"list":{"type":"string","description":"List name like Shopping or Work. Leave out for the plain to-do list."}}}"#,
+    },
+    PageDef {
+        name: "todo_done",
+        description: "Tick a thing off the to-do list or a named list (\"I bought the milk\", \"mark call mum as done\"). Set done false to untick.",
+        schema: r#"{"type":"object","properties":{"text":{"type":"string","description":"Words of the thing, as close to what is on the list as you can."},"list":{"type":"string","description":"List name, only if the user named one."},"done":{"type":"boolean","description":"false = untick. Default true."}},"required":["text"]}"#,
+    },
+    PageDef {
+        name: "todo_remove",
+        description: "Delete a thing from the to-do list or a named list (\"remove milk from the list\"), or clear all ticked things (clear_done true).",
+        schema: r#"{"type":"object","properties":{"text":{"type":"string","description":"Words of the thing to delete."},"list":{"type":"string","description":"List name, only if the user named one."},"clear_done":{"type":"boolean","description":"true = delete all ticked things instead."}}}"#,
+    },
+    PageDef {
+        name: "todo_list",
+        description: "Read out what is still open on the to-do list or a named list (\"what is on my shopping list\", \"what do I have to do\").",
+        schema: r#"{"type":"object","properties":{"list":{"type":"string","description":"List name. Leave out for every open thing."}}}"#,
+    },
 ];
 
 // The running app, remembered the first time the engine is used (so a tool can talk to the page).

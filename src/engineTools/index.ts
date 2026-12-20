@@ -2,3 +2,6 @@
 
 // P2: timers, stopwatch / pomodoro, alarms and reminders.
 import "./time";
+
+// P3: to-do and named lists.
+import "./todo";
