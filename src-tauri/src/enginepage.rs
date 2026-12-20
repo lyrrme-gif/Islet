@@ -23,6 +23,8 @@ fn wait_for(name: &str) -> u64 {
     match name {
         // Shazam records up to 12 seconds and then asks the network.
         "shazam_identify" => 30,
+        // Starting a recording may have to open OBS first (the page itself waits up to 15 seconds for it).
+        "record_control" => 20,
         _ => WAIT_SECONDS,
     }
 }
@@ -84,6 +86,12 @@ pub const PAGE_DEFS: &[PageDef] = &[
         name: "clipboard_write",
         description: "Put a text on the clipboard so the user can paste it with Ctrl+V (a translation, a summary, a fixed text, or any text they asked to copy). Give the complete final text, nothing else.",
         schema: r#"{"type":"object","properties":{"text":{"type":"string","description":"The exact text to put on the clipboard."}},"required":["text"]}"#,
+    },
+    // ---- P7: recording with OBS (src/engineTools/record.ts) ----
+    PageDef {
+        name: "record_control",
+        description: "Control the screen recording in OBS Studio: start, stop, pause, resume it, or ask how long it has been recording (status). Use for \"start recording\", \"stop recording\", \"pause the recording\", \"am I recording\". Starting opens OBS by itself when it is off.",
+        schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["start","stop","pause","resume","status"]}},"required":["action"]}"#,
     },
     // ---- P3: to-do and lists (src/engineTools/todo.ts) ----
     PageDef {
@@ -215,6 +223,8 @@ mod tests {
     #[test]
     fn slow_tools_wait_longer() {
         assert!(wait_for("shazam_identify") > wait_for("timer_set"));
+        // Starting a recording may have to open OBS, so it waits longer than a quick tool too.
+        assert!(wait_for("record_control") > wait_for("timer_set"));
     }
 
     // Every page tool has a schema that parses and a name that is not used twice.

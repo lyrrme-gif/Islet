@@ -14,3 +14,6 @@ import "./calendar";
 
 // P6: clipboard (read what was copied, put a result back).
 import "./clipboard";
+
+// P7: recording with OBS (start, stop, pause, status).
+import "./record";
