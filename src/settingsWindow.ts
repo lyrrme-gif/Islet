@@ -289,6 +289,36 @@ function dockCard(side: Side): HTMLElement[] {
   return [make("h2", "group", side === "left" ? "Left dock buttons" : "Right dock buttons"), card];
 }
 
+// A suggestion list for a model box of the engine (task 136): when the box is clicked, it asks Rust for the models the key can really use and offers them. Typing still works for any name.
+const modelLists = new Map<string, string[]>();
+function attachModelList(input: HTMLInputElement, provider: string): void {
+  // The browser's own suggestion list, tied to the box by its id.
+  const list = document.createElement("datalist");
+  list.id = "models-" + provider;
+  input.setAttribute("list", list.id);
+  input.after(list);
+  // Fill the list with names.
+  const fill = (names: string[]) => {
+    list.replaceChildren(...names.map((name) => { const o = document.createElement("option"); o.value = name; return o; }));
+  };
+  // The name that was in the box before the click (so it can come back).
+  let before = "";
+  // A click into the box: empty it (the browser only shows ALL suggestions for an empty box) and load the names once.
+  input.addEventListener("focus", () => {
+    before = input.value;
+    input.placeholder = before;
+    input.value = "";
+    const known = modelLists.get(provider);
+    if (known) fill(known);
+    else invoke<string[]>("engine_models", { provider }).then((names) => { modelLists.set(provider, names); fill(names); }).catch((error) => { input.placeholder = String(error).slice(0, 90); });
+  });
+  // Leaving the box empty keeps the old name: stop the save before the normal save below hears it.
+  input.addEventListener("change", (event) => {
+    if (input.value.trim() === "") { input.value = before; event.stopImmediatePropagation(); }
+  });
+  // Leaving without any change: the old name comes back too.
+  input.addEventListener("blur", () => { if (input.value.trim() === "") input.value = before; });
+}
 // Build the control (number box, text box or choice list) for one setting.
 function makeControl(setting: Setting): HTMLElement {
   // The special looks: asked for by the setting itself, or chosen from its kind (settingsGroups.ts).
@@ -336,6 +366,8 @@ function makeControl(setting: Setting): HTMLElement {
     input.value = String(getSetting(setting.id));
     // Do not let the browser guess or fill things in (ids and secrets are not words).
     input.autocomplete = "off";
+    // The engine model boxes offer the models the key can use (task 136).
+    if (setting.id.startsWith("engineModel_")) attachModelList(input, setting.id.slice("engineModel_".length));
     // "change" fires when the user leaves the box or presses Enter, so a half-pasted text is never saved.
     input.addEventListener("change", () => {
       // Send the text to the store, which cleans and saves it.

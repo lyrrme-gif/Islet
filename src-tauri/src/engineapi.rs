@@ -140,7 +140,8 @@ fn build_openai(model: &str, messages: &[Message], tools: &[ToolSpec], stream: b
         })
         .collect();
     // The body with the two things every request needs.
-    let mut body = json!({ "model": model, "messages": list });
+    // "max_tokens" caps the answer (a voice assistant needs one short sentence). Without it OpenRouter reserves credit for the model's biggest possible answer and says 402.
+    let mut body = json!({ "model": model, "messages": list, "max_tokens": 1024 });
     // Ask for a piece-by-piece answer when wanted.
     if stream {
         body["stream"] = json!(true);
@@ -415,6 +416,59 @@ pub async fn engine_test(provider: String, model: String) -> Result<String, Stri
     .map_err(|e| e.to_string())?
 }
 
+// ---------------------------------------------------------------------------------------------
+// The list of models a key can use (Settings > Engine, like Lyra's list_models)
+// ---------------------------------------------------------------------------------------------
+
+// The address of the "models" list of a provider (same server as the chat address).
+fn models_url(p: &Provider) -> String {
+    // OpenAI-style providers: ".../chat/completions" becomes ".../models". Claude: ".../messages" becomes ".../models".
+    p.url.replace("/chat/completions", "/models").replace("/messages", "/models")
+}
+
+// Pick the model names out of a provider's list answer. Gemini writes "models/gemini-x": the "models/" part is cut off. Sorted, no doubles.
+fn parse_models(body: &Value) -> Vec<String> {
+    // The list sits in "data" (OpenAI-style, Claude) or "models" (Google's own style).
+    let items = body.get("data").or_else(|| body.get("models")).and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    // Take the id (or the name) of every entry.
+    let mut names: Vec<String> = items
+        .iter()
+        .filter_map(|m| m.get("id").or_else(|| m.get("name")).and_then(|v| v.as_str()))
+        .map(|s| s.trim_start_matches("models/").to_string())
+        .collect();
+    // Sorted and without doubles.
+    names.sort();
+    names.dedup();
+    names
+}
+
+// The models the stored key can use, for the suggestion list of the model boxes. Runs on a helper thread so the island never waits.
+#[tauri::command]
+pub async fn engine_models(provider: String) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<Vec<String>, String> {
+        // The provider and its key.
+        let p = self::provider(&provider).ok_or_else(|| "Unknown provider.".to_string())?;
+        let key = crate::enginekeys::get_key(p.id).ok_or_else(|| format!("No key for {}.", p.id))?;
+        // A plain GET with the key in the header its dialect wants.
+        let mut request = agent().get(&models_url(&p));
+        request = match p.dialect {
+            Dialect::OpenAi => request.set("Authorization", &format!("Bearer {key}")),
+            Dialect::Claude => request.set("x-api-key", &key).set("anthropic-version", "2023-06-01"),
+        };
+        // Send and read the answer.
+        match request.call() {
+            Ok(response) => {
+                let text = response.into_string().map_err(|e| e.to_string())?;
+                let value: Value = serde_json::from_str(&text).map_err(|_| "The answer was not JSON.".to_string())?;
+                Ok(parse_models(&value))
+            }
+            Err(ureq::Error::Status(code, response)) => Err(format!("{} said HTTP {}: {}", p.id, code, short_error(&response.into_string().unwrap_or_default()))),
+            Err(ureq::Error::Transport(t)) => Err(format!("Could not reach {}: {}", p.id, t)),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
 #[cfg(test)]
 mod tests {
     // Use everything above.
@@ -514,5 +568,19 @@ mod tests {
         assert_eq!(parse_reply(&c, &json!({ "type": "error", "error": { "message": "overloaded" } })).unwrap_err(), "overloaded");
         assert_eq!(parse_args(&json!("{not json")), json!({}));
         assert_eq!(parse_args(&json!("")), json!({}));
+    }
+
+    // The models address is the chat address with "/models" at the end.
+    #[test]
+    fn models_address() {
+        assert_eq!(models_url(&provider("groq").unwrap()), "https://api.groq.com/openai/v1/models");
+        assert_eq!(models_url(&provider("claude").unwrap()), "https://api.anthropic.com/v1/models");
+    }
+
+    // The names come out sorted, Gemini's "models/" prefix is cut off.
+    #[test]
+    fn model_names_are_read() {
+        let body = json!({ "data": [{ "id": "models/gemini-b" }, { "id": "models/gemini-a" }] });
+        assert_eq!(parse_models(&body), vec!["gemini-a".to_string(), "gemini-b".to_string()]);
     }
 }

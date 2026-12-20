@@ -362,7 +362,7 @@ export const SETTINGS: Setting[] = [
   // The model of each provider. Names change over time: if a model stops working, type another name from that provider's own model list.
   { id: "engineModel_openrouter", section: "engine", group: "Models", label: "OpenRouter model", kind: "text", default: "google/gemini-3.8-flash", maxLength: 120, help: "A model name from openrouter.ai/models (the same default as Lyra)." },
   { id: "engineModel_groq", section: "engine", group: "Models", label: "Groq model", kind: "text", default: "openai/gpt-oss-120b", maxLength: 120, help: "A model name from console.groq.com (the same default as Lyra). If the test says the model does not exist, pick one your key can use." },
-  { id: "engineModel_gemini", section: "engine", group: "Models", label: "Gemini model", kind: "text", default: "gemini-3.8-flash", maxLength: 120, help: "A model name from ai.google.dev (the same default as Lyra)." },
+  { id: "engineModel_gemini", section: "engine", group: "Models", label: "Gemini model", kind: "text", default: "gemini-3.5-flash-lite", maxLength: 120, help: "A model name from ai.google.dev (Google itself suggested this one when the old default was refused)." },
   { id: "engineModel_openai", section: "engine", group: "Models", label: "OpenAI model", kind: "text", default: "gpt-4o-mini", maxLength: 120, help: "A model name from platform.openai.com." },
   { id: "engineModel_claude", section: "engine", group: "Models", label: "Claude model", kind: "text", default: "claude-haiku-5-5", maxLength: 120, help: "A model name from docs.claude.com." },
   // The keys. Each is saved by Rust, locked with Windows DPAPI: only this Windows user on this PC can read it. It is not in the backup file and the page can never read it back.
