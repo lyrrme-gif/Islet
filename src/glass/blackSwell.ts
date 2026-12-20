@@ -1,6 +1,7 @@
 // blackSwell.ts: the "water" effect of the black theme (task 50, kept on the user's request): the island's edge swells out toward the cursor like a drop, the same way the glass themes do it. It can be switched off in Settings > Island ("Water edge").
 import { listen } from "@tauri-apps/api/event"; // hears the messages Rust sends (here the cursor place)
 import { getSetting } from "../settingsStore"; // the saved settings (here: is the water edge switched on)
+import { dockDrop, dockWanted } from "../dockWater"; // how far the dock has dropped, and whether it is on its way out (the neck is drawn from these)
 
 const SWELL_PX = 16; // how far the edge swells out at most, in pixels (the same number as glass.ts)
 const SWELL_SPREAD = 40; // how wide the swell is (the same bell shape as glass.ts)
@@ -83,13 +84,14 @@ function frame(now: number): void {
     bulgeX += (mouseX - bulgeX) * (1 - Math.exp(-dt / 0.06)); // across
     bulgeY += (mouseY - bulgeY) * (1 - Math.exp(-dt / 0.06)); // down
   }
-  if (bulgeK <= 0) { // nothing swells: wipe the drawing once
+  const neck = neckPath(rect); // the thin black neck between the island and the dock while the dock drops out (null = none now)
+  if (bulgeK <= 0 && !neck) { // nothing swells and no neck: wipe the drawing once
     if (drawn) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); drawn = false; } // clean canvas
     return; // done
   }
   const dpr = window.devicePixelRatio || 1; // screen pixel density
   const w = window.innerWidth; // window width in CSS pixels
-  const h = Math.ceil(rect.bottom + 80); // enough room below the island for the swell
+  const h = Math.ceil(rect.bottom + 80); // enough room below the island for the swell and the neck
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { // size changed
     canvas.width = Math.round(w * dpr); // real pixels across
     canvas.height = Math.round(h * dpr); // real pixels down
@@ -98,10 +100,35 @@ function frame(now: number): void {
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // draw in CSS pixels
   ctx.clearRect(0, 0, w, h); // wipe the last frame
-  const shape = swollenOutline(island, { x: bulgeX, y: bulgeY, k: bulgeK }); // the island outline, pushed out toward the cursor
   ctx.fillStyle = "#000"; // the island's black
-  ctx.fill(shape); // fill it
+  if (bulgeK > 0) ctx.fill(swollenOutline(island, { x: bulgeX, y: bulgeY, k: bulgeK })); // the island outline, pushed out toward the cursor
+  if (neck) ctx.fill(neck); // the neck of the dock drop
   drawn = true; // something is on the canvas now
+}
+
+// The thin black neck that joins the island and the dock while the dock drops out, like a drop of water that is about to let go (task 127). It is wide while the dock is close, thins to a waist as the dock falls away and is gone when the dock is in its place. null = draw nothing (other themes, drop switched off, dock not out, or no gap yet).
+function neckPath(island: DOMRect): Path2D | null {
+  if (document.documentElement.dataset.theme !== "default" || !dockWanted()) return null; // only the black theme, and only while the drop animation runs
+  const dock = document.getElementById("dock"); // the dock box
+  if (!dock) return null; // no dock on this page
+  const strength = Math.max(0, Math.min(1, (1 - dockDrop()) / 0.6)); // 1 while the dock is still close to the island, 0 once it is in its place
+  if (strength <= 0.01) return null; // the neck has snapped
+  const box = dock.getBoundingClientRect(); // where the dock is right now (it includes the slide and the growth)
+  const top = island.bottom - 2; // start 2 pixels inside the island, so no seam shows
+  const bottom = box.top + 2; // end 2 pixels inside the dock, for the same reason
+  if (bottom - top < 6) return null; // the dock still touches the island: no neck to draw yet
+  const cx = box.left + box.width / 2; // the middle of the dock (the neck hangs from the middle)
+  const halfEnd = 16 * strength; // half the width where the neck meets the island and the dock
+  const halfWaist = 8 * strength * strength; // half the width at the thinnest middle (thins faster than the ends)
+  const pull = 2 * halfWaist - halfEnd; // where the curve's control point sits so the middle gets exactly the waist width
+  const mid = (top + bottom) / 2; // halfway between the island and the dock
+  const path = new Path2D(); // the neck shape
+  path.moveTo(cx - halfEnd, top); // start on the left, at the island
+  path.quadraticCurveTo(cx - pull, mid, cx - halfEnd, bottom); // the left side curves in to the waist and out to the dock
+  path.lineTo(cx + halfEnd, bottom); // across the dock end
+  path.quadraticCurveTo(cx + pull, mid, cx + halfEnd, top); // the right side curves in and out again
+  path.closePath(); // back to the start
+  return path;
 }
 
 // Start the demo. main.ts calls this once.
