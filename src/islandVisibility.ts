@@ -130,6 +130,16 @@ function shapeRect(): { left: number; top: number; right: number; bottom: number
   return { left: window.innerWidth / 2 - half, top: gap, right: window.innerWidth / 2 + half, bottom: gap + height };
 }
 
+// The island's SPOT for "is the cursor still on it": the island plus the empty strip above it (the floating look has a gap there, 0 when attached). Resting in that strip is still resting on the island's spot, so it must neither bring the island back nor allow a new hide (task 134). The hide itself still starts only from the island body.
+function areaRect(): { left: number; top: number; right: number; bottom: number } | null {
+  // The island body.
+  const box = shapeRect();
+  // No island yet: no spot.
+  if (!box) return null;
+  // The same sides, but reaching up to the top of the screen.
+  return { left: box.left, top: 0, right: box.right, bottom: box.bottom };
+}
+
 // Is the point (x, y) inside these four edges?
 function within(box: { left: number; top: number; right: number; bottom: number }, x: number, y: number): boolean {
   // All four sides must agree.
@@ -204,7 +214,7 @@ function cursorMoved(x: number, y: number): void {
   if (touchRect) {
     // Is the cursor still on the spot where the island was?
     // (The island may have grown meanwhile, for example a mini pill that woke up: its new place counts too, so it does not flicker.)
-    const now = shapeRect();
+    const now = areaRect();
     // On the old place or the new one.
     const inside = within(touchRect, x, y) || (now !== null && within(now, x, y));
     // It left: the island comes back at once.
@@ -230,13 +240,17 @@ function cursorMoved(x: number, y: number): void {
   }
   // Is the cursor on the island?
   const inside = within(box, x, y);
+  // The island's spot with the strip above it: only outside of THAT counts as "left".
+  const onSpot = within(areaRect() ?? box, x, y);
   // The cursor is off the island: it may hide again next time (the "must leave first" rule is over).
-  if (!inside) {
+  if (!onSpot) {
     // TEMPORARY log: the cursor is judged to be off the island.
     note("outside", `cursor=${x},${y} box=${box.left},${box.top},${box.right},${box.bottom}`);
     waitForLeave = false;
     return;
   }
+  // The cursor rests in the empty strip above the island (floating look): that is not a touch, but it is still the island's spot, so nothing changes (task 134).
+  if (!inside) return;
   // The island just came back by a hold and the cursor has not left yet: leave it shown.
   if (waitForLeave) {
     // TEMPORARY log: waiting for the cursor to leave first.
@@ -249,7 +263,7 @@ function cursorMoved(x: number, y: number): void {
   // TEMPORARY log: the hide starts.
   note("HIDE", `cursor=${x},${y}`);
   // Touched: remember where the island is, slide it away and start counting the hold time.
-  touchRect = box;
+  touchRect = areaRect() ?? box;
   setTouchAway(true);
   // If the cursor stays on that spot this long, the island comes back out (a move out of the spot cancels it in the lines above).
   holdTimer = window.setTimeout(() => showAgain(true), holdMs);
@@ -337,7 +351,7 @@ export function initIslandVisibility(): void {
     if (fullRule() && previousMode !== state.mode) {
       cancelFull();
       if (previousMode === "open") {
-        const box = shapeRect();
+        const box = areaRect();
         fullOut = box !== null && lastCursor !== null && within(box, lastCursor[0], lastCursor[1]);
       }
       fullApply();
