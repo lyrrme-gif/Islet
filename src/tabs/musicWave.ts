@@ -13,6 +13,12 @@ const EXTRA = 20; // extra canvas room BELOW the bottom edge, for the swelling g
 const STEP = 2; // the outline is measured every 2 pixels, so the curve looks smooth and not like straight pieces
 const FLOOR = 0.6; // the wave is never thinner than this (pixels) on the flat part, so the line never vanishes in a calm moment
 const WHITE = [255, 255, 255]; // the colour without a palette (like the user's first screenshot)
+// How the three layers look in each theme. back / mid / front = how solid each layer is (1 = fully solid), milk = how far the front colours move toward white, crest = thickness of the glowing line on top. Black: solid hills. Glass: see-through ribbons with a thicker glowing edge, so the desktop shines through the wave. Frost: soft pastel mist (a bit milky, a bit see-through).
+const LOOKS: Record<string, { back: number; mid: number; front: number; milk: number; crest: number }> = {
+  default: { back: 0.5, mid: 0.72, front: 1, milk: 0, crest: 1.5 }, // Black: the look the user has now
+  glass: { back: 0.12, mid: 0.2, front: 0.32, milk: 0.1, crest: 2.4 }, // Glass: crystal ribbons
+  frost: { back: 0.4, mid: 0.6, front: 0.82, milk: 0.32, crest: 1.8 }, // Frost: pastel mist
+};
 
 // ---- the water (a row of little springs side by side, each one pulls on its neighbours). Kept SMALL on purpose: the user found it moved too much ----
 const SPREAD = 0.5; // how strongly a column drags its neighbours along: the bigger, the faster ripples travel (kept well under 1, so the water can never blow up)
@@ -226,8 +232,9 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
       g.addColorStop(0, css(c1, alpha)); g.addColorStop(midStop, css(c2, alpha)); g.addColorStop(1, css(c1, alpha));
       return g;
     };
+    const look = LOOKS[document.documentElement.dataset.theme ?? ""] ?? LOOKS.default; // the layer look for the theme on screen right now
     const lit = flash * 0.35; // how much the front layer brightens at a beat
-    const fa = mix(colA, lit), fb = mix(colB, lit); // the front colours, flashing toward white at a beat
+    const fa = mix(colA, lit + look.milk), fb = mix(colB, lit + look.milk); // the front colours, flashing toward white at a beat (and a bit milky in Frost)
 
     const crest = (key: "tF" | "tM" | "tB", col: number[], alpha: number, width: number): void => { // a thin light line along the top of one layer
       ctx.beginPath();
@@ -235,15 +242,15 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
       ctx.lineWidth = width; ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.strokeStyle = css(mix(col, 0.5), alpha * rich); ctx.stroke();
     };
     if (rich > 0.01) { // the layers behind (only in the show): each has its own colour, its own crest line, so they read as three hills
-      band("tB"); ctx.fillStyle = gradient(colB, mix(colB, 0.25), 0.5 * rich); ctx.fill(); crest("tB", colB, 0.55, 1); // back: long lazy hills in the partner colour
-      band("tM"); ctx.fillStyle = gradient(mix(colA, 0.15), colB, 0.72 * rich); ctx.fill(); crest("tM", colA, 0.7, 1.2); // middle: slides against the front one
+      band("tB"); ctx.fillStyle = gradient(colB, mix(colB, 0.25), look.back * rich); ctx.fill(); crest("tB", colB, 0.55, 1); // back: long lazy hills in the partner colour
+      band("tM"); ctx.fillStyle = gradient(mix(colA, 0.15), colB, look.mid * rich); ctx.fill(); crest("tM", colA, 0.7, 1.2); // middle: slides against the front one
     }
-    band("tF"); ctx.fillStyle = gradient(fa, fb, 1); ctx.fill(); // front: the main wave (plain white when the palette is none)
+    band("tF"); ctx.fillStyle = gradient(fa, fb, look.front); ctx.fill(); // front: the main wave (plain white when the palette is none; see-through in Glass)
 
     if (rich > 0.02 && pts.length > 1) { // the glowing crest line along the top of the front layer
       ctx.beginPath();
       pts.forEach((q, i) => { const y = y1 + q.lift - q.tF - 0.3; if (i === 0) ctx.moveTo(q.x, y); else ctx.lineTo(q.x, y); });
-      ctx.lineWidth = 1.5; ctx.lineJoin = "round"; ctx.lineCap = "round";
+      ctx.lineWidth = look.crest; ctx.lineJoin = "round"; ctx.lineCap = "round"; // the line is thicker in Glass, where it is the wave's main edge
       ctx.strokeStyle = css(mix(colA, 0.65), 0.9 * rich); // a light tint of the main colour
       ctx.shadowColor = css(colA, 0.9 * rich); ctx.shadowBlur = 6 + 14 * flash; // the glow grows at a beat
       ctx.stroke();

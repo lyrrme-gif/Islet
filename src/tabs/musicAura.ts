@@ -7,6 +7,8 @@ import { swollenOutline } from "../glass/blackSwell"; // the outline with that s
 
 const WHITE = [255, 255, 255]; // the colour without a palette (nothing is drawn then)
 const SCALE = 4; // the blobs are drawn with 1/4 of the pixels they cover
+// How strong the colour is in each theme: k multiplies every blob, cap is the strongest a blob may get. Black keeps the full aurora; Glass shows only a faint hint (the desktop shines through, so strong colour would wash out the text); Frost is as strong as Black (music.css fades it out toward the top, which is plain black).
+const LOOKS: Record<string, { k: number; cap: number }> = { default: { k: 1, cap: 0.5 }, glass: { k: 0.4, cap: 0.26 }, frost: { k: 1, cap: 0.5 } };
 
 // What the tab hands over on every frame.
 export interface AuraInput {
@@ -100,9 +102,10 @@ export function createAura(canvas: HTMLCanvasElement): (input: AuraInput) => voi
       { x: 0.5 + 0.3 * Math.sin(phase * 0.6 + 5), y: 0.8 + 0.1 * Math.sin(phase * 1.4), r: 0.3, c: [(colA[0] + colB[0]) / 2, (colA[1] + colB[1]) / 2, (colA[2] + colB[2]) / 2], k: 0.7 }, // the mix, low along the bottom
     ];
     for (const b of blobs) {
+      const look = LOOKS[document.documentElement.dataset.theme ?? ""] ?? LOOKS.default; // the strength for the theme on screen right now
       const cx = b.x * pw, cy = b.y * ph; // centre in small pixels
       const r = b.r * pw * (1 + 0.18 * beat + 0.12 * glow); // radius: swells with the sound and at a beat
-      const alpha = Math.min(0.5, (0.1 + 0.22 * glow + 0.18 * beat) * b.k) * show; // never too strong: the text must stay readable
+      const alpha = Math.min(look.cap, (0.1 + 0.22 * glow + 0.18 * beat) * b.k * look.k) * show; // never too strong: the text must stay readable (less in Glass)
       const g = paint.createRadialGradient(cx, cy, 0, cx, cy, r);
       const rgb = `${Math.round(b.c[0])},${Math.round(b.c[1])},${Math.round(b.c[2])}`;
       g.addColorStop(0, `rgba(${rgb},${alpha})`); g.addColorStop(1, `rgba(${rgb},0)`);
