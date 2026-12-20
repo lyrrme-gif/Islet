@@ -41,6 +41,67 @@ export function dockWater(): { swell: { x: number; y: number; k: number }; bridg
 // The dock's swell numbers on the dock's own scale (so the glass shader uses exactly the same ones as the black drawing).
 export const DOCK_SWELL = { px: DOCK_SWELL_PX, spread: DOCK_SWELL_SPREAD };
 
+// ---- Task 131: the Music tab's colour wash (task 130) also colours the dock's WATER ----
+export const WASH_BLACK = 0.55; // how strong the wash lies on the black dock (the same 55 percent as tabs.css)
+export const WASH_GLASS = 0.28; // how strong it lies on the glass dock (drawn in the glass shader)
+export type DockTint = { k: number; a: number[]; b: number[] }; // the wash now: strength 0..1 and the two colours (red, green, blue, 0 to 255)
+
+// Turn the text of a colour custom property ("rgb(250, 205, 70)", or "color(srgb 0.98 0.8 0.27)" while it glides) into three numbers 0..255.
+function readRgb(text: string): number[] {
+  const nums = (text.match(/[\d.]+/g) ?? []).map(Number); // every number in the text
+  if (nums.length < 3) return [0, 0, 0]; // nothing readable: black
+  return text.trim().startsWith("color(") ? nums.slice(0, 3).map((v) => v * 255) : nums.slice(0, 3); // color(srgb ...) counts 0..1, rgb() counts 0..255
+}
+
+// The colour wash the dock wears right now (music.ts writes --dock-tint and the two colours on it, tabs.css fades them, so these are the live gliding numbers). null = no wash at all.
+export function dockTintNow(): DockTint | null {
+  const dock = document.getElementById("dock"); // the dock under the open island
+  if (!dock) return null; // not on this page
+  const cs = getComputedStyle(dock); // its live style (the glide shows up here every frame)
+  const k = parseFloat(cs.getPropertyValue("--dock-tint")) || 0; // 0 = normal, 1 = full wash
+  if (k <= 0.003) return null; // too faint to see
+  return { k: Math.min(1, k), a: readRgb(cs.getPropertyValue("--dock-tint-a")), b: readRgb(cs.getPropertyValue("--dock-tint-b")) }; // the two cover colours
+}
+
+// How far along the dock's wash gradient (CSS: 100 degrees, so mostly left to right and a little downward) the point (x, y) lies, 0 at the start and 1 at the end.
+function washT(box: DOMRect, x: number, y: number): number {
+  const dx = Math.sin((100 * Math.PI) / 180); // the gradient direction across (0.985)
+  const dy = -Math.cos((100 * Math.PI) / 180); // and down (0.174)
+  const len = Math.abs(box.width * dx) + Math.abs(box.height * dy); // the length of the gradient line (the CSS rule)
+  return Math.max(0, Math.min(1, ((x - (box.left + box.width / 2)) * dx + (y - (box.top + box.height / 2)) * dy) / len + 0.5)); // the place along it
+}
+
+// The wash as a canvas gradient over the dock's box: the same two colours at the same strength as the capsule's own CSS wash, so the water around the dock matches it.
+function washGradient(box: DOMRect, tint: DockTint): CanvasGradient {
+  const dx = Math.sin((100 * Math.PI) / 180); // direction across
+  const dy = -Math.cos((100 * Math.PI) / 180); // direction down
+  const len = Math.abs(box.width * dx) + Math.abs(box.height * dy); // the gradient line's length
+  const cx = box.left + box.width / 2; // the box's middle across
+  const cy = box.top + box.height / 2; // and down
+  const g = ctx!.createLinearGradient(cx - (dx * len) / 2, cy - (dy * len) / 2, cx + (dx * len) / 2, cy + (dy * len) / 2); // from the start to the end of the gradient line
+  const alpha = WASH_BLACK * tint.k; // how strong the wash is now
+  g.addColorStop(0, `rgba(${tint.a.map(Math.round).join(",")},${alpha})`); // the main colour at the start
+  g.addColorStop(1, `rgba(${tint.b.map(Math.round).join(",")},${alpha})`); // its partner at the end
+  return g;
+}
+
+// What colour the washed black dock has at one place (black plus the wash): used for the bottom end of the neck and the bridge.
+function washedBlackAt(box: DOMRect, tint: DockTint, x: number, y: number): string {
+  const t = washT(box, x, y); // where along the wash this place lies
+  const s = WASH_BLACK * tint.k; // wash strength; over black the colour is simply the wash colour times its strength
+  const c = tint.a.map((v, i) => (v + (tint.b[i] - v) * t) * s); // the mix of the two colours, dimmed by the strength
+  return `rgb(${c.map(Math.round).join(",")})`; // as a canvas colour
+}
+
+// How to fill a neck or a bridge: plain black normally, or a soft fade from the island's black (top) to the dock's washed colour (bottom) while the dock is washed, so the water has no black stripe between island and dock.
+function waterFill(w: WaistParams, tint: DockTint | null, box: DOMRect | null): string | CanvasGradient {
+  if (!tint || !box || !ctx) return "#000"; // no wash: plain black
+  const g = ctx.createLinearGradient(0, w.top, 0, w.bottom); // from the island's bottom to the dock's top
+  g.addColorStop(0, "#000"); // the island's black
+  g.addColorStop(1, washedBlackAt(box, tint, w.cx, box.top + 2)); // the dock's colour at the place where it hangs
+  return g;
+}
+
 // Should this black water stay out of the way? Yes when a glass theme draws the real effect, or when the person switched the water edge off.
 function glassOn(): boolean {
   const theme = document.documentElement.dataset.theme; // the theme word on the page
@@ -154,9 +215,15 @@ function frame(now: number): void {
   ctx.clearRect(0, 0, w, h); // wipe the last frame
   ctx.fillStyle = "#000"; // the island's black
   if (bulgeK > 0) ctx.fill(swollenOutline(island, { x: bulgeX, y: bulgeY, k: bulgeK })); // the island outline, pushed out toward the cursor
-  if (neck) ctx.fill(neck); // the neck of the dock drop
-  if (dockShape) ctx.fill(dockShape); // the dock's own swell
-  if (bridge) ctx.fill(bridge); // the water bridge between island and dock
+  const tint = dockBox || neckNow ? dockTintNow() : null; // the Music tab's colour wash on the dock right now (null = none), so the dock's water wears it too (task 131)
+  const tintBox = tint ? (dockBox ?? document.getElementById("dock")?.getBoundingClientRect() ?? null) : null; // the dock's box, which the wash gradient is laid over
+  if (neck) { ctx.fillStyle = neckNow ? waterFill(neckNow, tint, tintBox) : "#000"; ctx.fill(neck); } // the neck of the dock drop (a fade from the island's black to the dock's colour while washed)
+  ctx.fillStyle = "#000"; // back to black for the dock's own swell
+  if (dockShape) { // the dock's own swell
+    ctx.fill(dockShape); // black first
+    if (tint && tintBox) { ctx.fillStyle = washGradient(tintBox, tint); ctx.fill(dockShape); ctx.fillStyle = "#000"; } // then the same wash as on the capsule, so the swollen edge is not a black rim around a coloured dock
+  }
+  if (bridge) { ctx.fillStyle = bridgeNow ? waterFill(bridgeNow, tint, tintBox) : "#000"; ctx.fill(bridge); } // the water bridge between island and dock (a fade from black to the dock's colour while washed)
   drawn = true; // something is on the canvas now
 }
 
