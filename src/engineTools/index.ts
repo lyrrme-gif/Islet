@@ -23,3 +23,6 @@ import "./wallpaper";
 
 // P9: the island itself (open, close, tabs, game mode, look).
 import "./island";
+
+// P10: the volume of one app (Spotify, Chrome ...).
+import "./appvolume";

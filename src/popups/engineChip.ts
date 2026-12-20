@@ -25,6 +25,10 @@ const ICONS: Record<string, string> = {
   record: "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17zM12 12h.01",
   // A picture frame with a mountain and a sun (wallpaper).
   image: "M5 5.5h14v13H5zM5 15.5l4-4 3 3 2-2 5 5M15.5 9.5h.01",
+  // A speaker with sound waves (the volume of one app).
+  volume: "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11",
+  // A speaker with a cross (an app that is muted).
+  mute: "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5",
 };
 
 // The colour of each kind of chip. "good" is the green of the Copied chip, "bad" a soft red, "info" a calm blue.

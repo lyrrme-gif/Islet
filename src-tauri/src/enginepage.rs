@@ -131,6 +131,12 @@ pub const PAGE_DEFS: &[PageDef] = &[
         description: "Read out what is still open on the to-do list or a named list (\"what is on my shopping list\", \"what do I have to do\").",
         schema: r#"{"type":"object","properties":{"list":{"type":"string","description":"List name. Leave out for every open thing."}}}"#,
     },
+    // ---- P10: volume of one app (src/engineTools/appvolume.ts, Rust in appvolume.rs) ----
+    PageDef {
+        name: "app_volume",
+        description: "Set, change or mute the volume of ONE app only, not the whole PC (\"turn Spotify down to 30\", \"mute Chrome\", \"unmute Discord\", \"make YouTube louder\"). Give app plus percent (exact), or change (+ or - percent), or muted. With no app it lists the apps that make sound. Use volume_set for the whole PC volume instead.",
+        schema: r#"{"type":"object","properties":{"app":{"type":"string","description":"The app's name as people say it: Spotify, Chrome, Discord, Edge, Firefox, VLC."},"percent":{"type":"number","description":"Exact volume 0 to 100."},"change":{"type":"number","description":"Move the volume by this many percent (negative = quieter)."},"muted":{"type":"boolean","description":"true = mute the app, false = unmute it."}}}"#,
+    },
 ];
 
 // The running app, remembered the first time the engine is used (so a tool can talk to the page).
