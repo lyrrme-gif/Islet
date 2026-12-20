@@ -27,6 +27,19 @@ let bridgeK = 0; // how strong the bridge is (a spring, so it wobbles like a dro
 let bridgeV = 0; // how fast the bridge strength is changing
 let pullX = 0; // how far the dock is leaning sideways toward the cursor now, in pixels
 let pullText = ""; // the last lean numbers written on the dock, so we write only when they change
+let waterBridge: WaistParams | null = null; // the hover bridge between island and dock right now (any theme), for the glass shader (glass.ts) to draw in Glass and Frost
+let waterNeck: WaistParams | null = null; // the drop neck between island and dock right now (any theme), for the glass shader to draw in Glass and Frost
+
+// The numbers of an hourglass of water between the island and the dock: where it hangs, from where to where, how wide at the ends and how thin in the middle (all in window pixels).
+export type WaistParams = { cx: number; top: number; bottom: number; halfEnd: number; halfWaist: number };
+
+// What the glass drawing needs to give the dock the same water effect in the Glass and Frost themes (task 129): the dock's own swell (place and strength, window pixels), the hover bridge and the drop neck (null = none now).
+export function dockWater(): { swell: { x: number; y: number; k: number }; bridge: WaistParams | null; neck: WaistParams | null } {
+  return { swell: dockSwell, bridge: waterBridge, neck: waterNeck }; // the live numbers, they change every frame
+}
+
+// The dock's swell numbers on the dock's own scale (so the glass shader uses exactly the same ones as the black drawing).
+export const DOCK_SWELL = { px: DOCK_SWELL_PX, spread: DOCK_SWELL_SPREAD };
 
 // Should this black water stay out of the way? Yes when a glass theme draws the real effect, or when the person switched the water edge off.
 function glassOn(): boolean {
@@ -115,10 +128,15 @@ function frame(now: number): void {
     bulgeX += (mouseX - bulgeX) * (1 - Math.exp(-dt / 0.06)); // across
     bulgeY += (mouseY - bulgeY) * (1 - Math.exp(-dt / 0.06)); // down
   }
-  const dockBox = updateDock(rect, dt); // the dock reacts to the cursor too (its own swell, the water bridge, the lean); null = the dock is not out or not black
-  const neck = neckPath(rect); // the thin black neck between the island and the dock while the dock drops out (null = none now)
-  const bridge = dockBox ? bridgePath(rect, dockBox) : null; // the water bridge that stretches between island and dock while the cursor is between them
-  const dockShape = dockBox && dockSwell.k > 0 ? capsuleOutline(dockBox, dockSwell) : null; // the dock's swollen outline
+  const dockBox = updateDock(rect, dt); // the dock reacts to the cursor too (its own swell, the water bridge, the lean); null = the dock is not out or water is off
+  const neckNow = neckParams(rect); // the numbers of the thin neck between the island and the dock while the dock drops out (null = none now)
+  const bridgeNow = dockBox ? bridgeParams(rect, dockBox) : null; // the numbers of the water bridge that stretches between island and dock while the cursor is between them
+  waterNeck = neckNow; // share them with the glass shader (glass.ts), which draws them in the Glass and Frost themes
+  waterBridge = bridgeNow; // the same for the bridge
+  const black = document.documentElement.dataset.theme === "default"; // only the black theme is drawn here; the glass themes draw this water in their own shader
+  const neck = black && neckNow ? waistPath(neckNow) : null; // the neck as a shape (black theme only)
+  const bridge = black && bridgeNow ? waistPath(bridgeNow) : null; // the bridge as a shape (black theme only)
+  const dockShape = black && dockBox && dockSwell.k > 0 ? capsuleOutline(dockBox, dockSwell) : null; // the dock's swollen outline (black theme only)
   if (bulgeK <= 0 && !neck && !bridge && !dockShape) { // nothing swells, no neck, no bridge: wipe the drawing once
     if (drawn) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); drawn = false; } // clean canvas
     return; // done
@@ -148,7 +166,9 @@ function updateDock(island: DOMRect, dt: number): DOMRect | null {
   const dock = document.getElementById("dock"); // the dock box
   const notch = document.getElementById("notch"); // the island box (to know if it is open)
   const box = dock ? dock.getBoundingClientRect() : null; // where the dock is now (it includes its drop, lean and growth)
-  const out = !!dock && !!box && !!notch && notch.dataset.mode === "open" && root.dataset.theme === "default" && !glassOn() && root.dataset.away !== "true" && dockDrop() > 0.85 && box.width > 0 && (root.dataset.dock !== "off" || root.dataset.homeEdit === "on"); // black theme, island open, dock landed and visible, water edge on
+  const theme = root.dataset.theme; // which look is on: default (black), glass or frost
+  const waterOn = theme === "glass" || theme === "frost" || (theme === "default" && getSetting("blackSwell") !== "off"); // the glass themes always have water; black only when the water edge setting is on
+  const out = !!dock && !!box && !!notch && notch.dataset.mode === "open" && waterOn && root.dataset.away !== "true" && dockDrop() > 0.85 && box.width > 0 && (root.dataset.dock !== "off" || root.dataset.homeEdit === "on"); // island open, dock landed and visible, water on
   if (!dock || !box || !out) { // nothing to do: drop everything at once, so no black blob hangs around a fading dock
     dockSwell.k = 0; bridgeK = 0; bridgeV = 0; // forget the swell and the bridge
     if (dock) writePull(dock, 0, 0, 1, 0); // and put the dock back in its place
@@ -198,8 +218,8 @@ function writePull(dock: HTMLElement, x: number, y: number, grow: number, bridge
   window.dispatchEvent(new Event("notch-reshaped")); // click-through must follow the dock while it leans
 }
 
-// The water bridge between the island's bottom and the dock's top: a short hourglass of black that wobbles with the spring and follows the cursor sideways. null = no bridge now.
-function bridgePath(island: DOMRect, box: DOMRect): Path2D | null {
+// The numbers of the water bridge between the island's bottom and the dock's top: a short hourglass that wobbles with the spring and follows the cursor sideways. null = no bridge now.
+function bridgeParams(island: DOMRect, box: DOMRect): WaistParams | null {
   const s = bridgeK; // the strength, 0 to a little over 1
   if (s < 0.25) return null; // too weak: the water has already let go (a thinner bridge would only be a hairline thread)
   const top = island.bottom - 3; // start 3 pixels inside the island, so no seam shows
@@ -208,11 +228,12 @@ function bridgePath(island: DOMRect, box: DOMRect): Path2D | null {
   const lo = Math.max(box.left + 20, island.left + 30); // the bridge stays 20 pixels inside the dock's ends and 30 inside the island's
   const hi = Math.min(box.right - 20, island.right - 30); // the same on the right
   const cx = lo < hi ? Math.max(lo, Math.min(hi, bridgeX)) : box.left + box.width / 2; // where it hangs (the middle if there is no room)
-  return waistPath(cx, top, bottom, 18 * s, 9 * s * s); // wide ends, thin waist (thinner faster as it weakens)
+  return { cx, top, bottom, halfEnd: 18 * s, halfWaist: 9 * s * s }; // wide ends, thin waist (thinner faster as it weakens)
 }
 
 // An hourglass shape: wide at the top and bottom (halfEnd) and thin in the middle (halfWaist), centred on cx, from top to bottom. Used by the drop neck and the hover bridge.
-function waistPath(cx: number, top: number, bottom: number, halfEnd: number, halfWaist: number): Path2D {
+function waistPath(p: WaistParams): Path2D {
+  const { cx, top, bottom, halfEnd, halfWaist } = p; // the numbers of the hourglass
   const pull = 2 * halfWaist - halfEnd; // where the curve's control point sits so the middle gets exactly the waist width
   const mid = (top + bottom) / 2; // halfway between top and bottom
   const path = new Path2D(); // the shape
@@ -224,9 +245,9 @@ function waistPath(cx: number, top: number, bottom: number, halfEnd: number, hal
   return path;
 }
 
-// The thin black neck that joins the island and the dock while the dock drops out, like a drop of water that is about to let go (task 127). It is wide while the dock is close, thins to a waist as the dock falls away and is gone when the dock is in its place. null = draw nothing (other themes, drop switched off, dock not out, or no gap yet).
-function neckPath(island: DOMRect): Path2D | null {
-  if (document.documentElement.dataset.theme !== "default" || !dockWanted()) return null; // only the black theme, and only while the drop animation runs
+// The numbers of the thin neck that joins the island and the dock while the dock drops out, like a drop of water that is about to let go (task 127). It is wide while the dock is close, thins to a waist as the dock falls away and is gone when the dock is in its place. null = nothing now (drop switched off, dock not out, or no gap yet). Works in every theme (black draws it here, glass in its shader).
+function neckParams(island: DOMRect): WaistParams | null {
+  if (!dockWanted()) return null; // only while the drop animation runs
   const dock = document.getElementById("dock"); // the dock box
   if (!dock) return null; // no dock on this page
   const strength = Math.max(0, Math.min(1, (1 - dockDrop()) / 0.6)); // 1 while the dock is still close to the island, 0 once it is in its place
@@ -236,7 +257,7 @@ function neckPath(island: DOMRect): Path2D | null {
   const bottom = box.top + 2; // end 2 pixels inside the dock, for the same reason
   if (bottom - top < 6) return null; // the dock still touches the island: no neck to draw yet
   const cx = box.left + box.width / 2; // the middle of the dock (the neck hangs from the middle)
-  return waistPath(cx, top, bottom, 16 * strength, 8 * strength * strength); // wide ends, a waist that thins faster than the ends
+  return { cx, top, bottom, halfEnd: 16 * strength, halfWaist: 8 * strength * strength }; // wide ends, a waist that thins faster than the ends
 }
 
 // Start the demo. main.ts calls this once.

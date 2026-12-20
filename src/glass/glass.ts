@@ -45,6 +45,12 @@ uniform vec4 dock;
 uniform vec4 lens;
 // x = how visible the dock is (0 to 1), y = how visible the lens is (0 to 1).
 uniform vec2 dk;
+// The dock's own cursor swell (task 129): x, y in canvas CSS pixels, z = how strongly the dock's edge swells toward the cursor (0 to 1).
+uniform vec3 dsw;
+// The water bridge between island and dock: its middle x, its top y, its bottom y, its half width at the two ends (0 = no bridge now). The drop neck uses the same slot.
+uniform vec4 brA;
+// The bridge's half width at its thinnest, in the middle.
+uniform float brW;
 
 // Distance from a point to the island's body (a box with round corners): negative inside, positive outside.
 float sdBody(vec2 p) {
@@ -106,9 +112,34 @@ float sdCap(vec2 p, vec2 c, vec2 hs) {
   vec2 q = abs(p - c);
   return length(vec2(max(q.x - (hs.x - r), 0.0), q.y)) - r;
 }
-// The dock's capsule and the lens' capsule.
+// The dock's capsule and the lens' capsule. The dock's edge swells OUT toward the cursor like a drop (the same bell as the island's, only smaller: task 129).
 float sdDock(vec2 p) {
-  return sdCap(p, vec2(dock.x, dock.y + dock.w * 0.5), dock.zw * 0.5);
+  vec2 dd = p - dsw.xy;
+  return sdCap(p, vec2(dock.x, dock.y + dock.w * 0.5), dock.zw * 0.5) - dsw.z * ${DOCK_SWELL.px.toFixed(1)} * exp(-dot(dd, dd) / (2.0 * ${DOCK_SWELL.spread.toFixed(1)} * ${DOCK_SWELL.spread.toFixed(1)}));
+}
+// The water bridge between island and dock (an hourglass: wide at both ends, thin in the middle). Negative inside. It follows the same curve as the black theme's bridge (a quadratic curve whose middle width is exactly brW). Above its top the distance grows quickly, so it ends cleanly at the island's bottom without a hard cut.
+float sdBridge(vec2 p) {
+  // No bridge now.
+  if (brA.w < 0.05) return 1e4;
+  // How far down the bridge this dot is, 0 at the top end and 1 at the bottom end.
+  float t = clamp((p.y - brA.y) / max(brA.z - brA.y, 1.0), 0.0, 1.0);
+  // The control point that gives the middle exactly the thin width.
+  float pull = 2.0 * brW - brA.w;
+  // The half width here: a curve from the wide end through the thin middle to the wide end again.
+  float w = max((1.0 - t) * (1.0 - t) * brA.w + 2.0 * t * (1.0 - t) * pull + t * t * brA.w, 0.0);
+  // Distance sideways to the bridge's side.
+  float d = abs(p.x - brA.x) - w;
+  // Above the top: push the distance up fast (a clean end, and no jump in the direction of the edge).
+  d += max(0.0, brA.y - p.y) * 20.0;
+  // Below the bottom end it stops too (it is inside the dock there anyway).
+  return max(d, p.y - brA.z);
+}
+// The dock and the water bridge as one drop of water: the two shapes melt together with a soft join (8 px).
+float sdDockW(vec2 p) {
+  float a = sdDock(p);
+  float b = sdBridge(p);
+  float h = max(8.0 - abs(a - b), 0.0) / 8.0;
+  return min(a, b) - h * h * 2.0;
 }
 float sdLensCap(vec2 p) {
   return sdCap(p, lens.xy, lens.zw * 0.5);
@@ -131,13 +162,13 @@ vec3 blurAt(vec2 at, float radiusPx) {
 // The colour of the dock glass at a dot (d = its distance to the capsule edge). It is EXACTLY the island's glass (user, 2026-12-11): the same numbers as the island code in main() below, only measured from the dock's capsule instead of the island's outline.
 vec3 dockColor(vec2 p, float d) {
   // The direction pointing out of the capsule.
-  vec2 g = normalize(vec2(sdDock(p + vec2(1.0, 0.0)) - d, sdDock(p + vec2(0.0, 1.0)) - d) + 1e-5);
+  vec2 g = normalize(vec2(sdDockW(p + vec2(1.0, 0.0)) - d, sdDockW(p + vec2(0.0, 1.0)) - d) + 1e-5);
   // The curved border, like the island's: within 24 px of the edge the picture is pulled inward, up to 18 px, curved with the power 1.5.
   float rim = pow(smoothstep(-24.0, 0.0, d), 1.5);
   // The island's little blur (3 px rings) at the pulled spot.
   vec3 col = blurAt((p - g * rim * 18.0) / size, 3.0);
   // The desktop's own colour: no tint, no brightening, no sheen (the island has none either). Only the island's faint light rim along the edge (within 3 px).
-  col += smoothstep(-3.0, 0.0, d) * 0.12;
+  col += smoothstep(-3.0, 0.0, d) * 0.12 * (brA.w > 0.05 ? smoothstep(brA.y, brA.y + 3.0, p.y) : 1.0); // (no light line where the water bridge starts under the island)
   return col;
 }
 
@@ -178,7 +209,7 @@ void main() {
   // THE DOCK AND ITS LENS (under the open island). They are drawn first and on top: where the dock or the lens is, that is the colour, and the island code below is skipped.
   if (dk.x > 0.01 || dk.y > 0.01) {
     // Distance to each capsule (far away when it is not visible).
-    float dD = dk.x > 0.01 ? sdDock(p) : 1e4;
+    float dD = dk.x > 0.01 ? sdDockW(p) : 1e4;
     float dL = dk.y > 0.01 ? sdLensCap(p) : 1e4;
     // How much of this dot belongs to each (soft one-pixel edge, times how visible it is).
     float aD = (1.0 - smoothstep(-0.6, 0.6, dD)) * dk.x;
@@ -292,7 +323,7 @@ export function glassSwell(): { x: number; y: number; k: number } | null {
 }
 
 // The black theme's water edge (task 50, blackSwell.ts), so the wave can follow it there too.
-import { demoSwell } from "./blackSwell";
+import { demoSwell, dockWater, DOCK_SWELL } from "./blackSwell"; // (dockWater + DOCK_SWELL: the dock's swell, bridge and neck numbers for the shader, task 129)
 // Make one shader (a program part) from its text, or null when it fails to compile.
 function compile(type: number, source: string): WebGLShader | null {
   const shader = gl!.createShader(type)!;
@@ -343,7 +374,7 @@ function build(): boolean {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  for (const name of ["tex", "size", "box", "shape", "bul", "frost", "dock", "lens", "dk"]) slot[name] = gl.getUniformLocation(program, name);
+  for (const name of ["tex", "size", "box", "shape", "bul", "frost", "dock", "lens", "dk", "dsw", "brA", "brW"]) slot[name] = gl.getUniformLocation(program, name);
   gl.uniform1i(slot.tex, 0);
   return true;
 }
@@ -522,14 +553,32 @@ function frame(now: number): void {
   const lensEl = document.getElementById("dock-lens");
   let dockOpacity = 0;
   let lensOpacity = 0;
+  // The dock's water (task 129, numbers worked out by blackSwell.ts in window pixels): its own swell toward the cursor, the hover bridge to the island and the drop neck. The bridge and the neck use the same shader slot (the bridge wins; they never run together).
+  const water = dockWater();
+  const ws = water.swell;
+  const br = water.bridge ?? water.neck;
+  // Cursor water is running (a swell or a bridge, NOT the drop neck): its drawings are throttled together with the island's swell below.
+  const waterLive = ws.k > 0 || !!water.bridge;
+  let waterKey = "";
   if (dockEl) {
     // How visible the dock is now (0 while the island is closed).
     dockOpacity = parseFloat(getComputedStyle(dockEl).opacity) || 0;
     // Its box in CSS pixels, relative to the canvas like the island's box.
     const r = dockEl.getBoundingClientRect();
     gl.uniform4f(slot.dock, r.left + r.width / 2 - offsetX, r.top, r.width, r.height);
-    sig.push(r.left + r.width / 2 - offsetX, r.top, r.width, r.height);
+    // While the cursor water runs the dock leans a little every frame: keep its box with the throttled swell numbers (30 drawings a second), otherwise with the normal numbers.
+    const dockNums = [r.left + r.width / 2 - offsetX, r.top, r.width, r.height];
+    if (waterLive) waterKey += dockNums.join(",");
+    else sig.push(...dockNums);
   }
+  // Tell the shader about the dock's swell, and about the bridge or neck (halfEnd 0 = none).
+  gl.uniform3f(slot.dsw, ws.x - offsetX, ws.y, ws.k);
+  gl.uniform4f(slot.brA, br ? br.cx - offsetX : 0, br ? br.top : 0, br ? br.bottom : 0, br ? br.halfEnd : 0);
+  gl.uniform1f(slot.brW, br ? br.halfWaist : 0);
+  // The numbers go into the throttled swell key while the cursor water runs, otherwise (the drop neck) into the normal ones, so the drop stays smooth.
+  const waterNums = [ws.x - offsetX, ws.y, ws.k, br ? br.cx - offsetX : 0, br ? br.top : 0, br ? br.bottom : 0, br ? br.halfEnd : 0, br ? br.halfWaist : 0];
+  if (waterLive) waterKey += `|${waterNums.join(",")}`;
+  else sig.push(...waterNums);
   if (lensEl) {
     // The lens is fully visible at k = 0.625 already (the same 1.6 factor tabs.ts uses for the magnified items).
     lensOpacity = Math.min(1, (parseFloat(lensEl.dataset.k ?? "0") || 0) * 1.6);
@@ -542,7 +591,7 @@ function frame(now: number): void {
   sig.push(dockOpacity, lensOpacity);
   // Nothing changed since the last drawing and no new picture: the canvas still shows the right image, so do not draw (this is what saves the graphics card). The cursor swell is kept apart from the other numbers (the island's box, the dock, the lens), so it can be throttled on its own.
   const key = sig.join(",");
-  const swellKey = `${bulgeX},${bulgeY},${bulgeK}`;
+  const swellKey = `${bulgeX},${bulgeY},${bulgeK};${waterKey}`;
   const sameShape = key === lastKey;
   if (sameShape && swellKey === lastSwellKey && !pictureDirty) return;
   // Only the cursor swell changed (the island itself did not move, no new picture): draw at most 30 times a second. The skipped drawing is not lost, the next frame sees the swell numbers still differ and draws then.
