@@ -46,6 +46,8 @@ import { initShortcuts } from "./shortcuts";
 import { initIslandVisibility } from "./islandVisibility";
 // The two edge docks (tall pills on the left and right edge of the screen).
 import { initEdgeDock } from "./edgedock";
+// Bring in the subtitles: initSubtitles starts them (the words the engine says show at the bottom of the screen); showSubtitle is for the console test.
+import { initSubtitles, showSubtitle } from "./subtitles";
 // Bring in the Copied chip: initCopied listens for new copies; showCopied is for the console test.
 import { initCopied, showCopied } from "./popups/copied";
 
@@ -244,6 +246,8 @@ initShortcuts();
 initIslandVisibility();
 // Start the two edge docks (after the tabs exist, so the Clipboard icon can be found).
 initEdgeDock();
+// Start the subtitles: from now on the words the engine says show at the bottom of the screen like a film's subtitles.
+initSubtitles();
 initDropOpen();
 // Start the Copied chip: from now on every new copy shows a small chip on the island.
 initCopied();
@@ -288,6 +292,8 @@ window.addEventListener("keydown", (event) => {
 
 // Console test for the downloads pop-up: notch.download("video.mp4") shows a running download. Add a phase ("start", "progress", "done", "canceled", "stalled"), the bytes saved and the speed to try the rest, and a last number to run two at once.
 (window as unknown as { notch: Record<string, unknown> }).notch.download = testDownload;
+// Console test for the subtitles: notch.subtitle("Opening Spotify") shows the words at the bottom of the screen, then they fade out.
+(window as unknown as { notch: Record<string, unknown> }).notch.subtitle = (text: string) => showSubtitle(text);
 // Console test for the game pill: notch.gamemode() shows it with made-up numbers (FPS 144, CPU 38, GPU 76, RAM 54, 67 degrees). Give your own: notch.gamemode(fps, cpu, gpu, ram, gpuTemp). notch.gamemodeOff() hides it.
 (window as unknown as { notch: Record<string, unknown> }).notch.gamemode = testGameMode;
 // Hide the test pill again (it tells game mode that no game runs).

@@ -1,0 +1,51 @@
+/* SUBTITLES (src/subtitles.ts): one line of words at the bottom of the screen, like a film's subtitles. It shows only when the engine says something, then fades out. It never takes clicks. */
+
+/* The box. position: fixed = stuck to the window (the window is the whole screen), so it stays at the bottom whatever the island does. */
+#subtitles {
+  position: fixed;
+  /* Centred: left at the middle, then moved back by half its own width. */
+  left: 50%;
+  transform: translate(-50%, 8px);
+  /* The distance from the bottom edge comes from the setting (subtitles.ts writes --sub-bottom). */
+  bottom: var(--sub-bottom, 64px);
+  /* Never wider than most of the screen, so long words wrap onto a second line. */
+  max-width: min(70vw, 1100px);
+  /* Room around the words. */
+  padding: 8px 18px;
+  box-sizing: border-box;
+  /* Soft rounded corners (a big radius = no pixel steps). */
+  border-radius: 14px;
+  /* The island's black, a little see-through, so the screen behind still shows. */
+  background: rgb(0 0 0 / 0.72);
+  /* The same faint soft edge as the island shapes (no hard pixel edge). */
+  box-shadow: 0 0 0 0.4px rgb(0 0 0 / 0.45), 0 6px 22px rgb(0 0 0 / 0.35);
+  /* White letters, the size comes from the setting. */
+  color: #fff;
+  font: 500 var(--sub-size, 22px) / 1.3 system-ui, "Segoe UI", sans-serif;
+  /* Centred text. */
+  text-align: center;
+  /* A dark halo behind the letters so they read on any background. */
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+  /* Never takes a click: the click goes to whatever is under it. */
+  pointer-events: none;
+  /* Above everything else on the page. */
+  z-index: 50;
+  /* Hidden until subtitles.ts adds the class "in". */
+  opacity: 0;
+  /* A short fade and a small slide up. */
+  transition: opacity 220ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Shown: fully visible and in its place. */
+#subtitles.in {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Windows "less motion": no slide, only the fade. */
+@media (prefers-reduced-motion: reduce) {
+  #subtitles {
+    transform: translate(-50%, 0);
+    transition: opacity 120ms linear;
+  }
+}

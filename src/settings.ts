@@ -371,6 +371,11 @@ export const SETTINGS: Setting[] = [
   { id: "engineKey_gemini", section: "engine", group: "API keys", label: "Gemini key", kind: "text", default: "", control: "key" },
   { id: "engineKey_openai", section: "engine", group: "API keys", label: "OpenAI key", kind: "text", default: "", control: "key" },
   { id: "engineKey_claude", section: "engine", group: "API keys", label: "Claude key", kind: "text", default: "", control: "key" },
+  // Subtitles (task 103, E4a): the words the engine says show at the bottom of the screen like a film's subtitles.
+  { id: "subtitlesMode", section: "engine", group: "Subtitles", label: "Subtitles", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "When Islet has to say something, the words show at the bottom of the screen like the subtitles of a film, then fade out. Off = nothing is shown (Islet still does what you asked)." },
+  { id: "subtitlesSeconds", section: "engine", group: "Subtitles", label: "Stay on screen for", kind: "number", default: 3, min: 1, max: 20, step: 1, unit: "sec", help: "How long the subtitle stays after the last word." },
+  { id: "subtitlesSize", section: "engine", group: "Subtitles", label: "Letter size", kind: "number", default: 22, min: 12, max: 48, step: 1, unit: "px", help: "The size of the letters of the subtitle." },
+  { id: "subtitlesBottom", section: "engine", group: "Subtitles", label: "Distance from the bottom", kind: "number", default: 64, min: 0, max: 400, step: 2, unit: "px", help: "The empty space between the subtitle and the bottom edge of the screen." },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.
