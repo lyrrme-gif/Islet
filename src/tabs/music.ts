@@ -55,6 +55,8 @@ let beatAvg = 0; // the sound level's own slow average (a beat is a level well a
 let beatAt = -1000; // when the last beat happened
 let lastAccent = ""; // the --mt-accent value set on the tab right now (music.css lyric glow)
 let active = false; // is the tab on screen
+let shownAt = -10000; // when the tab last came on screen (performance.now). A click right after that is the click that opened the island, not a wish to jump in the song (task 122)
+function justShown(): boolean { return performance.now() - shownAt < 800; } // true during the first 0.8 s after the tab appeared: jump-clicks are ignored then
 let timer = 0; // the repeating redraw
 let drawnLyrics = ""; // which lyrics are already built
 let sungIndex = -1; // the line being sung (only moves forward, except for a real seek, see drawLyrics)
@@ -120,7 +122,7 @@ function drawLyrics(now: ReturnType<typeof musicNow>): void { // build and follo
       const p = document.createElement("p"); // the line
       if (style !== "line" && l.words) p.append(...l.words.map((w) => Object.assign(document.createElement("span"), { textContent: w.text }))); // one box per word
       else p.textContent = l.text; // whole line
-      p.addEventListener("click", () => send("seek", l.t)); // click a line to jump there
+      p.addEventListener("click", () => { if (!justShown()) send("seek", l.t); }); // click a line to jump there (not in the first 0.8 s: that click opened the island)
       return p; // done
     }) : [Object.assign(document.createElement("p"), { textContent: "No lyrics yet" })]));
     lyricsBox.scrollTop = 0; // start at the top
@@ -146,6 +148,7 @@ function send(action: string, positionMs = 0): void { // tell the player what to
 page.querySelectorAll<HTMLElement>("[data-do]").forEach((b) => b.addEventListener("click", () => send(b.dataset.do!))); // previous, toggle, next
 repeatButton.addEventListener("click", () => { if (repeatButton.dataset.mode !== "none") send("repeat"); }); // cycle off -> all -> one (Rust picks the next mode); nothing when the player has no repeat
 line.addEventListener("click", (event) => { // click the line to jump
+  if (justShown()) return; // not in the first 0.8 s after the tab appeared: that click opened the island
   const now = musicNow(false); // need the length
   const box = line.getBoundingClientRect(); // where the line is
   if (now?.duration) send("seek", Math.round(((event.clientX - box.left) / box.width) * now.duration)); // share of the length
@@ -260,6 +263,7 @@ function pointerAngle(e: PointerEvent): number { // the angle (degrees) of the m
   return (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI; // -180..180
 }
 record.addEventListener("pointerdown", (e: PointerEvent) => { // the mouse went down on the record
+  if (justShown()) return; // not in the first 0.8 s after the tab appeared: that press opened the island, it must not grab the record
   if (page.dataset.art !== "sleeve") return; // only this art style can be scratched
   const now = musicNow(false); // the song
   if (!now?.duration) return; // nothing playing: nothing to jump in
@@ -331,6 +335,7 @@ export const musicTab: Tab = { // what the tab system gets
   setActive: (on) => { // shown or hidden
     if (on === active) return; // nothing changed
     active = on; // remember
+    if (on) shownAt = performance.now(); // note the moment it came on screen (jump-clicks are ignored for a short time after it)
     window.clearInterval(timer); // stop the old redraw
     cancelAnimationFrame(frame); // stop the animation
     resetTilt(); // lie flat again, a stale lean must not show when the tab comes back
