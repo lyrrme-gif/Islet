@@ -88,6 +88,10 @@ mod engineapi;
 mod enginestream;
 // The conversation (task 103, E3): engine.rs keeps the history and pushes the answer to the page as events.
 mod engine;
+// Push to talk (task 103, E4b): ptt.rs watches the Right Ctrl key and tells the page when it is held.
+mod ptt;
+// Speech to text (task 103, E4b): enginestt.rs sends the recorded voice to a Whisper service and gives back the words.
+mod enginestt;
 
 // Where the island is inside the window, in CSS pixels (the page's own pixels, before screen scaling). "Copy" lets us take a quick copy of it out of the lock.
 #[derive(Clone, Copy)]
@@ -241,7 +245,7 @@ fn main() {
         .manage(EdgeRects(Mutex::new([Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }; 2])))
         // Tell Tauri which commands the page is allowed to call.
         // set_island_rect: the island page reports where the island is. gamescan::scan_games: the settings page asks for the list of installed games. gamemode::set_games: the page hands game mode the list of games to react to.
-        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, set_edge_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, controls::controls_get, controls::controls_set, btbattery::bluetooth_batteries, backup::backup_load, backup::backup_save, shortcuts::shortcut_open, shortcuts::shortcut_icon, picker::list_apps, picker::pick_path, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status, wallpaper::wallpaper_start, wallpaper::wallpaper_stop, wallpaper::wallpaper_list, wallpaper::wallpaper_set_picture, lockscreen::lockscreen_set, lockscreen::lockscreen_restore, lockscreen::lockscreen_has_original, lockscreen::lockscreen_watch_unlock, lockscreen::lockscreen_set_art, foreground::foreground_desktop, foreground::foreground_fullscreen, foreground::touch_log, enginekeys::engine_key_set, enginekeys::engine_key_status, engineapi::engine_test, engine::engine_ask, engine::engine_cancel, engine::engine_reset, set_island_screen])
+        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, set_edge_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, controls::controls_get, controls::controls_set, btbattery::bluetooth_batteries, backup::backup_load, backup::backup_save, shortcuts::shortcut_open, shortcuts::shortcut_icon, picker::list_apps, picker::pick_path, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status, wallpaper::wallpaper_start, wallpaper::wallpaper_stop, wallpaper::wallpaper_list, wallpaper::wallpaper_set_picture, lockscreen::lockscreen_set, lockscreen::lockscreen_restore, lockscreen::lockscreen_has_original, lockscreen::lockscreen_watch_unlock, lockscreen::lockscreen_set_art, foreground::foreground_desktop, foreground::foreground_fullscreen, foreground::touch_log, enginekeys::engine_key_set, enginekeys::engine_key_status, engineapi::engine_test, engine::engine_ask, engine::engine_cancel, engine::engine_reset, ptt::ptt_set_enabled, enginestt::engine_transcribe, set_island_screen])
         // The address http://glass.localhost/capture answers with the newest desktop picture (raw bytes), so the page can read it fast without going through JSON.
         .register_uri_scheme_protocol("glass", |_ctx, _request| glassdxgi::capture_response())
         // "setup" runs ONE time, right when the app starts and the window exists.
@@ -284,6 +288,9 @@ fn main() {
 
             // LOCK KEYS: start watching Caps Lock. From now on the page gets the message "lockkey-changed" (on or off) whenever it is pressed. No other key is looked at.
             lockkeys::start(app.handle().clone());
+
+            // PUSH TO TALK: start watching the Right Ctrl key (task 103, E4b). It stays asleep until the page switches the setting on; the page then gets the message ptt-state (down: true / false).
+            ptt::start(app.handle().clone());
 
             // NOTIFICATIONS: start watching the Windows notification database. From now on the page gets the message "notification-arrived" (app, title, text, kind) whenever any app shows a toast. Toasts that were already there are never replayed.
             notifications::start(app.handle().clone());

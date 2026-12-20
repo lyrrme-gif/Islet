@@ -323,7 +323,7 @@ pub fn parse_reply(p: &Provider, body: &Value) -> Result<Reply, String> {
 // ---------------------------------------------------------------------------------------------
 
 // The one web client for all provider calls (made the first time it is needed). Waits at most 10 s to connect and 60 s for the next piece of an answer; no limit on the whole answer, so a long streamed answer is not cut off.
-fn agent() -> &'static ureq::Agent {
+pub(crate) fn agent() -> &'static ureq::Agent {
     // The shared client.
     static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
     // Make it once.
@@ -338,7 +338,7 @@ fn agent() -> &'static ureq::Agent {
 }
 
 // A short, safe text for an error answer: the provider's own message when there is one, else the first 200 characters. It never contains the key (we never put the key in anything we print).
-fn short_error(text: &str) -> String {
+pub(crate) fn short_error(text: &str) -> String {
     // Try the JSON way first.
     if let Ok(value) = serde_json::from_str::<Value>(text) {
         if let Some(message) = error_message(&value) {

@@ -48,6 +48,8 @@ import { initIslandVisibility } from "./islandVisibility";
 import { initEdgeDock } from "./edgedock";
 // Bring in the subtitles: initSubtitles starts them (the words the engine says show at the bottom of the screen); showSubtitle is for the console test.
 import { initSubtitles, showSubtitle } from "./subtitles";
+// Bring in the voice: initVoice starts push to talk (hold Right Ctrl, talk, let go; the words go to the engine).
+import { initVoice } from "./voice";
 // Bring in the Copied chip: initCopied listens for new copies; showCopied is for the console test.
 import { initCopied, showCopied } from "./popups/copied";
 
@@ -248,6 +250,8 @@ initIslandVisibility();
 initEdgeDock();
 // Start the subtitles: from now on the words the engine says show at the bottom of the screen like a film's subtitles.
 initSubtitles();
+// Start the voice (task 103, E4b): hold the Right Ctrl key to talk to the engine.
+initVoice();
 initDropOpen();
 // Start the Copied chip: from now on every new copy shows a small chip on the island.
 initCopied();

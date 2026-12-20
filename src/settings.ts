@@ -376,6 +376,10 @@ export const SETTINGS: Setting[] = [
   { id: "subtitlesSeconds", section: "engine", group: "Subtitles", label: "Stay on screen for", kind: "number", default: 3, min: 1, max: 20, step: 1, unit: "sec", help: "How long the subtitle stays after the last word." },
   { id: "subtitlesSize", section: "engine", group: "Subtitles", label: "Letter size", kind: "number", default: 22, min: 12, max: 48, step: 1, unit: "px", help: "The size of the letters of the subtitle." },
   { id: "subtitlesBottom", section: "engine", group: "Subtitles", label: "Distance from the bottom", kind: "number", default: 64, min: 0, max: 400, step: 2, unit: "px", help: "The empty space between the subtitle and the bottom edge of the screen." },
+  // Voice (task 103, E4b): hold the Right Ctrl key and talk; the sound goes to a Whisper service (Groq or OpenAI, with the key from the API keys above) and the words go to the engine.
+  { id: "voiceMode", section: "engine", group: "Voice", label: "Push to talk", kind: "choice", default: "ptt", options: [{ value: "ptt", label: "Hold Right Ctrl" }, { value: "off", label: "Off" }], help: "Hold the RIGHT Ctrl key, say what you want, let go. The microphone is only open while the key is held. Off = the key does nothing." },
+  { id: "voiceService", section: "engine", group: "Voice", label: "Speech to text", kind: "choice", default: "groq", options: [{ value: "groq", label: "Groq (Whisper, fast)" }, { value: "openai", label: "OpenAI (Whisper)" }], help: "Which service turns your voice into words. It uses the Groq or OpenAI key from the API keys above. Your voice is sent to that service only while you hold the key." },
+  { id: "voiceShowHeard", section: "engine", group: "Voice", label: "Show what I said", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Shows the words that were understood as a subtitle, so you can see when the microphone heard something wrong." },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.
