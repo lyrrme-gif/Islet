@@ -1791,7 +1791,8 @@ html[data-touched="true"] #side-layer {
 /* The wash itself is painted by popups/pillWash.ts on a canvas that follows the water edge: the island may show 20px of it outside its box. */
 #notch:not([data-mode="open"]):has(> #music-popup.on) { overflow: clip; overflow-clip-margin: 20px; }
 #notch > #music-popup { overflow: visible; }
-#notch > .mu-wash { display: none; position: absolute; left: -20px; top: -20px; width: calc(100% + 40px); height: calc(100% + 40px); pointer-events: none; opacity: 0; } /* task 122: the colour wash is OFF on every theme (the user felt something sat behind the pill). display: none = not drawn and pillWash.ts stops early (its box has no size). Delete "display: none;" to bring it back. */
+#notch > .mu-wash { display: none; position: absolute; left: -20px; top: -20px; width: calc(100% + 40px); height: calc(100% + 40px); pointer-events: none; opacity: 0; } /* the colour glow behind the pill (popups/pillWash.ts): hidden until Settings > Music > "Music pill: colour glow" is not Off; pillWash.ts then sets data-on (task 123, replaces the old flat wash of task 122) */
+#notch > .mu-wash[data-on] { display: block; } /* the glow setting is on: the canvas takes part in the layout, so it can be drawn */
 #notch:not([data-mode="open"]):has(> #music-popup.on) > .mu-wash { opacity: 1; }
 #music-popup .mu-slot { position: relative; z-index: 1; }
 #music-popup .mu-text { color: color-mix(in srgb, var(--mu-a, #fff) 30%, #fff); text-shadow: 0 0 10px color-mix(in srgb, var(--mu-a, transparent) 70%, transparent); }

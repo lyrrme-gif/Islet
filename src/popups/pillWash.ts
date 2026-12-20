@@ -1,47 +1,40 @@
-// pillWash.ts: the album colour on the music pill. It is painted on a canvas cut to the island's REAL outline, including the water edge, so the colour swells with the pill toward the cursor.
-import { glassSwell } from "../glass/glass";
-import { swollenOutline } from "../glass/blackSwell";
+// pillWash.ts: the colour GLOW behind the closed music pill (task 123 step C). It is painted on a canvas cut to the island's REAL outline, including the water edge, so the colour swells with the pill toward the cursor.
+// The drawing itself is the same engine as the Music tab's background (musicAura.ts): soft blobs or the Lyra glow. Settings > Music > "Music pill: colour glow" chooses (Off by default = plain black, the user likes it plain).
+import { createAura, auraLook } from "../tabs/musicAura"; // the shared drawing (soft blobs / Lyra glow), cut to the island shape
+import { soundLevel, createBeat } from "../soundLevel"; // the shared loudness and a beat detector
+import { audioWatch } from "../audioWatch"; // asks Rust for the sound feed only while we need it
+import { getSetting } from "../settingsStore"; // reads a saved setting
+import type { Palette } from "../tabs/coverColour"; // the two cover colours
 
-// How strong the colour is on the pill in each theme (left / middle / right end of the pill). Black = the look the user has now. Glass = only a faint hint, because the desktop shines through and strong colour would wash out the words. Frost = a bit stronger, because style.css fades it out toward the top (plain black) and keeps it in the milky lower part.
-const LOOKS: Record<string, [number, number, number]> = { default: [0.38, 0.14, 0.32], glass: [0.16, 0.06, 0.14], frost: [0.46, 0.22, 0.4] };
+// "rgb(12, 34, 56)" (how music.ts stores the colour on the pill) -> [12, 34, 56]. Anything unreadable -> null.
+function readRgb(text: string): Palette["a"] | null { // Palette["a"] = the three-number colour type used everywhere the cover colours
+  const n = text.match(/[\d.]+/g); // every number in the text
+  if (!n || n.length < 3) return null; // not a colour
+  return [Number(n[0]), Number(n[1]), Number(n[2])]; // red, green, blue
+}
 
 export function initPillWash(box: HTMLElement): void {
-  const canvas = document.createElement("canvas");
-  canvas.className = "mu-wash";
+  const canvas = document.createElement("canvas"); // the picture behind the pill
+  canvas.className = "mu-wash"; // style.css places it over the island and hides it unless data-on is set
   document.getElementById("notch")!.prepend(canvas); // on the island itself, so it has the island's size also while it glides
-  const ctx = canvas.getContext("2d")!;
-  let last = ""; // what was painted last: nothing changed = nothing to do
+  const draw = createAura(canvas, () => auraLook(getSetting("musicPillGlow"))); // the drawing function; the look is read on every frame, so a change in Settings shows at once
+  const nextBeat = createBeat(); // this pill's own beat detector
+  let last = 0; // time of the previous frame
 
-  function frame(): void {
-    requestAnimationFrame(frame);
-    const island = document.getElementById("notch");
-    if (!island || !box.classList.contains("on")) return;
-    const a = box.style.getPropertyValue("--mu-a"), b = box.style.getPropertyValue("--mu-b");
-    if (!a || !b) return; // the cover is not measured yet
-    const cr = canvas.getBoundingClientRect(), nr = island.getBoundingClientRect();
-    const swell = glassSwell();
-    const dpr = window.devicePixelRatio || 1;
-    const theme = document.documentElement.dataset.theme ?? ""; // the theme word on the page (default / glass / frost)
-    const look = LOOKS[theme] ?? LOOKS.default; // the colour strength for that theme
-    const key = [a, b, theme, dpr, cr.left, cr.top, cr.width, cr.height, nr.left, nr.top, nr.width, nr.height, swell?.x, swell?.y, swell?.k].join();
-    if (key === last || cr.width < 1) return;
-    last = key;
-    canvas.width = Math.round(cr.width * dpr);
-    canvas.height = Math.round(cr.height * dpr);
-    // The shape: the island's outline, plus the swollen one while the water edge moves.
-    ctx.setTransform(dpr, 0, 0, dpr, -cr.left * dpr, -cr.top * dpr); // window pixels
-    ctx.fillStyle = "#000";
-    ctx.fill(swollenOutline(island, swell ?? { x: 0, y: 0, k: 0 }));
-    // The colour, only where the shape is.
-    ctx.globalCompositeOperation = "source-in";
-    const g = ctx.createLinearGradient(nr.left, 0, nr.right, 0);
-    const see = (c: string, alpha: number) => c.replace("rgb(", "rgba(").replace(")", `,${alpha})`);
-    g.addColorStop(0, see(a, look[0])); // the left end (strength from the theme's look)
-    g.addColorStop(0.5, see(a, look[1])); // the middle (the weakest part)
-    g.addColorStop(1, see(b, look[2])); // the right end
-    ctx.fillStyle = g;
-    ctx.fillRect(cr.left, cr.top, cr.width, cr.height);
-    ctx.globalCompositeOperation = "source-over";
+  function frame(time: number): void {
+    requestAnimationFrame(frame); // call again on the next screen frame
+    const dt = Math.min(50, Math.max(0, time - last)); // milliseconds since the last frame (capped)
+    last = time; // remember
+    const mode = auraLook(getSetting("musicPillGlow")); // aura / glow / off
+    const island = document.getElementById("notch"); // the island
+    const shown = mode !== "off" && !!island && box.classList.contains("on") && island.dataset.mode !== "open"; // the glow is wanted: the setting is on, the pill is showing and the island is closed
+    if (canvas.hasAttribute("data-on") !== (mode !== "off")) canvas.toggleAttribute("data-on", mode !== "off"); // show the canvas only while the setting is on (off = display: none, no cost)
+    audioWatch("pillGlow", shown); // the sound feed runs only while the glow is on screen (its own name, so it never switches off the pill's bars)
+    if (mode === "off") return; // nothing to draw
+    const a = readRgb(box.style.getPropertyValue("--mu-a")), b = readRgb(box.style.getPropertyValue("--mu-b")); // the cover colours (empty until the cover is measured)
+    const palette: Palette | null = shown && a && b ? { a, b } : null; // no colours = the glow fades out and then costs nothing
+    const beat = nextBeat(time, dt, true, !!palette); // the beat (only with colours)
+    draw({ time, playing: true, level: soundLevel(), beat, palette }); // paint one frame
   }
   requestAnimationFrame(frame);
 }
