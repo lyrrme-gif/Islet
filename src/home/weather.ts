@@ -15,7 +15,7 @@ type Hour = { hour: number; temp: number; kind: Kind; night: boolean };
 type Weather = { city: string; temp: number; condition: string; kind: Kind; night: boolean; hi: number; lo: number; hourly: Hour[]; at: number };
 
 // The weather codes of Open-Meteo (WMO) turned into a word and a kind of picture (the same table as Lyra's).
-const CODES: Record<number, [string, Kind]> = {
+export const CODES: Record<number, [string, Kind]> = {
   0: ["Clear", "clear"], 1: ["Mostly clear", "clear"], 2: ["Partly cloudy", "partly"], 3: ["Cloudy", "cloud"],
   45: ["Fog", "fog"], 48: ["Fog", "fog"], 51: ["Drizzle", "rain"], 53: ["Drizzle", "rain"], 55: ["Drizzle", "rain"],
   56: ["Freezing drizzle", "rain"], 57: ["Freezing drizzle", "rain"], 61: ["Light rain", "rain"], 63: ["Rain", "rain"],

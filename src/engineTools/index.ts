@@ -26,3 +26,7 @@ import "./island";
 
 // P10: the volume of one app (Spotify, Chrome ...).
 import "./appvolume";
+
+// P11: weather and quick math.
+import "./weather";
+import "./math";

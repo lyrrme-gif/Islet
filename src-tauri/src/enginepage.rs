@@ -137,6 +137,17 @@ pub const PAGE_DEFS: &[PageDef] = &[
         description: "Set, change or mute the volume of ONE app only, not the whole PC (\"turn Spotify down to 30\", \"mute Chrome\", \"unmute Discord\", \"make YouTube louder\"). Give app plus percent (exact), or change (+ or - percent), or muted. With no app it lists the apps that make sound. Use volume_set for the whole PC volume instead.",
         schema: r#"{"type":"object","properties":{"app":{"type":"string","description":"The app's name as people say it: Spotify, Chrome, Discord, Edge, Firefox, VLC."},"percent":{"type":"number","description":"Exact volume 0 to 100."},"change":{"type":"number","description":"Move the volume by this many percent (negative = quieter)."},"muted":{"type":"boolean","description":"true = mute the app, false = unmute it."}}}"#,
     },
+    // ---- P11: weather and quick math (src/engineTools/weather.ts, math.ts) ----
+    PageDef {
+        name: "weather_get",
+        description: "Get the weather now, today or tomorrow (\"what is the weather\", \"will it rain tomorrow\", \"how hot is it in Paris\"). Leave city out to use the user's own city. Say the answer in one short sentence.",
+        schema: r#"{"type":"object","properties":{"city":{"type":"string","description":"City name. Leave out for the user's own city."},"day":{"type":"string","enum":["today","tomorrow"],"description":"today by default."}}}"#,
+    },
+    PageDef {
+        name: "calculate",
+        description: "Work out any arithmetic exactly (percent, tips, splits, roots, powers, unit factors). ALWAYS use this instead of calculating in your head. Write the sum with numbers and + - * / ^ % ( ) and sqrt abs round floor ceil log ln sin cos tan pi, e.g. \"18% of 240\" or \"(52.5 + 18) / 3\".",
+        schema: r#"{"type":"object","properties":{"expression":{"type":"string","description":"The sum to work out."}},"required":["expression"]}"#,
+    },
 ];
 
 // The running app, remembered the first time the engine is used (so a tool can talk to the page).
