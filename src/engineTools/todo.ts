@@ -56,7 +56,7 @@ registerEngineAction("todo_done", (args) => {
   const found = findTodo(str(args, "text"), list || undefined, !done);
   if (!found || found.done === done) return { ok: false, text: `I did not find "${str(args, "text")}" on ${listWords(list)}.` };
   setTodoDone(found.id, done);
-  return { ok: true, text: `${done ? "Ticked" : "Unticked"} "${found.text}".`, chip: { text: done ? "Done" : "Back on the list", icon: "check", tone: "good" } };
+  return { ok: true, text: `${done ? "Ticked" : "Unticked"} "${found.text}".`, chip: { text: done ? "Done" : "Back on the list", icon: "check", tone: "good" }, undo: () => { setTodoDone(found.id, !done); return { ok: true, text: `Undone. "${found.text}" is ${done ? "open again" : "ticked"}.`, chip: { text: done ? "Back on the list" : "Done", icon: "check", tone: "info" as const } }; } };
 });
 
 // todo_remove: delete one thing, or clear the ticked ones.

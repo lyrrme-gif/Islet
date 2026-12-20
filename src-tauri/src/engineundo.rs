@@ -27,7 +27,20 @@ fn stack() -> std::sync::MutexGuard<'static, Vec<Entry>> {
 }
 
 // The page tools that can be undone. The page gives each of these an undo (see the actions in src/engineTools/); the two lists must stay the same.
-pub const PAGE_UNDOABLE: &[&str] = &["timer_set", "reminder_set", "todo_add", "event_add", "app_volume", "island_set"];
+pub const PAGE_UNDOABLE: &[&str] = &["timer_set", "reminder_set", "todo_add", "todo_done", "event_add", "app_volume", "island_set"];
+
+// Tools that only look or work something out. They change nothing, so they leave the undo list alone. Any OTHER tool that worked but cannot be undone clears the list: "undo that" must never reach back past something it cannot take back (it would undo the wrong thing).
+const HARMLESS: &[&str] = &["get_status", "now_playing", "todo_list", "event_list", "weather_get", "calculate", "clipboard_read", "shazam_identify", "timer_control", "undo_that"];
+
+// Forget every way back (a thing that cannot be undone just happened).
+pub fn clear() {
+    stack().clear();
+}
+
+// True when a tool that worked but has no way back must wipe the list.
+pub fn wipes_list(name: &str) -> bool {
+    !HARMLESS.contains(&name)
+}
 
 // Add a note (the oldest falls off when there are too many).
 pub fn push(entry: Entry) {
@@ -111,6 +124,15 @@ mod tests {
         assert_eq!(media_inverse("play"), Some("pause"));
         assert_eq!(media_inverse("toggle"), Some("toggle"));
         assert_eq!(media_inverse("next"), None);
+    }
+
+    // Looking tools keep the list; changing tools without a way back wipe it.
+    #[test]
+    fn wiping_rules() {
+        assert!(!wipes_list("weather_get"));
+        assert!(!wipes_list("todo_list"));
+        assert!(wipes_list("open_app"));
+        assert!(wipes_list("clipboard_write"));
     }
 
     // Tools that cannot be undone leave no note; page tools leave a marker.

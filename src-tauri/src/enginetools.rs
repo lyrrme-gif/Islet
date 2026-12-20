@@ -201,8 +201,13 @@ pub fn run(name: &str, args: &Value) -> Outcome {
     let outcome = run_plain(name, args);
     // Only a job that worked leaves a note.
     if outcome.ok {
-        if let Some(entry) = way_back {
-            crate::engineundo::push(entry);
+        match way_back {
+            // A way back exists: note it.
+            Some(entry) => crate::engineundo::push(entry),
+            // No way back, and it changed something: older notes would now undo the wrong thing, so forget them.
+            None if crate::engineundo::wipes_list(name) => crate::engineundo::clear(),
+            // A harmless look: leave the list alone.
+            None => {}
         }
     }
     outcome
