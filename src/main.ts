@@ -87,6 +87,8 @@ const allTabs = [homeTab, musicTab, timerTab, todoTab, clipboardTab, recordTab, 
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";
+// Bring in the dock drop (task 127): initDockWater makes the dock fall out of the island like a drop of water when the island opens.
+import { initDockWater } from "./dockWater";
 
 // Find the container box (id "app") that index.html gave us.
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -188,6 +190,8 @@ state.tab = String(getSetting("tabStart"));
 initTabs(allTabs, tabArea, dock);
 // Now switch off the tabs and the dock that the settings say are off (if the start tab is one of them, the first tab that is on is shown instead).
 applyTabs();
+// Start the dock drop (task 127): from now on the dock drops out of the island a moment after it opens, and lifts back in when it closes.
+initDockWater(notch, dock);
 // Start click-through: from now on Rust knows where the island is, and clicks next to it reach the apps below the window.
 initClickThrough(notch);
 // Start the last live wallpaper again (only when the setting is on and its video file still exists; wallpaperBoot.ts checks that). "void" = we do not wait for it.

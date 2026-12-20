@@ -77,8 +77,11 @@
   width: max-content;
   /* 10 pixels below the bottom of the OPEN island (gap + open height + 10). */
   top: calc(var(--notch-gap) + var(--notch-open-h) + var(--notch-open-extra-h) + 14px);
-  /* Start 8 pixels higher and slightly smaller (it slides down and grows when it appears). */
-  transform: translateY(-8px) scale(0.96);
+  /* Task 127: dockWater.ts writes --dock-drop on the dock every frame: 0 = tucked under the island, 1 = in its place, a little over 1 = the bounce. Before it runs the dock is tucked away. */
+  --dock-drop: 0;
+  /* Tucked: 22 pixels higher (its top hides inside the island's bottom) and half size. Dropped: in place, full size. The size follows the same number, so the bounce also swells it a little. The dock hangs from the island's bottom edge, so it grows downward from its top middle. */
+  transform: translateY(calc((1 - var(--dock-drop)) * -22px)) scale(calc(0.5 + 0.5 * var(--dock-drop)));
+  transform-origin: 50% 0;
   /* Room between the capsule's edge and the items (24 px items + 3 + 3 + the 1 px border = 32 px tall; the user's screenshot size, a bit bigger). */
   padding: 3px;
   /* Padding and border count inside the size. */
@@ -93,25 +96,19 @@
   backdrop-filter: blur(22px) saturate(1.7);
   /* Above the island's shape and the green bar. */
   z-index: 2;
-  /* Hidden and untouchable until the island is open. */
-  opacity: 0;
+  /* Untouchable until the island is open. It fades in with the drop: fully visible once the drop is a quarter of the way (the spring is already moving by then), and gone again as it lifts back in. */
+  opacity: clamp(0, calc(var(--dock-drop) * 4), 1);
   pointer-events: none;
   /* The cursor stays an arrow, and a press never selects text. */
   user-select: none;
   touch-action: none;
-  /* Fade out quickly when the island closes (no wait). */
-  transition: opacity 0.12s ease, transform 0.2s ease;
+  /* No CSS transition: the spring in dockWater.ts already moves position, size and see-through on every frame. */
 }
 
-/* While the island is open, the dock is shown. "~" means "a later sibling of #notch", which is what the dock is in index.html. */
+/* While the island is open, the dock takes clicks. "~" means "a later sibling of #notch", which is what the dock is in index.html. Position, size and fade come from --dock-drop (above), not from here. */
 #notch[data-mode="open"] ~ #dock {
-  /* Fully visible and pressable. */
-  opacity: 1;
+  /* Pressable. */
   pointer-events: auto;
-  /* In its place and full size. */
-  transform: none;
-  /* Appear a moment after the island has glided open, with a small bounce. */
-  transition: opacity 0.25s ease 0.2s, transform 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) 0.2s;
 }
 
 /* The glass themes: the canvas draws the capsule, so no fill, edge, shadow or blur of its own. */
