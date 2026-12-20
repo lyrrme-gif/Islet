@@ -17,3 +17,6 @@ import "./clipboard";
 
 // P7: recording with OBS (start, stop, pause, status).
 import "./record";
+
+// P8: wallpaper (next, previous, random, stop the live one).
+import "./wallpaper";

@@ -93,6 +93,12 @@ pub const PAGE_DEFS: &[PageDef] = &[
         description: "Control the screen recording in OBS Studio: start, stop, pause, resume it, or ask how long it has been recording (status). Use for \"start recording\", \"stop recording\", \"pause the recording\", \"am I recording\". Starting opens OBS by itself when it is off.",
         schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["start","stop","pause","resume","status"]}},"required":["action"]}"#,
     },
+    // ---- P8: wallpaper (src/engineTools/wallpaper.ts) ----
+    PageDef {
+        name: "wallpaper_control",
+        description: "Change the desktop wallpaper: next, previous or a random one from the user's wallpaper folder, or stop the live (video) wallpaper. Use for \"next wallpaper\", \"change my wallpaper\", \"random wallpaper\", \"go back\", \"turn off the live wallpaper\".",
+        schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["next","previous","random","stop"]},"kind":{"type":"string","enum":["video","picture"],"description":"Only when the user says live / video wallpaper or picture wallpaper. Leave out otherwise."}},"required":["action"]}"#,
+    },
     // ---- P3: to-do and lists (src/engineTools/todo.ts) ----
     PageDef {
         name: "todo_add",

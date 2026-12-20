@@ -23,6 +23,8 @@ const ICONS: Record<string, string> = {
   cross: "M6.5 6.5l11 11M17.5 6.5l-11 11",
   // A ring with a dot in the middle (recording).
   record: "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17zM12 12h.01",
+  // A picture frame with a mountain and a sun (wallpaper).
+  image: "M5 5.5h14v13H5zM5 15.5l4-4 3 3 2-2 5 5M15.5 9.5h.01",
 };
 
 // The colour of each kind of chip. "good" is the green of the Copied chip, "bad" a soft red, "info" a calm blue.

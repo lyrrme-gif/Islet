@@ -489,3 +489,53 @@ export const wallpaperTab: Tab = {
     }
   },
 };
+
+// What the voice engine gets back from wallpaperRemote: did it work, a sentence for the model, and the name of the file now shown (empty when none).
+export type WallpaperRemoteResult = { ok: boolean; text: string; name: string };
+
+// THE VOICE ENGINE'S DOOR (task 139, P8): "next wallpaper", "previous", "random wallpaper", "stop the live wallpaper". It does the same as the buttons of the tab, but it reads the file list itself, so it works while the tab is not on screen and it never changes what the tab shows. "kind" says videos or pictures; when it is left out it stays with what was used last (pictures when the last wallpaper was a picture or no video folder is chosen).
+export async function wallpaperRemote(action: "prev" | "next" | "random" | "stop", kind?: Section): Promise<WallpaperRemoteResult> {
+  // Stop: close the live wallpaper (the same as the Stop button).
+  if (action === "stop") {
+    // Nothing plays: say so.
+    if (getLive() === "") return { ok: false, text: "No live wallpaper is playing.", name: "" };
+    await stop();
+    return { ok: true, text: "The live wallpaper is stopped.", name: "" };
+  }
+  // The kind of wallpaper: the one asked for, else the one used last, else pictures when no video folder is chosen.
+  const videoFolder = String(getSetting("wallpaperFolder") ?? "").trim();
+  const wanted: Section = kind ?? (getLast().kind === "picture" || (getLast().kind !== "video" && videoFolder === "") ? "picture" : "video");
+  // Videos need a folder; pictures may use Windows' own folder (Rust picks it when the text is empty).
+  const dir = wanted === "video" ? videoFolder : String(getSetting("wallpaperPicFolder") ?? "").trim();
+  if (wanted === "video" && dir === "") return { ok: false, text: "No video folder is chosen yet. Choose one in the Wallpaper tab.", name: "" };
+  // Ask Rust for the files.
+  let files: WallFile[];
+  try {
+    files = await invoke<WallFile[]>("wallpaper_list", { folder: dir, kind: wanted });
+  } catch (reason) {
+    return { ok: false, text: String(reason), name: "" };
+  }
+  // The same limit as the tab's grid (the newest ones).
+  files = files.slice(0, MAX_SHOWN);
+  if (files.length === 0) return { ok: false, text: `There are no ${wanted === "video" ? "videos" : "pictures"} in the folder.`, name: "" };
+  // The file lit now (the playing video, or the picture set last) and its place in the list (-1 = none).
+  const lit = wanted === "video" ? getLive() : getLast().kind === "picture" ? getLast().path : "";
+  const index = files.findIndex((file) => file.path === lit);
+  // The place to go to (the same rules as the buttons: round at the ends, random never repeats).
+  let target: number;
+  if (action === "random") {
+    target = Math.floor(Math.random() * files.length);
+    if (files.length > 1 && target === index) target = (target + 1) % files.length;
+  } else if (index < 0) {
+    target = action === "next" ? 0 : files.length - 1;
+  } else {
+    target = (index + (action === "next" ? 1 : -1) + files.length) % files.length;
+  }
+  const file = files[target];
+  // Apply it like a click on its tile (these two also light the tile when the tab is drawn).
+  await (wanted === "video" ? apply(file) : applyPicture(file));
+  // They show their own failure message; here we check the result: the remembered wallpaper must now be this file.
+  const worked = wanted === "video" ? getLive() === file.path : getLast().kind === "picture" && getLast().path === file.path;
+  const name = file.name.replace(/\.[^.]+$/, "");
+  return worked ? { ok: true, text: `Now showing ${name}.`, name } : { ok: false, text: `Could not set ${name} as the wallpaper.`, name: "" };
+}
