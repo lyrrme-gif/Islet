@@ -6,7 +6,7 @@ import { listen } from "@tauri-apps/api/event"; // hears the messages Rust sends
 import { setOpenExtraWidth } from "../notch"; // makes the open island wider
 import { getSetting } from "../settingsStore"; // reads a saved setting
 import { createLine } from "./musicLine"; // draws the time line on a canvas every frame
-import { createAura } from "./musicAura"; // soft colour blobs behind the tab (cover colours)
+import { createAura, auraLook } from "./musicAura"; // the colour background behind the tab (cover colours): soft blobs or the Lyra glow
 import { createWave } from "./musicWave"; // draws the white wave along the bottom edge (optional effect)
 import { createBars } from "./musicBars"; // equalizer bars along the bottom edge (the other choice besides the wave)
 import { coverPalette, FALLBACK, type Palette } from "./coverColour"; // picks two vivid colours from the cover, for the wave and the time line (FALLBACK = the pair for a cover without colour)
@@ -38,7 +38,7 @@ const title = find(".mt-names b"); // song name
 const artist = find(".mt-names span"); // artist name
 const line = find(".mt-line"); // the seek line
 const drawLine = createLine(find<HTMLCanvasElement>(".mt-line canvas")); // draws the line on its canvas, called every frame
-const drawAura = createAura(find<HTMLCanvasElement>(".mt-aura")); // the aura behind everything, called every frame (draws nothing without cover colours)
+const drawAura = createAura(find<HTMLCanvasElement>(".mt-aura"), () => auraLook(getSetting("tabMusicBackdrop"))); // the colour background behind everything, called every frame (the look comes from Settings > Music; draws nothing without cover colours or when it is None)
 const artBox = find(".mt-art"); // the cover box: it gets the beat glow (--mt-beat)
 const drawBars = createBars(find<HTMLCanvasElement>(".mt-bars")); // the bars hug the island outline on their own canvas
   const drawWave = createWave(find<HTMLCanvasElement>(".mt-wave")); // draws the white wave along the bottom edge, called every frame (only when it is switched on)
