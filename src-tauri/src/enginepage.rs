@@ -58,7 +58,22 @@ pub const PAGE_DEFS: &[PageDef] = &[
         description: "Find out which song is playing on this PC (\"what song is this\", \"shazam this\", \"what is playing\"). It listens for several seconds, then you get the title and artist. Say the answer in one short sentence.",
         schema: r#"{"type":"object","properties":{}}"#,
     },
-    // ---- P3: to-do and lists (src/engineTools/todo.ts) ----
+    // ---- P5: calendar (src/engineTools/calendar.ts) ----
+    PageDef {
+        name: "event_add",
+        description: "Put an event in the calendar (\"dentist on Friday at 3\", \"birthday party on 2026-12-30\"). Work out the date from the current time you were given. Use a whole-day date when no time is said.",
+        schema: r#"{"type":"object","properties":{"title":{"type":"string","description":"Short title."},"when":{"type":"string","description":"YYYY-MM-DD HH:MM (24 hour, local) for a timed event, or YYYY-MM-DD for a whole day."},"duration_minutes":{"type":"number","description":"Length, default 60."},"remind_minutes_before":{"type":"number","description":"Optional: also pop up a reminder this many minutes before."}},"required":["title","when"]}"#,
+    },
+    PageDef {
+        name: "event_list",
+        description: "Read what is planned in the calendar (\"what is on today\", \"what do I have this week\"). Give the first day and how many days.",
+        schema: r#"{"type":"object","properties":{"from":{"type":"string","description":"First day as YYYY-MM-DD. Today when left out."},"days":{"type":"number","description":"How many days to cover, default 1."}}}"#,
+    },
+    PageDef {
+        name: "event_remove",
+        description: "Delete an event from the calendar (\"cancel the dentist\").",
+        schema: r#"{"type":"object","properties":{"title":{"type":"string","description":"Words of the event's title."}},"required":["title"]}"#,
+    },    // ---- P3: to-do and lists (src/engineTools/todo.ts) ----
     PageDef {
         name: "todo_add",
         description: "Add one or several things to the to-do list or to a named list like Shopping (\"add milk and eggs to my shopping list\", \"add call the bank to my to-dos\"). Without a list name it goes on the plain to-do list.",

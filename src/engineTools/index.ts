@@ -8,3 +8,6 @@ import "./todo";
 
 // P4: Shazam by voice.
 import "./shazam";
+
+// P5: calendar events.
+import "./calendar";

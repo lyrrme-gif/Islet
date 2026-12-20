@@ -678,3 +678,40 @@ html[data-home-edit="on"] #dock {
     animation-duration: 1ms;
   }
 }
+/* Calendar events (task 139, P5): a small blue dot under every day that has an event. The cell is the anchor for the dot. */
+.wcal-day {
+  position: relative;
+}
+
+.wcal-day[data-events="true"]::after {
+  /* A 4 pixel round dot at the bottom of the cell. */
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: #64d2ff;
+}
+
+/* The next event under the big look's date: one small grey line, cut with three dots when long. Hidden when empty and in the other sizes. */
+.wcal-side-next {
+  display: none;
+}
+
+.wcal[data-size="big"] .wcal-side-next {
+  display: block;
+  max-width: 100%;
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 500;
+  color: #64d2ff;
+}
+
+.wcal[data-size="big"] .wcal-side-next:empty {
+  display: none;
+}

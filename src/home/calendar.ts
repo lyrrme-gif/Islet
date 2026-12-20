@@ -4,6 +4,8 @@
 import type { Widget } from "./widgets";
 // Bring in the date look (the small form): building it and writing today's date into it.
 import { buildDate, paintDate } from "./date";
+// The calendar's events (task 139, P5): the days that have one get a dot, and the next one is named beside today's date.
+import { eventDays, nextEvent, onEvents, eventWhen } from "../calendarStore";
 
 // The month title (for example "December 2026").
 let titleText: HTMLElement | undefined;
@@ -13,10 +15,14 @@ let cells: HTMLElement[] = [];
 let sideWeekday: HTMLElement | undefined;
 let sideNum: HTMLElement | undefined;
 let sideMonth: HTMLElement | undefined;
+// The line under the side panel that names the next event (empty when there is none).
+let sideNext: HTMLElement | undefined;
 // What is written right now (the date as text). We only write again when the day changed.
 let last = "";
 // The number of the repeating timer (so we can stop it). 0 = no timer is running.
 let timer = 0;
+// Counts the changes of the events, so a change makes paint() write again.
+let rev = 0;
 
 // Write this month and today into the widget (does nothing when the day is the same as before).
 function paint(): void {
@@ -29,7 +35,9 @@ function paint(): void {
   const month = now.getMonth();
   const today = now.getDate();
   // The same day as last time: the screen is already right.
-  const key = `${year}-${month}-${today}`;
+  // The next event is part of the key: when it changes (a new event, or one has ended) the screen is written again.
+  const next = nextEvent();
+  const key = `${year}-${month}-${today}-${next?.id ?? ""}-${rev}`;
   if (key === last) return;
   // Remember it.
   last = key;
@@ -41,6 +49,13 @@ function paint(): void {
   sideWeekday.textContent = now.toLocaleDateString("en-GB", { weekday: "long" });
   sideNum.textContent = String(today);
   sideMonth.textContent = now.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  // The next event: its title and when (or nothing).
+  if (sideNext) {
+    sideNext.textContent = next ? next.title + " · " + eventWhen(next) : "";
+    sideNext.title = sideNext.textContent;
+  }
+  // The days of this month that have an event.
+  const marked = eventDays(year, month);
   // How many empty cells come before the 1st: getDay() gives Sunday = 0 ... Saturday = 6, and "+ 6, % 7" turns it into Monday = 0 ... Sunday = 6.
   const lead = (new Date(year, month, 1).getDay() + 6) % 7;
   // How many days this month has: day 0 of the NEXT month is the last day of this one.
@@ -54,6 +69,8 @@ function paint(): void {
     cell.textContent = valid ? String(day) : "";
     // Mark today (home.css draws a circle round it).
     cell.dataset.today = valid && day === today ? "true" : "false";
+    // A dot under days that have an event (home.css draws it).
+    cell.dataset.events = valid && marked.has(day) ? "true" : "false";
   });
 }
 
@@ -92,6 +109,7 @@ export const calendarWidget: Widget = {
         <div class="wcal-side-weekday"></div>
         <div class="wcal-side-num"></div>
         <div class="wcal-side-month"></div>
+        <div class="wcal-side-next"></div>
       </div>`;
     // Put the date look into its place.
     box.querySelector(".wcal-date")?.appendChild(buildDate());
@@ -101,6 +119,12 @@ export const calendarWidget: Widget = {
     sideWeekday = box.querySelector<HTMLElement>(".wcal-side-weekday") ?? undefined;
     sideNum = box.querySelector<HTMLElement>(".wcal-side-num") ?? undefined;
     sideMonth = box.querySelector<HTMLElement>(".wcal-side-month") ?? undefined;
+    sideNext = box.querySelector<HTMLElement>(".wcal-side-next") ?? undefined;
+    // When the events change, write the widget again.
+    onEvents(() => {
+      rev++;
+      paint();
+    });
     // Write everything once, so the box is never empty.
     paint();
     // Give the box back to home.ts.

@@ -50,3 +50,11 @@ export function parseWhen(text: string, now: number = Date.now()): number | unde
   today.setHours(hour, minute, 0, 0);
   return today.getTime() > now ? today.getTime() : today.getTime() + 86_400_000;
 }
+
+// Read a local day the model wrote: "2026-12-25" gives midnight of that day (milliseconds), anything else gives undefined.
+export function parseDay(text: string): number | undefined {
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text.trim());
+  if (!m) return undefined;
+  const at = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 0, 0, 0, 0).getTime();
+  return Number.isFinite(at) ? at : undefined;
+}
