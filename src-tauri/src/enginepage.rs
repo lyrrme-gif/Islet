@@ -26,7 +26,24 @@ pub struct PageDef {
 }
 
 // All the tools that live in the page. Each step of task 139 adds its rows here.
-pub const PAGE_DEFS: &[PageDef] = &[];
+pub const PAGE_DEFS: &[PageDef] = &[
+    // ---- P2: timers, stopwatch / pomodoro, alarms, reminders (src/engineTools/time.ts) ----
+    PageDef {
+        name: "timer_set",
+        description: "Start a countdown timer NOW (\"timer for 10 minutes\", \"set a 30 second timer\"). Replaces a timer that already runs.",
+        schema: r#"{"type":"object","properties":{"minutes":{"type":"number","description":"Minutes (can be 0 or fractional)."},"seconds":{"type":"number","description":"Extra seconds."},"label":{"type":"string","description":"Optional short name, like pasta."}}}"#,
+    },
+    PageDef {
+        name: "timer_control",
+        description: "Control or read the island's timer, pomodoro or stopwatch: start, pause, resume, stop it, or ask how much time is left (status). Use for \"pause the timer\", \"start the stopwatch\", \"start a pomodoro\", \"how long is left\".",
+        schema: r#"{"type":"object","properties":{"mode":{"type":"string","enum":["timer","pomodoro","stopwatch"],"description":"Which one (timer when not said)."},"action":{"type":"string","enum":["start","pause","resume","stop","status"]}},"required":["action"]}"#,
+    },
+    PageDef {
+        name: "reminder_set",
+        description: "Set an alarm or a reminder that pops up on the island at a time (\"remind me to call mum at 6\", \"wake me at 7\", \"remind me in 20 minutes\"). For an alarm leave text empty or use \"Wake up\". Give EITHER in_minutes OR when.",
+        schema: r#"{"type":"object","properties":{"text":{"type":"string","description":"What to remind. Short."},"in_minutes":{"type":"number","description":"Minutes from now."},"when":{"type":"string","description":"Local date and time as YYYY-MM-DD HH:MM (24 hour), or only HH:MM for the next time the clock shows it. Work it out from the current time you were given."}}}"#,
+    },
+];
 
 // The running app, remembered the first time the engine is used (so a tool can talk to the page).
 static APP: OnceLock<AppHandle> = OnceLock::new();

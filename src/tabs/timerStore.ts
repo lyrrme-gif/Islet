@@ -323,3 +323,61 @@ onSettingChange((id) => {
     emit();
   }
 });
+
+// ---- Voice control (task 139, P2) ----
+// The longest countdown the voice may set (24 hours), in milliseconds. The tab's own buttons stay at 3 hours.
+export const VOICE_MAX_MS = 24 * 60 * 60_000;
+
+// Start a countdown of ANY length (in milliseconds) in the Timer mode, now. A timer that already runs is replaced. The tab and the widget switch to it.
+export function startTimerMs(ms: number): void {
+  // The timer mode's own state.
+  const r = runs.timer;
+  // Stop an older "reached zero" alarm.
+  window.clearTimeout(r.doneTimer);
+  r.doneTimer = 0;
+  // Show the timer mode.
+  mode = "timer";
+  // Keep the length between one second and the voice maximum.
+  const total = Math.min(VOICE_MAX_MS, Math.max(1000, Math.round(ms)));
+  r.totalMs = total;
+  r.endAt = Date.now() + total;
+  r.face = "run";
+  // "Again" after Time's up starts the nearest whole minute (the tab only knows minutes).
+  r.minutes = Math.min(MAX_MIN, Math.max(1, Math.round(total / 60_000)));
+  // The alarm for zero.
+  armDone("timer");
+  emit();
+}
+
+// What the voice can ask of a mode.
+export type ModeAction = "start" | "pause" | "resume" | "stop";
+
+// Do something to one mode (timer, pomodoro or stopwatch). Gives back a short sentence that says what happened (or why nothing did).
+export function controlMode(which: Mode, action: ModeAction): { ok: boolean; text: string } {
+  // Show that mode on the tab, so the person sees what the voice did.
+  setMode(which);
+  // The face of that mode right now.
+  const face = runs[which].face;
+  const name = MODE_LABELS[which];
+  if (action === "start") {
+    // Already counting: nothing to do.
+    if (face === "run") return { ok: true, text: `${name} is already running.` };
+    // Start (from setup or done) or resume (from paused): the main button does all three.
+    pressGo();
+    return { ok: true, text: `${name} ${face === "paused" ? "resumed" : "started"}.` };
+  }
+  if (action === "pause") {
+    if (face !== "run") return { ok: false, text: `${name} is not running.` };
+    pressGo();
+    return { ok: true, text: `${name} paused.` };
+  }
+  if (action === "resume") {
+    if (face !== "paused") return { ok: false, text: `${name} is not paused.` };
+    pressGo();
+    return { ok: true, text: `${name} resumed.` };
+  }
+  // stop: cancel and go back to the start.
+  if (face === "setup") return { ok: false, text: `${name} is not running.` };
+  pressReset();
+  return { ok: true, text: `${name} stopped.` };
+}

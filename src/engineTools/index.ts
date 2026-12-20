@@ -1,0 +1,4 @@
+// index.ts: loads every engine tool file of the page (task 139). Importing a file registers its actions with the bridge (engineActions.ts). Each step of task 139 adds ONE line here; the matching rows are in the PAGE_DEFS table of src-tauri/src/enginepage.rs.
+
+// P2: timers, stopwatch / pomodoro, alarms and reminders.
+import "./time";

@@ -54,6 +54,8 @@ import { initVoice } from "./voice";
 import { initCopied, showCopied } from "./popups/copied";
 // Bring in the engine bridge (task 139, P1): initEngineActions lets the voice engine run tools that live in the page; testEngineAction is for the console test.
 import { initEngineActions, testEngineAction } from "./engineActions";
+// The engine tools that live in the page (task 139): importing this registers them all with the bridge.
+import "./engineTools/index";
 
 // Bring in the game pill: initGameMode starts listening to game mode (which game runs, its FPS / CPU / GPU / RAM) and sends the list of games to Rust; testGameMode is for the console tests.
 import { initGameMode, testGameMode } from "./popups/gamemode";
