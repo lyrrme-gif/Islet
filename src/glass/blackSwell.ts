@@ -232,8 +232,7 @@ function updateDock(island: DOMRect, dt: number): DOMRect | null {
   const dock = document.getElementById("dock"); // the dock box
   const notch = document.getElementById("notch"); // the island box (to know if it is open)
   const box = dock ? dock.getBoundingClientRect() : null; // where the dock is now (it includes its drop, lean and growth)
-  const theme = root.dataset.theme; // which look is on: default (black), glass or frost
-  const waterOn = theme === "glass" || theme === "frost" || (theme === "default" && getSetting("blackSwell") !== "off"); // the glass themes always have water; black only when the water edge setting is on
+  const waterOn = getSetting("dockWater") !== "off"; // the dock water has its own switch (Settings > Island > Dock water), the same in every theme (task 133)
   const out = !!dock && !!box && !!notch && notch.dataset.mode === "open" && waterOn && root.dataset.away !== "true" && dockDrop() > 0.85 && box.width > 0 && (root.dataset.dock !== "off" || root.dataset.homeEdit === "on"); // island open, dock landed and visible, water on
   if (!dock || !box || !out) { // nothing to do: drop everything at once, so no black blob hangs around a fading dock
     dockSwell.k = 0; bridgeK = 0; bridgeV = 0; // forget the swell and the bridge
