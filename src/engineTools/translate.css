@@ -1,0 +1,18 @@
+/* The translation card inside the island (task 141). */
+#translate-card { display: flex; flex-direction: column; gap: 6px; width: 100%; box-sizing: border-box; padding: 8px 16px 12px; color: #fff; font: 13px system-ui, "Segoe UI", sans-serif; }
+/* Every line takes the full width, whatever the island's own rules say. */
+#translate-card > * { align-self: stretch; }
+/* Heading: the direction on the left, the close button on the right. */
+.tc-head { display: flex; justify-content: space-between; align-items: center; height: 22px; opacity: 0.75; white-space: nowrap; }
+/* The translation: big, wraps, scrolls when it is very long. unicode-bidi plaintext + dir=auto = Arabic reads right to left. */
+.tc-result { line-height: 1.35; font-weight: 600; max-height: 230px; overflow-y: auto; overflow-wrap: anywhere; unicode-bidi: plaintext; text-shadow: 0 0 0.5px currentColor; }
+/* The original: small and dim. */
+.tc-original { font-size: 12px; line-height: 1.4; max-height: 54px; overflow: hidden; opacity: 0.55; overflow-wrap: anywhere; unicode-bidi: plaintext; }
+/* Buttons: no box of their own. */
+#translate-card button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+/* The close cross. */
+.tc-x { opacity: 0.7; padding: 0 2px; }
+.tc-x:hover { opacity: 1; }
+/* The copy button: a small soft pill on the right. */
+#translate-card .tc-copy { align-self: flex-end; padding: 4px 12px; border-radius: 999px; background: #ffffff1f; font-size: 12px; }
+#translate-card .tc-copy:hover { background: #ffffff33; }

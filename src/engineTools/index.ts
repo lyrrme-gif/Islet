@@ -36,3 +36,6 @@ import "./windows";
 
 // Search result cards.
 import "./search";
+
+// Translation card (task 141).
+import "./translate";
