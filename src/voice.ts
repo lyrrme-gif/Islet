@@ -44,7 +44,7 @@ function closeMic(): void {
 }
 
 // Turn a Blob (the recording) into base64 text, the way Rust wants it (the part after the comma of a data address).
-function blobToBase64(blob: Blob): Promise<string> {
+export function blobToBase64(blob: Blob): Promise<string> {
   // A promise = "the answer comes later".
   return new Promise((resolve, reject) => {
     // A reader that can turn a Blob into a data address.
@@ -59,7 +59,7 @@ function blobToBase64(blob: Blob): Promise<string> {
 }
 
 // A short plain sentence for a microphone problem.
-function micMessage(error: unknown): string {
+export function micMessage(error: unknown): string {
   // The browser's error name tells what went wrong.
   const name = error instanceof DOMException ? error.name : "";
   // The user or Windows said no.

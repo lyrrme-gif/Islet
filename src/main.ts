@@ -50,6 +50,8 @@ import { initEdgeDock } from "./edgedock";
 import { initSubtitles, showSubtitle } from "./subtitles";
 // Bring in the voice: initVoice starts push to talk (hold Right Ctrl, talk, let go; the words go to the engine).
 import { initVoice } from "./voice";
+// Bring in dictation: initDictation records while the dictation key is held and has the words written into the app.
+import { initDictation } from "./dictate";
 // Bring in the Copied chip: initCopied listens for new copies; showCopied is for the console test.
 import { initCopied, showCopied } from "./popups/copied";
 // Bring in the engine bridge (task 139, P1): initEngineActions lets the voice engine run tools that live in the page; testEngineAction is for the console test.
@@ -256,6 +258,8 @@ initEdgeDock();
 initSubtitles();
 // Start the voice (task 103, E4b): hold the Right Ctrl key to talk to the engine.
 initVoice();
+// Start dictation (task 142).
+initDictation();
 initDropOpen();
 // Start the Copied chip: from now on every new copy shows a small chip on the island.
 initCopied();

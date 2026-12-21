@@ -4,7 +4,7 @@
 use std::process::Command;
 // Keys: the input record, the key codes, and the function that presses them.
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_C, VK_CONTROL, VK_D, VK_DOWN, VK_LEFT, VK_LWIN, VK_RIGHT, VK_S, VK_SHIFT, VK_TAB, VK_UP,
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, VIRTUAL_KEY, KEYEVENTF_UNICODE, VK_RETURN, VK_V, VK_C, VK_CONTROL, VK_D, VK_DOWN, VK_LEFT, VK_LWIN, VK_RIGHT, VK_S, VK_SHIFT, VK_TAB, VK_UP,
 };
 // The front window, its program number, and showing / hiding a window (minimize ...).
 use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId, ShowWindow, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE};
@@ -40,7 +40,7 @@ pub(crate) fn chord(keys: &[VIRTUAL_KEY]) -> Result<(), String> {
 }
 
 // True when the window in front belongs to the island itself (then "minimize the window" would hide the island, which is not what anyone means).
-fn front_is_island() -> bool {
+pub(crate) fn front_is_island() -> bool {
     unsafe {
         // The window in front and the program it belongs to.
         let window = GetForegroundWindow();
@@ -49,6 +49,31 @@ fn front_is_island() -> bool {
         // No window at all, or our own program.
         window.0.is_null() || process_id == std::process::id()
     }
+}
+
+// Press Ctrl+V in the window in front (dictation).
+pub(crate) fn press_paste() -> Result<(), String> {
+    chord(&[VK_CONTROL, VK_V])
+}
+
+// Type a text letter by letter (used when the clipboard must not be touched). A line break is Shift+Enter, so a chat app does not send the message.
+pub(crate) fn type_text(text: &str) -> Result<(), String> {
+    for (number, line) in text.replace('\r', "").split('\n').enumerate() {
+        if number > 0 {
+            chord(&[VK_SHIFT, VK_RETURN])?;
+        }
+        // Each letter is a press and a release that carry the letter itself.
+        let events: Vec<INPUT> = line
+            .encode_utf16()
+            .flat_map(|unit| {
+                [KEYEVENTF_UNICODE, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP].map(|flags| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(0), wScan: unit, dwFlags: flags, time: 0, dwExtraInfo: 0 } } })
+            })
+            .collect();
+        if !events.is_empty() && unsafe { SendInput(&events, std::mem::size_of::<INPUT>() as i32) } as usize != events.len() {
+            return Err("Windows did not accept the typing.".to_string());
+        }
+    }
+    Ok(())
 }
 
 // Press Ctrl+C in the window in front (used by the selected_text tool to copy the user's selection).

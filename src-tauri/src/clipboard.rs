@@ -1266,6 +1266,55 @@ pub(crate) fn copy_selection_quietly(press_copy: impl Fn() -> Result<(), String>
     got
 }
 
+// ---------------------------------------------------------------- dictation
+
+// Write a text into the app in front through the clipboard, then put the old clipboard TEXT back. No card is made. Ok(false) = the clipboard holds files, a picture or a private copy, so nothing was done.
+pub(crate) fn paste_quietly(text: &str, press_paste: impl Fn() -> Result<(), String>) -> Result<bool, String> {
+    // What is there now.
+    let old: Option<String> = match read_clipboard() {
+        Err(()) => return Err("The clipboard is busy, try again.".to_string()),
+        Ok(Some((Captured::Text(old), _))) => Some(old),
+        Ok(Some(_)) => return Ok(false),
+        // Nothing readable: only a really empty clipboard may be used.
+        Ok(None) => {
+            if unsafe { CountClipboardFormats() } > 0 {
+                return Ok(false);
+            }
+            None
+        }
+    };
+    // A card-less text for the clipboard.
+    let item_for = |words: &str| {
+        let mut item = new_item(0, "text", "clip", "Islet", sig_text(words));
+        item.text = words.to_string();
+        item
+    };
+    // The watcher makes no cards from here on.
+    QUIET.store(true, std::sync::atomic::Ordering::SeqCst);
+    // Put the words there and press Ctrl+V.
+    let done = put_on_clipboard(&item_for(text)).and_then(|_| press_paste());
+    // Give the app time to read the clipboard before it changes again.
+    std::thread::sleep(Duration::from_millis(400));
+    // Put the old content back (or empty it again).
+    match old {
+        Some(old) => {
+            let _ = put_on_clipboard(&item_for(&old));
+        }
+        None => {
+            if open_clipboard() {
+                unsafe {
+                    let _ = EmptyClipboard();
+                    let _ = CloseClipboard();
+                }
+            }
+        }
+    }
+    // Stay quiet long enough for the watcher to pass our changes.
+    std::thread::sleep(Duration::from_millis(POLL_MS * 3));
+    QUIET.store(false, std::sync::atomic::Ordering::SeqCst);
+    done.map(|_| true)
+}
+
 // ---------------------------------------------------------------- start
 
 // Start the clipboard watcher. Called once from main.rs.
