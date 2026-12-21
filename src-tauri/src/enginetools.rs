@@ -53,13 +53,14 @@ struct Def {
 }
 
 // All the tools. Descriptions are short and say WHEN to use the tool, because the model picks by reading them.
-const DEFS: [Def; 18] = [
+const DEFS: [Def; 19] = [
     Def { name: "volume_set", permission: Permission::Safe, description: "Set the speaker volume to an exact percent (0 to 100).", schema: r#"{"type":"object","properties":{"percent":{"type":"number","description":"0 to 100"}},"required":["percent"]}"# },
     Def { name: "volume_change", permission: Permission::Safe, description: "Make the speaker volume louder or quieter by an amount in percent points (positive = louder, negative = quieter). Use 10 when the user gives no amount.", schema: r#"{"type":"object","properties":{"delta":{"type":"number","description":"-100 to 100"}},"required":["delta"]}"# },
     Def { name: "mute", permission: Permission::Safe, description: "Mute (on = true) or unmute (on = false) the speakers.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
     Def { name: "brightness_set", permission: Permission::Safe, description: "Set the screen brightness to an exact percent (0 to 100).", schema: r#"{"type":"object","properties":{"percent":{"type":"number","description":"0 to 100"}},"required":["percent"]}"# },
     Def { name: "brightness_change", permission: Permission::Safe, description: "Make the screen brighter or dimmer by an amount in percent points (positive = brighter, negative = dimmer). Use 10 when the user gives no amount.", schema: r#"{"type":"object","properties":{"delta":{"type":"number","description":"-100 to 100"}},"required":["delta"]}"# },
     Def { name: "media", permission: Permission::Safe, description: "Control the music or video that is playing right now: play, pause, toggle (play / pause), next or previous.", schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["play","pause","toggle","next","previous"]}},"required":["action"]}"# },
+    Def { name: "selected_text", permission: Permission::Safe, description: "Get the text the user has SELECTED (highlighted) in the app in front, for \"translate what I selected\", \"summarize the selected text\", \"fix this selection\". It copies the selection and puts the old clipboard back, so nothing is lost. If nothing is selected it says so. For text the user copied, use clipboard_read instead.", schema: r#"{"type":"object","properties":{}}"# },
     Def { name: "now_playing", permission: Permission::Safe, description: "Find out which song (title and artist) is playing right now.", schema: r#"{"type":"object","properties":{}}"# },
     Def { name: "open_app", permission: Permission::Safe, description: "Open an installed app by its name, as it appears in the Start menu (for example Spotify, Discord, Notepad, Google Chrome).", schema: r#"{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}"# },
     Def { name: "youtube", permission: Permission::Safe, description: "YouTube: play the best video for some words, or show the search results.", schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["play","search"]},"query":{"type":"string"}},"required":["action","query"]}"# },
@@ -242,7 +243,17 @@ pub fn run_plain(name: &str, args: &Value) -> Outcome {
         },
         // Music.
         "media" => media_action(text(args, "action").unwrap_or("")),
-        "now_playing" => match crate::media::playing_track() {
+        // The selected text: copy it quietly (never in a terminal, where Ctrl+C could stop a program).
+        "selected_text" => {
+            if crate::windowsctl::front_is_terminal() {
+                return bad("The window in front is a terminal, and Ctrl+C there could stop a running program. Copy the text yourself, then ask again.");
+            }
+            match crate::clipboard::copy_selection_quietly(crate::windowsctl::press_copy) {
+                Ok(Some(selected)) => good(selected),
+                Ok(None) => bad("Nothing is selected in the window in front."),
+                Err(e) => bad(e),
+            }
+        }        "now_playing" => match crate::media::playing_track() {
             Some((title, artist, _)) => good(format!("{title} by {artist}")),
             None => good("Nothing is playing."),
         },

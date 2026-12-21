@@ -41,7 +41,7 @@ pub const PAGE_DEFS: &[PageDef] = &[
     // ---- translation card (src/engineTools/translate.ts) ----
     PageDef {
         name: "translate",
-        description: "Show a translation as a card on the island. Translate the words YOURSELF first (fix speech-recognition mistakes, keep the meaning and tone), then call this with the original text and the finished translation. Use it for \"translate X to French\", \"how do you say X in Spanish\", \"what does X mean\" (translate into the user's language). For \"translate what I copied\" call clipboard_read first. Never answer with the translation in words as well.",
+        description: "Show a translation as a card on the island. Translate the words YOURSELF first (fix speech-recognition mistakes, keep the meaning and tone), then call this with the original text and the finished translation. Use it for \"translate X to French\", \"how do you say X in Spanish\", \"what does X mean\" (translate into the user's language). For \"translate what I copied\" call clipboard_read first; for \"translate what I selected / highlighted\" call selected_text first. Never answer with the translation in words as well.",
         schema: r#"{"type":"object","properties":{"text":{"type":"string","description":"The original text."},"translation":{"type":"string","description":"The finished translation, nothing else."},"from":{"type":"string","description":"English name of the original language, like French. Leave empty when unsure."},"to":{"type":"string","description":"English name of the target language, like Arabic."}},"required":["text","translation","to"]}"#,
     },
     // ---- search result cards (src/engineTools/search.ts) ----

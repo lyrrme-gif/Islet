@@ -27,7 +27,7 @@ use windows::core::{w, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, GlobalFree, HANDLE, HGLOBAL};
 // The clipboard functions themselves.
 use windows::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardOwner, GetClipboardSequenceNumber,
+    CloseClipboard, CountClipboardFormats, EmptyClipboard, GetClipboardData, GetClipboardOwner, GetClipboardSequenceNumber,
     IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
 // The memory blocks the clipboard hands over (allocate, lock to read / write, unlock, free, size).
@@ -134,6 +134,8 @@ struct State {
 static STATE: OnceLock<Mutex<State>> = OnceLock::new();
 // The app handle, so the watcher can send events.
 static APP: OnceLock<AppHandle> = OnceLock::new();
+// True while the engine copies the user's selection: the watcher then makes NO card (the selected text is not something the user copied on purpose).
+static QUIET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 // Get the shared state (made empty the first time). A lock that "broke" because another thread crashed is still usable: we take its data anyway.
 fn lock() -> MutexGuard<'static, State> {
@@ -1190,6 +1192,80 @@ pub fn clipboard_write_text(text: String) -> Result<String, String> {
     Ok(message)
 }
 
+// ---------------------------------------------------------------- the selected text (voice engine)
+
+// Get the text the user has selected in the app in front, without leaving a trace: `press_copy` sends Ctrl+C, we read what arrived, then the old clipboard TEXT goes back and the watcher stays quiet the whole time (no card in the Clipboard tab). Gives Ok(None) when nothing is selected. It refuses (Err) when the clipboard holds files, a picture or a private copy, because those could not be put back and would be lost.
+pub(crate) fn copy_selection_quietly(press_copy: impl Fn() -> Result<(), String>) -> Result<Option<String>, String> {
+    // What is on the clipboard now. Only a text, or nothing at all, can be put back safely.
+    let old: Option<String> = match read_clipboard() {
+        // Another program holds the clipboard.
+        Err(()) => return Err("The clipboard is busy, try again.".to_string()),
+        // A text: remember it, it goes back afterwards.
+        Ok(Some((Captured::Text(text), _))) => Some(text),
+        // Files or a picture would be replaced and lost.
+        Ok(Some(_)) => return Err("Your clipboard holds a file or a picture and copying the selection would replace it. Copy the text yourself with Ctrl+C, then ask again.".to_string()),
+        // Nothing readable: really empty is fine, but a private copy (a password manager) must not be touched.
+        Ok(None) => {
+            if unsafe { CountClipboardFormats() } > 0 {
+                return Err("The clipboard holds something private, so I will not touch it. Copy the text yourself with Ctrl+C, then ask again.".to_string());
+            }
+            None
+        }
+    };
+    // From now on the watcher makes no cards.
+    QUIET.store(true, std::sync::atomic::Ordering::SeqCst);
+    // Copy the selection and read it (in a block, so the clipboard is put back whatever happens).
+    let got: Result<Option<String>, String> = (|| {
+        // The change counter before the copy: a change afterwards means something was copied.
+        let before = unsafe { GetClipboardSequenceNumber() };
+        // Press Ctrl+C.
+        press_copy()?;
+        // Wait up to one second for the counter to move.
+        let mut moved = false;
+        for _ in 0..20 {
+            std::thread::sleep(Duration::from_millis(50));
+            if unsafe { GetClipboardSequenceNumber() } != before {
+                moved = true;
+                break;
+            }
+        }
+        // Nothing moved: nothing is selected.
+        if !moved {
+            return Ok(None);
+        }
+        // Give the app a moment to finish writing, then read it.
+        std::thread::sleep(Duration::from_millis(60));
+        match read_clipboard() {
+            Ok(Some((Captured::Text(text), _))) => Ok(Some(text.chars().take(ENGINE_TEXT_MAX).collect::<String>()).filter(|t| !t.trim().is_empty())),
+            Ok(_) => Ok(None),
+            Err(()) => Err("The clipboard is busy, try again.".to_string()),
+        }
+    })();
+    // Put the old clipboard back.
+    match old {
+        // The old text, as a card-less write (put_on_clipboard tells the watcher "same as before").
+        Some(text) => {
+            let sig = sig_text(&text);
+            let mut item = new_item(0, "text", "clip", "Islet", sig);
+            item.text = text;
+            let _ = put_on_clipboard(&item);
+        }
+        // It was empty: make it empty again.
+        None => {
+            if open_clipboard() {
+                unsafe {
+                    let _ = EmptyClipboard();
+                    let _ = CloseClipboard();
+                }
+            }
+        }
+    }
+    // Let the watcher look twice more while it is still quiet, so it never sees our restore as a copy.
+    std::thread::sleep(Duration::from_millis(POLL_MS * 3));
+    QUIET.store(false, std::sync::atomic::Ordering::SeqCst);
+    got
+}
+
 // ---------------------------------------------------------------- start
 
 // Start the clipboard watcher. Called once from main.rs.
@@ -1230,6 +1306,11 @@ pub fn start(app: AppHandle) {
             // Sleep a little: the counter is only looked at a few times a second.
             std::thread::sleep(Duration::from_millis(POLL_MS));
             let seq = unsafe { GetClipboardSequenceNumber() };
+            // The engine is copying the user's selection right now: whatever changes meanwhile is not a copy of the user. Keep our counter up to date and make no card.
+            if QUIET.load(std::sync::atomic::Ordering::SeqCst) {
+                last_seq = seq;
+                continue;
+            }
             // Nothing was copied since the last look.
             if seq == last_seq {
                 continue;

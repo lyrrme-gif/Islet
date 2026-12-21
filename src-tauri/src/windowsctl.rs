@@ -4,10 +4,10 @@
 use std::process::Command;
 // Keys: the input record, the key codes, and the function that presses them.
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_D, VK_DOWN, VK_LEFT, VK_LWIN, VK_RIGHT, VK_S, VK_SHIFT, VK_TAB, VK_UP,
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_C, VK_CONTROL, VK_D, VK_DOWN, VK_LEFT, VK_LWIN, VK_RIGHT, VK_S, VK_SHIFT, VK_TAB, VK_UP,
 };
 // The front window, its program number, and showing / hiding a window (minimize ...).
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, ShowWindow, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE};
+use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId, ShowWindow, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE};
 
 // One key event: press (up = false) or release (up = true) of a key. Arrow keys need the "extended" flag.
 fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
@@ -26,7 +26,7 @@ fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
 }
 
 // Press the keys in order and release them in the opposite order ("Win + Left": Win down, Left down, Left up, Win up).
-fn chord(keys: &[VIRTUAL_KEY]) -> Result<(), String> {
+pub(crate) fn chord(keys: &[VIRTUAL_KEY]) -> Result<(), String> {
     // Build all the events.
     let mut events: Vec<INPUT> = keys.iter().map(|k| key(*k, false)).collect();
     events.extend(keys.iter().rev().map(|k| key(*k, true)));
@@ -51,6 +51,28 @@ fn front_is_island() -> bool {
     }
 }
 
+// Press Ctrl+C in the window in front (used by the selected_text tool to copy the user's selection).
+pub(crate) fn press_copy() -> Result<(), String> {
+    // Nothing to copy from when the island itself is in front.
+    if front_is_island() {
+        return Err("There is no app window in front to copy from.".to_string());
+    }
+    // Ctrl + C, exactly like a person's hands.
+    chord(&[VK_CONTROL, VK_C])
+}
+
+// True when the window in front is a terminal: Ctrl+C there can STOP a running program instead of copying, so the engine never sends it.
+pub(crate) fn front_is_terminal() -> bool {
+    unsafe {
+        // The window in front and its class name (the kind of window it is).
+        let window = GetForegroundWindow();
+        let mut name = [0u16; 128];
+        let length = GetClassNameW(window, &mut name) as usize;
+        let class = String::from_utf16_lossy(&name[..length.min(name.len())]);
+        // The classic console, Windows Terminal and the older console host.
+        matches!(class.as_str(), "ConsoleWindowClass" | "CASCADIA_HOSTING_WINDOW_CLASS" | "PseudoConsoleWindow")
+    }
+}
 // Do one action. Gives back a short sentence for the model, or a reason why it could not.
 pub fn run(action: &str) -> Result<String, String> {
     match action {
