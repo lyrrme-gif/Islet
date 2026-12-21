@@ -1,5 +1,5 @@
 /* The search cards inside the island. */
-#search-cards { display: flex; flex-direction: column; gap: 4px; width: 100%; box-sizing: border-box; padding: 8px 10px; color: #fff; font: 13px system-ui, "Segoe UI", sans-serif; }
+#search-cards { display: flex; flex-direction: column; gap: 4px; width: 100%; box-sizing: border-box; padding: 8px 12px 12px; color: #fff; font: 13px system-ui, "Segoe UI", sans-serif; }
 #search-cards button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .sc-head { display: flex; justify-content: space-between; align-items: center; height: 22px; white-space: nowrap; overflow: hidden; opacity: 0.8; }
 #search-cards .sc-row { display: flex; align-items: center; gap: 8px; height: 52px; flex: none; padding: 0 4px; border-radius: 12px; text-align: left; }

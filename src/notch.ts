@@ -53,7 +53,7 @@ function sizeOf(mode: Mode): Size {
     // The pop-up's width and height.
     const { width, height } = activitySize;
     // Give back the pop-up's size with pill corners.
-    return { width, height, radius: Math.min(width, height) / 2, shoulder: cssPx("--notch-shoulder") };
+    return { width, height, radius: Math.min(width / 2, height / 2, 28), shoulder: cssPx("--notch-shoulder") }; // 28 at most, so tall pop-ups do not lose their corners
   }
   // The open island: its own width, height and corner variables.
   if (mode === "open") {
@@ -76,7 +76,7 @@ function sizeOf(mode: Mode): Size {
   const width = closedAutoWidth ?? cssPx("--notch-w");
   const height = cssPx("--notch-h");
   // The closed corner is half of the smaller side, so the short ends are half circles (a pill).
-  return { width, height, radius: Math.min(width, height) / 2, shoulder: cssPx("--notch-shoulder") };
+  return { width, height, radius: Math.min(width / 2, height / 2, 28), shoulder: cssPx("--notch-shoulder") }; // 28 at most, so tall pop-ups do not lose their corners
 }
 
 // Turn a size into the drawing commands of the attached notch shape. The shape is drawn left and right of x = 0 (the middle line of the window) and starts at y = 0 (the top of the island). Every size gives the SAME list of commands with other numbers, which is what lets the browser glide from one shape to another.

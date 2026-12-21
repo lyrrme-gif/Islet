@@ -43,7 +43,7 @@ fn web(query: &str) -> Option<Vec<Value>> {
         if !url.starts_with("http") || url.contains("duckduckgo.com") { return None; } // adverts
         let title = piece.split_once('>')?.1.split("</a>").next()?.replace("&#x27;", "'").replace("&quot;", "\"").replace("&amp;", "&");
         let host = url.split('/').nth(2).unwrap_or("").trim_start_matches("www.");
-        Some(card(&title, host.to_string(), String::new(), url.to_string()))
+        Some(card(&title, host.to_string(), String::new(), url.replace("&amp;", "&"))) // undo the web escape in the address
     }).take(4).collect())
 }
 
