@@ -11,6 +11,8 @@ import { getSetting } from "../settingsStore";
 // Read the model's arguments.
 import { str } from "./args";
 
+// The interpreter session that runs now (null = none): the two languages. Step 3 of task 141.
+let session: { a: string; b: string } | null = null;
 // What is on the card now (kept so the size follows the text).
 let shown = { original: "", translation: "", showOriginal: true, size: 18 };
 // The card's box.
@@ -111,10 +113,28 @@ registerEngineAction("translate", (args) => {
   };
   // Draw it.
   draw(from, to);
-  // Seconds on screen (0 = until closed).
-  const seconds = Number(getSetting("translateSeconds"));
+  // Seconds on screen (0 = until closed). While an interpreter session runs (and the setting keeps the card) the card stays until the session stops.
+  const seconds = session && getSetting("translateModeKeepCard") !== "off" ? 0 : Number(getSetting("translateSeconds"));
   // Show it on the island: milliseconds, or null = stays until the close button.
   showActivity("translate-card", seconds > 0 ? seconds * 1000 : null);
   // Tell the model it is done and that it must not read the translation out again.
   return { ok: true, text: "The translation is on the island card. Do not repeat it in your answer; just say Done." };
+});
+
+// translate_mode: start or stop the interpreter session. While it runs, every sentence the user says is translated into the OTHER language of the pair (the model reads the answer below and keeps doing it, because the talk history stays).
+registerEngineAction("translate_mode", (args) => {
+  // Stop: forget the pair and close the card.
+  if (str(args, "action") === "stop") {
+    session = null;
+    endActivity("translate-card");
+    return { ok: true, text: "Interpreter mode is off. Answer normally again.", chip: { text: "Interpreter off", icon: "check", tone: "info" as const } };
+  }
+  // Start: the two languages, from the words said or from the settings.
+  const a = str(args, "a") || String(getSetting("translateModeA") || "English");
+  const b = str(args, "b") || String(getSetting("translateModeB") || "Arabic");
+  // Two different languages are needed.
+  if (a.toLowerCase() === b.toLowerCase()) return { ok: false, text: "Pick two different languages." };
+  session = { a, b };
+  // The instruction for the model, which stays in the talk history.
+  return { ok: true, text: `Interpreter mode is ON between ${a} and ${b}. From now on, for EVERY sentence the user says: do not answer it, translate it into the OTHER language of the pair (${a} to ${b} or ${b} to ${a}) and call translate with text, translation, from and to. Say nothing else. Stop only when the user says stop translating (call translate_mode with action stop).`, chip: { text: `${a} ⇄ ${b}`, icon: "check", tone: "info" as const } };
 });

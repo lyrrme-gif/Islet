@@ -44,6 +44,11 @@ pub const PAGE_DEFS: &[PageDef] = &[
         description: "Show a translation as a card on the island. Translate the words YOURSELF first (fix speech-recognition mistakes, keep the meaning and tone), then call this with the original text and the finished translation. Use it for \"translate X to French\", \"how do you say X in Spanish\", \"what does X mean\" (translate into the user's language). For \"translate what I copied\" call clipboard_read first; for \"translate what I selected / highlighted\" call selected_text first. Never answer with the translation in words as well.",
         schema: r#"{"type":"object","properties":{"text":{"type":"string","description":"The original text."},"translation":{"type":"string","description":"The finished translation, nothing else."},"from":{"type":"string","description":"English name of the original language, like French. Leave empty when unsure."},"to":{"type":"string","description":"English name of the target language, like Arabic."}},"required":["text","translation","to"]}"#,
     },
+    PageDef {
+        name: "translate_mode",
+        description: "Start or stop INTERPRETER mode (\"translation mode Arabic and English\", \"interpret between French and English\", \"stop translating\"). While on, every sentence the user says is translated into the other language with the translate tool. Leave a and b empty when the user names no languages.",
+        schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["start","stop"]},"a":{"type":"string","description":"First language, English name."},"b":{"type":"string","description":"Second language, English name."}},"required":["action"]}"#,
+    },
     // ---- search result cards (src/engineTools/search.ts) ----
     PageDef {
         name: "search_cards",
