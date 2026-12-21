@@ -1013,3 +1013,7 @@ body {
 .keystatus.set {
   color: #5fd38a;
 }
+/* Dictation history (task 142): one line per entry, long text wraps. */
+.dictlog { flex-direction: column; align-items: stretch; }
+.dictrow { display: flex; gap: 8px; align-items: flex-start; }
+.dicttext { flex: 1; overflow-wrap: anywhere; user-select: text; }

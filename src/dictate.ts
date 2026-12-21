@@ -7,13 +7,52 @@ import { listen } from "@tauri-apps/api/event";
 import { getSetting, onSettingChange } from "./settingsStore";
 // The subtitles show what dictation is doing.
 import { showSubtitle, clearSubtitle } from "./subtitles";
+// History and statistics.
+import { recordDictation } from "./dictationLog";
 // Shared with the voice commands.
 import { blobToBase64, micMessage } from "./voice";
 
 // The recording that runs now: the recorder (arrives when the microphone is open) and its pieces of sound.
-type Take = { ready: Promise<MediaRecorder>; chunks: Blob[]; label: number; shown: boolean };
+type Take = { ready: Promise<MediaRecorder>; chunks: Blob[]; label: number; shown: boolean; live: number; started: number };
 // Null = not recording.
 let take: Take | null = null;
+
+// Is a switch on?
+const on = (id: string) => getSetting(id) !== "off";
+// A status line, when the switch allows it (errors are shown either way).
+function status(text: string): void {
+  if (on("dictationStatus")) showSubtitle(text, true);
+}
+
+// Sound to words with the chosen speech service.
+async function transcribe(sound: Blob): Promise<string> {
+  return invoke<string>("engine_transcribe", { audioBase64: await blobToBase64(sound), mime: sound.type, service: String(getSetting("voiceService")) });
+}
+
+// Live words (optional): every few seconds, turn what was said so far into words and show it. One request at a time.
+function watchLive(mine: Take): void {
+  let busy = false;
+  mine.live = window.setInterval(() => {
+    if (busy || mine.chunks.length === 0) return;
+    busy = true;
+    transcribe(new Blob(mine.chunks, { type: mine.chunks[0].type || "audio/webm" }))
+      .then((words) => {
+        if (take === mine && words.trim()) {
+          mine.shown = true;
+          showSubtitle(words.trim(), true);
+        }
+      })
+      // Too many requests or no internet: stop the preview, the final pass still runs.
+      .catch(() => window.clearInterval(mine.live))
+      .finally(() => (busy = false));
+  }, 4000);
+}
+
+// Stop the timers of a recording.
+function stopTimers(mine: Take): void {
+  window.clearTimeout(mine.label);
+  window.clearInterval(mine.live);
+}
 
 // Start recording.
 function begin(): void {
@@ -25,20 +64,22 @@ function begin(): void {
     recorder.ondataavailable = (e) => {
       if (e.data.size > 0) chunks.push(e.data);
     };
-    recorder.start();
+    // A piece every second, so the live words have something to read.
+    recorder.start(1000);
     return recorder;
   });
-  const mine: Take = { ready, chunks, label: 0, shown: false };
+  const mine: Take = { ready, chunks, label: 0, shown: false, live: 0, started: Date.now() };
   take = mine;
   // The label waits a moment, so a quick Alt+Tab never flashes it.
   mine.label = window.setTimeout(() => {
-    mine.shown = true;
-    showSubtitle("Dictating\u2026", true);
+    mine.shown = on("dictationStatus");
+    status("Dictating\u2026");
   }, 400);
+  if (getSetting("dictationLive") === "on") watchLive(mine);
   // A blocked or missing microphone: say why.
   ready.catch((error) => {
     if (take === mine) take = null;
-    window.clearTimeout(mine.label);
+    stopTimers(mine);
     showSubtitle(micMessage(error));
   });
 }
@@ -60,7 +101,7 @@ function cancel(): void {
   const mine = take;
   if (!mine) return;
   take = null;
-  window.clearTimeout(mine.label);
+  stopTimers(mine);
   // Only take away our own label, not another subtitle.
   if (mine.shown) clearSubtitle();
   close(mine).catch(() => {});
@@ -72,14 +113,16 @@ async function finish(): Promise<void> {
   if (!mine) return;
   // Free at once, so the next dictation can start while this one is written.
   take = null;
-  window.clearTimeout(mine.label);
-  showSubtitle("Writing\u2026", true);
+  stopTimers(mine);
+  const seconds = (Date.now() - mine.started) / 1000;
+  status("Writing\u2026");
   try {
     const sound = await close(mine);
-    const text: string = await invoke("engine_transcribe", { audioBase64: await blobToBase64(sound), mime: sound.type, service: String(getSetting("voiceService")) });
+    const text = await transcribe(sound);
     // The clean-up uses the same provider and model as the engine.
     const provider = String(getSetting("engineProvider"));
-    const outcome: string = await invoke("dictation_write", { text, polish: getSetting("dictationPolish") !== "off", provider, model: String(getSetting("engineModel_" + provider)) });
+    const [outcome, words] = await invoke<[string, string]>("dictation_write", { text, polish: on("dictationPolish"), corrections: on("dictationCorrections"), lists: on("dictationLists"), keepClipboard: on("dictationKeepClipboard"), pasteAnywhere: getSetting("dictationIfMoved") === "paste", provider, model: String(getSetting("engineModel_" + provider)) });
+    recordDictation(words, seconds);
     // Written: the words themselves are the answer. Copied: explain why.
     if (outcome === "copied") showSubtitle("You changed window: the words are in the Clipboard tab.");
     else clearSubtitle();
@@ -93,14 +136,14 @@ export function initDictation(): void {
   // Hear the key from Rust.
   listen<string>("dictation-state", (e) => {
     if (e.payload === "start") begin();
-    else if (e.payload === "handsfree") showSubtitle("Dictating hands-free. Tap the key to finish.", true);
+    else if (e.payload === "handsfree") status("Dictating hands-free. Tap the key to finish.");
     else if (e.payload === "stop") void finish();
     else cancel();
   }).catch(() => {});
   // Tell Rust which key, now and whenever the setting changes (no Rust in a browser test is fine).
-  const apply = () => void invoke("dictation_set_key", { key: String(getSetting("dictationKey")) }).catch(() => {});
+  const apply = () => void invoke("dictation_set_key", { key: String(getSetting("dictationKey")), handsFree: on("dictationHandsFree"), esc: on("dictationEsc") }).catch(() => {});
   apply();
   onSettingChange((id) => {
-    if (id === "dictationKey") apply();
+    if (id === "dictationKey" || id === "dictationHandsFree" || id === "dictationEsc") apply();
   });
 }

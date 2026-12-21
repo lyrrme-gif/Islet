@@ -70,9 +70,14 @@ export function askEngine(text: string): Promise<number> {
   // Rust does the rest.
   // The fast path switch (plain commands run without the model).
   const fastPath = getSetting("engineFastPath") !== "off";
-  // May the model read the text selected in another app?
-  const selectedText = getSetting("engineSelectedText") !== "off";
-  return invoke<number>("engine_ask", { text, provider, model, fastPath, selectedText });
+  // The tools the user switched off.
+  const off = (id: string) => getSetting(id) === "off";
+  const offTools: string[] = [];
+  if (off("engineSelectedText")) offTools.push("selected_text");
+  // The interpreter needs the translation card, so translation off turns both off.
+  if (off("translateEnabled")) offTools.push("translate", "translate_mode");
+  else if (off("interpreterEnabled")) offTools.push("translate_mode");
+  return invoke<number>("engine_ask", { text, provider, model, fastPath, offTools });
 }
 
 // Stop the answer that is being written (what came so far stays).
