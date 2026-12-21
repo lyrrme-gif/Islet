@@ -79,7 +79,7 @@ function paint(): void {
     text.title = it.text;
     // The list name (only for to-dos that belong to a named list, like Shopping): a small tag after the words.
     const tag = document.createElement("span");
-    tag.className = "todo-list";
+    tag.className = "todo-tag";
     tag.textContent = it.list ?? "";
     // The due time (only for to-dos that have one): a small label, red when it is past and still open.
     if (typeof it.due === "number") {
