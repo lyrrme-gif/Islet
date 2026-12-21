@@ -2,7 +2,7 @@
 
 /* The Home page: a taller strip on top than the other tabs (30 pixels instead of 18), so the two buttons have room above the tiles and never cover a widget; a little less room at the bottom (16). .home comes after .tab-view in the loading order (index.html), so this wins. */
 .home {
-  padding: 30px 22px 16px;
+  padding: 18px 22px;
 }
 
 /* The stage: the box the tile layer is laid over. It fills the page's inside (inside the padding that tabs.css gives every tab page). */
@@ -43,7 +43,7 @@
 
 /* A widget that is pushed aside by another one (or comes back) GLIDES sideways instead of jumping. Only the sideways place glides, never the size (a resize must follow the pointer exactly). The tile that is being dragged is left out, so it sticks to the pointer. */
 .home-tile:not(.dragging) {
-  transition: left 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: left 0.18s cubic-bezier(0.22, 1, 0.36, 1), top 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ---- Date look (the SMALL form of the Calendar widget, built by src/home/date.ts) ---- */
@@ -715,3 +715,7 @@ html[data-home-edit="on"] #dock {
 .wcal[data-size="big"] .wcal-side-next:empty {
   display: none;
 }
+/* The Edit button lives in the thin strip above the tiles and only shows while the pointer is over Home. */
+.home-bar { top: 1px; opacity: 0; transition: opacity 0.15s; }
+.home:hover .home-bar, .home-bar:focus-within { opacity: 1; }
+.home-bar .home-btn { height: 15px; padding: 0 10px; border-radius: 8px; font-size: 10px; line-height: 15px; }

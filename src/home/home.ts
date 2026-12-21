@@ -29,12 +29,15 @@ import { setOpenExtraWidth } from "../notch";
 import { OPEN_SIZE } from "../settings";
 
 // Every widget that exists, in the order they are shown on the shelf.
-const WIDGETS: Widget[] = [clockWidget, calendarWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget, batteryWidget];
+// The newest features' widgets, and the tidy-up after a drag.
+import { pcWidget, speedWidget, listenWidget, memoryWidget } from "./aiwidgets";
+import { tidy } from "./tidy";
+const WIDGETS: Widget[] = [clockWidget, calendarWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget, batteryWidget, pcWidget, speedWidget, listenWidget, memoryWidget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
 const SIDE_PADDING = 44;
 // The space the tab page leaves above and below the widget area, in pixels (30 on top and 16 at the bottom, see home.css).
-const STAGE_VERTICAL = 36;
+const STAGE_VERTICAL = 36; // 18 on top + 18 below (home.css)
 
 // The small red circle with a white minus (the remove button on a tile in edit mode). Drawn as SVG, so its edge is smooth.
 const MINUS_ICON = `<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#ff453a"/><path d="M5 9h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`;
@@ -60,6 +63,10 @@ const SHELF_ICONS: Record<string, string> = {
   // Sound-wave bars (Shazam).
   shazam: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 8.500v3M7 5.500v9M10.500 3v14M14 6.500v7M17 8.500v3" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg>`,
   // A battery.
+  pc: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14v9H3zM7 17h6M10 13.5V17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  speed: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 14a6.5 6.5 0 1 1 13 0M10 14l3.2-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  listen: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8.5v3M7 6v8M10 3.5v13M13 6v8M16 8.5v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  memory: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 3.5h9v13L10 13.5l-4.5 3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   battery: `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="6" width="13" height="8" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M17.5 8.8v2.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="4.8" y="8.2" width="6" height="3.6" rx="1" fill="currentColor"/></svg>`,
   // A music note.
   music: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 14.5V5l7-1.5v9.500" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="14.800" r="2.200" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="13" r="2.200" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`,
@@ -352,6 +359,8 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
   };
   // The pointer moved: remember where it is and place the tile.
   const onMove = (move: PointerEvent): void => {
+    // The release was missed (it happened outside the window).
+    if (move.buttons === 0) return onEnd();
     lastX = move.clientX;
     lastY = move.clientY;
     follow();
@@ -371,12 +380,26 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onEnd);
     window.removeEventListener("pointercancel", onEnd);
+    window.removeEventListener("blur", onEnd);
     tile.classList.remove("dragging");
+    settle();
   };
+  window.addEventListener("blur", onEnd);
   // The listeners sit on the window, so they live on while the pointer leaves the tile.
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onEnd);
   window.addEventListener("pointercancel", onEnd);
+}
+
+// After a drag or resize: line everything up (only while editing and while the tile is still on Home).
+function settle(): void {
+  if (!editing) return;
+  const m = metrics();
+  const trial = layout.map((p) => ({ ...p }));
+  tidy(trial, m.maxW, m.maxH);
+  for (const p of trial) fit(p, m, limitsOf(p.id));
+  applyPlacements(trial);
+  applyWidth();
 }
 
 // Start resizing a tile by one of its edges. axis "x" = the right edge (width only), "y" = the bottom edge (height only), "xy" = the bottom-right corner (both). The size follows the pointer exactly (in whole pixels), not smaller than the minimum and not past the edge of the widest area. While it changes, the widget switches its look to the nearest one, and the island grows or shrinks with it. Nothing is saved here (the check button saves).
@@ -399,6 +422,7 @@ function startResize(down: PointerEvent, place: Placement, widget: Widget, tile:
   const base = layout.map((p) => ({ ...p }));
   // While the pointer moves: the new width and / or height, kept between the minimum and the room that is left to the edge of the area. The widgets it now covers are pushed sideways; when that is not possible (no room) the size stays at its last good value.
   const onMove = (move: PointerEvent): void => {
+    if (move.buttons === 0) return onEnd();
     // A fresh copy of the start layout, with the tile at its new size.
     const trial = base.map((p) => ({ ...p }));
     const me = trial.find((p) => p.id === place.id);
@@ -423,7 +447,10 @@ function startResize(down: PointerEvent, place: Placement, widget: Widget, tile:
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onEnd);
     window.removeEventListener("pointercancel", onEnd);
+    window.removeEventListener("blur", onEnd);
+    settle();
   };
+  window.addEventListener("blur", onEnd);
   // The listeners sit on the window, so they live on while the pointer is outside the tile.
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onEnd);
@@ -737,8 +764,21 @@ export const homeTab: Tab = {
     editButton = find('[data-act="edit"]');
     // The Edit button starts edit mode.
     editButton.addEventListener("click", startEditing);
+    let hold = 0;
+    const release = () => clearTimeout(hold);
+    grid.addEventListener("pointerdown", (e) => {
+      release();
+      if (editing || e.button !== 0 || (e.target as Element).closest("button, input, .ai-tap")) return;
+      hold = window.setTimeout(startEditing, 600);
+    });
+    for (const name of ["pointerup", "pointerleave", "pointercancel"]) grid.addEventListener(name, release);
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && editing) stopEditing(false);
+    });
     // Load the saved layout (or the default one) and draw it.
     layout = loadLayout(WIDGETS, metrics());
+    // Line up a layout that was saved before the tidy-up existed.
+    tidy(layout, metrics().maxW, metrics().maxH);
     render();
     // Give the page back to tabs.ts.
     return page;

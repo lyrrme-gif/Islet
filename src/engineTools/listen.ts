@@ -43,6 +43,7 @@ function show(head: string, text: string, ms: number | null, ...list: HTMLButton
   title.textContent = head;
   body.textContent = text;
   buttons.replaceChildren(...list);
+  window.dispatchEvent(new CustomEvent("listen-state", { detail: { head, text, running: ms === null } }));
   showActivity("listen-card", ms);
 }
 
@@ -51,6 +52,7 @@ function cancel(): void {
   job = 0;
   invoke("listen_stop").catch(() => {});
   endActivity("listen-card");
+  window.dispatchEvent(new CustomEvent("listen-state", { detail: null }));
 }
 
 // The whole work, in the background.
