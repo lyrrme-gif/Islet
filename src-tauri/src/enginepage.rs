@@ -38,6 +38,22 @@ pub struct PageDef {
 
 // All the tools that live in the page. Each step of task 139 adds its rows here.
 pub const PAGE_DEFS: &[PageDef] = &[
+    // ---- memory (src/engineTools/memory.ts) ----
+    PageDef {
+        name: "memory_remember",
+        description: "Save one fact about the user for later (\"remember that my sister is called Sara\"). Only when the user asks you to remember it. Write it as one short sentence.",
+        schema: r#"{"type":"object","properties":{"text":{"type":"string","description":"The fact, one short sentence."}},"required":["text"]}"#,
+    },
+    PageDef {
+        name: "memory_list",
+        description: "Read out what is remembered about the user (\"what do you remember about me\").",
+        schema: r#"{"type":"object","properties":{}}"#,
+    },
+    PageDef {
+        name: "memory_forget",
+        description: "Forget one remembered fact (\"forget what I said about my sister\").",
+        schema: r#"{"type":"object","properties":{"about":{"type":"string","description":"Words of the fact to forget."}},"required":["about"]}"#,
+    },
     // ---- translation card (src/engineTools/translate.ts) ----
     PageDef {
         name: "translate",

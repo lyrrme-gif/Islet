@@ -39,3 +39,6 @@ import "./search";
 
 // Translation card (task 141).
 import "./translate";
+
+// Memory: remember, list, forget (task 143).
+import "./memory";

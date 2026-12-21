@@ -1,5 +1,7 @@
 // The dictation history panel (task 142).
 import { makeDictationLog } from "./dictationLog";
+// The memory list.
+import { makeMemoryPanel } from "./memory";
 // THE SETTINGS WINDOW PAGE. It draws the sidebar (from SECTIONS) and the rows of the chosen section (from settingsOf), and writes every change with setSetting. It knows nothing about the island: the island will listen to the same store later (step 4).
 
 // Bring in the sections and the helper that gives the settings of one section.
@@ -336,6 +338,8 @@ function makeControl(setting: Setting): HTMLElement {
   if (look === "test") return makeTest();
   // The dictation history and totals (task 142).
   if (look === "dictlog") return makeDictationLog();
+  // What Islet remembers (task 143).
+  if (look === "memory") return makeMemoryPanel();
   // A number setting: a number box.
   if (setting.kind === "number") {
     // Create the box.

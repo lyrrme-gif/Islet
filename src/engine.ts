@@ -7,6 +7,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 // Read the chosen provider and model from the settings.
 import { getSetting } from "./settingsStore";
+// What Islet remembers about the user.
+import { memoryLines } from "./memory";
 
 // Everything that can happen to a question, in one type. "turn" is the question's number (the same number engine_ask gave back).
 export type EngineEvent =
@@ -77,7 +79,10 @@ export function askEngine(text: string): Promise<number> {
   // The interpreter needs the translation card, so translation off turns both off.
   if (off("translateEnabled")) offTools.push("translate", "translate_mode");
   else if (off("interpreterEnabled")) offTools.push("translate_mode");
-  return invoke<number>("engine_ask", { text, provider, model, fastPath, offTools });
+  // Memory switched off: its tools are not offered.
+  if (off("memoryEnabled")) offTools.push("memory_remember", "memory_list", "memory_forget");
+  // The remembered facts travel with the question (none when memory is off).
+  return invoke<number>("engine_ask", { text, provider, model, fastPath, offTools, memory: memoryLines() });
 }
 
 // Stop the answer that is being written (what came so far stays).
