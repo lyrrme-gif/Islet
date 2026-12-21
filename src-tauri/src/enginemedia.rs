@@ -32,14 +32,53 @@ pub fn top_video(query: &str) -> Result<(String, String), String> {
     first_video(&page).ok_or_else(|| "No video found.".to_string())
 }
 
-// Play the top Spotify result (the words must already be encoded). Takes a few seconds.
-pub fn spotify_play(words: &str) -> Result<String, String> {
+// Cut a text into small-letter words ("Don't Stop!" gives don, t, stop).
+fn words_of(text: &str) -> Vec<String> {
+    text.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(String::from).collect()
+}
+
+// Find the asked song in a DuckDuckGo results page: its Spotify track id and its name.
+pub fn pick_track(page: &str, query: &str) -> Option<(String, String)> {
+    let asked: Vec<String> = words_of(query).into_iter().filter(|w| w != "by").collect(); // "by" is only glue
+    for link in page.split("class=\"result__a\"").skip(1) { // one piece per result
+        let Some(at) = link.find("open.spotify.com/track/") else { continue }; // not a song link
+        let id: String = link[at + "open.spotify.com/track/".len()..].chars().take_while(|c| c.is_ascii_alphanumeric()).collect(); // read the id
+        let Some(title) = link.split_once('>').and_then(|(_, rest)| rest.split_once("</a>")).map(|(t, _)| t) else { continue }; // the result's headline
+        let title = title.replace("&#x27;", "'").replace("&#39;", "'").replace("&quot;", "\"").replace("&amp;", "&"); // undo the web escapes
+        let Some((song, by)) = title.split_once(" - song") else { continue }; // "Song - song and lyrics by Artist | Spotify"
+        let song = song.split(" (").next().unwrap_or(song).split(" - ").next().unwrap_or(song).trim(); // drop "(feat. X)" and "- Remastered"
+        let by = by.split_once("by ").map_or("", |(_, a)| a.split(" | ").next().unwrap_or(a)); // the artist
+        let (name, artist) = (words_of(song), words_of(by));
+        let all_found = asked.iter().all(|w| name.contains(w) || artist.contains(w)); // nothing asked for is missing
+        let song_asked = !name.is_empty() && name.iter().all(|w| asked.contains(w)); // the song was named, not only the artist
+        if id.len() == 22 && all_found && song_asked { return Some((id, song.to_string())); } // a sure match
+    }
+    None // not sure: the Play button does it instead
+}
+
+// Run a short PowerShell script without a window; the values are handed over as data, never as script text.
+fn powershell(script: &str, values: &[(&str, &str)]) -> Result<std::process::Output, String> {
     use std::os::windows::process::CommandExt; // to hide the console window
-    let out = std::process::Command::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-Command", include_str!("spotify_play.ps1")]) // the script is built into the program
-        .env("ISLET_QUERY", words) // handed over as data, never as script text
+    std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .envs(values.iter().copied()) // the values, as environment variables
         .creation_flags(0x0800_0000) // no window
-        .output().map_err(|e| e.to_string())?;
+        .output().map_err(|e| e.to_string())
+}
+
+// Search the web for the song's Spotify id (no key needed). Nothing found or blocked = None.
+// PowerShell fetches the page: DuckDuckGo answers the app's own web client with a robot check.
+fn find_track(query: &str) -> Option<(String, String)> {
+    let script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $ProgressPreference = 'SilentlyContinue'; (Invoke-WebRequest -UseBasicParsing -Method Post -Uri 'https://html.duckduckgo.com/html/' -Body @{q=('site:open.spotify.com/track ' + $env:ISLET_WORDS)} -UserAgent 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' -TimeoutSec 5).Content";
+    let out = powershell(script, &[("ISLET_WORDS", query)]).ok()?;
+    pick_track(&String::from_utf8_lossy(&out.stdout), query)
+}
+
+// Play a song, artist or playlist in the Spotify app. Takes a few seconds.
+pub fn spotify_play(query: &str) -> Result<String, String> {
+    let (id, song) = find_track(query).unwrap_or_default(); // empty = no direct link
+    let words = encode(query); // safe for the address
+    let out = powershell(include_str!("spotify_play.ps1"), &[("ISLET_QUERY", &words), ("ISLET_TRACK", &id), ("ISLET_SONG", &song)])?; // the script is built into the program
     let said = String::from_utf8_lossy(&out.stdout).trim().to_string(); // the script's one sentence
     if out.status.success() { Ok(said) } else { Err("Could not start the song in Spotify.".to_string()) }
 }
@@ -49,6 +88,16 @@ mod tests {
     use super::*;
     #[test]
     fn encodes_words() { assert_eq!(encode("a b&c"), "a%20b%26c"); } // spaces and & are escaped
+    #[test]
+    fn picks_only_the_asked_song() {
+        let page = r#"<a class="result__a" href="https://open.spotify.com/track/5Sg09MvHqNWPWsYeuY2toY">Blinding Lights - song and lyrics by The Weeknd | Spotify</a>"#; // a tiny fake result
+        assert_eq!(pick_track(page, "blinding lights by the weeknd"), Some(("5Sg09MvHqNWPWsYeuY2toY".to_string(), "Blinding Lights".to_string())));
+        assert_eq!(pick_track(page, "the weeknd"), None); // only the artist: leave it to Spotify's top result
+        assert_eq!(pick_track(page, "blinding lights loi"), None); // a cover by someone else is refused
+    }
+    #[test]
+    #[ignore] // needs the internet: cargo test live_track -- --ignored --nocapture
+    fn live_track() { println!("{:?}", find_track("blinding lights the weeknd")); }
     #[test]
     fn reads_first_video() {
         let page = r#"x"videoRenderer":{"videoId":"abcdefghijk","title":{"runs":[{"text":"Song"}]}"#; // a tiny fake page

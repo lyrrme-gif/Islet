@@ -1,6 +1,24 @@
-# Play the top Spotify result by pressing the app's own Play button (Windows accessibility). No Premium or key needed.
+# Play in Spotify: first the song's direct link, else press the app's own Play button (Windows accessibility). No Premium or key needed.
 # NOTE: no double quote characters in this file, so it can be passed to powershell as one argument.
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes                                   # Windows accessibility library
+[Console]::OutputEncoding = [Text.Encoding]::UTF8                                              # keep accents in song names
+if ($env:ISLET_TRACK) {                                                                        # the song's id was found
+    $wait = if (Get-Process Spotify -ErrorAction SilentlyContinue) { 4 } else { 10 }           # a closed app needs longer
+    $app = Get-Process Spotify -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1  # Spotify's window
+    if ($app -and $app.MainWindowTitle.Contains(' - ')) {                                      # a song is playing: the link would be ignored
+        $send = Add-Type -Name Keys -Namespace Islet -PassThru -MemberDefinition ('[DllImport({0}user32.dll{0})] public static extern IntPtr SendMessage(IntPtr w, int m, IntPtr a, IntPtr b);' -f [char]34)  # Windows messages
+        [void]$send::SendMessage($app.MainWindowHandle, 0x319, [IntPtr]::Zero, [IntPtr](47 -shl 16))  # tell Spotify alone to pause
+        Start-Sleep -Milliseconds 700                                                          # let it stop
+    }
+    Start-Process ('spotify:track:' + $env:ISLET_TRACK + ':play')                              # unofficial link: opens and starts the song
+    $stop = (Get-Date).AddSeconds($wait)                                                       # stop waiting after this
+    while ((Get-Date) -lt $stop) {                                                             # watch the window title
+        Start-Sleep -Milliseconds 500                                                          # look twice a second
+        $title = Get-Process Spotify -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 -ExpandProperty MainWindowTitle  # Artist - Song while playing
+        $at = if ($title) { $title.IndexOf(' - ') } else { -1 }                                # where the song name starts
+        if ($at -ge 0 -and $title.Substring($at).ToLower().Contains($env:ISLET_SONG.ToLower())) { 'Playing ' + $title + ' on Spotify.'; exit 0 }  # the right song runs
+    }
+}                                                                                              # no id or nothing started: use the button
 Start-Process ('spotify:search:' + $env:ISLET_QUERY)                                           # open the search (words already encoded)
 $auto = [Windows.Automation.AutomationElement]                                                 # short name
 $only = New-Object Windows.Automation.PropertyCondition($auto::ControlTypeProperty, [Windows.Automation.ControlType]::Button)  # buttons only

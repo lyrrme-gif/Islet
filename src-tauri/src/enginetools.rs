@@ -280,7 +280,7 @@ pub fn run_plain(name: &str, args: &Value) -> Outcome {
                 Err(e) => bad(e),
             }
         }
-        // Spotify: search opens the results; play also presses the app's Play button (spotify_play.ps1).
+        // Spotify: search opens the results; play tries the song's direct link, else presses the app's Play button.
         "spotify" => {
             let Some(query) = text(args, "query") else { return bad("Missing what to look for.") };
             let words = crate::enginemedia::encode(query); // safe for the address
@@ -290,7 +290,7 @@ pub fn run_plain(name: &str, args: &Value) -> Outcome {
                     Err(e) => bad(e),
                 }
             } else {
-                crate::enginemedia::spotify_play(&words)
+                crate::enginemedia::spotify_play(query)
                     .map_or_else(bad, good)
             }
         }
