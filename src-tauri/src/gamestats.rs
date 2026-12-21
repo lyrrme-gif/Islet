@@ -70,7 +70,7 @@ fn whole(time: FILETIME) -> u64 {
 }
 
 // CPU percent between two looks. Each look is (idle, kernel, user) time; "kernel" already contains the idle time.
-fn cpu_percent(before: (u64, u64, u64), after: (u64, u64, u64)) -> u32 {
+pub(crate) fn cpu_percent(before: (u64, u64, u64), after: (u64, u64, u64)) -> u32 {
     // How much of each kind of time passed between the two looks (saturating_sub = never below zero).
     let idle = after.0.saturating_sub(before.0);
     let kernel = after.1.saturating_sub(before.1);
@@ -86,7 +86,7 @@ fn cpu_percent(before: (u64, u64, u64), after: (u64, u64, u64)) -> u32 {
 }
 
 // Read the processor times from Windows now: (idle, kernel, user).
-fn read_times() -> Option<(u64, u64, u64)> {
+pub(crate) fn read_times() -> Option<(u64, u64, u64)> {
     // Three empty boxes for Windows to fill.
     let (mut idle, mut kernel, mut user) = (FILETIME::default(), FILETIME::default(), FILETIME::default());
     // Talking to Windows, which Rust cannot check: "unsafe". If it fails we have no numbers.

@@ -44,6 +44,17 @@ pub const PAGE_DEFS: &[PageDef] = &[
         description: "Listen to what the PC is PLAYING and summarize it on a card (\"summarize what I'm hearing\", \"recap this video for 2 minutes\"). action start begins, finish ends early and summarizes, cancel drops it. It works in the background: after calling it say nothing more.",
         schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["start","finish","cancel"]},"seconds":{"type":"number","description":"How long to listen, only if the user said."}},"required":["action"]}"#,
     },
+    // ---- PC stats and speed test (src/engineTools/stats.ts) ----
+    PageDef {
+        name: "pc_stats",
+        description: "How the PC is doing: processor, memory, free disk space, time since start (\"how is my PC\", \"how much space is left\"). For battery or volume use get_status.",
+        schema: r#"{"type":"object","properties":{}}"#,
+    },
+    PageDef {
+        name: "speed_test",
+        description: "Test the internet speed (\"run a speed test\"). action cancel stops it. It works in the background and shows a card: after calling it say nothing more.",
+        schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["start","cancel"]}}}"#,
+    },
     // ---- memory (src/engineTools/memory.ts) ----
     PageDef {
         name: "memory_remember",

@@ -45,3 +45,6 @@ import "./memory";
 
 // Summarize what the PC is playing (task 144).
 import "./listen";
+
+// PC stats and the speed test (task 145).
+import "./stats";

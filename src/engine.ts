@@ -78,6 +78,9 @@ export function askEngine(text: string): Promise<number> {
   if (off("engineSelectedText")) offTools.push("selected_text");
   // Listening switched off: not offered.
   if (off("listenEnabled")) offTools.push("listen_summary");
+  // Stats and speed test switched off: not offered.
+  if (off("statsEnabled")) offTools.push("pc_stats");
+  if (off("speedTestEnabled")) offTools.push("speed_test");
   // The interpreter needs the translation card, so translation off turns both off.
   if (off("translateEnabled")) offTools.push("translate", "translate_mode");
   else if (off("interpreterEnabled")) offTools.push("translate_mode");
