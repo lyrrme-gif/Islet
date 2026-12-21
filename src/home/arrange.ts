@@ -1,17 +1,27 @@
 // arrange.ts: places all widgets by itself. It is used by the arrange button on the edit shelf, and as a rescue when tiles would lie on top of each other.
+import { OPEN_SIZE } from "../settings"; // the normal open island size
 import { GAP, footprint, limitsFor, type Metrics, type Placement } from "./layout"; // the gap, the natural sizes, the size limits and the types
 import type { Widget } from "./widgets"; // what a widget is
 
-// Pack the tiles into columns, left to right, keeping the order they have now. Tiles start at their medium size and are made smaller one by one until everything fits. Small tiles share a column. Changes the list in place; false = it cannot fit, nothing changed.
-export function arrange(list: Placement[], catalog: Widget[], m: Metrics): boolean {
-  // One entry per tile, in reading order (left to right, then top to bottom), with the three sizes it can try.
-  const items = [...list].sort((a, b) => a.x - b.x || a.y - b.y).flatMap((place) => {
+// The looks a layout can have. Each says which size the tile at place i starts with: 0 = big, 1 = medium, 2 = small.
+export const STYLES: Array<(i: number) => number> = [
+  () => 1, // all medium
+  () => 2, // all small, two rows
+  (i) => (i === 0 ? 0 : 2), // one big tile, the rest small
+  (i) => (i % 2 === 0 ? 1 : 2), // medium and small in turn
+];
+
+// Pack the tiles into columns, left to right, in the given order (ids), or else the order they have now. Tiles start at the size the style says and are made smaller one by one until everything fits. Small tiles share a column. Changes the list in place; false = it cannot fit, nothing changed.
+export function arrange(list: Placement[], catalog: Widget[], m: Metrics, style = 0, order?: string[]): boolean {
+  // One entry per tile, in reading order (left to right, then top to bottom), with the four sizes it can try.
+  const sorted = [...list].sort((a, b) => (order ? order.indexOf(a.id) - order.indexOf(b.id) : a.x - b.x || a.y - b.y));
+  const items = sorted.flatMap((place, index) => {
     const widget = catalog.find((w) => w.id === place.id); // the widget of this tile
     if (!widget) return []; // unknown widget: leave it out
     const lim = limitsFor(widget, m); // its smallest and biggest size
     const keep = (s: { w: number; h: number }) => ({ w: Math.max(lim.minW, Math.min(lim.maxW, s.w)), h: Math.max(lim.minH, Math.min(lim.maxH, s.h)) }); // hold a size inside those limits
-    const sizes = [keep(footprint(widget, "medium", m)), keep(footprint(widget, "small", m)), { w: lim.minW, h: lim.minH }]; // medium, small, smallest
-    return [{ place, lim, sizes, step: 0 }]; // step = which of the three sizes it uses now
+    const sizes = [keep(footprint(widget, "big", m)), keep(footprint(widget, "medium", m)), keep(footprint(widget, "small", m)), { w: lim.minW, h: lim.minH }]; // big, medium, small, smallest
+    return [{ place, lim, sizes, step: STYLES[style % STYLES.length](index) }]; // step = which of the four sizes it uses now
   });
   type Item = (typeof items)[number]; // the shape of one entry
   const size = (i: Item) => i.sizes[i.step]; // the size it uses now
@@ -33,15 +43,15 @@ export function arrange(list: Placement[], catalog: Widget[], m: Metrics): boole
   };
   const widthOf = (col: Item[]) => Math.max(...col.map((i) => size(i).w)); // a column is as wide as its widest tile
   const total = (cols: Item[][]) => cols.reduce((sum, col) => sum + widthOf(col) + GAP, -GAP); // all columns plus the gaps between them
-  let cols = columns(); // first try: everything medium
+  let cols = columns(); // first try: the style's own sizes
   while (total(cols) > m.maxW) {
     // Too wide: make one tile smaller. The least shrunk first, then the widest, then the last one.
-    const next = items.filter((i) => i.step < 2).reverse().sort((a, b) => a.step - b.step || size(b).w - size(a).w)[0];
+    const next = items.filter((i) => i.step < 3).reverse().sort((a, b) => a.step - b.step || size(b).w - size(a).w)[0];
     if (!next) return false; // everything is already at its smallest: give up
     next.step++; // one size smaller
     cols = columns(); // pack again
   }
-  let x = 0; // the left edge of the next column
+  let x = Math.max(0, Math.floor((OPEN_SIZE.width - 44 - total(cols)) / 2)); // a narrow layout sits in the middle of the normal island (44 = the page padding)
   for (const col of cols) {
     const width = widthOf(col); // this column's width
     const spare = m.maxH - col.reduce((sum, i) => sum + size(i).h + GAP, -GAP); // height still empty in this column

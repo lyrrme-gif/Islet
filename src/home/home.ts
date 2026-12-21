@@ -290,11 +290,39 @@ function removeWidget(id: string): void {
   render();
 }
 
+// The layouts already offered since editing started, and how many times the arrange button was pressed.
+const offered = new Set<string>();
+let turn = 0;
+// A layout written as one short text, so two layouts can be compared.
+function signature(list: Placement[]): string {
+  return list.map((p) => `${p.id}:${p.x},${p.y},${p.w},${p.h}`).sort().join(";");
+}
+// The arrange button: show a layout that has not been offered yet. The first press keeps your order; later presses also mix the order. Nothing is saved (the check does that).
+function suggest(): void {
+  const m = metrics();
+  offered.add(signature(layout)); // what is on screen now does not count as new
+  for (let attempt = 0; attempt < 80; attempt++) {
+    const order = turn === 0 ? undefined : layout.map((p) => ({ id: p.id, key: Math.random() })).sort((a, b) => a.key - b.key).map((p) => p.id); // a shuffled order
+    const trial = layout.map((p) => ({ ...p })); // try on copies
+    const ok = arrange(trial, WIDGETS, m, turn++, order); // the next style
+    if (!ok) continue;
+    for (const p of trial) fit(p, m, limitsOf(p.id)); // the same rule render() applies
+    if (offered.has(signature(trial))) continue; // seen before: try another
+    layout = trial;
+    offered.add(signature(layout));
+    render();
+    return;
+  }
+  offered.clear(); // every possibility was shown: start over at the next press
+}
+
 // Start edit mode: remember the layout as it is now (a copy, so later changes cannot touch it).
 function startEditing(): void {
   // Copy every placement.
   snapshot = layout.map((p) => ({ ...p }));
   editing = true;
+  offered.clear(); // a new editing session starts with fresh suggestions
+  turn = 0;
   render();
 }
 
@@ -501,7 +529,7 @@ function renderShelf(): void {
     return `<button type="button" class="shelf-item" data-widget="${w.id}" data-placed="${placed}" title="${w.label}"><span class="shelf-icon">${picture}</span>${placed ? `<span class="shelf-badge">${BADGE_ICON}</span>` : ""}<span class="shelf-name">${w.label}</span></button>`;
   }).join("");
   // The shelf: the icons (they scroll sideways when there are many), then the X and the check.
-  shelf.innerHTML = `<div class="shelf-items">${items}</div><div class="shelf-end"><button type="button" class="shelf-round" data-act="arrange" title="Arrange by itself" aria-label="Arrange the widgets by itself">${ARRANGE_ICON}</button><button type="button" class="shelf-round" data-act="cancel" aria-label="Cancel and throw the changes away">${CANCEL_ICON}</button><button type="button" class="shelf-round" data-act="save" data-primary="true" aria-label="Save the changes">${SAVE_ICON}</button></div>`;
+  shelf.innerHTML = `<div class="shelf-items">${items}</div><div class="shelf-end"><button type="button" class="shelf-round" data-act="arrange" title="Suggest a layout" aria-label="Suggest another layout">${ARRANGE_ICON}</button><button type="button" class="shelf-round" data-act="cancel" aria-label="Cancel and throw the changes away">${CANCEL_ICON}</button><button type="button" class="shelf-round" data-act="save" data-primary="true" aria-label="Save the changes">${SAVE_ICON}</button></div>`;
 }
 
 // True for a moment after a press on a shelf icon was handled by onShelfDown, so the click the browser sends afterwards does not add the widget a second time or act on a button.
@@ -659,11 +687,8 @@ function onShelfClick(event: Event): void {
   // The button that was pressed (the picture inside can be the click target, so look for the button around it).
   const button = (event.target as Element).closest<HTMLElement>("button");
   if (!button) return;
-  // The squares = place every widget by itself (not saved yet: the X still brings the old layout back).
-  if (button.dataset.act === "arrange") {
-    if (arrange(layout, WIDGETS, metrics())) render();
-    return;
-  }
+  // The squares = suggest another layout (not saved yet: the X still brings the old layout back).
+  if (button.dataset.act === "arrange") return suggest();
   // X = back to the old layout, check = keep the new one.
   if (button.dataset.act === "cancel") return stopEditing(false);
   if (button.dataset.act === "save") return stopEditing(true);
