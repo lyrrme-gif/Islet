@@ -147,13 +147,20 @@ function metrics(): Metrics {
 
 // Did Home make the island wider? Only then may Home make it narrow again (see applyWidth).
 let grewIsland = false;
+// While a tile is dragged or resized the island keeps ONE width (this many pixels of widget area). null = follow the tiles. Without it the width and the dragged tile chase each other: a wider island moves the tiles, which changes the width again, and everything jumps.
+let heldWidth: number | null = null;
+// Hold the island wide enough for the tiles plus some room to move into (never past the widest Home).
+function holdWidth(room: number): void {
+  heldWidth = Math.min(metrics().maxW, Math.max(OPEN_SIZE.width - SIDE_PADDING, usedWidth(layout) + room)); // never narrower than the normal island
+  applyWidth(); // the island glides there once
+}
 
 // Make the island as wide as the widgets need: the widest right edge of any widget, minus the width the normal island already has. Only the Home tab being CHOSEN counts (not "on screen"), so the island already has the right width when it opens; any other tab chosen = back to the normal width.
 function applyWidth(): void {
   // The width of the widget area at the normal island size.
   const base = OPEN_SIZE.width - SIDE_PADDING;
   // The extra width, in whole pixels (so the island's edge never lands between two screen dots). Never negative.
-  const extra = state.tab === "home" ? Math.max(0, Math.round(usedWidth(layout) - base)) : 0;
+  const extra = state.tab === "home" ? Math.max(0, Math.round((heldWidth ?? usedWidth(layout)) - base)) : 0;
   // Home needs no extra width and never asked for any: leave the width alone. Another tab may have set it (the Music lyrics), and this function also runs while Home is hidden.
   if (extra === 0 && !grewIsland) return;
   // Remember whether the extra width on the island is Home's own.
@@ -353,9 +360,10 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
     const now = grid.getBoundingClientRect();
     me.x = lastX - now.left - grabX;
     me.y = lastY - now.top - grabY;
-    fit(me, m, lim);
+    const room = { ...m, maxW: heldWidth ?? m.maxW }; // tiles stay inside the width the island is holding, so none is cut off
+    fit(me, room, lim);
     // Push the others away. When that is not possible (no room), the tile simply stays at its last good spot.
-    if (!pushApart(trial, place.id, m)) return;
+    if (!pushApart(trial, place.id, room)) return;
     // Show it.
     applyPlacements(trial);
     applyWidth();
@@ -366,6 +374,7 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
     if (move.buttons === 0) return onEnd();
     lastX = move.clientX;
     lastY = move.clientY;
+    if (heldWidth === null && Math.hypot(lastX - down.clientX, lastY - down.clientY) > 3) holdWidth(place.w + GAP); // room for one more tile of this size
     follow();
   };
   // Every frame while the drag lasts, place the tile again (only matters while the island glides and the pointer stands still).
@@ -385,7 +394,9 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
     window.removeEventListener("pointercancel", onEnd);
     window.removeEventListener("blur", onEnd);
     tile.classList.remove("dragging");
+    heldWidth = null; // let go: the island fits the tiles again
     settle();
+    applyWidth();
   };
   window.addEventListener("blur", onEnd);
   // The listeners sit on the window, so they live on while the pointer leaves the tile.
@@ -426,6 +437,7 @@ function startResize(down: PointerEvent, place: Placement, widget: Widget, tile:
   // While the pointer moves: the new width and / or height, kept between the minimum and the room that is left to the edge of the area. The widgets it now covers are pushed sideways; when that is not possible (no room) the size stays at its last good value.
   const onMove = (move: PointerEvent): void => {
     if (move.buttons === 0) return onEnd();
+    if (heldWidth === null && Math.hypot(move.clientX - pointerX, move.clientY - pointerY) > 3) holdWidth(lim.maxW - startW); // room to grow into
     // A fresh copy of the start layout, with the tile at its new size.
     const trial = base.map((p) => ({ ...p }));
     const me = trial.find((p) => p.id === place.id);
@@ -439,8 +451,9 @@ function startResize(down: PointerEvent, place: Placement, widget: Widget, tile:
       if (me.y + me.h > m.maxH) me.y = m.maxH - me.h;
     }
     // Keep the whole box inside the area and inside the limits (when it got wider than the room to the right, this moves it left).
-    fit(me, m, lim);
-    if (!pushApart(trial, place.id, m)) return;
+    const room = { ...m, maxW: heldWidth ?? m.maxW }; // tiles stay inside the width the island is holding, so none is cut off
+    fit(me, room, lim);
+    if (!pushApart(trial, place.id, room)) return;
     // Show it (the look switch and the island width follow).
     applyPlacements(trial);
     applyWidth();
@@ -451,7 +464,9 @@ function startResize(down: PointerEvent, place: Placement, widget: Widget, tile:
     window.removeEventListener("pointerup", onEnd);
     window.removeEventListener("pointercancel", onEnd);
     window.removeEventListener("blur", onEnd);
+    heldWidth = null; // let go: the island fits the tiles again
     settle();
+    applyWidth();
   };
   window.addEventListener("blur", onEnd);
   // The listeners sit on the window, so they live on while the pointer is outside the tile.

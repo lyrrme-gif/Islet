@@ -5,6 +5,11 @@
   padding: 18px 22px;
 }
 
+/* While editing, the widget area changes width at the same speed as the black island (it used to jump there at once, so tiles stuck out of the edge until the island caught up). */
+html[data-home-edit="on"] #notch[data-mode="open"] #tab-area {
+  transition: width var(--notch-time) var(--notch-ease);
+}
+
 /* The stage: the box the tile layer is laid over. It fills the page's inside (inside the padding that tabs.css gives every tab page). */
 .home-stage {
   /* The layers inside are placed relative to this box. */
