@@ -126,7 +126,7 @@ fn system_prompt() -> String {
 
 // The page asks a question (the words the user said). "fast_path" = run plain commands without the model. Returns the turn number at once; what happens comes later as events.
 #[tauri::command]
-pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String, fast_path: bool) -> Result<u64, String> {
+pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String, fast_path: bool, selected_text: bool) -> Result<u64, String> {
     // Clean the question and refuse nonsense.
     let text = text.trim().to_string();
     if text.is_empty() {
@@ -160,7 +160,7 @@ pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String,
         // Frees the "busy" flag at the end, whatever happens.
         let _guard = BusyGuard;
         // Do the work.
-        run_turn(&app, turn, &provider, &model);
+        run_turn(&app, turn, &provider, &model, selected_text);
     });
     // The page can already show "thinking" for this turn number.
     Ok(turn)
@@ -226,11 +226,15 @@ fn execute(app: &AppHandle, turn: u64, call: &ToolCall) -> Outcome {
 }
 
 // Answer the last question: the loop of model answers and tool runs. Pushes the pieces, remembers the answer.
-fn run_turn(app: &AppHandle, turn: u64, provider: &str, model: &str) {
+fn run_turn(app: &AppHandle, turn: u64, provider: &str, model: &str, selected_text: bool) {
     // The history length now (the question is the last message): used to undo a failed turn.
     let base = history().len();
     // The tools the model may use.
-    let tools = enginetools::specs();
+    let mut tools = enginetools::specs();
+    // Reading the selected text is switched off in Settings: the model is not even told the tool exists.
+    if !selected_text {
+        tools.retain(|tool| tool.name != "selected_text");
+    }
     // How many tool calls ran so far, and whether any ran.
     let mut calls_used = 0usize;
     let mut used_tools = false;
@@ -270,7 +274,10 @@ fn run_turn(app: &AppHandle, turn: u64, provider: &str, model: &str) {
         used_tools = true;
         for call in &reply.calls {
             // Over the limit: do not run, but still answer the call.
-            let outcome = if calls_used >= MAX_CALLS {
+            let outcome = if !selected_text && call.name == "selected_text" {
+                // It may still remember the tool from before the switch was turned off.
+                Outcome { ok: false, text: "Reading the selected text is turned off in Settings.".to_string() }
+            } else if calls_used >= MAX_CALLS {
                 Outcome { ok: false, text: "Too many actions in one request.".to_string() }
             } else {
                 calls_used += 1;

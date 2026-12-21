@@ -70,7 +70,9 @@ export function askEngine(text: string): Promise<number> {
   // Rust does the rest.
   // The fast path switch (plain commands run without the model).
   const fastPath = getSetting("engineFastPath") !== "off";
-  return invoke<number>("engine_ask", { text, provider, model, fastPath });
+  // May the model read the text selected in another app?
+  const selectedText = getSetting("engineSelectedText") !== "off";
+  return invoke<number>("engine_ask", { text, provider, model, fastPath, selectedText });
 }
 
 // Stop the answer that is being written (what came so far stays).
