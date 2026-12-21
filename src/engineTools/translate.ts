@@ -4,6 +4,8 @@
 import { invoke } from "@tauri-apps/api/core";
 // The island manager: register the card, show it, end it.
 import { registerActivity, showActivity, endActivity } from "../activities";
+// The chip that says the session ended.
+import { showEngineChip } from "../popups/engineChip";
 // Register the tool with the bridge.
 import { registerEngineAction } from "../engineActions";
 // Read the settings.
@@ -70,7 +72,17 @@ function draw(from: string, to: string): void {
   // Close button.
   const close = el("button", "tc-x", "✕");
   // Clicking it ends the card (stopPropagation: the island must not treat it as a click on itself).
-  close.onclick = (e) => { e.stopPropagation(); endActivity("translate-card"); };
+  close.onclick = (e) => {
+    e.stopPropagation();
+    // During an interpreter session the cross also ends the session (otherwise the next sentence would bring the card back).
+    if (session) {
+      session = null;
+      tellRust();
+      // Say so on the island, so the end of the session is not silent.
+      showEngineChip({ text: "Interpreter off", icon: "check", tone: "info" });
+    }
+    endActivity("translate-card");
+  };
   head.append(close);
   // The translation, big. dir="auto" lets Arabic and Hebrew read right to left by themselves.
   const result = el("div", "tc-result", shown.translation);

@@ -45,6 +45,9 @@ static TURN: AtomicU64 = AtomicU64::new(0);
 // The two languages of the interpreter session that runs now (None = no session). The page tells us (engine_interpreter).
 static INTERPRETER: Mutex<Option<(String, String)>> = Mutex::new(None);
 
+// True after a session ended: the talk history still holds "translate everything", so the model must be told it is over.
+static INTERPRETER_ENDED: AtomicBool = AtomicBool::new(false);
+
 // A copy of the running session's languages.
 fn interpreter() -> Option<(String, String)> {
     // Keep going with the data even if a thread once crashed while holding the lock.
@@ -72,8 +75,14 @@ pub fn engine_interpreter(a: Option<String>, b: Option<String>) {
     let short = |name: String| name.chars().take(30).collect::<String>();
     // Both names = a session, anything else = none.
     let pair = a.zip(b).map(|(a, b)| (short(a), short(b)));
-    // Remember it.
-    *INTERPRETER.lock().unwrap_or_else(|e| e.into_inner()) = pair;
+    // Remember it, and note whether a running session just ended.
+    let mut session = INTERPRETER.lock().unwrap_or_else(|e| e.into_inner());
+    if pair.is_some() {
+        INTERPRETER_ENDED.store(false, Ordering::SeqCst);
+    } else if session.is_some() {
+        INTERPRETER_ENDED.store(true, Ordering::SeqCst);
+    }
+    *session = pair;
 }
 
 // Takes the history lock even if a thread once crashed while holding it (the data inside is still fine).
@@ -245,6 +254,8 @@ fn run_turn(app: &AppHandle, turn: u64, provider: &str, model: &str, selected_te
         // Read again every round: the model may have just started or stopped a session.
         if let Some((a, b)) = interpreter() {
             rules.push_str(&interpreter_rule(&a, &b));
+        } else if INTERPRETER_ENDED.load(Ordering::SeqCst) {
+            rules.push_str(" Interpreter mode has ENDED: ignore the earlier instruction to translate every sentence, and answer normally.");
         }
         let mut messages = vec![Message::System(rules)];
         messages.extend(history().iter().cloned());
