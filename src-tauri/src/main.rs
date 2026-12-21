@@ -93,6 +93,7 @@ mod ptt;
 // Speech to text (task 103, E4b): enginestt.rs sends the recorded voice to a Whisper service and gives back the words.
 mod enginestt;
 // The things the engine can DO (task 103, E5): enginetools.rs is the tool table and runs the tools. fastpath.rs (E7) runs plain commands without asking the model.
+mod enginemedia; // YouTube and Spotify search / play
 mod enginetools;
 // The tools that live in the page (task 139, P1): the bridge between the engine and the island page.
 mod enginepage;
