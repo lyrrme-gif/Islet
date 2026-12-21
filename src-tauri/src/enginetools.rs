@@ -63,7 +63,7 @@ const DEFS: [Def; 18] = [
     Def { name: "now_playing", permission: Permission::Safe, description: "Find out which song (title and artist) is playing right now.", schema: r#"{"type":"object","properties":{}}"# },
     Def { name: "open_app", permission: Permission::Safe, description: "Open an installed app by its name, as it appears in the Start menu (for example Spotify, Discord, Notepad, Google Chrome).", schema: r#"{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}"# },
     Def { name: "youtube", permission: Permission::Safe, description: "YouTube: play the best video for some words, or show the search results.", schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["play","search"]},"query":{"type":"string"}},"required":["action","query"]}"# },
-    Def { name: "spotify_search", permission: Permission::Safe, description: "Show the search results for a song, artist or playlist in the Spotify app. It cannot start playing.", schema: r#"{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}"# },
+    Def { name: "spotify", permission: Permission::Safe, description: "Spotify app: play the top result for a song, artist or playlist, or only show the search results.", schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["play","search"]},"query":{"type":"string"}},"required":["action","query"]}"# },
     Def { name: "open_url", permission: Permission::Safe, description: "Open a web address (http or https) in the default browser.", schema: r#"{"type":"object","properties":{"url":{"type":"string"}},"required":["url"]}"# },
     Def { name: "wifi_set", permission: Permission::Safe, description: "Switch Wi-Fi on or off.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
     Def { name: "bluetooth_set", permission: Permission::Safe, description: "Switch Bluetooth on or off.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
@@ -280,12 +280,18 @@ pub fn run_plain(name: &str, args: &Value) -> Outcome {
                 Err(e) => bad(e),
             }
         }
-        // Spotify: open the app on its search page.
-        "spotify_search" => {
+        // Spotify: search opens the results; play also presses the app's Play button (spotify_play.ps1).
+        "spotify" => {
             let Some(query) = text(args, "query") else { return bad("Missing what to look for.") };
-            match launch(&format!("spotify:search:{}", crate::enginemedia::encode(query))) {
-                Ok(()) => good(format!("Spotify results for {query}.")),
-                Err(e) => bad(e),
+            let words = crate::enginemedia::encode(query); // safe for the address
+            if text(args, "action") == Some("search") {
+                match launch(&format!("spotify:search:{words}")) {
+                    Ok(()) => good(format!("Spotify results for {query}.")),
+                    Err(e) => bad(e),
+                }
+            } else {
+                crate::enginemedia::spotify_play(&words)
+                    .map_or_else(bad, good)
             }
         }
         // Switches.

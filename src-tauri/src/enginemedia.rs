@@ -32,6 +32,18 @@ pub fn top_video(query: &str) -> Result<(String, String), String> {
     first_video(&page).ok_or_else(|| "No video found.".to_string())
 }
 
+// Play the top Spotify result (the words must already be encoded). Takes a few seconds.
+pub fn spotify_play(words: &str) -> Result<String, String> {
+    use std::os::windows::process::CommandExt; // to hide the console window
+    let out = std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", include_str!("spotify_play.ps1")]) // the script is built into the program
+        .env("ISLET_QUERY", words) // handed over as data, never as script text
+        .creation_flags(0x0800_0000) // no window
+        .output().map_err(|e| e.to_string())?;
+    let said = String::from_utf8_lossy(&out.stdout).trim().to_string(); // the script's one sentence
+    if out.status.success() { Ok(said) } else { Err("Could not start the song in Spotify.".to_string()) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
