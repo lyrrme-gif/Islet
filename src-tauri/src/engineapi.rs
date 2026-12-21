@@ -494,7 +494,7 @@ mod tests {
     fn providers_match_key_store() {
         // Every provider of this file is known to the key store, and the other way round.
         let ours: Vec<&str> = PROVIDERS.iter().map(|p| p.id).collect();
-        assert_eq!(ours, crate::enginekeys::PROVIDERS.to_vec());
+        assert_eq!(ours, crate::enginekeys::PROVIDERS.iter().copied().filter(|p| *p != "tmdb").collect::<Vec<_>>()); // tmdb is a film database, not a model provider
     }
 
     // The OpenAI-style body has system / user / assistant (with tool_calls, arguments as text) / tool messages and the tool list.

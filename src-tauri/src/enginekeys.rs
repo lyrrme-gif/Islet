@@ -19,7 +19,7 @@ use windows::Win32::Security::Cryptography::{CryptProtectData, CryptUnprotectDat
 use windows::core::w;
 
 // The providers the engine knows. Anything else is refused, so the file can only ever hold these names.
-pub const PROVIDERS: [&str; 5] = ["openrouter", "groq", "gemini", "openai", "claude"];
+pub const PROVIDERS: [&str; 6] = ["openrouter", "groq", "gemini", "openai", "claude", "tmdb"];
 // The longest key we accept (real keys are about 50 to 200 characters). Stops a runaway paste.
 const MAX_KEY_LEN: usize = 500;
 // A fixed extra secret mixed into the lock ("entropy"). Another program on this PC that also uses DPAPI cannot unlock our keys without knowing it.

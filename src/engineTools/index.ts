@@ -33,3 +33,6 @@ import "./math";
 
 // P12: windows and desktop control (minimize, snap, lock ...).
 import "./windows";
+
+// Search result cards.
+import "./search";

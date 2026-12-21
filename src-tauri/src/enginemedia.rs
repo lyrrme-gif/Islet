@@ -57,7 +57,7 @@ pub fn pick_track(page: &str, query: &str) -> Option<(String, String)> {
 }
 
 // Run a short PowerShell script without a window; the values are handed over as data, never as script text.
-fn powershell(script: &str, values: &[(&str, &str)]) -> Result<std::process::Output, String> {
+pub fn powershell(script: &str, values: &[(&str, &str)]) -> Result<std::process::Output, String> {
     use std::os::windows::process::CommandExt; // to hide the console window
     std::process::Command::new("powershell.exe")
         .args(["-NoProfile", "-NonInteractive", "-Command", script])

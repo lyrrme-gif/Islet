@@ -38,7 +38,17 @@ pub struct PageDef {
 
 // All the tools that live in the page. Each step of task 139 adds its rows here.
 pub const PAGE_DEFS: &[PageDef] = &[
-    // ---- P2: timers, stopwatch / pomodoro, alarms, reminders (src/engineTools/time.ts) ----
+    // ---- search result cards (src/engineTools/search.ts) ----
+    PageDef {
+        name: "search_cards",
+        description: "Show search results as cards on the island. kind: youtube (videos), movies (films and series), web (everything else).",
+        schema: r#"{"type":"object","properties":{"kind":{"type":"string","enum":["youtube","movies","web"]},"query":{"type":"string"}},"required":["kind","query"]}"#,
+    },
+    PageDef {
+        name: "open_result",
+        description: "Open result number N of the cards on screen (\"play the second one\").",
+        schema: r#"{"type":"object","properties":{"number":{"type":"integer"}},"required":["number"]}"#,
+    },    // ---- P2: timers, stopwatch / pomodoro, alarms, reminders (src/engineTools/time.ts) ----
     PageDef {
         name: "timer_set",
         description: "Start a countdown timer NOW (\"timer for 10 minutes\", \"set a 30 second timer\"). Replaces a timer that already runs.",

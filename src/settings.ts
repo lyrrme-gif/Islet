@@ -367,6 +367,7 @@ export const SETTINGS: Setting[] = [
   { id: "engineModel_claude", section: "engine", group: "Models", label: "Claude model", kind: "text", default: "claude-haiku-5-5", maxLength: 120, help: "A model name from docs.claude.com." },
   // The keys. Each is saved by Rust, locked with Windows DPAPI: only this Windows user on this PC can read it. It is not in the backup file and the page can never read it back.
   { id: "engineKey_openrouter", section: "engine", group: "API keys", label: "OpenRouter key", kind: "text", default: "", control: "key", help: "Locked on this PC. Paste it, press Save." },
+  { id: "engineKey_tmdb", section: "engine", group: "API keys", label: "TMDB key (movies and series)", kind: "text", default: "", control: "key" },
   { id: "engineKey_groq", section: "engine", group: "API keys", label: "Groq key", kind: "text", default: "", control: "key" },
   { id: "engineKey_gemini", section: "engine", group: "API keys", label: "Gemini key", kind: "text", default: "", control: "key" },
   { id: "engineKey_openai", section: "engine", group: "API keys", label: "OpenAI key", kind: "text", default: "", control: "key" },
