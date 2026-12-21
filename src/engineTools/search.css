@@ -9,3 +9,5 @@
 .sc-words { display: flex; flex-direction: column; min-width: 0; }
 .sc-words * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sc-words small { opacity: 0.6; }
+/* Every line of the card takes the full width, whatever the island's own rules say. */
+#search-cards > * { align-self: stretch; }
