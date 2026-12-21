@@ -30,7 +30,7 @@ const PLAYING_LEVEL: f32 = 0.009;
 // How loud (0 to 1) a speaker is during "seconds" seconds (0 when it plays nothing or cannot be opened).
 fn loudness_of(device: &IMMDevice, seconds: f32) -> f32 {
     // Listen briefly; any Windows problem counts as "silent".
-    match capture_from(device, seconds) {
+    match capture_from(device, seconds, None) {
         Ok((sound, _, _)) => sound.iter().fold(0.0f32, |max, value| max.max(value.abs())),
         Err(_) => 0.0,
     }
@@ -64,24 +64,30 @@ fn choose_device() -> windows::core::Result<IMMDevice> {
 
 // Record "seconds" seconds of the speaker that is playing, as 16 kHz mono numbers. The error is a sentence for the user.
 pub fn record(seconds: u32) -> Result<Vec<i16>, String> {
+    // The whole time, no early stop.
+    record_until(seconds, None)
+}
+
+// The same, but "stop" can end it early.
+pub fn record_until(seconds: u32, stop: Option<&std::sync::atomic::AtomicBool>) -> Result<Vec<i16>, String> {
     // Windows' audio objects need COM switched on for this thread (a second call is harmless).
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
     }
     // Pick the speaker, then listen to it; turn any Windows error into a plain sentence.
     let device = choose_device().map_err(|e| format!("I could not find a speaker to listen to ({e})."))?;
-    let (sound, channels, rate) = capture_from(&device, seconds as f32).map_err(|e| format!("I could not listen to the PC's sound ({e})."))?;
+    let (sound, channels, rate) = capture_from(&device, seconds as f32, stop).map_err(|e| format!("I could not listen to the PC's sound ({e})."))?;
     // Nothing arrived at all (Windows sends nothing while the speaker is silent) or only silence.
     let loudest = sound.iter().fold(0.0f32, |max, value| max.max(value.abs()));
     if sound.is_empty() || loudest < PLAYING_LEVEL {
-        return Err("The capture was silent. Play the song on this PC (not muted) and try again.".to_string());
+        return Err("The capture was silent. Play it on this PC (not muted) and try again.".to_string());
     }
     // To 16 kHz mono.
     Ok(to_16k_mono(&sound, channels, rate))
 }
 
 // Listen to ONE speaker for "seconds" seconds. Returns all numbers (channels side by side, between -1 and 1), the number of channels and the rate.
-fn capture_from(device: &IMMDevice, seconds: f32) -> windows::core::Result<(Vec<f32>, usize, u32)> {
+fn capture_from(device: &IMMDevice, seconds: f32, stop: Option<&std::sync::atomic::AtomicBool>) -> windows::core::Result<(Vec<f32>, usize, u32)> {
     // Everything here talks to Windows, which Rust cannot check, so it is "unsafe".
     unsafe {
         // The audio client of that speaker.
@@ -125,7 +131,7 @@ fn capture_from(device: &IMMDevice, seconds: f32) -> windows::core::Result<(Vec<
         let began = Instant::now();
         let length = Duration::from_secs_f32(seconds);
         // Collect packets until the time is up.
-        while began.elapsed() < length {
+        while began.elapsed() < length && !stop.is_some_and(|s| s.load(std::sync::atomic::Ordering::SeqCst)) {
             // How many frames (one number per channel) are waiting in the next packet (0 = none).
             let mut frames = capture.GetNextPacketSize()?;
             // Read every waiting packet.

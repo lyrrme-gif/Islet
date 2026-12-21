@@ -76,6 +76,8 @@ export function askEngine(text: string): Promise<number> {
   const off = (id: string) => getSetting(id) === "off";
   const offTools: string[] = [];
   if (off("engineSelectedText")) offTools.push("selected_text");
+  // Listening switched off: not offered.
+  if (off("listenEnabled")) offTools.push("listen_summary");
   // The interpreter needs the translation card, so translation off turns both off.
   if (off("translateEnabled")) offTools.push("translate", "translate_mode");
   else if (off("interpreterEnabled")) offTools.push("translate_mode");

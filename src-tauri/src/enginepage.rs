@@ -38,6 +38,12 @@ pub struct PageDef {
 
 // All the tools that live in the page. Each step of task 139 adds its rows here.
 pub const PAGE_DEFS: &[PageDef] = &[
+    // ---- summarize what is playing (src/engineTools/listen.ts) ----
+    PageDef {
+        name: "listen_summary",
+        description: "Listen to what the PC is PLAYING and summarize it on a card (\"summarize what I'm hearing\", \"recap this video for 2 minutes\"). action start begins, finish ends early and summarizes, cancel drops it. It works in the background: after calling it say nothing more.",
+        schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["start","finish","cancel"]},"seconds":{"type":"number","description":"How long to listen, only if the user said."}},"required":["action"]}"#,
+    },
     // ---- memory (src/engineTools/memory.ts) ----
     PageDef {
         name: "memory_remember",
