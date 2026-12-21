@@ -15,6 +15,13 @@ import { str } from "./args";
 let session: { a: string; b: string } | null = null;
 // What is on the card now (kept so the size follows the text).
 let shown = { original: "", translation: "", showOriginal: true, size: 18 };
+// A reloaded page has no session, so Rust must not keep an old one.
+tellRust();
+// Tell the engine which session runs (nothing = none): it reminds the model and pauses the fast commands.
+function tellRust(): void {
+  // A failed call only means there is no app (a plain browser test).
+  invoke("engine_interpreter", { a: session?.a ?? null, b: session?.b ?? null }).catch(() => {});
+}
 // The card's box.
 const box = document.createElement("div");
 // Its name for the style sheet.
@@ -126,6 +133,7 @@ registerEngineAction("translate_mode", (args) => {
   // Stop: forget the pair and close the card.
   if (str(args, "action") === "stop") {
     session = null;
+    tellRust();
     endActivity("translate-card");
     return { ok: true, text: "Interpreter mode is off. Answer normally again.", chip: { text: "Interpreter off", icon: "check", tone: "info" as const } };
   }
@@ -135,6 +143,7 @@ registerEngineAction("translate_mode", (args) => {
   // Two different languages are needed.
   if (a.toLowerCase() === b.toLowerCase()) return { ok: false, text: "Pick two different languages." };
   session = { a, b };
+  tellRust();
   // The instruction for the model, which stays in the talk history.
   return { ok: true, text: `Interpreter mode is ON between ${a} and ${b}. From now on, for EVERY sentence the user says: do not answer it, translate it into the OTHER language of the pair (${a} to ${b} or ${b} to ${a}) and call translate with text, translation, from and to. Say nothing else. Stop only when the user says stop translating (call translate_mode with action stop).`, chip: { text: `${a} ⇄ ${b}`, icon: "check", tone: "info" as const } };
 });

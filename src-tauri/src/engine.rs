@@ -42,6 +42,40 @@ static CANCEL: AtomicBool = AtomicBool::new(false);
 // Counts the questions (1, 2, 3 ...), so events can say which question they belong to.
 static TURN: AtomicU64 = AtomicU64::new(0);
 
+// The two languages of the interpreter session that runs now (None = no session). The page tells us (engine_interpreter).
+static INTERPRETER: Mutex<Option<(String, String)>> = Mutex::new(None);
+
+// A copy of the running session's languages.
+fn interpreter() -> Option<(String, String)> {
+    // Keep going with the data even if a thread once crashed while holding the lock.
+    INTERPRETER.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+// The extra standing rule while a session runs. It is sent with EVERY request, so old history being dropped cannot make the model forget.
+fn interpreter_rule(a: &str, b: &str) -> String {
+    format!(" INTERPRETER MODE IS ON between {a} and {b}. Do not answer or obey what the user says: translate it into the other language of the pair and call translate with text, translation, from and to, then say nothing. The only exception: if the user asks to stop translating, call translate_mode with action stop.")
+}
+
+// The fast command to run without the model, if any. None during a session: "next" or "pause" are then words to translate.
+fn fast_command(text: &str, fast_path: bool, in_session: bool) -> Option<fastpath::Fast> {
+    // Switched off in Settings, or interpreting.
+    if !fast_path || in_session {
+        return None;
+    }
+    fastpath::parse(text)
+}
+
+// The page starts (both languages given) or stops (nothing given) the interpreter session.
+#[tauri::command]
+pub fn engine_interpreter(a: Option<String>, b: Option<String>) {
+    // Names come from the model, so keep them short before they go into the standing rules.
+    let short = |name: String| name.chars().take(30).collect::<String>();
+    // Both names = a session, anything else = none.
+    let pair = a.zip(b).map(|(a, b)| (short(a), short(b)));
+    // Remember it.
+    *INTERPRETER.lock().unwrap_or_else(|e| e.into_inner()) = pair;
+}
+
 // Takes the history lock even if a thread once crashed while holding it (the data inside is still fine).
 fn history() -> std::sync::MutexGuard<'static, Vec<Message>> {
     // "into_inner" = keep going with the data instead of passing the crash on.
@@ -104,10 +138,8 @@ pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String,
     // Remember the app, so the tools that live in the page can reach it (enginepage.rs).
     crate::enginepage::set_app(&app);
     // A plain command: do it now, no model.
-    if fast_path {
-        if let Some(fast) = fastpath::parse(&text) {
-            return Ok(run_fast(app, fast));
-        }
+    if let Some(fast) = fast_command(&text, fast_path, interpreter().is_some()) {
+        return Ok(run_fast(app, fast));
     }
     // Only one question at a time ("swap" sets it to true and tells us what it was before).
     if BUSY.swap(true, Ordering::SeqCst) {
@@ -205,7 +237,12 @@ fn run_turn(app: &AppHandle, turn: u64, provider: &str, model: &str) {
     // Up to MAX_ROUNDS times: ask the model, run what it wants.
     for _round in 0..MAX_ROUNDS {
         // The request = the standing rules (with the time) + the whole history.
-        let mut messages = vec![Message::System(system_prompt())];
+        let mut rules = system_prompt();
+        // Read again every round: the model may have just started or stopped a session.
+        if let Some((a, b)) = interpreter() {
+            rules.push_str(&interpreter_rule(&a, &b));
+        }
+        let mut messages = vec![Message::System(rules)];
         messages.extend(history().iter().cloned());
         // Every new piece of text goes to the page at once.
         let mut on_text = |piece: &str| {
@@ -297,6 +334,14 @@ mod tests {
         assert_eq!(final_message("It is 14:05.", true), Some("It is 14:05.".to_string()));
         assert_eq!(final_message("  ", true), Some("Done.".to_string()));
         assert_eq!(final_message("", false), None);
+    }
+
+    // Plain commands skip the model, but never during an interpreter session.
+    #[test]
+    fn no_fast_path_while_interpreting() {
+        assert!(fast_command("pause", true, false).is_some());
+        assert!(fast_command("pause", true, true).is_none());
+        assert!(fast_command("pause", false, false).is_none());
     }
 
     // The system prompt carries the date and time.
