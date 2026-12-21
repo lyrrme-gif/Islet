@@ -540,7 +540,7 @@ function frame(now: number): void {
   const outX = Math.max(rect.left - offsetX - mx, 0, mx - (rect.right - offsetX));
   const outY = Math.max(rect.top - mouseY, 0, mouseY - rect.bottom);
   const out = Math.hypot(outX, outY);
-  const target = document.documentElement.dataset.away === "true" || out >= BULGE_REACH ? 0 : 1 - out / BULGE_REACH;
+  const target = document.documentElement.dataset.away === "true" || document.documentElement.dataset.homeEdit === "on" /* editing Home: the edge stays still */ || out >= BULGE_REACH ? 0 : 1 - out / BULGE_REACH;
   // Swelling in from nothing: start right under the cursor.
   if (bulgeK < 0.01 && target > 0) {
     bulgeX = mx;

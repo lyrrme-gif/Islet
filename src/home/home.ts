@@ -32,6 +32,7 @@ import { OPEN_SIZE } from "../settings";
 // The newest features' widgets, and the tidy-up after a drag.
 import { pcWidget, speedWidget, listenWidget, memoryWidget } from "./aiwidgets";
 import { tidy } from "./tidy";
+import { arrange } from "./arrange"; // places all widgets by itself (the arrange button, and the rescue for piled tiles)
 const WIDGETS: Widget[] = [clockWidget, calendarWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget, batteryWidget, pcWidget, speedWidget, listenWidget, memoryWidget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
@@ -44,6 +45,8 @@ const MINUS_ICON = `<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" c
 // The small white X (cancel button on the shelf) and the small white check (save button on the shelf), also SVG.
 const CANCEL_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 const SAVE_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.4 3.4L15 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+// Four rounded squares (the arrange button on the shelf), also SVG.
+const ARRANGE_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h4.5v4.5H4zM11.5 4H16v4.5h-4.5zM4 11.5h4.5V16H4zM11.5 11.5H16V16h-4.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
 // The tiny blue check on a shelf icon whose widget is already on Home.
 const BADGE_ICON = `<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="6" fill="#0a84ff"/><path d="M3.3 6.2l1.8 1.8 3.6-3.8" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 // The picture on the round shelf icon of each widget (20 x 20 outline pictures; "currentColor" = the text colour). A widget that has no entry here gets the first letter of its name.
@@ -483,7 +486,7 @@ function renderShelf(): void {
     return `<button type="button" class="shelf-item" data-widget="${w.id}" data-placed="${placed}" title="${w.label}"><span class="shelf-icon">${picture}</span>${placed ? `<span class="shelf-badge">${BADGE_ICON}</span>` : ""}<span class="shelf-name">${w.label}</span></button>`;
   }).join("");
   // The shelf: the icons (they scroll sideways when there are many), then the X and the check.
-  shelf.innerHTML = `<div class="shelf-items">${items}</div><div class="shelf-end"><button type="button" class="shelf-round" data-act="cancel" aria-label="Cancel and throw the changes away">${CANCEL_ICON}</button><button type="button" class="shelf-round" data-act="save" data-primary="true" aria-label="Save the changes">${SAVE_ICON}</button></div>`;
+  shelf.innerHTML = `<div class="shelf-items">${items}</div><div class="shelf-end"><button type="button" class="shelf-round" data-act="arrange" title="Arrange by itself" aria-label="Arrange the widgets by itself">${ARRANGE_ICON}</button><button type="button" class="shelf-round" data-act="cancel" aria-label="Cancel and throw the changes away">${CANCEL_ICON}</button><button type="button" class="shelf-round" data-act="save" data-primary="true" aria-label="Save the changes">${SAVE_ICON}</button></div>`;
 }
 
 // True for a moment after a press on a shelf icon was handled by onShelfDown, so the click the browser sends afterwards does not add the widget a second time or act on a button.
@@ -641,6 +644,11 @@ function onShelfClick(event: Event): void {
   // The button that was pressed (the picture inside can be the click target, so look for the button around it).
   const button = (event.target as Element).closest<HTMLElement>("button");
   if (!button) return;
+  // The squares = place every widget by itself (not saved yet: the X still brings the old layout back).
+  if (button.dataset.act === "arrange") {
+    if (arrange(layout, WIDGETS, metrics())) render();
+    return;
+  }
   // X = back to the old layout, check = keep the new one.
   if (button.dataset.act === "cancel") return stopEditing(false);
   if (button.dataset.act === "save") return stopEditing(true);
@@ -668,6 +676,8 @@ function render(): void {
   for (const place of layout) fit(place, m, limitsOf(place.id));
   // Nothing may lie on top of another widget: pull apart anything that does (for example after the island size setting changed).
   separateAll(layout, m);
+  // Some could not be pulled apart (no room that way): pack them all again, so no tile ever hides another.
+  if (layout.some((a, i) => layout.slice(i + 1).some((b) => overlaps(a, b)))) arrange(layout, WIDGETS, m);
   // The island gets the width the widgets need.
   applyWidth();
   // The new tiles, collected here and put into the layer in one go.

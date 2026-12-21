@@ -30,3 +30,5 @@
 .ai-listen[data-done="on"] .ai-text { -webkit-line-clamp: 8; }
 /* Small tiles: the picture or the number only. */
 @container (max-width: 120px) { .ai-listen .ai-text, .ai-listen .ai-title, .ai-more { display: none; } }
+/* A half-height Memory tile: smaller words, two lines at most, so no line is cut in half. */
+@container (max-height: 90px) { .ai-memory .ai-title { display: none; } .ai-memory .ai-text { font-size: 11px; -webkit-line-clamp: 2; } }

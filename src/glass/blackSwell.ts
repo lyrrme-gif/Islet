@@ -180,7 +180,7 @@ function frame(now: number): void {
   const outX = Math.max(rect.left - mouseX, 0, mouseX - rect.right); // how far the cursor is outside the island, sideways
   const outY = Math.max(rect.top - mouseY, 0, mouseY - rect.bottom); // and downwards
   const out = Math.hypot(outX, outY); // straight distance outside (0 = cursor inside)
-  const target = document.documentElement.dataset.away === "true" || glassOn() || out >= REACH ? 0 : 1 - out / REACH; // 1 with the cursor inside, fading to 0 at the reach
+  const target = document.documentElement.dataset.away === "true" || document.documentElement.dataset.homeEdit === "on" /* editing Home: the edge stays still, the cursor works right beside it */ || glassOn() || out >= REACH ? 0 : 1 - out / REACH; // 1 with the cursor inside, fading to 0 at the reach
   if (bulgeK < 0.01 && target > 0) { bulgeX = mouseX; bulgeY = mouseY; } // swelling in from nothing: start right under the cursor
   bulgeK += (target - bulgeK) * (1 - Math.exp(-dt / 0.09)); // the strength follows with a little delay
   if (bulgeK < 0.003 && target === 0) bulgeK = 0; // fully gone
