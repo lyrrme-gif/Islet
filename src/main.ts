@@ -118,10 +118,11 @@ if (!app || !notch || !dock || !tabArea) throw new Error("Box #app, #notch, #doc
 
 // Read the saved settings first, so everything below starts with the values the user chose last time.
 loadSettings();
-// Once (2026-12-22): the Music tab became as plain as the other tabs. Saved values would hide the new defaults, so they are reset one time; the choices stay in Settings > Music.
-if (!localStorage.getItem("islet-plain-music")) {
-  for (const id of ["tabMusicButtons", "tabMusicLine", "tabMusicBackdrop", "tabMusicWave", "tabMusicWaveColour", "tabMusicTilt", "tabMusicDockColour", "tabMusicDockGlow"]) resetSetting(id);
-  localStorage.setItem("islet-plain-music", "1");
+// Once (2026-12-22): the dock under the Music tab became the normal dock. A short-lived build had also made the whole tab plain ("islet-plain-music"), so that is undone here.
+if (!localStorage.getItem("islet-plain-dock")) {
+  if (localStorage.getItem("islet-plain-music")) for (const id of ["tabMusicButtons", "tabMusicLine", "tabMusicBackdrop", "tabMusicWave", "tabMusicWaveColour", "tabMusicTilt"]) resetSetting(id);
+  for (const id of ["tabMusicDockColour", "tabMusicDockGlow"]) resetSetting(id);
+  localStorage.setItem("islet-plain-dock", "1");
 }
 
 // Read a number setting. The store keeps numbers and words in one place, so turn the value into a number here (settings.ts already made sure it is a sensible one).
