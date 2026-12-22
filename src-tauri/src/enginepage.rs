@@ -70,6 +70,11 @@ pub const PAGE_DEFS: &[PageDef] = &[
         description: "Prayer times of today and the countdown to the next one, shown on the island (\"when is the next prayer\", \"when is maghrib\").",
         schema: r#"{"type":"object","properties":{}}"#,
     },
+    PageDef {
+        name: "network_speed",
+        description: "Live download and upload speed of this PC right now, drawn as graphs on the island (\"show my network speed\"). Not an internet speed test.",
+        schema: r#"{"type":"object","properties":{}}"#,
+    },
     // ---- memory (src/engineTools/memory.ts) ----
     PageDef {
         name: "memory_remember",

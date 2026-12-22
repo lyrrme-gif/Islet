@@ -51,3 +51,6 @@ import "./stats";
 
 // Prayer times with a countdown.
 import "./prayer";
+
+// Live network speed graphs.
+import "./network";

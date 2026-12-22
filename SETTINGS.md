@@ -190,3 +190,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - WhatsApp > Messages > Photos and videos (whatsappPhoto On default | Off): an eye button on the message opens a panel under the island with bigger / close buttons. Code: src/popups/whatsappPhoto.ts, main.rs set_panel_rect.
 - Engine > Island output > Views for answers (voiceViews On default | Off) and View stays for (voiceViewSeconds 12): PC, disk, weather, battery, to-do / event lists and sums on the island. Code: src/engineTools/views.ts + .css.
 - Engine > Island output > Prayer times method (prayerMethod Morocco default | World League | Automatic): voice view with a countdown. Code: src/engineTools/prayer.ts.
+- Engine > Island output > Network graphs stay for (netViewSeconds 30): live download / upload graphs by voice. Code: src/engineTools/network.ts, views.ts, src-tauri/src/netstats.rs.

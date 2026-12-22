@@ -127,4 +127,7 @@ windows = { version = "0.61", features = [
   "Storage",
   # Engine keys (enginekeys.rs): DPAPI (CryptProtectData / CryptUnprotectData) locks each API key so only this Windows user can read it.
   "Win32_Security_Cryptography",
+  # Network graphs (netstats.rs): the adapter table with the received and sent byte counters.
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_NetworkManagement_Ndis",
 ] }

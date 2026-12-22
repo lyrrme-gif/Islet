@@ -44,12 +44,12 @@ function el(tag: string, cls: string, text = ""): HTMLElement {
 }
 
 // Put a view on the card and show it for the chosen time.
-function show(kind: string, tall: number, ...parts: HTMLElement[]): void {
+function show(kind: string, tall: number, parts: HTMLElement[], seconds = Number(getSetting("voiceViewSeconds"))): void {
   stopLive();
   height = tall;
   box.dataset.kind = kind;
   box.replaceChildren(...parts);
-  showActivity("voice-view", Number(getSetting("voiceViewSeconds")) * 1000);
+  showActivity("voice-view", seconds * 1000);
 }
 
 // A ring filled to "percent", with words in the middle.
@@ -87,7 +87,7 @@ export function showPc(first: Numbers): void {
     });
   };
   paint(first);
-  show("pc", 156, ...columns);
+  show("pc", 156, [...columns]);
   // Keep it moving while it is on the island.
   let busy = false;
   live = window.setInterval(() => {
@@ -109,7 +109,7 @@ export function showDisk(drives: Numbers["drives"]): void {
     one.append(top, el("small", "", `${(drive.total - drive.used).toFixed(1)} GB available`), bar);
     return one;
   });
-  show("disk", 22 + parts.length * 82, ...parts);
+  show("disk", 22 + parts.length * 82, [...parts]);
 }
 
 // BATTERY: a big ring.
@@ -117,7 +117,7 @@ export function showBattery(b: NonNullable<Numbers["battery"]>): void {
   const words = el("div", "vv-words");
   const left = b.minutes ? `${Math.floor(b.minutes / 60)} h ${b.minutes % 60} min left` : "On battery";
   words.append(el("strong", "", `${b.percent}%`), el("small", "", b.plugged ? (b.percent >= 100 ? "Fully charged" : "Plugged in") : left));
-  show(b.percent <= 20 && !b.plugged ? "battery low" : "battery", 110, ring(b.percent, "\u26A1"), words);
+  show(b.percent <= 20 && !b.plugged ? "battery low" : "battery", 110, [ring(b.percent, "\u26A1"), words]);
 }
 
 // WEATHER: the city and temperature, the sky and high / low, and the next hours.
@@ -138,7 +138,7 @@ export function showWeather(w: { city: string; temp: string; condition: string; 
     column.append(el("small", "", hour.label), small, el("b", "", hour.temp));
     hours.append(column);
   }
-  show("weather", w.hours.length ? 172 : 108, top, hours);
+  show("weather", w.hours.length ? 172 : 108, [top, hours]);
 }
 
 // A LIST (to-dos, events): a heading and up to six rows.
@@ -151,12 +151,12 @@ export function showList(head: string, rows: { text: string; note?: string }[], 
   }
   if (!rows.length) list.append(el("small", "", empty));
   if (rows.length > 6) list.append(el("small", "", `and ${rows.length - 6} more`));
-  show("list", 50 + Math.max(1, Math.min(7, rows.length)) * 24, el("b", "vv-head", head), list);
+  show("list", 50 + Math.max(1, Math.min(7, rows.length)) * 24, [el("b", "vv-head", head), list]);
 }
 
 // A SUM: the question small, the answer big.
 export function showSum(sum: string, answer: string): void {
-  show("sum", 90, el("small", "", sum), el("strong", "", `= ${answer}`));
+  show("sum", 90, [el("small", "", sum), el("strong", "", `= ${answer}`)]);
 }
 
 // PRAYER: the next one with a countdown that ticks, and the five times of the day.
@@ -172,7 +172,7 @@ export function showPrayer(city: string, times: { name: string; text: string }[]
     column.append(el("small", "", prayer.name), el("b", "", prayer.text));
     row.append(column);
   }
-  show("prayer", 132, top, row);
+  show("prayer", 132, [top, row]);
   // Hours, minutes and seconds left.
   const tick = (): void => {
     const s = Math.max(0, Math.round((next.at - Date.now()) / 1000));
@@ -180,4 +180,54 @@ export function showPrayer(city: string, times: { name: string; text: string }[]
   };
   tick();
   live = window.setInterval(tick, 1000);
+}
+
+// Bytes per second as words: KB/s below one megabyte, else MB/s.
+export function speedText(bytes: number): string {
+  return bytes < 1_000_000 ? `${Math.round(bytes / 1000)} KB/s` : `${(bytes / 1_000_000).toFixed(1)} MB/s`;
+}
+
+// NETWORK: two graphs of the last 30 seconds, one new point a second while the card is up.
+export function showNetwork(down: number, up: number): void {
+  // One graph: its heading, its number and its line.
+  const graph = (cls: string, head: string) => {
+    const block = el("div", `vv-net ${cls}`);
+    const top = el("div", "vv-line");
+    const value = el("strong", "");
+    top.append(el("small", "", head), value);
+    block.append(top);
+    block.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 290 30" preserveAspectRatio="none" aria-hidden="true"><polyline/></svg>`);
+    // The 30 points, all zero at first.
+    const points: number[] = new Array(30).fill(0);
+    // Add one point and draw the line again.
+    const add = (bytes: number): void => {
+      points.push(bytes);
+      points.shift();
+      // The tallest point fills the box; under 10 KB/s stays low, so a quiet network looks quiet.
+      const top = Math.max(10_000, ...points);
+      block.querySelector("polyline")!.setAttribute("points", points.map((p, i) => `${i * 10},${28 - (p / top) * 26}`).join(" "));
+      value.textContent = speedText(bytes);
+    };
+    return { block, add };
+  };
+  const incoming = graph("vv-down", "Download");
+  const outgoing = graph("vv-up", "Upload");
+  incoming.add(down);
+  outgoing.add(up);
+  show("network", 160, [incoming.block, outgoing.block], Number(getSetting("netViewSeconds")));
+  // The counters and the time of the last look.
+  let last: [number, number] | null = null;
+  let when = 0;
+  live = window.setInterval(async () => {
+    const now = await invoke<[number, number]>("net_bytes").catch(() => null);
+    if (!now) return;
+    const time = performance.now();
+    if (last) {
+      const seconds = (time - when) / 1000;
+      incoming.add(Math.max(0, now[0] - last[0]) / seconds);
+      outgoing.add(Math.max(0, now[1] - last[1]) / seconds);
+    }
+    last = now;
+    when = time;
+  }, 1000);
 }
