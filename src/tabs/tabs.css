@@ -295,14 +295,17 @@ html[data-theme="default"] .dock-pill {
 #dock {
   transition: --dock-tint 0.45s ease, --dock-tint-a 0.9s ease, --dock-tint-b 0.9s ease;
 }
-/* Black theme: the solid black capsule gets a soft diagonal wash of the two cover colours (up to 55 percent) and a faint coloured glow under it. At --dock-tint 0 both are fully see-through, so it is the plain black dock again. */
+/* Black theme: the dock stays black. The two cover colours are light: a glow rising from the bottom edge, a coloured rim and a faint halo. A flat wash over black turned warm colours into brown (2026-12-22). At --dock-tint 0 it is the plain black dock. */
 html[data-theme="default"] #dock {
-  /* The wash over the solid black. */
+  /* Two soft lights from below, one for each colour, over solid black. */
   background:
-    linear-gradient(100deg, color-mix(in srgb, var(--dock-tint-a) calc(var(--dock-tint) * 55%), transparent), color-mix(in srgb, var(--dock-tint-b) calc(var(--dock-tint) * 55%), transparent)),
+    radial-gradient(60% 95% at 25% 118%, color-mix(in srgb, var(--dock-tint-a) calc(var(--dock-tint) * 70%), transparent), transparent),
+    radial-gradient(60% 95% at 75% 118%, color-mix(in srgb, var(--dock-tint-b) calc(var(--dock-tint) * 70%), transparent), transparent),
     #000;
-  /* The same soft shadow as before, plus the faint glow in the main cover colour. */
-  box-shadow: 0 10px 28px rgb(0 0 0 / 0.45), 0 0 16px color-mix(in srgb, var(--dock-tint-a) calc(var(--dock-tint) * 40%), transparent);
+  /* The rim takes the main colour; without a tint it is the same faint white edge as always. */
+  border-color: color-mix(in srgb, var(--dock-tint-a) calc(var(--dock-tint) * 70%), rgb(255 255 255 / 0.08));
+  /* The soft shadow, plus the halo in the main cover colour. */
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.45), 0 0 14px color-mix(in srgb, var(--dock-tint-a) calc(var(--dock-tint) * 45%), transparent);
 }
 /* Glass and Frost: the wash is NOT done in CSS. The capsule, its swollen edge, the drop neck and the hover bridge are one glass shape drawn by glass.ts, and its shader lays the same wash (up to 28 percent) over all of it, so no clear rim is left around a coloured dock (task 131). */
 
