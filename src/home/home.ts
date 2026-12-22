@@ -25,6 +25,10 @@ import { GAP, MAX_COLS, MIN_COLS, fit, footprint, limitsFor, loadLayout, lookFor
 // Bring in the island state (which tab is chosen), the function that makes the open island wider, and the settings reader.
 import { state } from "../state";
 import { setOpenExtraWidth } from "../notch";
+// Bring in the tab switch (a click on a widget opens its tab).
+import { setTab } from "../tabs/tabs";
+// Bring in the reader of one saved setting.
+import { getSetting } from "../settingsStore";
 // The fixed size of the open island.
 import { OPEN_SIZE } from "../settings";
 
@@ -842,6 +846,18 @@ export const homeTab: Tab = {
       hold = window.setTimeout(startEditing, 600);
     });
     for (const name of ["pointerup", "pointerleave", "pointercancel"]) grid.addEventListener(name, release);
+    // A click on a widget never closes the island. A widget that has its own tab opens it, unless the click was on something inside that does its own job.
+    grid.addEventListener("click", (e) => {
+      const target = e.target as Element;
+      const id = target.closest<HTMLElement>(".home-tile")?.dataset.widget;
+      // Beside the widgets: the click closes the island as before.
+      if (!id) return;
+      e.stopPropagation();
+      // Editing, or a button, a field, a time line ... : nothing more to do.
+      if (editing || target.closest('button, input, select, textarea, a, [data-keep-open], .ai-tap, .wtm-dial, .wmus[data-size="small"] .wmus-art')) return;
+      // These widgets have a tab with the same name (and it is switched on in Settings).
+      if (["music", "timer", "todo", "record"].includes(id) && getSetting(`tabOn_${id}`) !== "off") setTab(id);
+    });
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && editing) stopEditing(false);
     });
