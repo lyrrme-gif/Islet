@@ -30,7 +30,7 @@ fn stack() -> std::sync::MutexGuard<'static, Vec<Entry>> {
 pub const PAGE_UNDOABLE: &[&str] = &["timer_set", "reminder_set", "todo_add", "todo_done", "event_add", "app_volume", "island_set"];
 
 // Tools that only look or work something out. They change nothing, so they leave the undo list alone. Any OTHER tool that worked but cannot be undone clears the list: "undo that" must never reach back past something it cannot take back (it would undo the wrong thing).
-const HARMLESS: &[&str] = &["get_status", "now_playing", "memory_list", "listen_summary", "pc_stats", "speed_test", "todo_list", "event_list", "weather_get", "calculate", "clipboard_read", "selected_text", "translate", "translate_mode", "shazam_identify", "timer_control", "undo_that"];
+const HARMLESS: &[&str] = &["get_status", "now_playing", "memory_list", "listen_summary", "pc_stats", "disk_space", "battery", "speed_test", "todo_list", "event_list", "weather_get", "calculate", "clipboard_read", "selected_text", "translate", "translate_mode", "shazam_identify", "timer_control", "undo_that"];
 
 // Forget every way back (a thing that cannot be undone just happened).
 pub fn clear() {

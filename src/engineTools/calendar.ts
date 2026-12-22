@@ -6,6 +6,8 @@ import { registerEngineAction } from "../engineActions";
 import { addEvent, removeEvent, eventsBetween, findEvent, eventWhen, EVENT_TITLE_MAX } from "../calendarStore";
 // A reminder is a to-do with a due time.
 import { addTodo, removeTodo } from "../tabs/todoStore";
+// The view on the island.
+import { viewsOn, showList } from "./views";
 // Reading the model's arguments.
 import { num, str, parseWhen, parseDay } from "./args";
 
@@ -46,10 +48,11 @@ registerEngineAction("event_list", (args) => {
   const from = parseDay(str(args, "from")) ?? new Date().setHours(0, 0, 0, 0);
   const days = Math.min(MAX_DAYS, Math.max(1, Math.round(num(args, "days") ?? 1)));
   const found = eventsBetween(from, from + days * 86_400_000);
-  if (found.length === 0) return { ok: true, text: "Nothing is planned then.", chip: { text: "Nothing planned", icon: "calendar", tone: "info" } };
+  if (viewsOn()) showList("Planned", found.map((e) => ({ text: e.title, note: eventWhen(e) })), "Nothing is planned then.");
+  if (found.length === 0) return { ok: true, text: "Nothing is planned then.", chip: viewsOn() ? undefined : { text: "Nothing planned", icon: "calendar", tone: "info" as const } };
   const lines = found.slice(0, MAX_READ).map((e) => `${e.title} (${eventWhen(e)})`);
   const more = found.length > MAX_READ ? `, and ${found.length - MAX_READ} more` : "";
-  return { ok: true, text: `${found.length} planned: ${lines.join(", ")}${more}.`, chip: { text: `${found.length} planned`, icon: "calendar", tone: "info" } };
+  return { ok: true, text: `${found.length} planned: ${lines.join(", ")}${more}.`, chip: viewsOn() ? undefined : { text: `${found.length} planned`, icon: "calendar", tone: "info" as const } };
 });
 
 // event_remove: delete the event that fits the words (the nearest one that has not ended).

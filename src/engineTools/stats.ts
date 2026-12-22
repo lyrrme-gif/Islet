@@ -8,6 +8,8 @@ import { registerActivity, showActivity, endActivity } from "../activities";
 import { registerEngineAction } from "../engineActions";
 // The settings.
 import { getSetting } from "../settingsStore";
+// The views on the island.
+import { viewsOn, showPc, showDisk, showBattery, type Numbers } from "./views";
 // Read the model's arguments.
 import { str } from "./args";
 
@@ -79,8 +81,27 @@ registerEngineAction("pc_stats", async () => {
   if (getSetting("statsEnabled") === "off") return { ok: false, text: "That is turned off in Settings." };
   const text = await invoke<string>("pc_stats");
   // A running speed test keeps the card.
-  if (!job) show("Your PC", text);
+  if (!job) {
+    if (viewsOn()) showPc(await invoke<Numbers>("pc_numbers"));
+    else show("Your PC", text);
+  }
   return { ok: true, text: text.split("\n").join("; ") };
+});
+
+// disk_space: every fixed drive.
+registerEngineAction("disk_space", async () => {
+  if (getSetting("statsEnabled") === "off") return { ok: false, text: "That is turned off in Settings." };
+  const { drives } = await invoke<Numbers>("pc_numbers");
+  if (viewsOn()) showDisk(drives);
+  return { ok: true, text: drives.map((d) => `${d.name} ${(d.total - d.used).toFixed(0)} GB free of ${d.total.toFixed(0)} GB`).join("; ") };
+});
+
+// battery: the charge, plugged or not.
+registerEngineAction("battery", async () => {
+  const { battery } = await invoke<Numbers>("pc_numbers");
+  if (!battery) return { ok: false, text: "This PC has no battery." };
+  if (viewsOn()) showBattery(battery);
+  return { ok: true, text: `Battery ${battery.percent}%, ${battery.plugged ? "plugged in" : "not plugged in"}.` };
 });
 
 registerEngineAction("speed_test", (args) => {

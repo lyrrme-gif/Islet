@@ -8,7 +8,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 // Free space of a disk.
 use windows::core::w;
-use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+use windows::core::PCWSTR;
+use windows::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives};
+// The battery.
+use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 // Memory size and time since start.
 use windows::Win32::System::SystemInformation::{GetTickCount64, GlobalMemoryStatusEx, MEMORYSTATUSEX};
 
@@ -53,6 +56,88 @@ pub async fn pc_stats() -> Result<String, String> {
         let minutes = unsafe { GetTickCount64() } / 60_000;
         lines.push(format!("On for: {} h {} min", minutes / 60, minutes % 60));
         lines.join("\n")
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+// One fixed drive, in GB.
+#[derive(serde::Serialize)]
+pub struct Drive {
+    name: String,
+    used: f64,
+    total: f64,
+}
+
+// The battery: minutes is None when Windows does not know.
+#[derive(serde::Serialize)]
+pub struct Battery {
+    percent: u8,
+    plugged: bool,
+    minutes: Option<u32>,
+}
+
+// The same facts as pc_stats, as numbers for the island views.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Numbers {
+    cpu: u32,
+    ram_used: f64,
+    ram_total: f64,
+    uptime_min: u64,
+    drives: Vec<Drive>,
+    battery: Option<Battery>,
+}
+
+// Every fixed drive (C:, D: ...), not USB sticks or discs.
+fn drives() -> Vec<Drive> {
+    let mask = unsafe { GetLogicalDrives() };
+    (0..26u8)
+        .filter(|i| mask & (1 << i) != 0)
+        .filter_map(|i| {
+            let letter = (b'A' + i) as char;
+            let root: Vec<u16> = format!("{letter}:\\\0").encode_utf16().collect();
+            let root = PCWSTR(root.as_ptr());
+            // 3 = a fixed drive.
+            if unsafe { GetDriveTypeW(root) } != 3 {
+                return None;
+            }
+            let (mut free, mut total) = (0u64, 0u64);
+            unsafe { GetDiskFreeSpaceExW(root, Some(&mut free), Some(&mut total), None) }.ok()?;
+            Some(Drive { name: format!("{letter}:"), used: gb(total - free), total: gb(total) })
+        })
+        .collect()
+}
+
+// The battery, or None on a PC without one.
+fn battery() -> Option<Battery> {
+    let mut status = SYSTEM_POWER_STATUS::default();
+    unsafe { GetSystemPowerStatus(&mut status) }.ok()?;
+    // Flag 128 = no battery; 255 = unknown charge.
+    if status.BatteryFlag & 128 != 0 || status.BatteryLifePercent > 100 {
+        return None;
+    }
+    let seconds = status.BatteryLifeTime;
+    Some(Battery { percent: status.BatteryLifePercent, plugged: status.ACLineStatus == 1, minutes: (seconds != u32::MAX).then_some(seconds / 60) })
+}
+
+#[tauri::command]
+pub async fn pc_numbers() -> Result<Numbers, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        // The processor: two looks a short time apart.
+        let first = crate::gamestats::read_times();
+        std::thread::sleep(Duration::from_millis(300));
+        let cpu = first.zip(crate::gamestats::read_times()).map(|(a, b)| crate::gamestats::cpu_percent(a, b) as u32).unwrap_or(0);
+        let mut memory = MEMORYSTATUSEX { dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+        let _ = unsafe { GlobalMemoryStatusEx(&mut memory) };
+        Numbers {
+            cpu,
+            ram_used: gb(memory.ullTotalPhys - memory.ullAvailPhys),
+            ram_total: gb(memory.ullTotalPhys),
+            uptime_min: unsafe { GetTickCount64() } / 60_000,
+            drives: drives(),
+            battery: battery(),
+        }
     })
     .await
     .map_err(|e| e.to_string())

@@ -188,3 +188,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - WhatsApp reply bar, + button: choose a file, the typed words become its caption (no setting). Code: src/popups/whatsappAttach.ts.
 - WhatsApp reply bar, microphone: record a voice message (up to 5 minutes), bin or send (no setting). Code: src/popups/whatsappVoice.ts + oggOpus.ts.
 - WhatsApp > Messages > Photos and videos (whatsappPhoto On default | Off): an eye button on the message opens a panel under the island with bigger / close buttons. Code: src/popups/whatsappPhoto.ts, main.rs set_panel_rect.
+- Engine > Island output > Views for answers (voiceViews On default | Off) and View stays for (voiceViewSeconds 12): PC, disk, weather, battery, to-do / event lists and sums on the island. Code: src/engineTools/views.ts + .css.

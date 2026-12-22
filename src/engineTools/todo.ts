@@ -4,6 +4,8 @@
 import { registerEngineAction } from "../engineActions";
 // The to-do store: add, find, tick, remove, read.
 import { addTodo, findTodo, setTodoDone, removeTodo, clearDoneIn, todosOf, TODO_MAX, LIST_MAX } from "../tabs/todoStore";
+// The view on the island.
+import { viewsOn, showList } from "./views";
 // Reading the model's arguments.
 import { str } from "./args";
 
@@ -79,9 +81,10 @@ registerEngineAction("todo_list", (args) => {
   const list = listOf(args);
   // Only the open ones, in the order the tab shows them.
   const open = todosOf(list || undefined).filter((it) => !it.done);
-  if (open.length === 0) return { ok: true, text: `${listWords(list)} is empty.`, chip: { text: "Nothing to do", icon: "check", tone: "info" } };
+  if (viewsOn()) showList(list || "To-do", open.map((it) => ({ text: it.text, note: list ? "" : it.list })), "Nothing to do.");
+  if (open.length === 0) return { ok: true, text: `${listWords(list)} is empty.`, chip: viewsOn() ? undefined : { text: "Nothing to do", icon: "check", tone: "info" as const } };
   // The first ones, with their list name when no list was asked.
   const lines = open.slice(0, MAX_READ).map((it) => (list || !it.list ? it.text : `${it.text} (${it.list})`));
   const more = open.length > MAX_READ ? `, and ${open.length - MAX_READ} more` : "";
-  return { ok: true, text: `${open.length} open: ${lines.join(", ")}${more}.`, chip: { text: `${open.length} to do`, icon: "list", tone: "info" } };
+  return { ok: true, text: `${open.length} open: ${lines.join(", ")}${more}.`, chip: viewsOn() ? undefined : { text: `${open.length} to do`, icon: "list", tone: "info" as const } };
 });

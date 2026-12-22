@@ -4,6 +4,8 @@
 import { registerEngineAction } from "../engineActions";
 // The calculator and the number formatter.
 import { calculate, showNumber } from "./calc";
+// The view on the island.
+import { viewsOn, showSum } from "./views";
 // Reading the model's arguments.
 import { str } from "./args";
 
@@ -15,7 +17,8 @@ registerEngineAction("calculate", (args) => {
   try {
     // Work it out and show it nicely.
     const answer = showNumber(calculate(sum));
-    return { ok: true, text: `${sum} = ${answer}`, chip: { text: `= ${answer}`, icon: "info", tone: "info" as const } };
+    if (viewsOn()) showSum(sum, answer);
+    return { ok: true, text: `${sum} = ${answer}`, chip: viewsOn() ? undefined : { text: `= ${answer}`, icon: "info", tone: "info" as const } };
   } catch (error) {
     // A sum that cannot be read: the sentence tells the model what went wrong.
     return { ok: false, text: error instanceof Error ? error.message : String(error) };

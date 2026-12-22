@@ -72,7 +72,7 @@ const DEFS: [Def; 19] = [
     Def { name: "focus_set", permission: Permission::Safe, description: "Switch Focus (do not disturb: no notification pop-ups) on or off.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
     Def { name: "power_mode_set", permission: Permission::Safe, description: "Set the Windows power mode: saver (best battery life), balanced or performance (best performance).", schema: r#"{"type":"object","properties":{"mode":{"type":"string","enum":["saver","balanced","performance"]}},"required":["mode"]}"# },
     Def { name: "undo_that", permission: Permission::Safe, description: "Take back the last thing you did for the user (\"undo that\", \"never mind\", \"put it back\"). Works for volume, brightness, switches, play / pause, timers, reminders, list items, calendar events, an app's volume and island settings. Call it again to undo the one before.", schema: r#"{"type":"object","properties":{}}"# },
-    Def { name: "get_status", permission: Permission::Safe, description: "Read the PC's current state: volume, mute, brightness, battery percent, charging, Wi-Fi, Bluetooth, night light, focus and power mode. Use it for questions like 'what is my battery'.", schema: r#"{"type":"object","properties":{}}"# },
+    Def { name: "get_status", permission: Permission::Safe, description: "Read the PC's current state: volume, mute, brightness, battery percent, charging, Wi-Fi, Bluetooth, night light, focus and power mode. For a question only about the battery use the battery tool.", schema: r#"{"type":"object","properties":{}}"# },
 ];
 
 // The tool list in the shape the model wants (name, description, schema).

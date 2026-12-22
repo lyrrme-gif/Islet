@@ -3,7 +3,9 @@
 // Register an action with the bridge.
 import { registerEngineAction } from "../engineActions";
 // The weather words, the unit setting's formatter.
-import { CODES, formatTemp } from "../home/weather";
+import { CODES, formatTemp, weatherIcon } from "../home/weather";
+// The view on the island.
+import { viewsOn, showWeather } from "./views";
 // The city set in the settings.
 import { getSetting } from "../settingsStore";
 // Reading the model's arguments.
@@ -52,9 +54,10 @@ registerEngineAction("weather_get", async (args) => {
     }
     // The forecast: now, and for two days the high, low, weather word and chance of rain.
     const d = await getJson<{
-      current: { temperature_2m: number; weather_code: number };
+      current: { temperature_2m: number; weather_code: number; is_day: number; time: string };
+      hourly: { time: string[]; temperature_2m: number[]; weather_code: number[]; is_day: number[] };
       daily: { temperature_2m_max: number[]; temperature_2m_min: number[]; weather_code: number[]; precipitation_probability_max: number[] };
-    }>(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=auto&forecast_days=2&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max`);
+    }>(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=auto&forecast_days=2&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max`);
     // Day 0 = today, day 1 = tomorrow.
     const day = tomorrow ? 1 : 0;
     // The words for the day and for now.
@@ -69,6 +72,17 @@ registerEngineAction("weather_get", async (args) => {
     const text = tomorrow
       ? `Tomorrow in ${name}: ${word}, high ${hi}, low ${lo}.${rainText}`
       : `Now in ${name}: ${formatTemp(d.current.temperature_2m)}, ${nowWord}. Today: ${word}, high ${hi}, low ${lo}.${rainText}`;
+    // The view: now (or tomorrow), with the next six hours (from noon when it is tomorrow).
+    if (viewsOn()) {
+      const first = tomorrow ? 36 : d.hourly.time.findIndex((t) => t.slice(0, 13) > d.current.time.slice(0, 13));
+      const hours = d.hourly.time.slice(Math.max(0, first), Math.max(0, first) + 6).map((t, i) => {
+        const at = Math.max(0, first) + i;
+        return { label: t.slice(11, 16), icon: weatherIcon((CODES[d.hourly.weather_code[at]] ?? ["", "cloud"])[1], !d.hourly.is_day[at]), temp: formatTemp(d.hourly.temperature_2m[at]) };
+      });
+      const code = tomorrow ? d.daily.weather_code[1] : d.current.weather_code;
+      showWeather({ city: tomorrow ? `${name}, tomorrow` : name, temp: tomorrow ? hi : formatTemp(d.current.temperature_2m), condition: tomorrow ? word : nowWord, icon: weatherIcon((CODES[code] ?? ["", "cloud"])[1], !tomorrow && !d.current.is_day), range: `H ${hi}  L ${lo}`, hours });
+      return { ok: true, text };
+    }
     // The chip: the city and the temperature (now, or tomorrow's high).
     const chipText = tomorrow ? `${name} tomorrow ${hi}` : `${name} ${formatTemp(d.current.temperature_2m)}`;
     return { ok: true, text, chip: { text: chipText, icon: CHIP_ICON, tone: "info" as const } };

@@ -47,13 +47,23 @@ pub const PAGE_DEFS: &[PageDef] = &[
     // ---- PC stats and speed test (src/engineTools/stats.ts) ----
     PageDef {
         name: "pc_stats",
-        description: "How the PC is doing: processor, memory, free disk space, time since start (\"how is my PC\", \"how much space is left\"). For battery or volume use get_status.",
+        description: "How the PC is doing: processor, memory, time since start (\"how is my PC\", \"show my stats\"). For disk space use disk_space, for the battery use battery.",
         schema: r#"{"type":"object","properties":{}}"#,
     },
     PageDef {
         name: "speed_test",
         description: "Test the internet speed (\"run a speed test\"). action cancel stops it. It works in the background and shows a card: after calling it say nothing more.",
         schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["start","cancel"]}}}"#,
+    },
+    PageDef {
+        name: "disk_space",
+        description: "Used and free space of each drive, shown on the island (\"how much space is left\", \"is my disk full\").",
+        schema: r#"{"type":"object","properties":{}}"#,
+    },
+    PageDef {
+        name: "battery",
+        description: "The battery charge, plugged in or not, shown on the island (\"what is my battery\").",
+        schema: r#"{"type":"object","properties":{}}"#,
     },
     // ---- memory (src/engineTools/memory.ts) ----
     PageDef {
