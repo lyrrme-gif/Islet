@@ -41,6 +41,8 @@ aes = "0.8"
 md5 = "0.7"
 # flate2 unpacks zlib-packed data. Kugou sends its word-by-word lyrics packed that way (lyrics_words.rs decode_krc).
 flate2 = "1"
+# qrcode draws the QR code that links WhatsApp (task 147), as an SVG picture. Only the SVG part is switched on.
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 
 # Windows-only libraries (this project is Windows only, but "cfg(windows)" keeps the build honest).
 [target.'cfg(windows)'.dependencies]

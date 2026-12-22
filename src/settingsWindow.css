@@ -1017,3 +1017,8 @@ body {
 .dictlog { flex-direction: column; align-items: stretch; }
 .dictrow { display: flex; gap: 8px; align-items: flex-start; }
 .dicttext { flex: 1; overflow-wrap: anywhere; user-select: text; }
+
+/* WhatsApp link box (task 147): the state line, the QR code and Log out, under each other. */
+.wa-box { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; /* parts stacked with room between */ }
+/* The QR code stays square and sharp. */
+.wa-qr svg { display: block; width: 240px; height: 240px; border-radius: 12px; /* soft corners on the white square */ }

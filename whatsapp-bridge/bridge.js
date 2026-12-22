@@ -1,5 +1,5 @@
 // bridge.js: links Islet to WhatsApp as a linked device (like WhatsApp Web). Rust starts it and talks to it in JSON lines.
-// Out: qr, open, close, message, sent. In: send, send_file, quit. Run: node bridge.js <login folder> <media folder>
+// Out: qr, open, close, message, sent. In: send, send_file, logout, quit. Run: node bridge.js <login folder> <media folder>
 // Unofficial: WhatsApp does not allow third-party apps, so there is a small risk for the account. No bulk or automatic sending.
 const fs = require("fs"); // reading and writing files
 const path = require("path"); // building file paths
@@ -67,6 +67,11 @@ async function start() {
 // One command from Rust.
 async function run(cmd) {
   if (cmd.cmd === "quit") process.exit(0); // stop
+  if (cmd.cmd === "logout") { // unlink this PC
+    await sock.logout().catch(() => {}); // tell the phone (may fail when offline)
+    fs.rmSync(authDir, { recursive: true, force: true }); // forget the login
+    process.exit(0); // Islet starts a fresh helper
+  }
   if (cmd.cmd === "send") await sock.sendMessage(cmd.to, { text: cmd.text }); // a written reply
   if (cmd.cmd === "send_file") { // a photo, video, voice note or any file
     const data = fs.readFileSync(cmd.path); // read it

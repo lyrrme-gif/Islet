@@ -183,3 +183,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - Engine > PC stats and speed (statsEnabled On default | Off; speedTestEnabled On default | Off; statsSeconds 20; built, task 145): processor, memory, disk C and uptime, or ping / download / upload, on a card. Code: pcstats.rs, src/engineTools/stats.ts.
 
 - Game mode > Hide in games (Off default).
+- WhatsApp > WhatsApp (whatsappEnabled: On | Off default) and Link with your phone (whatsappLink: state, QR code, Log out; built). Unofficial link like WhatsApp Web. Code: whatsapp.rs, src/whatsappPanel.ts, whatsapp-bridge/bridge.js.

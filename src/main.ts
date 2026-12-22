@@ -150,6 +150,8 @@ function applySetting(id: string): void {
   }
   // The screen the island lives on: "main" = the main screen, "1" ... "4" = that screen in Windows' order. Rust moves the window (a missing screen = the main one).
   else if (id === "islandScreen") invoke("set_island_screen", { index: getSetting("islandScreen") === "main" ? 0 : Number(getSetting("islandScreen")) || 0 }).catch(() => {});
+  // WhatsApp (task 147): tell Rust to start or stop the helper. A failure shows in Settings > WhatsApp.
+  else if (id === "whatsappEnabled") invoke("whatsapp_set_enabled", { on: getSetting("whatsappEnabled") === "on" }).catch(() => {});
   // The island shadow (black theme): write on / off on the page's top element as data-shadow, style.css draws the shadow from it.
   else if (id === "islandShadow") document.documentElement.dataset.shadow = getSetting("islandShadow") === "off" ? "off" : "on";
   // Task 133: the dock's slide effects and the Music tab's dock glow: write on / off on the page's top element, tabs.css reads them (data-dock-slide, data-dock-glow).

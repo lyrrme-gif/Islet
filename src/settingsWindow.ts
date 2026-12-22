@@ -2,6 +2,8 @@
 import { makeDictationLog } from "./dictationLog";
 // The memory list.
 import { makeMemoryPanel } from "./memory";
+// The WhatsApp link box (task 147).
+import { makeWhatsappPanel } from "./whatsappPanel";
 // THE SETTINGS WINDOW PAGE. It draws the sidebar (from SECTIONS) and the rows of the chosen section (from settingsOf), and writes every change with setSetting. It knows nothing about the island: the island will listen to the same store later (step 4).
 
 // Bring in the sections and the helper that gives the settings of one section.
@@ -340,6 +342,8 @@ function makeControl(setting: Setting): HTMLElement {
   if (look === "dictlog") return makeDictationLog();
   // What Islet remembers (task 143).
   if (look === "memory") return makeMemoryPanel();
+  // The WhatsApp link: state, QR code, Log out (task 147).
+  if (look === "whatsapp") return makeWhatsappPanel();
   // A number setting: a number box.
   if (setting.kind === "number") {
     // Create the box.
@@ -408,7 +412,7 @@ function makeControl(setting: Setting): HTMLElement {
 // Build one row: label (and help) on the left, control + unit + reset button on the right.
 function makeRow(setting: Setting): HTMLElement {
   // The row box. A list of buttons needs the whole width, under its label.
-  const row = make("div", setting.control === "buttons" || setting.control === "dictlog" ? "row stack" : "row");
+  const row = make("div", setting.control === "buttons" || setting.control === "dictlog" || setting.control === "whatsapp" ? "row stack" : "row");
   // The left part.
   const left = make("div");
   // The label text.
@@ -428,7 +432,7 @@ function makeRow(setting: Setting): HTMLElement {
   // Put this one setting back to its default (the store announces the change, which redraws the rows).
   reset.addEventListener("click", () => resetSetting(setting.id));
   // Put the reset button into the right part (not for a key row).
-  if (setting.control !== "key" && setting.control !== "test" && setting.control !== "dictlog") control.append(reset);
+  if (setting.control !== "key" && setting.control !== "test" && setting.control !== "dictlog" && setting.control !== "whatsapp") control.append(reset);
   // Put both parts into the row.
   row.append(left, control);
   // Done.

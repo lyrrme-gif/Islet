@@ -40,7 +40,7 @@ export type Setting = {
   group?: string;
   // How the settings window draws the control (optional). "segments" = a row of buttons for a choice, "toggle" = an on / off switch for a choice whose values are on and off, "slider" = a slider for a number (see also below). Without it: a drop-down or a number box.
   // "buttons" = a list of buttons chosen from options (shortcut pills), "folder" = a folder chosen in the Windows window.
-  control?: "segments" | "toggle" | "slider" | "buttons" | "folder" | "key" | "test" | "dictlog" | "memory";
+  control?: "segments" | "toggle" | "slider" | "buttons" | "folder" | "key" | "test" | "dictlog" | "memory" | "whatsapp";
   // "key" = an API key of the engine (task 103): a password box with Save / Remove. The key goes to Rust (enginekeys.rs) and is NEVER kept in these settings, so the saved value of such a setting stays empty.
   // "test" = the Test button of the engine (task 103): asks the chosen provider and model for one tiny answer and shows the result. Not a value either.
   // For text settings: the most characters kept (optional, 200 without it).
@@ -71,6 +71,8 @@ export const SECTIONS: Section[] = [
   { id: "edge", label: "Edge docks" },
   // The engine (task 103): which AI provider and model answer commands, and the API keys of the providers.
   { id: "engine", label: "Engine" },
+  // WhatsApp on the island (task 147): switch it on, link the phone, log out.
+  { id: "whatsapp", label: "WhatsApp" },
 ];
 
 // The size of the open island in pixels (the same numbers as --notch-open-w / -h in style.css). The Home tab uses them to work out its widget grid.
@@ -422,6 +424,9 @@ export const SETTINGS: Setting[] = [
   // Island output (task 139, P1): the small chip on the island that says what the engine just did ("Timer set", "Added to your list" ...).
   { id: "engineChipMode", section: "engine", group: "Island output", label: "Done chip", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "When the voice engine does something with the island (sets a timer, adds to your list ...), the island shows a small chip with an icon and a short word. Off = no chip (Islet still does it)." },
   { id: "engineChipSeconds", section: "engine", group: "Island output", label: "Done chip stays for", kind: "number", default: 2, min: 0.5, max: 8, step: 0.5, unit: "sec", help: "How long the chip stays on the island." },
+  // WhatsApp (task 147): off until you want it. The panel under it shows the QR code and Log out.
+  { id: "whatsappEnabled", section: "whatsapp", group: "WhatsApp", label: "WhatsApp", kind: "choice", default: "off", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Links Islet to your WhatsApp like WhatsApp Web. Unofficial: WhatsApp does not allow other apps, so there is a small risk for your account." },
+  { id: "whatsappLink", section: "whatsapp", group: "WhatsApp", label: "Link with your phone", kind: "text", default: "", control: "whatsapp" },
 ];
 
 // Look up one setting by its id. Returns undefined if there is no setting with that id.
