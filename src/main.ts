@@ -2,6 +2,7 @@
 import { initWhatsapp } from "./popups/whatsapp";
 import { initWhatsappAttach } from "./popups/whatsappAttach";
 import { initWhatsappVoice } from "./popups/whatsappVoice";
+import { initWhatsappPhoto } from "./popups/whatsappPhoto";
 // Bring in initNotch (makes the island work) and the functions that change its size, roundness, gap, idle delay and look, from notch.ts.
 // Bring in setGlassTheme (draws the Glass and Frost themes, or stops them) from glass.ts.
 import { setGlassTheme } from "./glass/glass";
@@ -273,6 +274,8 @@ initWhatsapp();
 initWhatsappAttach();
 // Voice messages.
 initWhatsappVoice();
+// The photo panel under the island.
+initWhatsappPhoto();
 // Start the Copied chip: from now on every new copy shows a small chip on the island.
 initCopied();
 // Start the engine bridge (task 139, P1): the voice engine can now run tools that live in the page and show their chip on the island.

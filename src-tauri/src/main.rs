@@ -139,6 +139,15 @@ struct SideRect(Mutex<Rect>);
 // The fourth shared box: where the two EDGE DOCKS are (the tall pills on the left and right edge of the screen, see src/edgedock.ts). Slot 0 = left, slot 1 = right. A dock that is hidden reports 0 x 0, so it takes no clicks then.
 struct EdgeRects(Mutex<[Rect; 2]>);
 
+// The fifth shared box: where the WhatsApp PHOTO PANEL under the island is (src/popups/whatsappPhoto.ts). 0 x 0 while there is none.
+struct PanelRect(Mutex<Rect>);
+
+// The page reports the photo panel like the dock.
+#[tauri::command]
+fn set_panel_rect(rect: State<'_, PanelRect>, x: f64, y: f64, width: f64, height: f64) {
+    *rect.0.lock().unwrap() = Rect { x, y, width, height };
+}
+
 // A "command" is a Rust function the page can call by name. The page calls this one every time the island moves or changes size.
 #[tauri::command]
 fn set_island_rect(rect: State<'_, IslandRect>, x: f64, y: f64, width: f64, height: f64) {
@@ -264,9 +273,11 @@ fn main() {
         .manage(SideRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
         // Both edge docks start hidden (0 x 0), so they take no clicks until the page reports them.
         .manage(EdgeRects(Mutex::new([Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }; 2])))
+        // The photo panel's box, empty at the start.
+        .manage(PanelRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
         // Tell Tauri which commands the page is allowed to call.
         // set_island_rect: the island page reports where the island is. gamescan::scan_games: the settings page asks for the list of installed games. gamemode::set_games: the page hands game mode the list of games to react to.
-        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, set_edge_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, clipboard::clipboard_read_text, clipboard::clipboard_write_text, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, controls::controls_get, controls::controls_set, btbattery::bluetooth_batteries, backup::backup_load, backup::backup_save, shortcuts::shortcut_open, shortcuts::shortcut_icon, picker::list_apps, picker::pick_path, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status, wallpaper::wallpaper_start, wallpaper::wallpaper_stop, wallpaper::wallpaper_list, wallpaper::wallpaper_set_picture, lockscreen::lockscreen_set, lockscreen::lockscreen_restore, lockscreen::lockscreen_has_original, lockscreen::lockscreen_watch_unlock, lockscreen::lockscreen_set_art, foreground::foreground_desktop, foreground::foreground_fullscreen, foreground::touch_log, enginekeys::engine_key_set, enginekeys::engine_key_status, engineapi::engine_test, engineapi::engine_models, engine::engine_ask, engine::engine_cancel, engine::engine_reset, engine::engine_interpreter, searchcards::search_cards, enginepage::engine_page_result, appvolume::app_volume_control, windowsctl::windows_control, ptt::ptt_set_enabled, dictation::dictation_set_key, dictation::dictation_write, enginestt::engine_transcribe, listen::listen_record, listen::listen_stop, listen::listen_summarize, pcstats::pc_stats, pcstats::speed_part, pcstats::speed_stop, set_island_screen, whatsapp::whatsapp_set_enabled, whatsapp::whatsapp_status, whatsapp::whatsapp_logout, whatsapp::whatsapp_send, whatsapp::whatsapp_send_file, whatsapp::whatsapp_send_voice])
+        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, set_edge_rect, set_panel_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, clipboard::clipboard_read_text, clipboard::clipboard_write_text, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, controls::controls_get, controls::controls_set, btbattery::bluetooth_batteries, backup::backup_load, backup::backup_save, shortcuts::shortcut_open, shortcuts::shortcut_icon, picker::list_apps, picker::pick_path, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status, wallpaper::wallpaper_start, wallpaper::wallpaper_stop, wallpaper::wallpaper_list, wallpaper::wallpaper_set_picture, lockscreen::lockscreen_set, lockscreen::lockscreen_restore, lockscreen::lockscreen_has_original, lockscreen::lockscreen_watch_unlock, lockscreen::lockscreen_set_art, foreground::foreground_desktop, foreground::foreground_fullscreen, foreground::touch_log, enginekeys::engine_key_set, enginekeys::engine_key_status, engineapi::engine_test, engineapi::engine_models, engine::engine_ask, engine::engine_cancel, engine::engine_reset, engine::engine_interpreter, searchcards::search_cards, enginepage::engine_page_result, appvolume::app_volume_control, windowsctl::windows_control, ptt::ptt_set_enabled, dictation::dictation_set_key, dictation::dictation_write, enginestt::engine_transcribe, listen::listen_record, listen::listen_stop, listen::listen_summarize, pcstats::pc_stats, pcstats::speed_part, pcstats::speed_stop, set_island_screen, whatsapp::whatsapp_set_enabled, whatsapp::whatsapp_status, whatsapp::whatsapp_logout, whatsapp::whatsapp_send, whatsapp::whatsapp_send_file, whatsapp::whatsapp_send_voice])
         // The address http://glass.localhost/capture answers with the newest desktop picture (raw bytes), so the page can read it fast without going through JSON.
         .register_uri_scheme_protocol("glass", |_ctx, _request| glassdxgi::capture_response())
         // "setup" runs ONE time, right when the app starts and the window exists.
@@ -362,6 +373,8 @@ fn main() {
                     let dock = *handle.state::<DockRect>().0.lock().unwrap();
                     // And the newest side pills rectangle.
                     let side = *handle.state::<SideRect>().0.lock().unwrap();
+                    // And the photo panel under the island.
+                    let panel = *handle.state::<PanelRect>().0.lock().unwrap();
                     // And the two edge docks (left and right of the screen).
                     let edges = *handle.state::<EdgeRects>().0.lock().unwrap();
                     // Ask where the mouse cursor is on the whole screen (real dots). If we cannot find out, skip this round.
@@ -400,10 +413,12 @@ fn main() {
                     let on_side = side.width > 0.0 && cursor_x >= side.x && cursor_x <= side.x + side.width && cursor_y >= side.y && cursor_y <= side.y + side.height;
                     // Is the cursor inside one of the edge docks? (A hidden dock is 0 x 0, so never.)
                     let on_edge = edges.iter().any(|e| e.width > 0.0 && cursor_x >= e.x && cursor_x <= e.x + e.width && cursor_y >= e.y && cursor_y <= e.y + e.height);
+                    // Is the cursor on the photo panel?
+                    let on_panel = panel.width > 0.0 && cursor_x >= panel.x && cursor_x <= panel.x + panel.width && cursor_y >= panel.y && cursor_y <= panel.y + panel.height;
                     // The window must take clicks on the island OR on the dock.
                     let inside = on_island || on_dock;
                     // We want clicks to pass through when the cursor is on NOTHING of ours (island, dock, side pills).
-                    let want_ignore = !(inside || on_side || on_edge || drag_hold);
+                    let want_ignore = !(inside || on_side || on_edge || on_panel || drag_hold);
                     // TAP WATCH: is the left mouse button held down right now? (GetAsyncKeyState asks Windows directly, so it works even while our window lets clicks fall through. The top bit means "down".)
                     let down = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) } as u16 & 0x8000 != 0;
                     // Tell the page when the button goes down or up: the touch-hide must not run away from a drag (task 110).
@@ -417,7 +432,7 @@ fn main() {
                         // The same test for a press on a side pill.
                         press_blind_side = on_side && !inside && (ignoring != Some(false) || last_taking.elapsed() < Duration::from_millis(60));
                         // A press that began on our own parts holds the window open until the button is released (a drag may leave the island).
-                        drag_hold = inside || on_side || on_edge;
+                        drag_hold = inside || on_side || on_edge || on_panel;
                     }
                     // The button was just released (it was down in the last round, it is up now).
                     if !down && was_down {

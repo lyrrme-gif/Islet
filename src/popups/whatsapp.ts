@@ -124,9 +124,14 @@ export function touch(): void {
   if (!replying) return;
   idleTimer = window.setTimeout(() => {
     // Words typed, a file or a recording: stay. Otherwise close.
-    if (input.value || box.classList.contains("recording") || box.classList.contains("has-file") || box.classList.contains("picking") || box.matches(":hover")) touch();
+    if (input.value || box.classList.contains("recording") || box.classList.contains("has-file") || box.classList.contains("picking") || box.classList.contains("viewing") || box.matches(":hover")) touch();
     else endActivity("whatsapp");
   }, 30000);
+}
+
+// Keep the pop-up while something else of it is looked at (the photo panel); false starts its time again.
+export function hold(on: boolean): void {
+  if (!replying && queue[0]) showActivity("whatsapp", on ? null : popupMs());
 }
 
 // Turn the pop-up into the reply bar.

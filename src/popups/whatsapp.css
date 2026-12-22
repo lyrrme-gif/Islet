@@ -59,3 +59,15 @@
 .wa-rec::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 1px #ff453a; }
 /* While recording the other parts of the bar step aside. */
 #whatsapp-popup.recording .wa-plus, #whatsapp-popup.recording .wa-file, #whatsapp-popup.recording .wa-input, #whatsapp-popup.recording .wa-emoji { display: none; }
+/* The photo panel under the island (its top is set by whatsappPhoto.ts). */
+#whatsapp-photo { position: fixed; left: 50%; transform: translateX(-50%); display: none; z-index: 5; padding: 8px; border-radius: 20px; background: #000; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 1px #000; }
+#whatsapp-photo.on { display: block; }
+/* The photo keeps its shape inside these limits. */
+#whatsapp-photo img { display: block; min-width: 120px; min-height: 80px; max-width: 324px; max-height: 220px; object-fit: contain; border-radius: 13px; }
+#whatsapp-photo.big img { max-width: min(720px, 80vw); max-height: 65vh; }
+/* The two buttons, on the photo. */
+#whatsapp-photo .wa-tools { position: absolute; top: 14px; right: 14px; display: flex; gap: 6px; }
+#whatsapp-photo button { border: 0; padding: 0; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #fff; background: rgba(0, 0, 0, 0.65); }
+#whatsapp-photo svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px currentColor); }
+/* Not squeezed by being placed from the middle. */
+#whatsapp-photo { width: max-content; }
