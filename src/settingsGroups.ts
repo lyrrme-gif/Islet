@@ -9,7 +9,7 @@ const GROUPS: Record<string, [string, RegExp][]> = {
   island: [["Style", /^(look|theme|blackSwell|dockDrop|dockWater|dockSlide|autoClose)/], ["Visibility", /./]],
   idle: [["Part styles", /(Style|Format)$/], ["Closed pill", /Place$/], ["When idle", /./]],
   popups: [["System", /^(volume|brightness|bluetooth|power|wifi|lockKeys)/], ["Pill activities", /^(todoReminder|copied|timer|record|shazam)/], ["Notifications and downloads", /./]],
-  gamemode: [["Game mode", /^gameModeEnabled$/], ["What it shows", /./]],
+  gamemode: [["Game mode", /^gameMode(Enabled|Hide)$/], ["What it shows", /./]],
   discord: [["Voice pill", /^discord(Pill|Buttons)$/], ["Discord application", /./]],
   music: [["Music tab", /^tabMusic/], ["Lyrics and text", /^music(Text|Lyric)/], ["Which apps", /^music(Only|Browsers)$/], ["Music pill", /./]],
   tabs: [["Tabs", /^(tabsDock|tabOn_|tabStart)/], ["Clipboard", /^(dropOpen|clipboard)/], ["Recording and OBS", /^(obs|record)/], ["Timer and Pomodoro", /^(timer|pomodoro)/]],

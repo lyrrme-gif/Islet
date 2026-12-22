@@ -29,6 +29,9 @@ let buttonDown = false;
 // The island's mode the last time it changed, to notice "was open, now closed" (task 110).
 let previousMode = state.mode;
 
+// true while one of the listed games is the window in front (gamemode.rs tells us).
+let gaming = false;
+
 // FULL SCREEN (task 111). true while an app fills the whole screen (Rust says so).
 let fullscreen = false;
 // true while the island is out in full screen because the cursor was held on its spot.
@@ -38,6 +41,8 @@ let fullTimer: number | undefined;
 
 // Must the island be tucked away (thin line, top edge brings it out) right now? Used for full screen and for "Desktop only".
 function fullRule(): boolean {
+  // In a game only the game switch decides: never hide, unless "Hide in games" is on.
+  if (gaming && getSetting("gameModeEnabled") === "on") return getSetting("gameModeHide") === "on";
   // "Desktop only": tucked whenever an app is in front.
   if (options().desktopOnly) return !onDesktop;
   // Otherwise: tucked in full screen, when that switch is on.
@@ -175,7 +180,8 @@ function refresh(): void {
   // The current settings.
   const { desktopOnly, appHide } = options();
   // Tell the other parts (edge docks) whether the full screen rule is on (task 112).
-  document.documentElement.dataset.fullscreen = String(fullRule());
+  // The edge docks keep following full screen, also in a game.
+  document.documentElement.dataset.fullscreen = String(fullRule() || (fullscreen && getSetting("islandFullscreenHide") !== "off"));
   // Full screen takes over from the touch-hide (task 111).
   if (fullRule()) {
     // Forget any touch-hide in progress.
@@ -190,6 +196,8 @@ function refresh(): void {
   cancelFull();
   fullOut = false;
   setFullAway(false);
+  // A game in front that must not hide the island ends a touch-hide too.
+  if (gaming && touchRect) showAgain(false);
   setTouchAway(touchRect !== null);
   // The touch-hide only works with "Always shown", inside an app, and when its own switch is on. Otherwise a hidden island must come back.
   if (touchRect && (desktopOnly || !appHide || onDesktop)) showAgain(false);
@@ -203,6 +211,8 @@ function cursorMoved(x: number, y: number): void {
   const { desktopOnly, appHide, holdMs } = options();
   // Full screen has its own rule.
   if (fullRule()) return fullMoved(x, y);
+  // In a game the island never runs away from the cursor.
+  if (gaming && getSetting("gameModeEnabled") === "on") return;
   // The touch-hide is not wanted right now (wrong setting, or the desktop is in front): nothing to do.
   if (desktopOnly || !appHide || onDesktop) {
     // TEMPORARY log: which of the three stopped it.
@@ -286,6 +296,17 @@ export function initIslandVisibility(): void {
     fullscreen = value;
     refresh();
   }).catch(() => {});
+  // A game came to the front, went behind or closed.
+  listen<{ on: boolean; front: boolean }>("game-changed", (event) => {
+    // Is a game in front now?
+    gaming = event.payload.on && event.payload.front;
+    // Start from a clean state.
+    fullOut = false;
+    cancelFull();
+    // "Hide in games": an open island must not stay over the game.
+    if (gaming && fullRule()) closeForDrop();
+    refresh();
+  }).catch(() => {});
   // Full screen started or ended.
   listen<boolean>("foreground-fullscreen", (event) => {
     // Nothing new.
@@ -339,7 +360,7 @@ export function initIslandVisibility(): void {
   // A change of one of our three settings: work everything out again.
   onSettingChange((id) => {
     // Only our own settings matter.
-    if (id === "islandVisibility" || id === "islandAppHide" || id === "islandHoldSeconds" || id === "islandFullscreenHide") refresh();
+    if (id === "islandVisibility" || id === "islandAppHide" || id === "islandHoldSeconds" || id === "islandFullscreenHide" || id === "gameModeHide" || id === "gameModeEnabled") refresh();
   });
   // The island opened by itself (a shortcut, a drag) while hidden by a touch: bring it back, an open island must be visible.
   window.addEventListener("notch-mode-changed", () => {

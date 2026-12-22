@@ -192,6 +192,7 @@ export const SETTINGS: Setting[] = [
   // Whether game mode works at all: when one of your games is in front the island becomes a slim pill with its numbers. The list of games is under these settings.
   { id: "gameModeEnabled", section: "gamemode", label: "Game mode", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "While a game runs, Caps Lock watching is paused (some anti-cheat programs dislike keyboard hooks). Games are never found by full screen, only from the list below." },
   // Show the frames per second on the pill.
+  { id: "gameModeHide", section: "gamemode", label: "Hide in games", kind: "choice", default: "off", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Off: the island never hides while a game is in front, whatever the other hide settings say. On: it tucks away, rest on the top edge to bring it out." }, // the game hide switch
   { id: "gameModeFps", section: "gamemode", label: "Show FPS", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Counted from the game's DirectX 9 / 10 / 11 / 12 pictures. Games that only use OpenGL or Vulkan show a dash." },
   // Show the processor use on the pill.
   { id: "gameModeCpu", section: "gamemode", label: "Show CPU", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },

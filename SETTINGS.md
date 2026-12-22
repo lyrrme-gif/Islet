@@ -181,3 +181,5 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - Engine > Memory (memoryEnabled On default | Off; memoryChip On default | Off; memoryMax 50 | 100 default | 200; memoryList = the list with add, edit, pin, delete, forget everything; built, task 143): what Islet remembers about you, said by voice or typed. Code: src/memory.ts, src/engineTools/memory.ts.
 - Engine > Listen and summarize (listenEnabled On default | Off; listenSeconds 30 | 60 default | 180 | 300; built, task 144): summarizes what the PC is playing on a card (Summarize now, Cancel, Copy, Close). Code: listen.rs, src/engineTools/listen.ts + .css.
 - Engine > PC stats and speed (statsEnabled On default | Off; speedTestEnabled On default | Off; statsSeconds 20; built, task 145): processor, memory, disk C and uptime, or ping / download / upload, on a card. Code: pcstats.rs, src/engineTools/stats.ts.
+
+- Game mode > Hide in games (Off default).

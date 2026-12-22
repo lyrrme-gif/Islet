@@ -111,8 +111,8 @@ impl Tracker {
 
     // A window came to the front. `pid` is its program's number, `exe` its program name, `games` the game list.
     fn foreground(&mut self, pid: u32, exe: &str, games: &HashMap<String, String>) -> Step {
-        // A game is already running: only its front / behind state can change. Another game coming to the front is ignored until this one closes.
-        if let Some(game) = &mut self.active {
+        // A game is already running and the front program is not ANOTHER listed game: only front / behind can change. Another listed game takes over (below).
+        if let Some(game) = self.active.as_mut().filter(|game| game.pid == pid || !games.contains_key(exe)) {
             // Is the window in front the game's own?
             let front = game.pid == pid;
             // Nothing changed: nothing to tell.
@@ -216,6 +216,13 @@ fn check_window(window: HWND) {
     }
     // The program's name.
     let exe = exe_of(pid);
+    // TEMPORARY log (task 146): which program came to the front and whether it is in the game list.
+    let listed = GAMES.lock().unwrap().as_ref().is_some_and(|games| games.contains_key(&exe));
+    // Open %TEMP%\islet-game.log for adding.
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(std::env::temp_dir().join("islet-game.log")) {
+        // One line: time, program, listed or not. An error is ignored.
+        let _ = std::io::Write::write_all(&mut file, format!("{} {exe} listed={listed}\n", now()).as_bytes());
+    }
     // Ask the brain, with the game list (an empty list until the page sends one).
     let step = {
         // The game list (lock it for a moment).
@@ -372,14 +379,14 @@ mod tests {
         assert_eq!((message.on, message.front, message.exe.as_str()), (false, false, ""));
     }
 
-    // While one game runs, a second game in front does not take over (it counts as "not in front").
+    // While one game runs, a second game that comes to the front takes over.
     #[test]
-    fn second_game_ignored() {
+    fn second_game_takes_over() {
         let mut brain = Tracker { active: None };
         let mut list = games();
         list.insert("undertale.exe".into(), "Undertale".into());
         assert!(matches!(brain.foreground(20, "needforspeedunbound.exe", &list), Step::Started(20, _)));
-        let Step::Moved(message) = brain.foreground(30, "undertale.exe", &list) else { panic!("not moved") };
-        assert_eq!((message.exe.as_str(), message.front), ("needforspeedunbound.exe", false));
+        let Step::Started(30, message) = brain.foreground(30, "undertale.exe", &list) else { panic!("not switched") };
+        assert_eq!((message.exe.as_str(), message.front), ("undertale.exe", true));
     }
 }
