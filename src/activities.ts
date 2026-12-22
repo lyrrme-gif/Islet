@@ -26,6 +26,10 @@ export type ActivityDef = {
   size: () => ActivitySize;
   // Optional: the SMALL form of this activity. While another activity owns the island, this one is shown as a SIDE PILL beside it (the box and the width of the pill). An activity with a small form always waits (it is never dropped), and it can be picked by a click on its side pill. An activity without one behaves as before and always wins over the ones that have one.
   side?: { element: HTMLElement; width: () => number; height?: () => number; tap?: (x: number, y: number) => boolean };
+  // Optional: true = an ANSWER the person asked for. While one is alive, messages do not take the island from it.
+  answer?: boolean;
+  // Optional: only for MESSAGES. Gives the small pill to show beside an answer while this message waits, or null when it must not wait (the person is busy with it, for example typing a reply).
+  held?: () => HTMLElement | null;
   // Optional: called when this activity ENDS (its time ran out, or endActivity was called). An activity that keeps a queue (notifications) uses it to show its next item. It is not called when the activity is only dropped because something stronger took the island.
   onEnd?: () => void;
 };
@@ -43,6 +47,17 @@ type Live = {
   // The browser's number for its waiting timer, so we can cancel it. undefined = no timer is running.
   timer: number | undefined;
 };
+
+// How wide the small pill of a waiting message is, in pixels.
+const HELD_WIDTH = 96;
+
+// The small pill of a waiting message: a glowing dot and who it is from. Each message activity makes one.
+export function heldPill(words: string): HTMLElement {
+  const pill = document.createElement("div");
+  pill.className = "held-pill";
+  pill.append(document.createElement("i"), words);
+  return pill;
+}
 
 // Every kind of activity that was registered, by its name.
 const defs = new Map<string, ActivityDef>();
@@ -104,10 +119,18 @@ function prio(item: Live): number {
   return typeof p === "function" ? p() : p;
 }
 
+// Is this a message that has to wait now, because an answer is alive and the person has not clicked the message?
+function isHeld(item: Live): boolean {
+  if (item.def.id === pinnedId || !item.def.held?.()) return false;
+  return [...live.values()].some((other) => other.def.answer);
+}
+
 // How strong an activity is right now. One WITHOUT a small form is always stronger (1000 + priority), as before. One WITH a small form uses its priority, plus 500 when the person pinned it by clicking its side pill.
 function rank(item: Live): number {
   // No small form: always above the ones that have one.
-  if (!item.def.side) return 1000 + prio(item);
+  // (A held message goes below everything; a clicked one gets the same bonus as a clicked side pill.)
+  if (isHeld(item)) return -1;
+  if (!item.def.side) return 1000 + (item.def.id === pinnedId ? 500 : 0) + prio(item);
   // Small form: its own priority, and the pin on top.
   return (item.def.id === pinnedId ? 500 : 0) + prio(item);
 }
@@ -174,11 +197,12 @@ function render(): void {
     setActivitySize(null);
   }
   // The side pills: every other living activity that has a small form (the strongest first, no limit: they line up right, left, right, left ...). None while the island is open or free.
-  const others = best ? [...live.values()].filter((item) => item !== best && item.def.side).sort((a, b) => rank(b) - rank(a) || b.stamp - a.stamp) : [];
+  const others = best ? [...live.values()].filter((item) => item !== best && (item.def.side || isHeld(item))).sort((a, b) => rank(b) - rank(a) || b.stamp - a.stamp) : [];
   // A side pill's time keeps running while it waits beside the main pill (a 'No match' or a song chip must not stay for ever). Only the main pill's timer used to run, so a timed side pill never ended. arm() does nothing for ones with no limit or a timer that already runs.
-  for (const item of others) arm(item);
+  // A held message's time does not run: it gets its full turn after the answer.
+  for (const item of others) if (!isHeld(item)) arm(item);
   // Hand them to the side pills layer.
-  setSidePills(others.map((item) => ({ id: item.def.id, element: item.def.side!.element, width: item.def.side!.width(), height: item.def.side!.height?.(), tap: item.def.side!.tap })));
+  setSidePills(others.map((item) => (isHeld(item) ? { id: item.def.id, element: item.def.held!()!, width: HELD_WIDTH } : { id: item.def.id, element: item.def.side!.element, width: item.def.side!.width(), height: item.def.side!.height?.(), tap: item.def.side!.tap })));
 }
 
 // Tell the manager about a kind of activity. Every activity file calls this ONCE when it loads.

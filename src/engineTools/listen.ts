@@ -24,7 +24,7 @@ body.dir = "auto";
 const buttons = document.createElement("div");
 box.append(title, body, buttons);
 
-registerActivity({ id: "listen-card", priority: 10, waits: true, ms: 30000, element: box, size: () => ({ width: 420, height: Math.min(260, 90 + Math.ceil(body.textContent!.length / 48) * 19) }) });
+registerActivity({ id: "listen-card", priority: 10, waits: true, answer: true, ms: 30000, element: box, size: () => ({ width: 420, height: Math.min(260, 90 + Math.ceil(body.textContent!.length / 48) * 19) }) });
 
 // One button (stopPropagation: the island must not treat the click as its own).
 function button(label: string, click: () => void): HTMLButtonElement {

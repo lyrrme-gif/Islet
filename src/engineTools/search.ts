@@ -8,7 +8,7 @@ type Card = { title: string; line: string; image: string; url: string };
 let cards: Card[] = []; // what is on screen now
 const box = document.createElement("div"); // the card list
 box.id = "search-cards";
-registerActivity({ id: "search-cards", priority: 9, waits: true, ms: 30000, element: box, size: () => ({ width: 380, height: 38 + Math.max(1, cards.length) * 56 }) });
+registerActivity({ id: "search-cards", priority: 9, waits: true, answer: true, ms: 30000, element: box, size: () => ({ width: 380, height: 38 + Math.max(1, cards.length) * 56 }) });
 
 // One text element (textContent, so web text can never run as code).
 function el(tag: string, cls: string, text = ""): HTMLElement {

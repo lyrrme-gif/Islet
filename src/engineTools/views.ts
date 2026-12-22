@@ -65,7 +65,7 @@ let height = 244;
 let timer = 0;
 let hovered = false;
 const stop = (): void => window.clearInterval(timer);
-registerActivity({ id: "voice-view", priority: 11, waits: true, ms: 12000, element: box, size: () => ({ width: WIDTHS[page], height }), onEnd: () => { stop(); hovered = false; stopSpeed?.(); stopSpeed = null; } });
+registerActivity({ id: "voice-view", priority: 11, waits: true, answer: true, ms: 12000, element: box, size: () => ({ width: WIDTHS[page], height }), onEnd: () => { stop(); hovered = false; stopSpeed?.(); stopSpeed = null; } });
 
 // Are the views switched on?
 export const viewsOn = (): boolean => getSetting("voiceViews") !== "off";

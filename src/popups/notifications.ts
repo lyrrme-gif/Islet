@@ -5,7 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 // Bring in listen: it lets this page hear the messages the Rust side sends (here "notification-arrived" from notifications.rs).
 import { listen } from "@tauri-apps/api/event";
 // Bring in the activity manager: registerActivity tells it this pop-up exists, showActivity asks it to show it, updateActivity says "my size changed", endActivity says "I am done".
-import { registerActivity, showActivity, updateActivity, endActivity } from "../activities";
+import { registerActivity, showActivity, updateActivity, endActivity, heldPill } from "../activities";
 // Bring in getSetting: the pop-up reads its settings (on / off, how long) each time they are needed, so a change in the settings window works at once.
 import { getSetting } from "../settingsStore";
 
@@ -106,11 +106,16 @@ function fill(): void {
   count.textContent = waiting() > 0 ? `+${waiting()}` : "";
 }
 
+// Its small pill while it waits.
+const waitingPill = heldPill("Message");
+
 // Tell the manager about this pop-up. priority 5: lower than the quick pop-ups (volume, brightness ... have 10), because those answer something you just did and must show at once. waits: true = when a stronger pop-up takes the island, the notification waits and comes back afterwards. ms: the default time on screen; showNotification replaces it with the setting. onEnd: when one notification is over, show the next one in the line.
 registerActivity({
   id: "notifications",
   priority: 5,
   waits: true,
+  // While an answer is on the island it waits beside it.
+  held: () => waitingPill,
   ms: 4000,
   element: box,
   // The pill gets a little taller for every notification that waits.

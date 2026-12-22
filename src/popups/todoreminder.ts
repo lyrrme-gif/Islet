@@ -1,7 +1,7 @@
 // todoreminder.ts: the TO-DO REMINDER POP-UP. When a to-do that has a due time reaches that time, the island grows a little and shows a bell, the to-do's words and "Due now". It shows only once per to-do. It has its own box and tells the activity manager (activities.ts) about itself; it never touches any other pop-up. Due times are set on the To-do tab (clock button next to the typing field).
 
 // Bring in the activity manager: registerActivity tells it this pop-up exists, showActivity asks it to show the pop-up.
-import { registerActivity, showActivity } from "../activities";
+import { registerActivity, showActivity, heldPill } from "../activities";
 // Bring in getSetting: the pop-up reads its settings each time it is needed.
 import { getSetting } from "../settingsStore";
 // Bring in the to-do list: the reminders still waiting, how to mark one as shown, and how to hear about changes.
@@ -29,7 +29,9 @@ box.innerHTML = `
 const textEl = box.querySelector<HTMLElement>("#todo-popup-text")!;
 
 // Tell the manager about this pop-up. priority 30: a reminder matters more than the quick pop-ups (10) and the music (20). waits: true = if something stronger has the island, the reminder waits its turn instead of being lost.
-registerActivity({ id: "todo-reminder", priority: 30, waits: true, ms: 5000, element: box, size: () => POPUP_SIZE });
+// Its small pill while an answer is on the island.
+const waitingPill = heldPill("Reminder");
+registerActivity({ id: "todo-reminder", priority: 30, waits: true, held: () => waitingPill, ms: 5000, element: box, size: () => POPUP_SIZE });
 
 // true for a moment while fire() marks a to-do, so the list change it causes does not start a second look.
 let marking = false;

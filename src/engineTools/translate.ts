@@ -34,6 +34,7 @@ registerActivity({
   id: "translate-card",
   // A little above the search cards (9): a translation was just asked for.
   priority: 10,
+  answer: true,
   // Not worth coming back to when something stronger took the island.
   waits: false,
   // The time is set on every show (the setting), so this is only the first default.

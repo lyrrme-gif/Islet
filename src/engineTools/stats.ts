@@ -27,7 +27,7 @@ const button = document.createElement("button");
 button.type = "button";
 buttons.append(button);
 box.append(title, body, buttons);
-registerActivity({ id: "stats-card", priority: 10, waits: true, ms: 20000, element: box, size: () => ({ width: 340, height: 170 }) });
+registerActivity({ id: "stats-card", priority: 10, waits: true, answer: true, ms: 20000, element: box, size: () => ({ width: 340, height: 170 }) });
 
 // Fill the card and show it. While a test runs it stays (null).
 function show(head: string, text: string, running = false): void {

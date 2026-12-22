@@ -4,7 +4,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 // The activity manager.
-import { registerActivity, showActivity, updateActivity, endActivity } from "../activities";
+import { registerActivity, showActivity, updateActivity, endActivity, heldPill } from "../activities";
 // The settings.
 import { getSetting } from "../settingsStore";
 
@@ -211,11 +211,16 @@ box.addEventListener("mouseleave", () => {
   if (!replying && queue[0] && !box.classList.contains("viewing")) showActivity("whatsapp", popupMs());
 });
 
+// Its small pill while it waits.
+const waiting = heldPill("WhatsApp");
+
 // The activity: stronger than the other pop-ups, waits when the island is open.
 registerActivity({
   id: "whatsapp",
   priority: 50,
   waits: true,
+  // While an answer is on the island it waits beside it, unless the person is replying or looking at a photo.
+  held: () => (replying || box.classList.contains("viewing") ? null : waiting),
   ms: 6000,
   element: box,
   size: () => ({ width: 340, height: !replying ? 62 : emojiOpen ? 200 : 108 }),

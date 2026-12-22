@@ -161,3 +161,7 @@
     transform: scaleY(0.6);
   }
 }
+
+/* A MESSAGE that waits while an answer is on the island (activities.ts): a glowing dot and who it is from. */
+.held-pill { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; box-sizing: border-box; white-space: nowrap; overflow: hidden; color: #fff; font: 600 11px/1.3 system-ui, "Segoe UI", sans-serif; } /* one centred line */
+.held-pill i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #4f9dff; box-shadow: 0 0 8px 1px #3d6bff; } /* the dot, soft edged by its glow */
