@@ -135,6 +135,8 @@ function paintList(files: WallFile[]): void {
   // Nothing new: only the lit picture may differ.
   if (key === listKey) {
     paintCurrent();
+    // Finish pictures that were still missing when the tab was left.
+    void loadThumbs();
     return;
   }
   // Remember it.
@@ -157,11 +159,8 @@ function paintList(files: WallFile[]): void {
     tile.className = "wp-tile";
     tile.dataset.path = file.path;
     tile.title = file.name;
-    // The small picture. A video: the video itself, paused at 0.5 s ("#t=0.5" asks for that frame); "preload=metadata" loads almost nothing else. A picture: the image itself, loaded lazily (only when it scrolls near) and decoded off the main thread, so the grid stays light.
-    tile.innerHTML =
-      section === "video"
-        ? `<video muted preload="metadata" playsinline src="${assetUrl(file.path)}#t=0.5"></video><span class="wp-name"></span>`
-        : `<img loading="lazy" decoding="async" alt="" src="${assetUrl(file.path)}"><span class="wp-name"></span>`;
+    // The small picture is empty at first; loadThumbs fills it with a still picture (never a live video: 20 of those made the island lag).
+    tile.innerHTML = `<img decoding="async" alt=""><span class="wp-name"></span>`;
     // The name goes in as text (not as markup), so a strange file name cannot break the page.
     tile.querySelector<HTMLElement>(".wp-name")!.textContent = file.name.replace(/\.[^.]+$/, "");
     // A click plays this video, or sets this picture as the wallpaper.
@@ -201,6 +200,38 @@ function paintList(files: WallFile[]): void {
   }
   // Light the playing one.
   paintCurrent();
+  // Fetch the little pictures.
+  void loadThumbs();
+}
+
+// The thumbnails already made (file path and size -> picture address, "" = Windows has none).
+const thumbs = new Map<string, string>();
+// Goes up each time a new round of loading starts or the tab goes away, so an older round stops.
+let thumbRound = 0;
+// The moment from which pictures may load (after the island finished opening).
+let thumbsFrom = 0;
+
+// Give every tile its picture, ONE AT A TIME, so the island stays smooth.
+async function loadThumbs(): Promise<void> {
+  const round = ++thumbRound;
+  // Let the island finish growing first.
+  await new Promise((done) => window.setTimeout(done, Math.max(0, thumbsFrom - performance.now())));
+  for (const file of shownFiles) {
+    // A newer round took over, or the tab went away.
+    if (round !== thumbRound) return;
+    const img = grid.querySelector<HTMLImageElement>(`[data-path="${CSS.escape(file.path)}"] img`);
+    // No tile, or it already has its picture.
+    if (!img || img.getAttribute("src")) continue;
+    const key = file.path + "|" + file.size;
+    let url = thumbs.get(key);
+    if (url === undefined) {
+      url = (await invoke<string | null>("wallpaper_thumb", { path: file.path }).catch(() => null)) ?? "";
+      thumbs.set(key, url);
+    }
+    // Windows had none: a photo can show itself; a video tile keeps only its name.
+    if (url) img.src = url;
+    else if (section === "picture") img.src = assetUrl(file.path);
+  }
 }
 
 // Ask Rust for the files of the folder (videos or pictures, by the shown section) and draw them.
@@ -483,6 +514,9 @@ export const wallpaperTab: Tab = {
       grown = false;
     }
     // On screen: read the folder again (files may have been added since the last time).
+    // Leaving stops the loading; arriving waits for the island to finish growing.
+    if (on) thumbsFrom = performance.now() + 450;
+    else thumbRound++;
     if (on) {
       void refresh();
       void refreshRestore();
