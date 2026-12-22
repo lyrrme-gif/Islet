@@ -1,3 +1,5 @@
+// WhatsApp on the island (task 147).
+import { initWhatsapp } from "./popups/whatsapp";
 // Bring in initNotch (makes the island work) and the functions that change its size, roundness, gap, idle delay and look, from notch.ts.
 // Bring in setGlassTheme (draws the Glass and Frost themes, or stops them) from glass.ts.
 import { setGlassTheme } from "./glass/glass";
@@ -263,6 +265,8 @@ initVoice();
 // Start dictation (task 142).
 initDictation();
 initDropOpen();
+// WhatsApp messages on the island (task 147).
+initWhatsapp();
 // Start the Copied chip: from now on every new copy shows a small chip on the island.
 initCopied();
 // Start the engine bridge (task 139, P1): the voice engine can now run tools that live in the page and show their chip on the island.

@@ -1,5 +1,7 @@
 ﻿// notifications.ts: the NOTIFICATIONS POP-UP. When ANY app on the PC shows a Windows notification (Discord, mail, the browser ...), the island grows a little and shows who it is from and what it says. Several notifications that arrive close together wait in a line (a "queue") and are shown one after another. Every notification that is still waiting makes the pill a little taller and adds a small "+N". It has its own box and tells the activity manager (activities.ts) about itself; it never touches any other pop-up.
 
+// Calling Rust (to ask how the WhatsApp link is doing).
+import { invoke } from "@tauri-apps/api/core";
 // Bring in listen: it lets this page hear the messages the Rust side sends (here "notification-arrived" from notifications.rs).
 import { listen } from "@tauri-apps/api/event";
 // Bring in the activity manager: registerActivity tells it this pop-up exists, showActivity asks it to show it, updateActivity says "my size changed", endActivity says "I am done".
@@ -193,5 +195,15 @@ export function testNotification(appName: string, title: string, text = "", kind
 // Start listening to the Rust side. main.ts calls this once.
 export function initNotifications(): void {
   // Rust sends "notification-arrived" with id, appName, title, body, kind, icon and at. The ".catch" keeps a plain browser tab (no Tauri) from showing an error: there are simply no Windows notifications there.
-  listen<{ id: number; appName: string; title: string; body: string; kind: string; icon: string | null; at: number }>("notification-arrived", (event) => showNotification(event.payload)).catch(() => {});
+  listen<{ id: number; appName: string; title: string; body: string; kind: string; icon: string | null; at: number }>("notification-arrived", (event) => {
+    const toast = event.payload;
+    // Windows' own WhatsApp toast would show the same message twice: skip it while our own WhatsApp link shows messages.
+    if (/whatsapp/i.test(toast.appName) && getSetting("whatsappEnabled") === "on" && getSetting("whatsappNotify") === "on") {
+      invoke<{ state: string }>("whatsapp_status")
+        .then((status) => status.state === "open" || showNotification(toast))
+        .catch(() => showNotification(toast));
+      return;
+    }
+    showNotification(toast);
+  }).catch(() => {});
 }

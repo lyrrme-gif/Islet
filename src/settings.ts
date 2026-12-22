@@ -426,6 +426,9 @@ export const SETTINGS: Setting[] = [
   { id: "engineChipSeconds", section: "engine", group: "Island output", label: "Done chip stays for", kind: "number", default: 2, min: 0.5, max: 8, step: 0.5, unit: "sec", help: "How long the chip stays on the island." },
   // WhatsApp (task 147): off until you want it. The panel under it shows the QR code and Log out.
   { id: "whatsappEnabled", section: "whatsapp", group: "WhatsApp", label: "WhatsApp", kind: "choice", default: "off", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Links Islet to your WhatsApp like WhatsApp Web. Unofficial: WhatsApp does not allow other apps, so there is a small risk for your account." },
+  { id: "whatsappNotify", section: "whatsapp", group: "Messages", label: "Show new messages", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "A new message shows on the island; click it to reply. Muted chats stay quiet when the phone tells us they are muted." },
+  { id: "whatsappShowText", section: "whatsapp", group: "Messages", label: "Show the text", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Off = only the name, until you click." },
+  { id: "whatsappSeconds", section: "whatsapp", group: "Messages", label: "Message stays for", kind: "number", default: 6, min: 2, max: 30, step: 1, unit: "sec", help: "Resting the cursor on it keeps it." },
   { id: "whatsappLink", section: "whatsapp", group: "WhatsApp", label: "Link with your phone", kind: "text", default: "", control: "whatsapp" },
 ];
 

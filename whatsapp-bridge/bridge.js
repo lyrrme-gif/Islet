@@ -10,6 +10,15 @@ const [authDir, mediaDir] = process.argv.slice(2); // the two folders Rust gave 
 const out = (data) => process.stdout.write(JSON.stringify(data) + "\n"); // send one line to Rust
 let sock = null; // the live connection
 const names = new Map(); // chat id -> the best name we know
+const avatars = new Map(); // chat id -> the address of its picture ("" = none)
+const muted = new Map(); // chat id -> until when it is muted (-1 = for ever)
+
+// Is this chat muted right now?
+function isMuted(chat) {
+  const until = muted.get(chat); // the end time we were told
+  if (!until) return false; // not muted
+  return until < 0 || (until > 1e12 ? until : until * 1000) > Date.now(); // for ever, or not over yet (seconds or milliseconds)
+}
 
 // Take off the wrappers WhatsApp puts around some messages.
 function unwrap(msg) {
@@ -20,7 +29,7 @@ function unwrap(msg) {
 // Tell Rust about one new message.
 async function relay(m) {
   const chat = m.key?.remoteJid; // which chat
-  if (!chat || m.key.fromMe || chat === "status@broadcast" || chat.endsWith("@newsletter")) return; // only real incoming messages
+  if (!chat || m.key.fromMe || chat === "status@broadcast" || chat.endsWith("@newsletter") || isMuted(chat)) return; // only real incoming messages from chats that are not muted
   const msg = unwrap(m.message); // the content
   if (!msg) return; // nothing to show
   const kind = msg.imageMessage ? "image" : msg.audioMessage ? "audio" : msg.videoMessage ? "video" : msg.documentMessage ? "file" : "text"; // its type
@@ -40,7 +49,8 @@ async function relay(m) {
   }
   if (chat.endsWith("@g.us") && !names.has(chat)) names.set(chat, (await sock.groupMetadata(chat).catch(() => null))?.subject || "Group"); // group title
   const from = m.pushName || chat.split("@")[0]; // the sender's own name, or number
-  out({ event: "message", chat, id: m.key.id, name: names.get(chat) || from, from, kind, text, file, ts: Number(m.messageTimestamp) }); // send it
+  if (!avatars.has(chat)) avatars.set(chat, (await sock.profilePictureUrl(chat, "preview").catch(() => "")) || ""); // ask for the picture once
+  out({ event: "message", avatar: avatars.get(chat), chat, id: m.key.id, name: names.get(chat) || from, from, kind, text, file, ts: Number(m.messageTimestamp) }); // send it
 }
 
 // Connect, and connect again when the line drops.
@@ -52,6 +62,9 @@ async function start() {
   const learn = (list) => list.forEach((c) => c.name && names.set(c.id, c.name)); // remember names saved on the phone
   sock.ev.on("contacts.upsert", learn); // new contacts
   sock.ev.on("contacts.update", learn); // changed contacts
+  const mutes = (list) => list.forEach((c) => "muteEndTime" in c && muted.set(c.id, Number(c.muteEndTime || 0))); // remember muted chats
+  sock.ev.on("chats.upsert", mutes); // new chats
+  sock.ev.on("chats.update", mutes); // changed chats
   sock.ev.on("connection.update", ({ qr, connection, lastDisconnect }) => { // the line's state
     if (qr) out({ event: "qr", qr }); // show this as a QR code to link
     if (connection === "open") out({ event: "open" }); // linked and online

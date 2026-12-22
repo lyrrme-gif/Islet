@@ -1,0 +1,47 @@
+/* whatsapp.css: the look of WhatsApp on the island (task 147). */
+
+/* The pop-up: its three rows sit under each other and fill the width. */
+#notch > #whatsapp-popup { flex-direction: column; align-items: stretch; overflow: hidden; /* cut what does not fit */ }
+/* Only the pop-up that owns the island takes clicks. */
+#notch > #whatsapp-popup.on { pointer-events: auto; cursor: pointer; }
+/* Top row: picture, words, time and count, close. */
+.wa-head { display: flex; align-items: center; gap: 10px; height: 62px; flex: none; padding: 0 16px; /* room from the island's edges */ }
+/* The round picture or first letter. */
+.wa-avatar { width: 38px; height: 38px; flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #1f7a5c; font: 600 16px "Segoe UI", sans-serif; /* green circle */ }
+/* The photo fills the circle. */
+.wa-avatar img { width: 100%; height: 100%; object-fit: cover; }
+/* Name over text; may shrink so long words are cut. */
+.wa-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+/* Name and text stay on one line each, with "..." when too long. */
+.wa-name, .wa-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The name. */
+.wa-name { font: 600 13px "Segoe UI", sans-serif; }
+/* The message. */
+.wa-text { font: 12px "Segoe UI", sans-serif; color: #c9c9ce; }
+/* An error note. */
+.wa-text.wa-error { color: #ff8a80; }
+/* Time over count, at the right. */
+.wa-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font: 11px "Segoe UI", sans-serif; color: #8e8e93; }
+/* The green number of unseen messages (nothing when empty). */
+.wa-count { min-width: 17px; height: 17px; border-radius: 9px; background: #25d366; color: #000; font-weight: 700; display: grid; place-items: center; padding: 0 3px; }
+.wa-count:empty { visibility: hidden; }
+/* All buttons: round and quiet. */
+#whatsapp-popup button { border: 0; background: transparent; color: #fff; padding: 0; width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+/* A light circle under the cursor. */
+#whatsapp-popup button:hover { background: #2a2a2e; }
+/* The line pictures, with a soft edge so they never look jagged. */
+#whatsapp-popup svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px currentColor); }
+/* The close button only shows in the reply bar. */
+#whatsapp-popup .wa-close { display: none; }
+#whatsapp-popup.reply .wa-close { display: grid; }
+/* The reply row and the emoji grid are hidden until needed. */
+.wa-bar, .wa-emojis { display: none; }
+/* The reply row. */
+#whatsapp-popup.reply .wa-bar { display: flex; align-items: center; gap: 6px; height: 40px; flex: none; padding: 0 12px; }
+/* The text box. */
+.wa-input { flex: 1; min-width: 0; height: 30px; border: 0; outline: none; border-radius: 15px; background: #1f1f23; color: #fff; padding: 0 12px; font: 13px "Segoe UI", sans-serif; }
+/* The send button is green. */
+#whatsapp-popup .wa-send { background: #25d366; color: #000; }
+/* The emoji grid: eight in a row. */
+#whatsapp-popup.emoji .wa-emojis { display: grid; grid-template-columns: repeat(8, 1fr); justify-items: center; height: 92px; flex: none; padding: 0 12px; overflow-y: auto; }
+#whatsapp-popup .wa-emojis button { width: 30px; height: 22px; border-radius: 6px; font-size: 16px; }

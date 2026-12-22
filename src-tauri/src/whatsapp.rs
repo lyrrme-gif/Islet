@@ -125,9 +125,11 @@ fn start(app: AppHandle) -> Result<(), String> {
             if let Some(status) = status_from(&value) {
                 link.status = status;
             }
-            // New messages go to the island page (it will show them in the next step).
+            // New messages and send reports go to the island page.
             if value["event"] == "message" {
                 let _ = app.emit("whatsapp-message", value);
+            } else if value["event"] == "sent" {
+                let _ = app.emit("whatsapp-sent", value);
             }
         }
         // The output closed: the helper quit.
@@ -175,6 +177,25 @@ pub fn whatsapp_status() -> Status {
         status.state = "off".into();
     }
     status
+}
+
+// Give the helper one command (one line of JSON). Only while the phone is linked and online.
+fn command_line(command: serde_json::Value) -> Result<(), String> {
+    let mut link = LINK.lock().unwrap();
+    // Not linked: say so instead of losing the message.
+    if link.status.state != "open" {
+        return Err("WhatsApp is not connected".into());
+    }
+    // The pipe into the helper.
+    let input = link.child.as_mut().and_then(|child| child.stdin.as_mut()).ok_or("The helper is not running")?;
+    // Write the line.
+    writeln!(input, "{command}").map_err(|e| e.to_string())
+}
+
+// Send a written reply to a chat.
+#[tauri::command]
+pub fn whatsapp_send(to: String, text: String) -> Result<(), String> {
+    command_line(serde_json::json!({ "cmd": "send", "to": to, "text": text }))
 }
 
 // Log out: unlink this PC and forget the login. A new QR code follows.

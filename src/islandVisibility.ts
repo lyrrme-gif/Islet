@@ -207,6 +207,8 @@ function refresh(): void {
 
 // The cursor moved (Rust sends its place in CSS pixels, about as often as the mouse moves).
 function cursorMoved(x: number, y: number): void {
+  // A WhatsApp pop-up is there to be clicked: reaching for it must not slide the island away (task 147).
+  if (!touchRect && document.querySelector("#whatsapp-popup.on")) return;
   // The current settings.
   const { desktopOnly, appHide, holdMs } = options();
   // Full screen has its own rule.
