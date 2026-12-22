@@ -1,0 +1,44 @@
+/* widgetglow.css: the Home widgets that have a matching island card (views.css) in the same style: near-black, big glowing numbers, thin lit lines. Loaded after their own files, so it wins. */
+.home-tile :is(.iw, .ai-pc, .ai-speed, .wwx, .wbt, .wtd) { --glow: linear-gradient(90deg, #22b8ff, #3d6bff 55%, #8a4dff); border-radius: inherit; background: #08080b; box-shadow: 0 0 0.5px #08080b; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; } /* one dark surface for all of them */
+/* Prayer */
+.home-tile .iw-prayer { gap: 0; padding: 6px 12px; } /* countdown, words, line */
+.home-tile .iw-count { font-size: min(32cqh, 18cqw); font-weight: 700; text-shadow: 0 0 16px color-mix(in srgb, var(--sky, #8b8cff) 85%, transparent); } /* the glowing countdown */
+.home-tile .iw-sub { color: #8e8e97; } /* grey words */
+.iw-line { position: relative; flex: none; align-self: stretch; height: 3px; margin-top: 9px; border-radius: 2px; background: #222229; box-shadow: 0 0 0.5px #222229; } /* the day line */
+.iw-lit { position: absolute; inset: 0 auto 0 0; width: var(--now, 0%); border-radius: 2px; background: linear-gradient(90deg, transparent, var(--sky, #8b8cff)); } /* the lit part */
+.iw-orb { position: absolute; top: 50%; left: var(--now, 0%); width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 3px var(--sky, #8b8cff); } /* the travelling light */
+.home-tile .iw-dots { align-self: stretch; justify-content: space-around; gap: 0; margin-top: 5px; } /* each dot under its fifth of the line */
+.home-tile .iw-dots i { width: 5px; height: 5px; } /* small dots */
+/* Network */
+.home-tile .iw-row b { text-shadow: 0 0 12px rgb(90 140 255 / 0.8); } /* glowing speeds */
+.home-tile .iw-row.down span, .home-tile polyline.down { color: #3fd6e0; } /* download colour, as on the card */
+.home-tile .iw-row.up span, .home-tile polyline.up { color: #9a78ff; } /* upload colour */
+/* Top apps: name and share with a thin glowing bar under them */
+.home-tile .iw-apps { gap: 2px; justify-content: space-evenly; padding: 7px 12px; } /* rows spread over the tile */
+.home-tile .iw-app { flex: none; flex-wrap: wrap; gap: 1px 6px; max-height: none; padding: 0; border-radius: 0; background: none; box-shadow: none; } /* no pill behind a row */
+.home-tile .iw-app span { max-width: 70%; } /* long names are cut */
+.home-tile .iw-app::after { content: ""; width: 100%; height: 3px; border-radius: 2px; background: var(--glow) 0 / var(--part) 100% no-repeat #222229; box-shadow: 0 0 0.5px #222229; } /* the bar */
+/* PC: glowing rings */
+.home-tile .ai-ring circle + circle { filter: drop-shadow(0 0 3px currentColor); } /* each arc shines in its colour */
+/* Speed test */
+.home-tile .ai-speed .ai-big { text-shadow: 0 0 18px rgb(90 140 255 / 0.85); } /* glowing number */
+.home-tile .ai-speed::after { content: ""; flex: none; width: 70%; height: 4px; margin-top: 3px; border-radius: 2px; background: var(--glow); box-shadow: 0 0 9px #3d6bff; } /* the lit bar */
+.home-tile .ai-speed[data-busy="on"]::after { animation: ai-pulse 1s ease-in-out infinite alternate; } /* blinks while testing */
+/* Weather */
+.home-tile .wwx .wwx-icon svg { filter: drop-shadow(0 0 7px rgb(108 196 255 / 0.65)); } /* glowing picture */
+.home-tile .wwx .wwx-temp { text-shadow: 0 0 18px rgb(90 140 255 / 0.75); } /* glowing temperature */
+.home-tile .wwx .wwx-city { color: #6cc4ff; } /* the city in colour */
+.home-tile .wwx :is(.wwx-cond, .wwx-range) { color: #8e8e97; } /* grey details */
+.home-tile .wwx .wwx-hours { background: none; padding: 7px 0 0; border-radius: 0; border-top: 2px solid #1d3566; } /* a blue line over the hours, no box */
+/* Battery */
+.home-tile .wbt-row { --wbt-tone: var(--glow); } /* blue to violet */
+.home-tile .wbt-row[data-state="charging"] { --wbt-tone: #34d158; } /* green while charging */
+.home-tile .wbt-row[data-state="low"] { --wbt-tone: #ff453a; } /* red when low */
+.home-tile .wbt-bar { overflow: visible; background: #222229; box-shadow: 0 0 0.5px #222229; } /* the track lets the glow out */
+.home-tile .wbt-fill { box-shadow: 0 0 9px rgb(61 107 255 / 0.85); } /* glowing fill */
+.home-tile .wbt-pct { text-shadow: 0 0 14px rgb(90 140 255 / 0.75); } /* glowing number */
+/* To-do */
+.home-tile .wtd { --todo-green: 79 157 255; } /* the accent turns blue */
+.home-tile .wtd .wtd-num { text-shadow: 0 0 18px rgb(90 140 255 / 0.85); } /* glowing count */
+.home-tile .wtd .wtd-fill { background: var(--glow); } /* gradient bar */
+.home-tile .wtd .wtd-row:not(.done) .wtd-check { width: 8px; height: 8px; margin: 0 4px; background: #4f9dff; box-shadow: 0 0 8px 1px #3d6bff; } /* open items are glowing dots, as on the card */

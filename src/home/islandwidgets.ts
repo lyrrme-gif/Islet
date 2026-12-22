@@ -6,7 +6,7 @@ import type { Widget } from "./widgets";
 // Where the prayer times come from.
 import { readPrayers } from "../engineTools/prayer";
 // The sky colours, the water wave, the speed words and the app lists' type, shared with the island cards.
-import { SKIES, WAVE, speedText, type TopApps } from "../engineTools/views";
+import { SKIES, speedText, type TopApps } from "../engineTools/views";
 // The settings.
 import { getSetting } from "../settingsStore";
 
@@ -35,7 +35,7 @@ function widget(id: string, label: string, build: () => HTMLElement, every: numb
   };
 }
 
-// ---- Prayer: the countdown to the next one over rising water ----
+// ---- Prayer: the countdown to the next one over a line of the day, like its island card ----
 let prayerBox: HTMLElement;
 let prayers: Awaited<ReturnType<typeof readPrayers>> | null = null;
 // Which settings the kept times were read with, when we last asked, and whether we are asking now.
@@ -67,7 +67,10 @@ function paintPrayer(): void {
   const minutes = (text: string): number => Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5));
   const whole = ((minutes(next.text) - minutes(shown[(at + 4) % 5].text) + 1440) % 1440) * 60;
   prayerBox.style.setProperty("--sky", SKIES[at]);
-  prayerBox.style.setProperty("--level", String(Math.max(0, Math.min(1, 1 - seconds / whole))));
+  // The part of the wait that has passed, and from it the place of the light on the line.
+  const part = Math.max(0, Math.min(1, 1 - seconds / whole));
+  const from = at === 0 ? 0 : (at - 0.5) * 20;
+  prayerBox.style.setProperty("--now", `${from + ((at + 0.5) * 20 - from) * part}%`);
   find(".iw-count").textContent = hours ? `${hours}h ${Math.floor(seconds / 60) % 60}m` : `${Math.floor(seconds / 60)} min`;
   find(".iw-sub").textContent = `${next.name} ${next.text}`;
   // One dot per prayer: past ones dim, the next one glows.
@@ -76,7 +79,7 @@ function paintPrayer(): void {
     dot.className = i === at ? "next" : i < at ? "past" : "";
   });
 }
-export const prayerWidget = widget("prayer", "Prayer", () => (prayerBox = el("div", "iw iw-prayer", `<i class="iw-water">${WAVE}</i><strong class="iw-count">\u2026</strong><span class="iw-sub"></span><div class="iw-dots"><i></i><i></i><i></i><i></i><i></i></div>`)), 1000, () => paintPrayer());
+export const prayerWidget = widget("prayer", "Prayer", () => (prayerBox = el("div", "iw iw-prayer", `<strong class="iw-count">\u2026</strong><span class="iw-sub"></span><div class="iw-line"><i class="iw-lit"></i><i class="iw-orb"></i></div><div class="iw-dots"><i></i><i></i><i></i><i></i><i></i></div>`)), 1000, () => paintPrayer());
 
 // ---- Network: what flows now, as two glowing lines ----
 let netBox: HTMLElement;

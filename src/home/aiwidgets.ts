@@ -31,10 +31,10 @@ const shape = (id: string, label: string, build: () => HTMLElement, setActive?: 
 // ---- PC: three rings ----
 let pcBox: HTMLElement;
 let pcTimer = 0;
-// A ring filled to "percent"; it turns orange, then red, when nearly full.
+// A ring filled to "percent" in its own colour; it turns red when nearly full.
 function ring(name: string, percent: number): string {
-  const colour = percent >= 90 ? "#ff453a" : percent >= 75 ? "#ff9f0a" : "#30d158";
-  return `<div class="ai-ring"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="${percent} 100" style="stroke:${colour}"/><text x="20" y="23.5">${percent}</text></svg><span>${name}</span></div>`;
+  const colour = percent >= 90 ? "#ff453a" : name === "CPU" ? "#8d96ff" : name === "RAM" ? "#3fd6e0" : "#4f9dff";
+  return `<div class="ai-ring"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="${percent} 100" style="stroke:${colour};color:${colour}"/><text x="20" y="23.5">${percent}</text></svg><span>${name}</span></div>`;
 }
 // Read the numbers and draw.
 async function paintPc(): Promise<void> {
