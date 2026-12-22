@@ -124,7 +124,7 @@ export function touch(): void {
   if (!replying) return;
   idleTimer = window.setTimeout(() => {
     // Words typed, a file or a recording: stay. Otherwise close.
-    if (input.value || box.classList.contains("recording") || box.classList.contains("has-file") || box.matches(":hover")) touch();
+    if (input.value || box.classList.contains("recording") || box.classList.contains("has-file") || box.classList.contains("picking") || box.matches(":hover")) touch();
     else endActivity("whatsapp");
   }, 30000);
 }
@@ -149,7 +149,11 @@ function sendText(): void {
   const text = input.value.trim();
   if (!head || !text) return;
   invoke("whatsapp_send", { to: head.last.chat, text })
-    .then(() => (input.value = ""))
+    .then(() => {
+      input.value = "";
+      // Tell the bar the box is empty again.
+      input.dispatchEvent(new Event("input"));
+    })
     .catch((error) => note(String(error)));
 }
 
@@ -188,6 +192,7 @@ for (const sign of EMOJI) {
   button.addEventListener("click", () => {
     // Put it where the cursor is in the text.
     input.setRangeText(sign, input.selectionStart ?? input.value.length, input.selectionEnd ?? input.value.length, "end");
+    input.dispatchEvent(new Event("input"));
     input.focus();
   });
   part(".wa-emojis").append(button);

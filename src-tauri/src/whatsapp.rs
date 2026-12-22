@@ -198,6 +198,28 @@ pub fn whatsapp_send(to: String, text: String) -> Result<(), String> {
     command_line(serde_json::json!({ "cmd": "send", "to": to, "text": text }))
 }
 
+// What kind of thing a file is, from the ending of its name.
+fn kind_of(path: &str) -> &'static str {
+    // The part after the last dot, in small letters.
+    let ending = path.rsplit('.').next().unwrap_or("").to_lowercase();
+    match ending.as_str() {
+        "jpg" | "jpeg" | "png" | "webp" => "image",
+        "mp4" | "mov" | "3gp" => "video",
+        // Anything else goes as a document.
+        _ => "file",
+    }
+}
+
+// Send a file the user chose, with words under it.
+#[tauri::command]
+pub fn whatsapp_send_file(to: String, path: String, caption: String) -> Result<(), String> {
+    // The file must be there.
+    if !std::path::Path::new(&path).is_file() {
+        return Err("That file is not there any more".into());
+    }
+    command_line(serde_json::json!({ "cmd": "send_file", "to": to, "kind": kind_of(&path), "path": path, "caption": caption }))
+}
+
 // Log out: unlink this PC and forget the login. A new QR code follows.
 #[tauri::command]
 pub async fn whatsapp_logout(app: AppHandle) -> Result<(), String> {
@@ -238,6 +260,14 @@ pub async fn whatsapp_logout(app: AppHandle) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A file's ending decides how it is sent.
+    #[test]
+    fn file_kinds() {
+        assert_eq!(kind_of("C:/a.JPG"), "image");
+        assert_eq!(kind_of("b.mp4"), "video");
+        assert_eq!(kind_of("c.pdf"), "file");
+    }
 
     // The helper's lines become the right status.
     #[test]
