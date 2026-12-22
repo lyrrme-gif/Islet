@@ -73,6 +73,34 @@ export function setLast(kind: LastKind, path: string): void {
   save();
 }
 
+// How one video is laid on the screen: whole ("fit"), cropped to fill ("fill") or bent to the screen ("stretch").
+export type VideoFit = "fit" | "fill" | "stretch";
+// The choices, one per video path. wallpaper.html reads this same name.
+const FIT_KEY = "islet-wallpaper-fit";
+
+// All saved choices (an empty list when nothing is saved or the text is broken).
+function fits(): Record<string, VideoFit> {
+  try {
+    return (JSON.parse(localStorage.getItem(FIT_KEY) ?? "{}") as Record<string, VideoFit>) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+// The choice made for this video (nothing = none made).
+export function getFit(path: string): VideoFit | undefined {
+  return fits()[path];
+}
+
+// Remember the choice for this video. The wallpaper window hears the change and applies it at once.
+export function setFit(path: string, fit: VideoFit): void {
+  try {
+    localStorage.setItem(FIT_KEY, JSON.stringify({ ...fits(), [path]: fit }));
+  } catch {
+    // Storage blocked: the choice is simply not kept.
+  }
+}
+
 // Is this file a favourite?
 export function isFavourite(path: string): boolean {
   return saved.favs.includes(path);

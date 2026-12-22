@@ -78,6 +78,9 @@
         video.src = "http://asset.localhost/" + encodeURIComponent(path);
       }
 
+      // The name under which the tab saves the fit chosen for each video (same as in src/wallpaperState.ts).
+      const FIT_KEY = "islet-wallpaper-fit";
+
       // wallpaper.rs calls this to change the video while the window stays. When the new file has loaded, "loadeddata" applies the settings and the pause rules again.
       window.__setPath = function (next) {
         video.src = "http://asset.localhost/" + encodeURIComponent(next);
@@ -103,7 +106,11 @@
         // The newest saved settings.
         const s = readSettings();
         // Fit: "fit" shows the whole video (contain), anything else fills the screen and crops the edges (cover).
-        video.style.objectFit = s.wallpaperFit === "fit" ? "contain" : "cover";
+        let choices = {};
+        try { choices = JSON.parse(localStorage.getItem(FIT_KEY) || "{}") || {}; } catch (error) {}
+        // This video's own choice, else the default from Settings, else the whole video.
+        const fit = choices[window.__WALLPAPER_PATH__] || s.wallpaperDefaultFit || "fit";
+        video.style.objectFit = fit === "fill" ? "cover" : fit === "stretch" ? "fill" : "contain";
         // Blur in pixels (0 = sharp). A missing or strange value counts as 0.
         const blur = Number(s.wallpaperBlur) > 0 ? Number(s.wallpaperBlur) : 0;
         // The blur itself. A blurred edge fades to black, so the video is also made a little bigger to push those faded edges off the screen.
@@ -301,7 +308,7 @@
       // The island or the settings window saved something: the browser tells this page with a "storage" event. Apply the new look at once.
       window.addEventListener("storage", function (event) {
         // Only our own settings matter.
-        if (event.key === SETTINGS_KEY) applySettings();
+        if (event.key === SETTINGS_KEY || event.key === FIT_KEY) applySettings();
         // The island wrote a new song (or "nothing plays"): remember it, show or hide the scene, and decide again whether the video plays.
         if (event.key === MUSIC_KEY) {
           music = readMusic();

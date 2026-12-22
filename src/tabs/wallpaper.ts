@@ -14,7 +14,7 @@ import { invoke } from "@tauri-apps/api/core";
 // Read and write one setting (the videos folder).
 import { getSetting, setSetting, onSettingChange } from "../settingsStore";
 // What the tab remembers: the live video that plays, the last wallpaper used, and the favourites.
-import { getLive, setLive, getLast, setLast, isFavourite, toggleFavourite } from "../wallpaperState";
+import { getLive, setLive, getLast, setLast, isFavourite, toggleFavourite, getFit, setFit, type VideoFit } from "../wallpaperState";
 
 // One video, as wallpaper.rs sends it.
 type WallFile = { name: string; path: string; size: number };
@@ -113,6 +113,11 @@ function paintCurrent(): void {
   const lit = section === "video" ? current : currentPic;
   // Every picture is lit when its path is that one.
   for (const tile of grid.querySelectorAll<HTMLElement>(".wp-tile")) tile.dataset.on = String(lit !== "" && tile.dataset.path === lit);
+  // The fit buttons: only for a playing video; the one in use is lit.
+  const fitRow = page.querySelector<HTMLElement>(".wp-fit")!;
+  fitRow.hidden = section !== "video" || current === "";
+  const fit = getFit(current) ?? String(getSetting("wallpaperDefaultFit") ?? "fit");
+  for (const button of fitRow.querySelectorAll<HTMLButtonElement>("button")) button.dataset.on = String(button.dataset.fit === fit);
   // The stop button only works while a live video plays (it never touches a normal picture wallpaper).
   stopBtn.disabled = current === "";
   // The switch buttons: the one of the shown section is lit.
@@ -430,6 +435,11 @@ export const wallpaperTab: Tab = {
       <div class="wp-top">
         <button class="wp-folder" type="button" title="Choose the folder with your files"></button>
         <span class="wp-folder-name"></span>
+        <span class="wp-fit" title="How the video sits on the screen" hidden>
+          <button type="button" data-fit="fit">Original</button>
+          <button type="button" data-fit="fill">Fill</button>
+          <button type="button" data-fit="stretch">Stretch</button>
+        </span>
         <button class="wp-restore" type="button" title="Put the old lock screen picture back" hidden></button>
         <button class="wp-stop" type="button" title="Stop the live wallpaper"></button>
       </div>
@@ -473,6 +483,13 @@ export const wallpaperTab: Tab = {
     stopBtn.innerHTML = `${ICONS.stop}<span>Stop</span>`;
     restoreBtn.innerHTML = `${ICONS.lock}<span>Restore lock</span>`;
     restoreBtn.addEventListener("click", () => void restoreLockScreen());
+    // A fit button: remember it for the playing video and light it.
+    for (const button of page.querySelectorAll<HTMLButtonElement>(".wp-fit button")) {
+      button.addEventListener("click", () => {
+        setFit(current, button.dataset.fit as VideoFit);
+        paintCurrent();
+      });
+    }
     // Button presses.
     folderBtn.addEventListener("click", chooseFolder);
     stopBtn.addEventListener("click", () => void stop());
@@ -495,6 +512,7 @@ export const wallpaperTab: Tab = {
     // A changed folder setting (from this tab or from the settings window) reads the list again, but only when it is the shown section's folder.
     onSettingChange((id) => {
       if (id === folderSetting()) void refresh();
+      if (id === "wallpaperDefaultFit") paintCurrent();
     });
     // First look: no folder text and no playing video yet.
     paintCurrent();

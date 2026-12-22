@@ -284,7 +284,7 @@ export const SETTINGS: Setting[] = [
   // Start the last live wallpaper again when the app starts (only if its file still exists).
   { id: "wallpaperAutoStart", section: "tabs", label: "Wallpaper: start at launch", kind: "choice", default: "on", control: "toggle", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "On: the live video you used last plays again when the app starts." },
   // How the live video fills the screen: "fill" crops the edges, "fit" shows the whole video with black bars.
-  { id: "wallpaperFit", section: "tabs", label: "Wallpaper: video fit", kind: "choice", default: "fill", control: "segments", options: [{ value: "fill", label: "Fill" }, { value: "fit", label: "Fit" }], help: "Fill crops the edges so there are no bars. Fit shows the whole video." },
+  { id: "wallpaperDefaultFit", section: "tabs", label: "Wallpaper: video fit", kind: "choice", default: "fit", control: "segments", options: [{ value: "fit", label: "Original" }, { value: "fill", label: "Fill" }, { value: "stretch", label: "Stretch" }], help: "For videos you have not set yourself in the Wallpaper tab. Original shows the whole video, Fill crops the edges, Stretch bends it to the screen." },
   // How blurred the live video is (0 = sharp).
   { id: "wallpaperBlur", section: "tabs", label: "Wallpaper: blur", kind: "number", default: 0, min: 0, max: 40, step: 1, unit: "px", control: "slider", help: "Softens the live video, so icons are easier to read." },
   // How much the live video is darkened (0 = not at all).
