@@ -78,6 +78,11 @@
         video.src = "http://asset.localhost/" + encodeURIComponent(path);
       }
 
+      // wallpaper.rs calls this to change the video while the window stays. When the new file has loaded, "loadeddata" applies the settings and the pause rules again.
+      window.__setPath = function (next) {
+        video.src = "http://asset.localhost/" + encodeURIComponent(next);
+      };
+
       // The name under which the island saves all its settings in the browser storage (the same name as in src/settingsStore.ts). This page shares that storage with the island and the settings window.
       const SETTINGS_KEY = "islet-settings";
 

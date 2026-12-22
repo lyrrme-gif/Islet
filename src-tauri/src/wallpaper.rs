@@ -119,8 +119,13 @@ fn attach_behind_icons(window: &tauri::WebviewWindow) -> Result<(), String> {
 
 // Start (or restart) the live wallpaper with the video file at "path".
 pub fn start(app: &AppHandle, path: &str) -> Result<(), String> {
-    // An old wallpaper window may still exist: close it first, so there is only ever one.
-    stop(app);
+    // A wallpaper window is already there: keep it and only swap the video inside it. (Closing it and building a new one at once failed, because closing takes a moment.)
+    if let Some(window) = app.get_webview_window(LABEL) {
+        // serde_json adds the quotes and escapes backslashes.
+        let file = serde_json::to_string(path).map_err(|e| e.to_string())?;
+        // Remember the path (for a page that is still loading), and switch now when the page is ready.
+        return window.eval(format!("window.__WALLPAPER_PATH__ = {file}; window.__setPath && window.__setPath({file});")).map_err(|e| format!("could not change the video: {e}"));
+    }
     // The page (wallpaper.html) needs to know which file to play, and whether a game runs or the screen is locked right now. We hand both over as a small script that runs before the page starts. serde_json adds the quotes and escapes backslashes, so a Windows path stays valid.
     let script = format!("window.__WALLPAPER_PATH__ = {}; window.__WALLPAPER_STATE__ = {};", serde_json::to_string(path).map_err(|e| e.to_string())?, state_text());
     // Make sure the lock watcher runs (it is started only the first time).
