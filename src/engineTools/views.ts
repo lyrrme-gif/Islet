@@ -231,3 +231,34 @@ export function showNetwork(down: number, up: number): void {
     when = time;
   }, 1000);
 }
+
+// The two lists Rust measures (topapps.rs).
+export type TopApps = { cpu: { name: string; percent: number }[]; gpu: { name: string; percent: number }[] };
+
+// TOP APPS: processor on the left, graphics on the right, each app with a bar; asked again every 2.5 seconds.
+export function showTopApps(first: TopApps, again: () => Promise<TopApps>): void {
+  const row = el("div", "vv-apps");
+  // Draw both columns from one reading.
+  const draw = (apps: TopApps): void => {
+    const column = (head: string, cls: string, list: TopApps["cpu"]): HTMLElement => {
+      const made = el("div", `vv-column ${cls}`);
+      made.append(el("small", "vv-head", head));
+      for (const app of list) {
+        const line = el("div", "vv-line");
+        line.append(el("span", "", app.name), el("b", "", `${Math.round(app.percent)}%`));
+        const bar = el("i", "");
+        bar.style.setProperty("--part", `${app.percent}%`);
+        made.append(line, bar);
+      }
+      if (!list.length) made.append(el("small", "", "Nothing noticeable"));
+      return made;
+    };
+    row.replaceChildren(column("CPU", "vv-apps-cpu", apps.cpu), column("GPU", "vv-apps-gpu", apps.gpu));
+  };
+  draw(first);
+  show("apps", 44 + Number(getSetting("topAppsCount")) * 27, [row]);
+  live = window.setInterval(async () => {
+    const apps = await again().catch(() => null);
+    if (apps) draw(apps);
+  }, 2500);
+}

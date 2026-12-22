@@ -75,6 +75,11 @@ pub const PAGE_DEFS: &[PageDef] = &[
         description: "Live download and upload speed of this PC right now, drawn as graphs on the island (\"show my network speed\"). Not an internet speed test.",
         schema: r#"{"type":"object","properties":{}}"#,
     },
+    PageDef {
+        name: "top_apps",
+        description: "The apps using the most CPU and GPU right now, shown on the island (\"what is using my processor\", \"why is my PC slow\").",
+        schema: r#"{"type":"object","properties":{}}"#,
+    },
     // ---- memory (src/engineTools/memory.ts) ----
     PageDef {
         name: "memory_remember",

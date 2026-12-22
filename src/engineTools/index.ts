@@ -54,3 +54,6 @@ import "./prayer";
 
 // Live network speed graphs.
 import "./network";
+
+// The apps using the processor and graphics card most.
+import "./topapps";
