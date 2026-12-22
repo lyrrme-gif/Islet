@@ -120,13 +120,18 @@ async function paintApps(): Promise<void> {
   appsBusy = false;
   if (!apps) return;
   // Names come from other programs, so they are set as plain text.
-  const rows = apps.cpu.slice(0, 4).map((app) => {
+  const toRow = (app: { name: string; percent: number }): HTMLElement => {
     const row = el("div", "iw-app", "<span></span><b></b>");
     row.querySelector("span")!.textContent = app.name;
     row.querySelector("b")!.textContent = `${Math.round(app.percent)}%`;
     row.style.setProperty("--part", `${Math.max(6, app.percent)}%`);
     return row;
-  });
-  appsBox.replaceChildren(...(rows.length ? rows : [el("span", "iw-sub", "All quiet")]));
+  };
+  const rows = apps.cpu.slice(0, 4).map(toRow);
+  // The graphics chip, as on the card (only a tall tile shows it).
+  const gpu = apps.gpu.slice(0, 3).map(toRow);
+  if (gpu.length) gpu.unshift(el("span", "iw-sub", "Graphics"));
+  for (const row of gpu) row.classList.add("iw-gpu");
+  appsBox.replaceChildren(...(rows.length ? rows : [el("span", "iw-sub", "All quiet")]), ...gpu);
 }
 export const appsWidget = widget("apps", "Top apps", () => (appsBox = el("div", "iw iw-apps", `<span class="iw-sub">Measuring\u2026</span>`)), 4000, () => void paintApps());

@@ -55,6 +55,8 @@ export const pcWidget = shape("pc", "PC", () => (pcBox = el("div", "ai-pc")), (o
 const SPEED_KEY = "islet.speedLast";
 let speedJob = 0;
 let speedRuns = 0;
+// Set by the widget when it is built: show the newest result again (a voice speed test may have changed it).
+let speedRest = (): void => {};
 export const speedWidget = shape("speed", "Speed", () => {
   const box = el("div", "ai-tap ai-speed");
   const big = el("b", "ai-big");
@@ -109,7 +111,10 @@ export const speedWidget = shape("speed", "Speed", () => {
     }
   });
   rest();
+  speedRest = () => { if (box.dataset.busy !== "on") rest(); };
   return box;
+}, (on) => {
+  if (on) speedRest();
 });
 
 // ---- Listen and summarize: mirrors the card of engineTools/listen.ts ----

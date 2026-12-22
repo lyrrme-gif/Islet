@@ -79,3 +79,9 @@
 #whatsapp-photo.is-video img { display: none; }
 #whatsapp-photo.is-video video { display: block; }
 #whatsapp-photo.big video { max-width: min(720px, 80vw); max-height: 65vh; }
+
+/* The glow of the voice cards, in WhatsApp's own green. */
+.wa-name, .wa-text { font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; } /* same font */
+.wa-avatar { box-shadow: 0 0 10px rgb(37 211 102 / 0.55); } /* light round the picture */
+.wa-count { box-shadow: 0 0 9px #25d366; } /* the number glows */
+#whatsapp-popup .wa-send { box-shadow: 0 0 10px rgb(37 211 102 / 0.6); } /* so does send */

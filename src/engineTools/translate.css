@@ -16,3 +16,10 @@
 /* The copy button: a small soft pill on the right. */
 #translate-card .tc-copy { align-self: flex-end; padding: 4px 12px; border-radius: 999px; background: #ffffff1f; font-size: 12px; }
 #translate-card .tc-copy:hover { background: #ffffff33; }
+
+/* The glow look of the voice cards. */
+#translate-card { padding: 8px 24px 12px; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; } /* same font and room */
+.tc-head { color: #6cc4ff; font-weight: 600; opacity: 1; } /* the direction in the accent blue */
+.tc-result { font-size: 18px; text-shadow: 0 0 16px rgb(90 140 255 / 0.6); } /* the answer glows */
+.tc-original { color: #8e8e97; opacity: 1; } /* grey original */
+#translate-card .tc-copy { background: #1c1c22; } /* the same dark button as the other cards */

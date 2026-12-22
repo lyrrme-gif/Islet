@@ -78,6 +78,8 @@ async function run(mine: number): Promise<void> {
     const up = await part("up", Math.round(down * 250000));
     if (job !== mine) return;
     now.up = up;
+    // The same memory as the Speed widget, so it shows this result too.
+    localStorage.setItem("islet.speedLast", JSON.stringify({ ping, down, up: up }));
     lines.push(`Upload: ${up.toFixed(1)} Mbps`);
     job = 0;
     if (view) showSpeed(now, null);

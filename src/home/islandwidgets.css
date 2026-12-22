@@ -27,3 +27,5 @@
 @container (max-height: 90px) { .iw-dots { display: none; } .iw-app:nth-child(n+3) { display: none; } } /* a low tile shows less */
 @container (max-width: 120px) { .iw-row { font-size: 11px; } .iw-app b { display: none; } } /* a narrow tile too */
 @media (prefers-reduced-motion: reduce) { .iw-water svg, .iw-dots i.next { animation: none; } } /* Windows "less motion": keep it still */
+
+@container (max-height: 120px) { .iw-apps .iw-gpu { display: none; } } /* a low tile has no room for the graphics chip */

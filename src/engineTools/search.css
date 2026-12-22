@@ -11,3 +11,10 @@
 .sc-words small { opacity: 0.6; }
 /* Every line of the card takes the full width, whatever the island's own rules say. */
 #search-cards > * { align-self: stretch; }
+
+/* The glow look of the voice cards. */
+#search-cards { padding: 8px 18px 12px; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; } /* same font and room */
+.sc-head { color: #6cc4ff; font-weight: 600; opacity: 1; } /* what was searched, in blue */
+.sc-row i { color: #4f9dff; opacity: 1; text-shadow: 0 0 8px #3d6bff; } /* glowing row numbers */
+.sc-words small { color: #8e8e97; opacity: 1; } /* grey details */
+#search-cards .sc-row:hover { background: #1c1c22; box-shadow: 0 0 12px rgb(61 107 255 / 0.35); } /* the row under the cursor lights up */
