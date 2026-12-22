@@ -158,3 +158,26 @@ export function showList(head: string, rows: { text: string; note?: string }[], 
 export function showSum(sum: string, answer: string): void {
   show("sum", 90, el("small", "", sum), el("strong", "", `= ${answer}`));
 }
+
+// PRAYER: the next one with a countdown that ticks, and the five times of the day.
+export function showPrayer(city: string, times: { name: string; text: string }[], next: { name: string; text: string; at: number }): void {
+  const top = el("div", "vv-line");
+  const left = el("div", "vv-words");
+  left.append(el("b", "vv-head", city), el("strong", "", next.name), el("small", "", next.text));
+  const count = el("strong", "vv-count");
+  top.append(left, count);
+  const row = el("div", "vv-hours");
+  for (const prayer of times) {
+    const column = el("div", prayer.name === next.name ? "vv-next" : "");
+    column.append(el("small", "", prayer.name), el("b", "", prayer.text));
+    row.append(column);
+  }
+  show("prayer", 132, top, row);
+  // Hours, minutes and seconds left.
+  const tick = (): void => {
+    const s = Math.max(0, Math.round((next.at - Date.now()) / 1000));
+    count.textContent = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  };
+  tick();
+  live = window.setInterval(tick, 1000);
+}

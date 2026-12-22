@@ -65,6 +65,11 @@ pub const PAGE_DEFS: &[PageDef] = &[
         description: "The battery charge, plugged in or not, shown on the island (\"what is my battery\").",
         schema: r#"{"type":"object","properties":{}}"#,
     },
+    PageDef {
+        name: "prayer_times",
+        description: "Prayer times of today and the countdown to the next one, shown on the island (\"when is the next prayer\", \"when is maghrib\").",
+        schema: r#"{"type":"object","properties":{}}"#,
+    },
     // ---- memory (src/engineTools/memory.ts) ----
     PageDef {
         name: "memory_remember",

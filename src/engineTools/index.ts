@@ -48,3 +48,6 @@ import "./listen";
 
 // PC stats and the speed test (task 145).
 import "./stats";
+
+// Prayer times with a countdown.
+import "./prayer";

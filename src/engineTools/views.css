@@ -48,3 +48,6 @@
 .vv-item small { flex: none; }
 /* A sum. */
 #notch > #voice-view[data-kind="sum"] { align-items: center; text-align: center; }
+/* Prayer: the countdown, and the next one in green. */
+#voice-view .vv-count { color: #55d9ae; font-variant-numeric: tabular-nums; align-self: center; }
+#voice-view .vv-next small, #voice-view .vv-next b { color: #55d9ae; }
