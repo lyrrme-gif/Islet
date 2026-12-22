@@ -1,66 +1,77 @@
-/* views.css: the look of the voice views (src/engineTools/views.ts). */
-#notch > #voice-view { flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; padding: 10px 18px; box-sizing: border-box; overflow: hidden; color: #fff; font: 12px "Segoe UI", sans-serif; text-align: left; }
-#notch > #voice-view.on { pointer-events: auto; cursor: pointer; }
+/* views.css: the look of the island hub (views.ts). Black island, deep tiles, one colour per subject. */
+#notch > #voice-view { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; padding: 10px 18px 8px; box-sizing: border-box; overflow: hidden; color: #fff; font: 12px "Segoe UI Variable Text", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; text-align: left; }
+#notch > #voice-view.on { pointer-events: auto; }
 #voice-view i { font-style: normal; }
-#voice-view small { color: #9a9aa0; font-size: 11px; }
-#voice-view .vv-head { font-size: 12px; color: #9a9aa0; }
-/* Words under each other. */
-#voice-view .vv-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-#voice-view .vv-right { align-items: flex-end; }
-#voice-view strong { font-size: 24px; font-weight: 600; }
-/* A left and a right part on one line. */
-#voice-view .vv-line { display: flex; justify-content: space-between; align-items: flex-start; }
-/* The ring: a faint circle and the filled arc, starting at the top. */
-.vv-ring { position: relative; width: 56px; height: 56px; flex: none; color: #8089e8; }
-.vv-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 4; stroke-linecap: round; filter: drop-shadow(0 0 0.5px currentColor); }
-.vv-ring .vv-track { stroke: currentColor; opacity: 0.22; }
-.vv-ring .vv-level { stroke: currentColor; transition: stroke-dasharray 0.6s ease; }
-.vv-ring span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; }
-/* PC: two columns. */
-#notch > #voice-view[data-kind="pc"] { flex-direction: row; gap: 22px; }
-.vv-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.vv-col .vv-row { display: flex; align-items: center; gap: 12px; }
-#voice-view .vv-cpu .vv-head, .vv-cpu .vv-ring, .vv-cpu .vv-spark { color: #8089e8; }
-#voice-view .vv-ram .vv-head, .vv-ram .vv-ring, .vv-ram .vv-spark { color: #55d9ae; }
-.vv-spark svg { display: block; width: 100%; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; filter: drop-shadow(0 0 0.5px currentColor); }
-.vv-spark polyline { vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-/* Disk: a bar of 200 dots in four rows, filled column by column. */
-.vv-drive { display: flex; flex-direction: column; gap: 3px; }
-.vv-dots { display: grid; grid-template-rows: repeat(4, 4px); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin-top: 3px; }
-.vv-dots i { border-radius: 50%; background: #2c2c30; box-shadow: 0 0 0.5px #2c2c30; }
-.vv-dots i.full { background: #3ea2ff; box-shadow: 0 0 0.5px #3ea2ff; }
-/* Battery: the ring beside the number, green, red when low. */
-#notch > #voice-view[data-kind^="battery"] { flex-direction: row; align-items: center; justify-content: flex-start; gap: 18px; }
-#notch > #voice-view[data-kind^="battery"] .vv-ring { color: #34d158; width: 72px; height: 72px; }
-#notch > #voice-view[data-kind="battery low"] .vv-ring { color: #ff453a; }
-/* Weather: a soft blue card. */
-#notch > #voice-view[data-kind="weather"] { justify-content: flex-start; padding: 16px 22px; isolation: isolate; }
-#voice-view[data-kind="weather"]::before { content: ""; position: absolute; z-index: -1; inset: 6px 10px 8px; border-radius: 20px; background: linear-gradient(120deg, #4a78bd, #639ce0); box-shadow: 0 0 1px #5590d0; }
-#notch > #voice-view[data-kind="weather"] small { color: #dbe8fb; }
-#notch > #voice-view[data-kind="weather"] strong { font-size: 36px; font-weight: 300; line-height: 1.1; }
-.vv-icon svg { width: 22px; height: 22px; display: block; }
-.vv-hours { display: flex; justify-content: space-between; }
-.vv-hours > div { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-/* Lists. */
-.vv-list { display: flex; flex-direction: column; }
-.vv-item { display: flex; justify-content: space-between; gap: 10px; height: 24px; line-height: 24px; }
-.vv-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-.vv-item small { flex: none; }
-/* A sum. */
-#notch > #voice-view[data-kind="sum"] { align-items: center; text-align: center; }
-/* Prayer: the countdown, and the next one in green. */
-#voice-view .vv-count { color: #55d9ae; font-variant-numeric: tabular-nums; align-self: center; }
-#voice-view .vv-next small, #voice-view .vv-next b { color: #55d9ae; }
-/* Network: two graphs, download green and upload blue, each line with a soft edge in its own colour. */
-.vv-net { color: #55d9ae; }
-.vv-net.vv-up { color: #6cb4ff; }
-.vv-net .vv-line { justify-content: space-between; }
-.vv-net svg { display: block; width: 100%; height: 30px; }
-.vv-net polyline { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 0.5px currentColor); }
-/* Top apps: two equal columns; a long name is cut with dots; a thin rounded bar under each app. */
-.vv-apps { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; width: 100%; }
-.vv-column { min-width: 0; color: #55d9ae; }
-.vv-column.vv-apps-gpu { color: #6cb4ff; }
-.vv-column .vv-line { justify-content: space-between; gap: 6px; color: #fff; font-size: 12px; line-height: 18px; }
-.vv-column span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vv-column i { display: block; height: 3px; margin: 2px 0 4px; border-radius: 2px; background: linear-gradient(currentColor, currentColor) 0 / var(--part) 100% no-repeat rgba(255, 255, 255, 0.12); }
+#voice-view b { font-weight: 600; }
+#voice-view small { display: block; color: #9b9ba3; font-size: 11px; }
+#voice-view strong { font: 600 26px "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+#voice-view button { border: 0; padding: 0; background: none; color: #8a8a92; cursor: pointer; font: inherit; }
+#voice-view button:hover { color: #fff; }
+#voice-view button:focus-visible { outline: 1px solid #fff; }
+/* Header. */
+.hub-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 26px; flex: none; }
+#voice-view .hub-title { font-size: 16px; }
+.hub-now { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.hub-day svg { display: block; width: 20px; height: 20px; transform: rotate(-90deg); fill: none; stroke: #1d4a2a; stroke-width: 4; }
+.hub-day .on { stroke: #34d158; stroke-linecap: round; filter: drop-shadow(0 0 0.5px #34d158); }
+#voice-view .hub-close { justify-self: end; width: 24px; height: 24px; border-radius: 50%; background: #1c1c20; font-size: 16px; }
+/* Body and tiles. */
+.hub-body { display: flex; gap: 10px; flex: 1; min-height: 0; }
+.hub-tile { flex: 1; min-width: 0; box-sizing: border-box; padding: 11px 14px; border-radius: 18px; background: #151518; box-shadow: 0 0 0.5px #151518; display: flex; flex-direction: column; overflow: hidden; }
+.hub-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+/* Today: sky and prayer. */
+.hub-sky { background: linear-gradient(165deg, #101a33 15%, #2458b8); justify-content: space-between; }
+#voice-view .hub-sky small { color: #c4d6f7; }
+#voice-view .hub-temp { font-size: 40px; font-weight: 300; line-height: 1; }
+.hub-icon svg { display: block; width: 18px; height: 18px; }
+.hub-icon.big svg { width: 36px; height: 36px; }
+.hub-hours { display: flex; justify-content: space-between; }
+.hub-hours > div { display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 11px; }
+.hub-pray { background: linear-gradient(165deg, #0c1f1c 20%, #11483d); justify-content: space-between; }
+#voice-view .hub-count { font-size: 40px; font-weight: 300; line-height: 1; color: #6ee7bd; }
+.hub-times { display: flex; justify-content: space-between; position: relative; text-align: center; }
+.hub-times::before { content: ""; position: absolute; left: 16px; right: 16px; top: 3px; height: 2px; background: #2c6a58; }
+.hub-times > div { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 40px; font-size: 11px; }
+.hub-times i { width: 8px; height: 8px; border-radius: 50%; background: #3f8a73; box-shadow: 0 0 0.5px #3f8a73; margin-bottom: 4px; }
+.hub-times .past { opacity: 0.5; }
+.hub-times .next i { background: #6ee7bd; box-shadow: 0 0 0 3px rgba(110, 231, 189, 0.25); }
+/* System. */
+.hub-gauge { flex: 0.8; align-items: center; justify-content: space-between; }
+.hub-dial { display: grid; place-items: center; }
+.hub-dial > * { grid-area: 1 / 1; }
+.hub-ring svg { display: block; width: 92px; height: 92px; transform: rotate(-90deg); fill: none; stroke-width: 8; stroke: #26262d; }
+.hub-ring .on { stroke: currentColor; stroke-linecap: round; filter: drop-shadow(0 0 0.5px currentColor); }
+.hub-cpu { color: #8d96ff; }
+.hub-ram { color: #55d9ae; }
+#voice-view .hub-dial strong { color: #fff; font-size: 22px; }
+.hub-gauge > b { align-self: flex-start; }
+.hub-store { flex: 1.3; justify-content: space-between; }
+.hub-bar { display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: linear-gradient(#4aa8ff, #4aa8ff) 0 / var(--part) 100% no-repeat #26262d; }
+.hub-battery strong { color: #34d158; }
+.hub-battery.low strong { color: #ff453a; }
+/* Network. */
+.hub-net { color: #55d9ae; }
+.hub-up { color: #6cb4ff; }
+.hub-net > b, .hub-apps > b { color: #fff; }
+#voice-view .hub-net strong { font-size: 30px; }
+.hub-graph { display: block; margin: auto -14px -11px; }
+.hub-graph svg { display: block; width: 100%; height: 66px; }
+.hub-graph polygon { fill: currentColor; opacity: 0.16; }
+.hub-graph polyline { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 0.5px currentColor); }
+/* Apps: the share is a tint behind the whole row. */
+.hub-apps { gap: 5px; }
+.hub-app { display: flex; justify-content: space-between; gap: 8px; padding: 0 9px; line-height: 28px; flex: none; border-radius: 8px; color: #fff; background: linear-gradient(rgba(141, 150, 255, 0.28), rgba(141, 150, 255, 0.28)) 0 / var(--part) 100% no-repeat #1d1d22; }
+.hub-gpu .hub-app { background-image: linear-gradient(rgba(108, 180, 255, 0.28), rgba(108, 180, 255, 0.28)); }
+.hub-app span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Pager. */
+.hub-pager { display: flex; justify-content: center; align-items: center; gap: 6px; height: 14px; flex: none; }
+#voice-view .hub-dot { width: 6px; height: 6px; border-radius: 3px; background: #55555c; box-shadow: 0 0 0.5px #55555c; }
+#voice-view .hub-dot.here { width: 22px; background: #e8e8ec; }
+#voice-view .hub-arrow { font-size: 18px; line-height: 12px; padding: 0 8px; }
+/* Lists and sums. */
+#notch > #voice-view[data-page="plain"] .hub-body { flex-direction: column; gap: 4px; }
+.hub-item { display: flex; align-items: center; gap: 10px; height: 30px; flex: none; padding: 0 12px; border-radius: 12px; background: #151518; font-size: 13px; }
+.hub-item i { width: 9px; height: 9px; flex: none; border: 1.5px solid #34d158; border-radius: 50%; }
+.hub-item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-sum { align-items: center; justify-content: center; }
+#voice-view .hub-sum strong { font-size: 38px; }
