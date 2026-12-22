@@ -9,7 +9,7 @@ import { registerEngineAction } from "../engineActions";
 // The settings.
 import { getSetting } from "../settingsStore";
 // The views on the island.
-import { viewsOn, showPc, showDisk, showBattery, type Numbers } from "./views";
+import { viewsOn, showPc, showDisk, showBattery, showSpeed, closeSpeed, type Numbers } from "./views";
 // Read the model's arguments.
 import { str } from "./args";
 
@@ -47,33 +47,46 @@ function cancel(): void {
   job = 0;
   invoke("speed_stop").catch(() => {});
   endActivity("stats-card");
+  // The voice card goes too.
+  closeSpeed();
 }
 
 // Ping, download, upload: each result appears as soon as it is known.
 async function run(mine: number): Promise<void> {
   const lines: string[] = [];
   const part = (name: string, size = 0) => invoke<number>("speed_part", { part: name, size });
-  const step = (next: string) => show("Speed test", [...lines, next].join("\n"), true);
+  // The numbers for the voice card.
+  const now: { ping: number | null; down: number | null; up: number | null; failed: string } = { ping: null, down: null, up: null, failed: "" };
+  // With voice cards on, the glowing card shows the test; otherwise the plain one.
+  const view = viewsOn();
+  // Closing the running card stops the test.
+  const halt = () => { if (job === mine) { job = 0; invoke("speed_stop").catch(() => {}); } };
+  const step = (next: string) => (view ? showSpeed(now, halt) : show("Speed test", [...lines, next].join("\n"), true));
   try {
     step("Checking the ping...");
     const ping = await part("ping");
     if (job !== mine) return;
+    now.ping = ping;
     lines.push(`Ping: ${Math.round(ping)} ms`);
     step("Downloading...");
     const down = await part("down");
     if (job !== mine) return;
+    now.down = down;
     lines.push(`Download: ${down.toFixed(1)} Mbps`);
     step("Uploading...");
     // About two seconds of the download speed, so a slow line is not kept waiting.
     const up = await part("up", Math.round(down * 250000));
     if (job !== mine) return;
+    now.up = up;
     lines.push(`Upload: ${up.toFixed(1)} Mbps`);
     job = 0;
-    show("Speed test", lines.join("\n"));
+    if (view) showSpeed(now, null);
+    else show("Speed test", lines.join("\n"));
   } catch (error) {
     if (job !== mine) return;
     job = 0;
-    show("Speed test failed", [...lines, String(error)].join("\n"));
+    if (view) showSpeed({ ...now, failed: String(error) }, null);
+    else show("Speed test failed", [...lines, String(error)].join("\n"));
   }
 }
 
