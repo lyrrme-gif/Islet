@@ -220,6 +220,24 @@ pub fn whatsapp_send_file(to: String, path: String, caption: String) -> Result<(
     command_line(serde_json::json!({ "cmd": "send_file", "to": to, "kind": kind_of(&path), "path": path, "caption": caption }))
 }
 
+// Send a voice message: the page hands over an Ogg / Opus file as base64 text.
+#[tauri::command]
+pub fn whatsapp_send_voice(to: String, data: String, seconds: u32) -> Result<(), String> {
+    // Back to bytes.
+    let bytes = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, data).map_err(|e| e.to_string())?;
+    // The helper reads it from a file in the media folder, and deletes it once sent.
+    let folder = data_folder("whatsapp-media")?;
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    // A name made from the time, so two never clash.
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?.as_millis();
+    let path = folder.join(format!("voice-{stamp}.ogg"));
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    command_line(serde_json::json!({ "cmd": "send_file", "to": to, "kind": "voice", "path": path, "seconds": seconds, "temporary": true })).inspect_err(|_| {
+        // Not sent: do not leave the recording behind.
+        let _ = std::fs::remove_file(&path);
+    })
+}
+
 // Log out: unlink this PC and forget the login. A new QR code follows.
 #[tauri::command]
 pub async fn whatsapp_logout(app: AppHandle) -> Result<(), String> {

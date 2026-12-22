@@ -90,9 +90,13 @@ async function run(cmd) {
     const data = fs.readFileSync(cmd.path); // read it
     const body = cmd.kind === "image" ? { image: data, caption: cmd.caption } // a photo
       : cmd.kind === "video" ? { video: data, caption: cmd.caption } // a video
-      : cmd.kind === "voice" ? { audio: data, ptt: true, mimetype: "audio/ogg; codecs=opus" } // a voice note (needs ogg / opus)
+      : cmd.kind === "voice" ? { audio: data, ptt: true, mimetype: "audio/ogg; codecs=opus", seconds: cmd.seconds } // a voice note (needs ogg / opus)
       : { document: data, fileName: path.basename(cmd.path), mimetype: "application/octet-stream", caption: cmd.caption }; // any other file
-    await sock.sendMessage(cmd.to, body); // send it
+    try {
+      await sock.sendMessage(cmd.to, body); // send it
+    } finally {
+      if (cmd.temporary) fs.rmSync(cmd.path, { force: true }); // a recording made only for this message is removed
+    }
   }
   out({ event: "sent", to: cmd.to, ok: true }); // report success
 }

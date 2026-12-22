@@ -140,7 +140,7 @@ function openReply(): void {
   resize();
   touch();
   // The text box gets the keys (after the box is on screen).
-  window.setTimeout(() => input.focus(), 50);
+  window.setTimeout(() => input.focus({ preventScroll: true }), 50);
 }
 
 // Send what is typed.
@@ -193,7 +193,7 @@ for (const sign of EMOJI) {
     // Put it where the cursor is in the text.
     input.setRangeText(sign, input.selectionStart ?? input.value.length, input.selectionEnd ?? input.value.length, "end");
     input.dispatchEvent(new Event("input"));
-    input.focus();
+    input.focus({ preventScroll: true });
   });
   part(".wa-emojis").append(button);
 }
@@ -261,5 +261,10 @@ export function initWhatsapp(): void {
   // Did a message we sent go through?
   listen<{ ok: boolean; error?: string }>("whatsapp-sent", (event) => {
     if (!event.payload.ok) note("Not sent: " + (event.payload.error ?? "unknown error"));
+    else if (replying) {
+      // It went: say so in the text line, in the normal colour.
+      textLine.textContent = "Sent ✓";
+      textLine.classList.remove("wa-error");
+    }
   }).catch(() => {});
 }

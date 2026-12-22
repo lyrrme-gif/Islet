@@ -42,7 +42,7 @@ export function initWhatsappAttach(): void {
       .then((picked) => {
         // Cancel keeps what was there; a closed bar takes nothing.
         if (picked && box.classList.contains("reply")) choose(picked);
-        input.focus();
+        input.focus({ preventScroll: true });
       })
       .catch((error) => note(String(error)))
       .finally(() => {
