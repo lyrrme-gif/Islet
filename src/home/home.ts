@@ -792,6 +792,21 @@ function render(): void {
   }
 }
 
+// Is this widget on Home already? (The voice cards ask, to draw their pin button.)
+export const isPinned = (id: string): boolean => layout.some((p) => p.id === id);
+
+// Put a widget on Home from outside (the pin button of a voice card) and save at once. false = there is no room.
+export function pinWidget(id: string): boolean {
+  // Already there: nothing to do.
+  if (isPinned(id)) return true;
+  // Find the widget and give it a free place.
+  const widget = WIDGETS.find((w) => w.id === id);
+  if (!widget || !grid || !addWidget(widget)) return false;
+  // Keep it for the next start.
+  saveLayout(layout);
+  return true;
+}
+
 // The Home tab: its id, its name, its icon (a house, on a 20 x 20 grid) and the functions that build and run its page.
 export const homeTab: Tab = {
   // The name for the code.

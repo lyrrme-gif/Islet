@@ -48,7 +48,7 @@ registerEngineAction("event_list", (args) => {
   const from = parseDay(str(args, "from")) ?? new Date().setHours(0, 0, 0, 0);
   const days = Math.min(MAX_DAYS, Math.max(1, Math.round(num(args, "days") ?? 1)));
   const found = eventsBetween(from, from + days * 86_400_000);
-  if (viewsOn()) showList("Planned", found.map((e) => ({ text: e.title, note: eventWhen(e) })), "Nothing is planned then.");
+  if (viewsOn()) showList("Planned", found.map((e) => ({ text: e.title, note: eventWhen(e) })), "Nothing is planned then.", "calendar");
   if (found.length === 0) return { ok: true, text: "Nothing is planned then.", chip: viewsOn() ? undefined : { text: "Nothing planned", icon: "calendar", tone: "info" as const } };
   const lines = found.slice(0, MAX_READ).map((e) => `${e.title} (${eventWhen(e)})`);
   const more = found.length > MAX_READ ? `, and ${found.length - MAX_READ} more` : "";

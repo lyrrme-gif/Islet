@@ -81,7 +81,7 @@ registerEngineAction("todo_list", (args) => {
   const list = listOf(args);
   // Only the open ones, in the order the tab shows them.
   const open = todosOf(list || undefined).filter((it) => !it.done);
-  if (viewsOn()) showList(list || "To-do", open.map((it) => ({ text: it.text, note: list ? "" : it.list })), "Nothing to do.");
+  if (viewsOn()) showList(list || "To-do", open.map((it) => ({ text: it.text, note: list ? "" : it.list })), "Nothing to do.", "todo");
   if (open.length === 0) return { ok: true, text: `${listWords(list)} is empty.`, chip: viewsOn() ? undefined : { text: "Nothing to do", icon: "check", tone: "info" as const } };
   // The first ones, with their list name when no list was asked.
   const lines = open.slice(0, MAX_READ).map((it) => (list || !it.list ? it.text : `${it.text} (${it.list})`));

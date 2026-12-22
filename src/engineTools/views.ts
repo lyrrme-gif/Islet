@@ -3,6 +3,10 @@
 // The island manager, the settings, and calling Rust.
 import { registerActivity, showActivity, endActivity } from "../activities";
 import { getSetting } from "../settingsStore";
+// Where a card leads: the Home widgets and the tabs.
+import { isPinned, pinWidget } from "../home/home";
+import { openIsland } from "../notch";
+import { setTab } from "../tabs/tabs";
 import { invoke } from "@tauri-apps/api/core";
 
 // What the tools hand over.
@@ -50,12 +54,21 @@ function button(cls: string, label: string, words: string, act: () => void): HTM
   return made;
 }
 
+// The pin: a small drawing of a pushpin.
+const PIN = `<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M7 2.5h6l-.6 1.6v4l2.4 2.6v1.3h-4.1v4.5l-.7 1.2-.7-1.2V12H5.2v-1.3l2.4-2.6v-4z"/></svg>`;
+
 // The card and what it shows now.
 const box = document.createElement("div");
 box.id = "voice-view";
 box.setAttribute("data-keep-open", "");
-box.addEventListener("click", (event) => event.stopPropagation());
+// A click on the card (not on a button) opens the place where this subject lives.
+box.addEventListener("click", (event) => {
+  event.stopPropagation();
+  openPlace();
+});
 let page: Page = "weather";
+// The Home widget that shows the same thing as this card ("" = none).
+let widgetId = "";
 // The words above a list, the speed test numbers, and how to stop a running test.
 let title = "";
 let speed: Speed = { ping: null, down: null, up: null, failed: "" };
@@ -226,10 +239,37 @@ function tick(): void {
   box.style.setProperty("--now", `${from + ((at + 0.5) * 20 - from) * part}%`);
 }
 
+// The Home widget of the page on show.
+const WIDGET_OF: Partial<Record<Page, string>> = { weather: "weather", prayer: "prayer", system: "pc", network: "network", apps: "apps", speed: "speed" };
+
+// Open the tab or the Home widget behind this card. Nothing happens when there is no such place.
+function openPlace(): void {
+  // The to-do list has its own tab; everything else must be on Home.
+  const tab = widgetId === "todo" ? "todo" : widgetId && isPinned(widgetId) ? "home" : "";
+  if (!tab) return;
+  // The card is done, the island opens there.
+  hovered = false;
+  endActivity("voice-view");
+  openIsland();
+  setTab(tab);
+}
+
+// The pin button: it puts the same subject on Home as a widget. Lit = it is there already.
+function pin(): HTMLElement {
+  const made = button(isPinned(widgetId) ? "hub-pin done" : "hub-pin", "Pin to Home", "", () => {
+    const ok = pinWidget(widgetId);
+    made.classList.add(ok ? "done" : "full");
+    made.title = ok ? "On Home" : "No room left on Home";
+  });
+  made.innerHTML = PIN;
+  made.title = isPinned(widgetId) ? "On Home" : "Pin to Home";
+  return made;
+}
+
 // Draw the whole card.
 function draw(): void {
   box.dataset.page = page;
-  const parts = [el("div", "hub-body", ...tiles()), closer()];
+  const parts = [el("div", "hub-body", ...tiles()), closer(), ...(widgetId ? [pin()] : [])];
   box.replaceChildren(...parts);
   tick();
 }
@@ -272,9 +312,10 @@ async function refresh(): Promise<void> {
 }
 
 // Show a page: draw it, fetch what is missing, keep it alive.
-function open(next: Page, seconds?: number): void {
+function open(next: Page, seconds?: number, place = ""): void {
   stop();
   page = next;
+  widgetId = WIDGET_OF[next] ?? place;
   if (next !== "plain") height = HEIGHTS[next];
   if (next === "network") counters = null;
   draw();
@@ -312,7 +353,7 @@ export function showNetwork(nowDown: number, nowUp: number): void { down.push(no
 export function showTopApps(first: TopApps, _again?: () => Promise<TopApps>): void { data.apps = first; open("apps"); }
 
 // A LIST (to-dos, events): a small caption, then up to six rows with a glowing dot each.
-export function showList(head: string, rows: { text: string; note?: string }[], empty: string): void {
+export function showList(head: string, rows: { text: string; note?: string }[], empty: string, place = ""): void {
   title = head;
   plain = rows.slice(0, 6).map((row) => el("div", "hub-item", el("i", ""), el("span", "", row.text), el("small", "", row.note ?? "")));
   // Nothing to list, or more than fits.
@@ -320,7 +361,7 @@ export function showList(head: string, rows: { text: string; note?: string }[], 
   if (rows.length > 6) plain.push(caption(`and ${rows.length - 6} more`));
   height = 52 + plain.length * 30;
   plain.unshift(caption(title + " ", rows.length ? String(rows.length) : ""));
-  open("plain");
+  open("plain", undefined, place);
 }
 
 // A SUM: the question small, the answer big and glowing.

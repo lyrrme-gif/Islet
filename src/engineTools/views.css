@@ -77,3 +77,8 @@
 @keyframes hub-pulse { 0%, 100% { box-shadow: 0 0 7px 2px var(--sky); } 50% { box-shadow: 0 0 16px 5px var(--sky); } } /* the light breathes */
 @keyframes hub-pulse-soft { 50% { opacity: 0.55; } } /* gentle blink */
 @media (prefers-reduced-motion: reduce) { #voice-view * { animation: none !important; transition: none !important; } } /* Windows "less motion" */
+#voice-view .hub-pin { position: absolute; top: 8px; right: 40px; width: 22px; height: 22px; padding: 4px; border: 0; border-radius: 50%; background: #1c1c22; color: #aaa; cursor: pointer; opacity: 0; transition: opacity 0.2s, color 0.2s; } /* the pin, beside the cross */
+.hub-pin svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 0.5px currentColor); } /* soft icon edge */
+#voice-view:hover .hub-pin, #voice-view .hub-pin:focus-visible { opacity: 1; } /* shown with the cross */
+#voice-view .hub-pin.done { color: #6cc4ff; } /* already on Home */
+#voice-view .hub-pin.full { color: #ff453a; } /* no room */
