@@ -36,11 +36,11 @@ async function relay(m) {
   const text = msg.conversation || msg.extendedTextMessage?.text || msg.imageMessage?.caption || msg.videoMessage?.caption || msg.documentMessage?.fileName || ""; // its words
   if (kind === "text" && !text) return; // reactions, receipts and so on
   let file = ""; // where the photo or audio was saved
-  const media = msg.imageMessage || msg.audioMessage; // only these two are downloaded
-  if (media && !media.viewOnce && Number(media.fileLength) < 12e6) { // view-once is never saved, huge files are skipped
+  const media = msg.imageMessage || msg.audioMessage || msg.videoMessage; // these are downloaded
+  if (media && !media.viewOnce && Number(media.fileLength) < (kind === "video" ? 20e6 : 12e6)) { // view-once is never saved, huge files are skipped
     try {
       const data = await baileys.downloadMediaMessage(m, "buffer", {}, { logger, reuploadRequest: sock.updateMediaMessage }); // fetch it
-      file = path.join(mediaDir, m.key.id.replace(/\W/g, "") + (kind === "image" ? ".jpg" : ".ogg")); // a safe file name
+      file = path.join(mediaDir, m.key.id.replace(/\W/g, "") + (kind === "image" ? ".jpg" : kind === "video" ? ".mp4" : ".ogg")); // a safe file name
       fs.mkdirSync(mediaDir, { recursive: true }); // make the folder
       fs.writeFileSync(file, data); // save it
     } catch {

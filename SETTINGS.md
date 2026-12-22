@@ -187,4 +187,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - WhatsApp > Messages (whatsappNotify On default | Off; whatsappShowText On default | Off; whatsappSeconds 6): a new message on the island, click = reply bar with emoji. Code: src/popups/whatsapp.ts + .css.
 - WhatsApp reply bar, + button: choose a file, the typed words become its caption (no setting). Code: src/popups/whatsappAttach.ts.
 - WhatsApp reply bar, microphone: record a voice message (up to 5 minutes), bin or send (no setting). Code: src/popups/whatsappVoice.ts + oggOpus.ts.
-- WhatsApp > Messages > Show photos (whatsappPhoto On default | Off): a photo message opens a panel under the island with bigger / close buttons. Code: src/popups/whatsappPhoto.ts, main.rs set_panel_rect.
+- WhatsApp > Messages > Photos and videos (whatsappPhoto On default | Off): an eye button on the message opens a panel under the island with bigger / close buttons. Code: src/popups/whatsappPhoto.ts, main.rs set_panel_rect.

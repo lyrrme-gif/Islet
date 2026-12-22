@@ -429,7 +429,7 @@ export const SETTINGS: Setting[] = [
   { id: "whatsappNotify", section: "whatsapp", group: "Messages", label: "Show new messages", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "A new message shows on the island; click it to reply. Muted chats stay quiet when the phone tells us they are muted." },
   { id: "whatsappShowText", section: "whatsapp", group: "Messages", label: "Show the text", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Off = only the name, until you click." },
   { id: "whatsappSeconds", section: "whatsapp", group: "Messages", label: "Message stays for", kind: "number", default: 6, min: 2, max: 30, step: 1, unit: "sec", help: "Resting the cursor on it keeps it." },
-  { id: "whatsappPhoto", section: "whatsapp", group: "Messages", label: "Show photos", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "A photo message shows in a panel under the island." },
+  { id: "whatsappPhoto", section: "whatsapp", group: "Messages", label: "Photos and videos", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "A photo or video message gets an eye button that opens it under the island." },
   { id: "whatsappLink", section: "whatsapp", group: "WhatsApp", label: "Link with your phone", kind: "text", default: "", control: "whatsapp" },
 ];
 

@@ -71,3 +71,11 @@
 #whatsapp-photo svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px currentColor); }
 /* Not squeezed by being placed from the middle. */
 #whatsapp-photo { width: max-content; }
+/* The eye button only shows for a photo or video. */
+#whatsapp-popup .wa-view { display: none; }
+#whatsapp-popup.has-media .wa-view { display: grid; }
+/* One of the two players shows. */
+#whatsapp-photo video { display: none; min-width: 200px; min-height: 120px; max-width: 324px; max-height: 220px; border-radius: 13px; }
+#whatsapp-photo.is-video img { display: none; }
+#whatsapp-photo.is-video video { display: block; }
+#whatsapp-photo.big video { max-width: min(720px, 80vw); max-height: 65vh; }

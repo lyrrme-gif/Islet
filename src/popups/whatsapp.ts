@@ -207,7 +207,8 @@ box.addEventListener("mouseenter", () => {
   if (!replying) showActivity("whatsapp", null);
 });
 box.addEventListener("mouseleave", () => {
-  if (!replying && queue[0]) showActivity("whatsapp", popupMs());
+  // An opened photo or video keeps it too.
+  if (!replying && queue[0] && !box.classList.contains("viewing")) showActivity("whatsapp", popupMs());
 });
 
 // The activity: stronger than the other pop-ups, waits when the island is open.
