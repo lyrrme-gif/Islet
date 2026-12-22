@@ -42,3 +42,20 @@
 .home-tile .wtd .wtd-num { text-shadow: 0 0 18px rgb(90 140 255 / 0.85); } /* glowing count */
 .home-tile .wtd .wtd-fill { background: var(--glow); } /* gradient bar */
 .home-tile .wtd .wtd-row:not(.done) .wtd-check { width: 8px; height: 8px; margin: 0 4px; background: #4f9dff; box-shadow: 0 0 8px 1px #3d6bff; } /* open items are glowing dots, as on the card */
+/* Listen and Memory: the dark tile and glowing ring of the PC widget */
+.home-tile :is(.ai-listen, .ai-memory) { border-radius: inherit; background: #08080b; box-shadow: 0 0 0.5px #08080b; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; } /* the same surface as the rest */
+.home-tile .ai-listen .ai-orb { position: relative; width: min(52cqh, 60px); background: none; box-shadow: none; animation: none; filter: drop-shadow(0 0 4px rgb(191 90 242 / 0.85)); } /* a ring instead of a filled circle */
+.home-tile .ai-listen .ai-orb::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#bf5af2, #ff375f, #bf5af2); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4.5px), #000 calc(100% - 3.5px), #000 calc(100% - 0.5px), transparent); } /* the ring, soft on both edges */
+.home-tile .ai-listen[data-busy="on"] .ai-orb::before { background: conic-gradient(transparent 8%, #bf5af2 55%, #ff375f); animation: ai-spin 1.2s linear infinite; } /* while listening a fading arc runs round */
+.home-tile .ai-listen .ai-orb s { background: #ff7ac3; box-shadow: 0 0 0.5px #ff7ac3; } /* pink bars */
+.home-tile .ai-listen .ai-title { margin-top: 4px; } /* air under the ring */
+.home-tile .ai-listen .ai-text, .home-tile .ai-memory .ai-dim { color: #8e8e97; text-shadow: none; } /* grey words */
+.home-tile .ai-memory { gap: 4px; } /* ring, then words */
+.ai-words { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; max-width: 100%; } /* heading over fact */
+.home-tile .ai-dial { flex: none; width: min(52cqh, 60px); } /* as big as the Listen ring */
+.home-tile .ai-dial svg { max-height: none; } /* fills its box */
+@keyframes ai-spin { to { rotate: 360deg; } } /* one turn */
+@container (max-height: 90px) { .home-tile .ai-memory { flex-direction: row; gap: 10px; } .home-tile .ai-words { align-items: flex-start; text-align: left; } .home-tile .ai-dial { width: min(70cqh, 48px); } } /* a low tile: ring beside the words */
+@container (max-width: 120px) { .home-tile .ai-memory .ai-words { display: none; } } /* a small tile: the ring only */
+@media (prefers-reduced-motion: reduce) { .home-tile .ai-listen .ai-orb::before { animation: none; } } /* Windows "less motion" */
+@container (max-height: 90px) and (min-width: 121px) { .home-tile .ai-listen:not([data-done="on"]) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; justify-content: center; column-gap: 12px; row-gap: 2px; text-align: left; } .home-tile .ai-listen:not([data-done="on"]) .ai-orb { grid-row: span 2; width: min(70cqh, 48px); } .home-tile .ai-listen:not([data-done="on"]) .ai-title { margin: 0; align-self: end; } .home-tile .ai-listen:not([data-done="on"]) .ai-text { align-self: start; -webkit-line-clamp: 2; } } /* a low Listen tile: ring beside the words, like Memory */
