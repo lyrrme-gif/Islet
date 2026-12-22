@@ -8,7 +8,7 @@ const GROUPS: Record<string, [string, RegExp][]> = {
   // Task 106: the three "Island visibility" settings get a card of their own under Style.
   island: [["Style", /^(look|theme|blackSwell|dockDrop|dockWater|dockSlide|autoClose)/], ["Visibility", /./]],
   idle: [["Part styles", /(Style|Format)$/], ["Closed pill", /Place$/], ["When idle", /./]],
-  popups: [["System", /^(volume|brightness|bluetooth|power|wifi|lockKeys)/], ["Pill activities", /^(todoReminder|copied|timer|record|shazam)/], ["Notifications and downloads", /./]],
+  popups: [["System", /^(volume|brightness|bluetooth|power|wifi|lockKeys)/], ["Pill activities", /^(todoReminder|copied|timer|record|shazam)/], ["Alerts", /^alert/], ["Notifications and downloads", /./]],
   gamemode: [["Game mode", /^gameMode(Enabled|Hide)$/], ["What it shows", /./]],
   discord: [["Voice pill", /^discord(Pill|Buttons)$/], ["Discord application", /./]],
   music: [["Music tab", /^tabMusic/], ["Lyrics and text", /^music(Text|Lyric)/], ["Which apps", /^music(Only|Browsers)$/], ["Music pill", /./]],

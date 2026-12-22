@@ -43,6 +43,8 @@ import { initPower, showPower } from "./popups/power";
 import { initWifi, showWifi } from "./popups/wifi";
 // Bring in the to-do reminder: initTodoReminder watches the due times; testTodoReminder is for the console.
 import { initTodoReminder, testTodoReminder } from "./popups/todoreminder";
+// Bring in the alert pop-ups.
+import { initAlerts, testAlert } from "./popups/alerts";
 // Bring in the drag-a-file-onto-the-pill helper: it opens the island on the Clipboard tab while a file is dragged over the pill.
 import { initDropOpen } from "./dropOpen";
 // The shortcut pills left and right of the closed island.
@@ -260,6 +262,10 @@ initPower();
 initWifi();
 // Start the to-do reminder: from now on a to-do reaching its due time shows on the island.
 initTodoReminder();
+// Start the alert pop-ups (prayers, events, rain, PC, battery).
+initAlerts();
+// Console test: notch.alert("prayer"), "event", "rain", "pc" or "battery".
+((window as unknown as { notch?: Record<string, unknown> }).notch ??= {}).alert = testAlert;
 // Start the drag-a-file-onto-the-pill helper (after the tabs exist, it only reacts to dragging, so it can start here).
 // Start the shortcut pills (after the tabs exist, so their icons can be found).
 initShortcuts();

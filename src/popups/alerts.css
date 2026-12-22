@@ -1,0 +1,12 @@
+/* ALERT POP-UPS (alerts.ts): a glowing ring with a picture, the words, and when. */
+#notch > #alert-popup { gap: 12px; padding: 0 20px 0 10px; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; --tone: #8b8cff; }
+#alert-popup[data-kind="event"] { --tone: #22b8ff; }
+#alert-popup[data-kind="rain"] { --tone: #3fd6e0; }
+#alert-popup[data-kind="pc"] { --tone: #ffb340; }
+#alert-popup[data-kind="battery"] { --tone: #34d158; }
+#alert-popup i { flex: none; display: grid; place-items: center; width: 30px; height: 30px; box-sizing: border-box; border: 2px solid var(--tone); border-radius: 50%; box-shadow: 0 0 9px var(--tone), inset 0 0 6px var(--tone); animation: alert-glow 1.2s ease-in-out infinite alternate; } /* the glowing ring */
+#alert-popup svg { width: 18px; height: 18px; fill: none; stroke: var(--tone); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px var(--tone)); }
+#alert-popup b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 600; color: #fff; }
+#alert-popup span { flex: none; font-size: 13px; font-weight: 600; color: var(--tone); }
+@keyframes alert-glow { to { box-shadow: 0 0 3px var(--tone), inset 0 0 3px var(--tone); } }
+@media (prefers-reduced-motion: reduce) { #alert-popup i { animation: none; } }

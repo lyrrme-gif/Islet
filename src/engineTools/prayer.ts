@@ -18,7 +18,7 @@ async function getJson<T>(url: string): Promise<T> {
 }
 
 // Where we are: latitude, longitude and the name to show.
-async function place(): Promise<{ lat: number; lon: number; name: string }> {
+export async function place(): Promise<{ lat: number; lon: number; name: string }> {
   const city = String(getSetting("weatherCity") ?? "").trim();
   if (city) {
     const g = await getJson<{ results?: { latitude: number; longitude: number; name: string }[] }>(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`);

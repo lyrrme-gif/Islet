@@ -182,6 +182,14 @@ export const SETTINGS: Setting[] = [
   // How many seconds the song chip stays on the island after Shazam found a song.
   { id: "shazamPillSeconds", section: "popups", label: "Shazam: song chip stays for", kind: "number", default: 6, min: 2, max: 20, step: 1, unit: "s" },
   // Whether a notification from any app shows on the island.
+  { id: "alertPrayer", section: "popups", label: "Prayer alerts", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Shows a pop-up before each prayer and at its time. City: Settings > Home." }, // alert switch
+  { id: "alertPrayerMinutes", section: "popups", label: "Prayer: warn this long before", kind: "number", default: 15, min: 0, max: 60, step: 5, unit: "min" }, // alert number
+  { id: "alertEvent", section: "popups", label: "Event alerts", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Calendar events: before they start and when they start." }, // alert switch
+  { id: "alertEventMinutes", section: "popups", label: "Event: warn this long before", kind: "number", default: 15, min: 0, max: 60, step: 5, unit: "min" }, // alert number
+  { id: "alertRain", section: "popups", label: "Rain alert", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Says when rain is likely in the next hours." }, // alert switch
+  { id: "alertPc", section: "popups", label: "PC alerts", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Memory or disk C: almost full." }, // alert switch
+  { id: "alertBattery", section: "popups", label: "Battery full alert", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Says when the battery is full and still plugged in." }, // alert switch
+  { id: "alertSeconds", section: "popups", label: "Alerts stay for", kind: "number", default: 8, min: 3, max: 30, step: 1, unit: "s" }, // alert number
   { id: "notificationsEnabled", section: "popups", label: "Notifications", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Needs the app's notifications to be allowed in Windows (Settings > System > Notifications)." },
   // How many seconds each notification stays on the island. Several waiting ones are shown one after another.
   { id: "notificationsSeconds", section: "popups", label: "Each notification stays for", kind: "number", default: 4, min: 1, max: 20, step: 0.5, unit: "s" },
