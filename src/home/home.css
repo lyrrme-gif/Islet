@@ -456,6 +456,11 @@ html[data-home-edit="on"] #dock {
 }
 
 /* The row of widget icons: side by side; if there are more than fit, it scrolls sideways (the scroll bar is hidden). */
+/* The widget bar never moves: no lean, sink, growth or drop while editing, whatever the cursor does. */
+html[data-home-edit="on"] #dock {
+  transform: none; /* stay exactly in its place */
+}
+
 .shelf-items {
   display: flex;
   gap: 8px;

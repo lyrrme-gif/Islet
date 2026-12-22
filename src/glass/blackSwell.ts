@@ -189,7 +189,7 @@ function updateDock(dt: number): DOMRect | null {
   const notch = document.getElementById("notch"); // the island box (to know if it is open)
   const box = dock ? dock.getBoundingClientRect() : null; // where the dock is now
   const on = getSetting("dockWater") !== "off"; // Settings > Island > Dock water
-  const out = !!dock && !!box && !!notch && notch.dataset.mode === "open" && on && root.dataset.away !== "true" && dockDrop() > 0.85 && box.width > 0 && (root.dataset.dock !== "off" || root.dataset.homeEdit === "on"); // island open, dock landed and visible
+  const out = !!dock && !!box && !!notch && notch.dataset.mode === "open" && on && root.dataset.away !== "true" && dockDrop() > 0.85 && box.width > 0 && root.dataset.dock !== "off" && root.dataset.homeEdit !== "on"; // island open, dock landed and visible (never while it holds the Home edit shelf: that bar must not move)
   if (!dock || !box || !out) { // nothing to do
     dockSwell.k = 0; // forget how near the cursor was
     if (dock) writePull(dock, 0, 0, 1); // put the dock back in its place
