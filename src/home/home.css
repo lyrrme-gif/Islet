@@ -284,7 +284,7 @@ html[data-home-edit="on"] #notch[data-mode="open"] #tab-area {
 }
 
 /* In edit mode a tile can be dragged anywhere: a grab hand, and everything inside it ignores the pointer, so a press always lands on the tile itself. */
-.home[data-edit="on"] .home-tile {
+.home[data-edit="on"] .home-grid > .home-tile {
   cursor: grab;
   /* The browser must not scroll or zoom while a finger drags. */
   touch-action: none;
@@ -294,7 +294,7 @@ html[data-home-edit="on"] #notch[data-mode="open"] #tab-area {
 }
 
 /* Everything inside a tile ignores the pointer in edit mode, EXCEPT the red minus and the three resize handles. */
-.home[data-edit="on"] .home-tile > :not(.home-remove):not(.home-resize):not(.home-resize-b):not(.home-resize-c) {
+.home[data-edit="on"] .home-grid > .home-tile > :not(.home-remove):not(.home-resize):not(.home-resize-b):not(.home-resize-c) {
   pointer-events: none;
 }
 
@@ -729,3 +729,6 @@ html[data-home-edit="on"] #dock {
 .home-bar { top: 1px; opacity: 0; transition: opacity 0.15s; }
 .home:hover .home-bar, .home-bar:focus-within { opacity: 1; }
 .home-bar .home-btn { height: 15px; padding: 0 10px; border-radius: 8px; font-size: 10px; line-height: 15px; }
+
+/* The one button on the edit shelf that opens the widget gallery. */
+.shelf-add { border: 0; border-radius: 999px; padding: 7px 16px; background: #2f6bff; color: #fff; font: 600 12px "Segoe UI", sans-serif; white-space: nowrap; cursor: pointer; box-shadow: 0 0 10px rgb(61 107 255 / 0.6); }

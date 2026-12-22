@@ -5,6 +5,7 @@
 import type { Tab } from "../tabs/tabs";
 // Bring in the Widget type (what a widget must have) from the widget file.
 import type { Widget } from "./widgets";
+import type { SizeId } from "./widgets";
 // Bring in the widgets.
 import { clockWidget } from "./clock";
 import { calendarWidget } from "./calendar";
@@ -27,6 +28,9 @@ import { state } from "../state";
 import { setOpenExtraWidth } from "../notch";
 // Bring in the tab switch (a click on a widget opens its tab).
 import { setTab } from "../tabs/tabs";
+// The widget gallery, and the way to make the open island taller for it.
+import { drawGallery, stopPreviews, type GalleryHost } from "./gallery";
+import { setOpenExtraHeight } from "../notch";
 // Bring in the reader of one saved setting.
 import { getSetting } from "../settingsStore";
 // The fixed size of the open island.
@@ -53,36 +57,6 @@ const CANCEL_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8
 const SAVE_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.4 3.4L15 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 // Four rounded squares (the arrange button on the shelf), also SVG.
 const ARRANGE_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h4.5v4.5H4zM11.5 4H16v4.5h-4.5zM4 11.5h4.5V16H4zM11.5 11.5H16V16h-4.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
-// The tiny blue check on a shelf icon whose widget is already on Home.
-const BADGE_ICON = `<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="6" fill="#0a84ff"/><path d="M3.3 6.2l1.8 1.8 3.6-3.8" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-// The picture on the round shelf icon of each widget (20 x 20 outline pictures; "currentColor" = the text colour). A widget that has no entry here gets the first letter of its name.
-const SHELF_ICONS: Record<string, string> = {
-  // A ring with two hands.
-  clock: `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 6v4l2.6 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
-  // A calendar sheet with a grid of dots.
-  calendar: `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 8.2h13" stroke="currentColor" stroke-width="1.6"/><g fill="currentColor"><circle cx="7" cy="11" r="0.9"/><circle cx="10" cy="11" r="0.9"/><circle cx="13" cy="11" r="0.9"/><circle cx="7" cy="13.8" r="0.9"/><circle cx="10" cy="13.8" r="0.9"/></g></svg>`,
-  // A sun behind a cloud.
-  weather: `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7.500" cy="7.500" r="2.600" fill="none" stroke="currentColor" stroke-width="1.500"/><path d="M7.500 2v1.200M2 7.500h1.200M3.600 3.600l.9.9M11.400 3.600l-.9.9" stroke="currentColor" stroke-width="1.500" stroke-linecap="round"/><path d="M7.500 16.500a3 3 0 010-6 4 4 0 017.600 1A2.600 2.600 0 0114.500 16.500z" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round"/></svg>`,
-  // A rounded box with a check mark (the same picture as the To-do tab).
-  todo: `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.8 10.2l2.2 2.2 4.2-4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  // A stopwatch (the same picture as the Timer tab).
-  timer: `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="11.2" r="6.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 2.6h4M10 2.6v2.2M10 8v3.4l2 1.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  // A ring with a dot (the same picture as the Record tab).
-  record: `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.6" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="2.9" fill="currentColor"/></svg>`,
-  // Sound-wave bars (Shazam).
-  shazam: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 8.500v3M7 5.500v9M10.500 3v14M14 6.500v7M17 8.500v3" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg>`,
-  // A battery.
-  pc: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14v9H3zM7 17h6M10 13.5V17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  speed: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 14a6.5 6.5 0 1 1 13 0M10 14l3.2-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  listen: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8.5v3M7 6v8M10 3.5v13M13 6v8M16 8.5v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  prayer: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.5 13.5A6.5 6.5 0 0 1 8 3.5a6.5 6.5 0 1 0 8.5 8.5a6.5 6.5 0 0 1-3 1.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
-  network: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4v12M3.5 13l3 3l3-3M13.5 16V4M10.5 7l3-3l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  apps: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5h13M3.5 10h9M3.5 15h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
-  memory: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 3.5h9v13L10 13.5l-4.5 3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  battery: `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="6" width="13" height="8" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M17.5 8.8v2.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="4.8" y="8.2" width="6" height="3.6" rx="1" fill="currentColor"/></svg>`,
-  // A music note.
-  music: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 14.5V5l7-1.5v9.500" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="14.800" r="2.200" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="13" r="2.200" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`,
-};
 
 // ---- State ----
 // The boxes of the widgets. A widget is built ONE time, when it is first placed, and the box is kept (so removing and adding a widget again never builds it twice).
@@ -164,12 +138,20 @@ function holdWidth(room: number): void {
   applyWidth(); // the island glides there once
 }
 
+// The right edge of the "+" tile (0 when there is none), so the island is wide enough to show it.
+function plusRight(): number {
+  const free = editing ? plusPlace() : null;
+  return free ? free.x + free.w : 0;
+}
+
 // Make the island as wide as the widgets need: the widest right edge of any widget, minus the width the normal island already has. Only the Home tab being CHOSEN counts (not "on screen"), so the island already has the right width when it opens; any other tab chosen = back to the normal width.
 function applyWidth(): void {
+  // The gallery is open: its width stays.
+  if (gallery) return;
   // The width of the widget area at the normal island size.
   const base = OPEN_SIZE.width - SIDE_PADDING;
   // The extra width, in whole pixels (so the island's edge never lands between two screen dots). Never negative.
-  const extra = state.tab === "home" ? Math.max(0, Math.round((heldWidth ?? usedWidth(layout)) - base)) : 0;
+  const extra = state.tab === "home" ? Math.max(0, Math.round((heldWidth ?? Math.max(usedWidth(layout), plusRight())) - base)) : 0;
   // Home needs no extra width and never asked for any: leave the width alone. Another tab may have set it (the Music lyrics), and this function also runs while Home is hidden.
   if (extra === 0 && !grewIsland) return;
   // Remember whether the extra width on the island is Home's own.
@@ -210,13 +192,13 @@ function applyPlacements(trial: Placement[]): void {
 }
 
 // Put a widget on Home. Sizes are tried in this order: its NORMAL (medium) size where it is free, then its SMALLEST size where that is free, then the normal size with the others pushed sideways, then the smallest size with the others pushed sideways. "at" (optional) is a point on the widget area, used when the widget is dropped there by hand: the widget is centred on that point. Without "at" the free spot is searched: right behind the rightmost widget first (the island glides wider), then anywhere (first free place from the top-left). Gives back the new placement, or null when there is no room at all. Nothing is saved here (the check button saves).
-function addWidget(widget: Widget, at?: { x: number; y: number }): Placement | null {
+function addWidget(widget: Widget, at?: { x: number; y: number }, wanted: SizeId = "medium"): Placement | null {
   // Already on Home: nothing to add.
   if (layout.some((p) => p.id === widget.id)) return null;
   // The limits, and the two sizes to try: the normal one and the smallest the widget allows.
   const m = metrics();
   const lim = limitsFor(widget, m);
-  const sizes = [footprint(widget, "medium", m), { w: lim.minW, h: lim.minH }];
+  const sizes = [footprint(widget, wanted, m), { w: lim.minW, h: lim.minH }];
   // A new placement of this widget in one of those sizes, kept inside the limits.
   const make = (size: { w: number; h: number }): Placement => {
     const place: Placement = { id: widget.id, x: 0, y: 0, w: size.w, h: size.h };
@@ -282,15 +264,11 @@ function addWidget(widget: Widget, at?: { x: number; y: number }): Placement | n
     layout.pop();
   }
   // A drop point that did not work: try again without it (right end, or any free place).
-  if (at) return addWidget(widget);
+  if (at) return addWidget(widget, undefined, wanted);
   // No room at all.
   return null;
 }
 
-// A click on a shelf icon adds the widget by itself (no drop point).
-function addFromShelf(widget: Widget): void {
-  addWidget(widget);
-}
 // Remove the widget with this id from Home (its box is kept, in case it is added again). Not saved until the check.
 function removeWidget(id: string): void {
   // Keep every placement except this one.
@@ -339,6 +317,7 @@ function startEditing(): void {
 function stopEditing(save: boolean): void {
   // Not editing: nothing to end.
   if (!editing) return;
+  closeGallery();
   // Save the new layout, or go back to the copy made at the start.
   if (save) saveLayout(layout);
   else if (snapshot) layout = snapshot;
@@ -523,176 +502,80 @@ function renderShelf(): void {
     if (!dock) return;
     shelf = document.createElement("div");
     shelf.id = "home-shelf";
-    shelf.addEventListener("pointerdown", onShelfDown);
+    shelf.addEventListener("pointerdown", (e) => e.stopPropagation());
     // One listener for all shelf buttons: it looks at which button was pressed.
     shelf.addEventListener("click", onShelfClick);
     dock.appendChild(shelf);
   }
-  // One round icon per widget: its picture, its name under it, and the blue check badge when it is already on Home.
-  const items = WIDGETS.map((w) => {
-    // Already on Home?
-    const placed = layout.some((p) => p.id === w.id);
-    // The picture (or the first letter when the widget has none).
-    const picture = SHELF_ICONS[w.id] ?? `<b>${w.label.charAt(0)}</b>`;
-    // The button: round icon, optional badge, name.
-    return `<button type="button" class="shelf-item" data-widget="${w.id}" data-placed="${placed}" title="${w.label}"><span class="shelf-icon">${picture}</span>${placed ? `<span class="shelf-badge">${BADGE_ICON}</span>` : ""}<span class="shelf-name">${w.label}</span></button>`;
-  }).join("");
   // The shelf: the icons (they scroll sideways when there are many), then the X and the check.
-  shelf.innerHTML = `<div class="shelf-items">${items}</div><div class="shelf-end"><button type="button" class="shelf-round" data-act="arrange" title="Suggest a layout" aria-label="Suggest another layout">${ARRANGE_ICON}</button><button type="button" class="shelf-round" data-act="cancel" aria-label="Cancel and throw the changes away">${CANCEL_ICON}</button><button type="button" class="shelf-round" data-act="save" data-primary="true" aria-label="Save the changes">${SAVE_ICON}</button></div>`;
+  shelf.innerHTML = `<div class="shelf-items"><button type="button" class="shelf-add" data-act="gallery">+ Add widget</button></div><div class="shelf-end"><button type="button" class="shelf-round" data-act="arrange" title="Suggest a layout" aria-label="Suggest another layout">${ARRANGE_ICON}</button><button type="button" class="shelf-round" data-act="cancel" aria-label="Cancel and throw the changes away">${CANCEL_ICON}</button><button type="button" class="shelf-round" data-act="save" data-primary="true" aria-label="Save the changes">${SAVE_ICON}</button></div>`;
 }
 
-// True for a moment after a press on a shelf icon was handled by onShelfDown, so the click the browser sends afterwards does not add the widget a second time or act on a button.
-let shelfDragged = false;
+// ---- The widget gallery ----
+// How much the open island grows for it, and the widest it gets.
+const GALLERY_GROW = 230;
+const GALLERY_WIDTH = 760;
+// The gallery box while it is open (null = closed).
+let gallery: HTMLElement | null = null;
 
-// The floating picture that hangs on the pointer while a widget is carried from the shelf (a small card with the widget's icon and name). It is made on the press, glides with the pointer, swings a little with the sideways speed, and is removed when the carry ends. Its outer box only moves (no transition); the inner card scales, fades and tilts (soft transitions).
-function makeGhost(widget: Widget, item: HTMLElement): HTMLElement {
-  // The outer box: fixed on the screen, never takes the pointer.
-  const ghost = document.createElement("div");
-  ghost.className = "shelf-ghost";
-  // The card starts small and see-through ("new") and pops to full size on the next frame.
-  ghost.dataset.state = "new";
-  // The same picture the shelf icon shows.
-  const icon = item.querySelector(".shelf-icon")?.innerHTML ?? "";
-  ghost.innerHTML = `<div class="shelf-ghost-card"><span class="shelf-ghost-icon">${icon}</span><span class="shelf-ghost-name">${widget.label}</span></div>`;
-  document.body.appendChild(ghost);
-  return ghost;
+// Open the gallery over the page.
+function openGallery(): void {
+  if (gallery || !editing) return;
+  gallery = document.createElement("div");
+  gallery.className = "home-gallery";
+  // A click in it must not close the island.
+  gallery.setAttribute("data-keep-open", "");
+  gallery.addEventListener("click", (e) => e.stopPropagation());
+  gallery.addEventListener("pointerdown", (e) => e.stopPropagation());
+  page.append(gallery);
+  page.dataset.gallery = "on";
+  // The island glides bigger.
+  grewIsland = true;
+  setOpenExtraWidth(Math.max(0, GALLERY_WIDTH - OPEN_SIZE.width, usedWidth(layout) + SIDE_PADDING - OPEN_SIZE.width));
+  setOpenExtraHeight(GALLERY_GROW);
+  drawGallery(gallery, galleryHost);
 }
 
-// A press on the shelf. It must not reach the dock's own press code (it would start the glass lens). On the icon of a widget that is not on Home yet it starts a CARRY:
-//  - at once a ghost card hangs under the pointer and follows it wherever it goes (also off the island: the window keeps the mouse while the button is held, see main.rs drag_hold);
-//  - while the pointer is over the widget area the ghost melts away and the REAL widget is there instead: it sits under the pointer, pushes the other widgets aside and the island glides wider, until you let go where you want it;
-//  - when the pointer leaves the widget area the widget fades off Home again and the ghost comes back;
-//  - letting go over the area keeps the widget there; letting go anywhere else makes the ghost shrink away and nothing is added.
-// A press that does not move is a plain click: the widget is added at the first free spot (like before).
-function onShelfDown(event: PointerEvent): void {
-  // Always stop the press here.
-  event.stopPropagation();
-  // Only the main button, and only on an icon whose widget is not placed yet.
-  if (event.button !== 0) return;
-  const item = (event.target as Element).closest<HTMLElement>(".shelf-item");
-  const widget = item ? widgetById(item.dataset.widget ?? "") : undefined;
-  if (!item || !widget || item.dataset.placed === "true") return;
-  // No text selection while carrying.
-  event.preventDefault();
-  // The browser's click that follows this press is handled here, not by onShelfClick.
-  shelfDragged = true;
-  // The ghost, at the pointer. "ghost" = the ghost is what you see; "tile" = the real widget is on Home under the pointer.
-  const ghost = makeGhost(widget, item);
-  let mode: "ghost" | "tile" = "ghost";
-  // The pointer: where it was pressed, where it is now, and the smoothed sideways speed that tilts the ghost.
-  const startX = event.clientX;
-  const startY = event.clientY;
-  let x = startX;
-  let y = startY;
-  let tilt = 0;
-  // Has the pointer moved far enough to count as a carry (and not as a click)?
-  let moved = false;
-  // Is the pointer over the widget area? "pad" widens the area (used to leave later than to enter, so the widget does not flicker on the border).
-  const overArea = (px: number, py: number, pad: number): boolean => {
-    const r = grid.getBoundingClientRect();
-    return px >= r.left - pad && px <= r.right + pad && py >= r.top - pad && py <= r.bottom + pad;
-  };
-  // Put the ghost under the pointer, tilted a little with the sideways speed.
-  const draw = (): void => {
-    ghost.style.transform = `translate(${x}px, ${y}px)`;
-    ghost.style.setProperty("--tilt", `${tilt.toFixed(1)}deg`);
-  };
-  // Show the ghost in one of its looks: "hold" (full), "docked" (melted into the real widget), "vanish" (shrinks away).
-  const look = (state: "hold" | "docked" | "vanish"): void => {
-    ghost.dataset.state = state;
-  };
-  // The widget leaves Home: a copy of its tile stays a moment and fades out, so it does not just blink away.
-  const fadeTileOut = (): void => {
-    // The tile as it is now (cloned BEFORE the widget is removed, because the redraw replaces every tile).
-    const old = grid.querySelector<HTMLElement>(`[data-widget="${widget.id}"]`);
-    const copy = old ? (old.cloneNode(true) as HTMLElement) : null;
-    removeWidget(widget.id);
-    if (copy) {
-      copy.classList.add("tile-fade");
-      grid.appendChild(copy);
-      window.setTimeout(() => copy.remove(), 220);
+// Close it, give every widget its box back, and go back to the normal size.
+function closeGallery(): void {
+  if (!gallery) return;
+  stopPreviews();
+  gallery.remove();
+  gallery = null;
+  delete page.dataset.gallery;
+  setOpenExtraHeight(0);
+  render();
+}
+
+// What the gallery asks Home to do.
+const galleryHost: GalleryHost = {
+  widgets: WIDGETS,
+  isPlaced: (id) => layout.some((p) => p.id === id),
+  liveBox: (widget) => boxFor(widget),
+  tileBox: (id) => (layout.some((p) => p.id === id) ? (boxes.get(id) ?? null) : null),
+  size: (widget, size) => footprint(widget, size, metrics()),
+  add: (widget, size) => addWidget(widget, undefined, size) !== null,
+  close: () => closeGallery(),
+};
+
+// A free place for the "+" tile (one small cell), or null when Home is full.
+function plusPlace(): { x: number; y: number; w: number; h: number } | null {
+  const m = metrics();
+  const w = Math.round(m.cellW);
+  const h = Math.round(m.cellH);
+  // Inside the width Home has now, or just right of the last tile.
+  const right = Math.min(m.maxW, Math.max(OPEN_SIZE.width - SIDE_PADDING, usedWidth(layout) + GAP + w));
+  for (let y = 0; y <= m.maxH - h; y += 10) {
+    for (let x = 0; x <= right - w; x += 10) {
+      const place = { x, y, w, h };
+      if (!layout.some((other) => overlaps(place, other))) return place;
     }
-  };
-  // Go from ghost to the real widget (the pointer is over the area). Gives false when there is no room at all (the ghost stays).
-  const toTile = (): boolean => {
-    const box = grid.getBoundingClientRect();
-    const placed = addWidget(widget, { x: x - box.left, y: y - box.top });
-    if (!placed) return false;
-    mode = "tile";
-    look("docked");
-    // The new tile exists now (render made it): carry on as a normal tile drag, held by its middle. startDrag calls back when the pointer leaves the area.
-    const tile = grid.querySelector<HTMLElement>(`[data-widget="${widget.id}"]`);
-    if (!tile) return true;
-    startDrag(
-      { button: 0, clientX: x, clientY: y, preventDefault: () => {} } as unknown as PointerEvent,
-      placed,
-      widget,
-      tile,
-      { x: placed.w / 2, y: placed.h / 2 },
-      {
-        // Left the area (with a margin).
-        outside: (px, py) => !overArea(px, py, 28),
-        // The widget goes off Home again and the ghost is back under the pointer.
-        onLeave: () => {
-          fadeTileOut();
-          mode = "ghost";
-          look("hold");
-        },
-      },
-    );
-    return true;
-  };
-  // The pointer moves.
-  const onMove = (move: PointerEvent): void => {
-    // Sideways speed -> tilt (smoothed, at most 14 degrees).
-    tilt = Math.max(-14, Math.min(14, tilt * 0.6 + (move.clientX - x) * 0.9));
-    x = move.clientX;
-    y = move.clientY;
-    if (!moved && Math.hypot(x - startX, y - startY) > 4) moved = true;
-    draw();
-    // Over the area while still a ghost: become the real widget.
-    if (mode === "ghost" && moved && overArea(x, y, 0)) toTile();
-  };
-  // The button is let go (or the press is cancelled).
-  const onUp = (up: PointerEvent): void => {
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("pointerup", onUp);
-    window.removeEventListener("pointercancel", onUp);
-    window.clearInterval(settle);
-    // The browser's click after the release must still be ignored for a moment.
-    window.setTimeout(() => (shelfDragged = false), 400);
-    if (!moved && up.type !== "pointercancel") {
-      // A click: add the widget at the first free spot; the ghost melts away.
-      look("docked");
-      addFromShelf(widget);
-    } else if (mode === "ghost") {
-      // Let go off the island: the ghost shrinks away and nothing is added.
-      look("vanish");
-    } else {
-      // Let go over the area with the real widget: the ghost is already gone.
-      look("docked");
-    }
-    window.setTimeout(() => ghost.remove(), 260);
-  };
-  // The tilt swings back to upright when the pointer stands still.
-  const settle = window.setInterval(() => {
-    if (Math.abs(tilt) < 0.2) return;
-    tilt *= 0.7;
-    draw();
-  }, 40);
-  window.addEventListener("pointermove", onMove);
-  window.addEventListener("pointerup", onUp);
-  window.addEventListener("pointercancel", onUp);
-  // Show the ghost under the pointer right now, and pop it to full size on the next frame.
-  draw();
-  requestAnimationFrame(() => look("hold"));
+  }
+  return null;
 }
-
 
 // A click somewhere on the shelf: the X, the check, or a widget icon.
 function onShelfClick(event: Event): void {
-  // A click that belongs to a drag from the shelf: ignore it.
-  if (shelfDragged) return;
   // The button that was pressed (the picture inside can be the click target, so look for the button around it).
   const button = (event.target as Element).closest<HTMLElement>("button");
   if (!button) return;
@@ -701,9 +584,8 @@ function onShelfClick(event: Event): void {
   // X = back to the old layout, check = keep the new one.
   if (button.dataset.act === "cancel") return stopEditing(false);
   if (button.dataset.act === "save") return stopEditing(true);
-  // A widget icon: add that widget.
-  const widget = widgetById(button.dataset.widget ?? "");
-  if (widget) addFromShelf(widget);
+  // Add widget = the gallery.
+  if (button.dataset.act === "gallery") return openGallery();
 }
 
 // Make one resize handle (a thin strip on an edge of the tile, or the corner). Pressing it starts a resize on that axis (stopPropagation: the press must not also start a tile drag).
@@ -769,6 +651,18 @@ function render(): void {
     tiles.push(tile);
   }
   // Replace everything in the layer with the new tiles.
+  // The "+" tile in free space, while editing.
+  const free = editing ? plusPlace() : null;
+  if (free) {
+    const plus = document.createElement("button");
+    plus.type = "button";
+    plus.className = "home-plus";
+    plus.textContent = "+";
+    plus.setAttribute("aria-label", "Add widget");
+    Object.assign(plus.style, { left: `${free.x}px`, top: `${free.y}px`, width: `${free.w}px`, height: `${free.h}px` });
+    plus.addEventListener("click", (e) => { e.stopPropagation(); openGallery(); });
+    tiles.push(plus);
+  }
   grid.replaceChildren(...tiles);
   // Tell home.css what is going on: the edit look (dashed outlines, red minus, handles) is on while editing.
   page.dataset.edit = editing ? "on" : "off";
@@ -859,7 +753,10 @@ export const homeTab: Tab = {
       if (["music", "timer", "todo", "record"].includes(id) && getSetting(`tabOn_${id}`) !== "off") setTab(id);
     });
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && editing) stopEditing(false);
+      if (e.key !== "Escape" || !editing) return;
+      // Escape leaves the gallery first, then edit mode.
+      if (gallery) closeGallery();
+      else stopEditing(false);
     });
     // Load the saved layout (or the default one) and draw it.
     layout = loadLayout(WIDGETS, metrics());
@@ -877,6 +774,7 @@ export const homeTab: Tab = {
     if (!grid) return;
     // Leaving Home (or closing the island) while editing: back to the saved layout.
     if (!on && editing) {
+      closeGallery();
       if (snapshot) layout = snapshot;
       snapshot = null;
       editing = false;
