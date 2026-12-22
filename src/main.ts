@@ -10,7 +10,7 @@ import { initNotch, setSize, setIdleDelay, setAutoClose, setLook, setIdleLook, s
 // Bring in the list of every setting, so applyAllSettings can walk through all of them.
 import { SETTINGS } from "./settings";
 // Bring in the settings store: load the saved values, read one, change one, and hear about changes (also the ones made in the settings window).
-import { loadSettings, getSetting, setSetting, onSettingChange } from "./settingsStore";
+import { loadSettings, getSetting, setSetting, resetSetting, onSettingChange } from "./settingsStore";
 // Bring in "listen" from Tauri: it lets this page hear the messages (events) that the Rust side sends, for example from the tray menu.
 import { listen } from "@tauri-apps/api/event";
 // Bring in the type of the island's state, to know which look is on screen now.
@@ -118,6 +118,11 @@ if (!app || !notch || !dock || !tabArea) throw new Error("Box #app, #notch, #doc
 
 // Read the saved settings first, so everything below starts with the values the user chose last time.
 loadSettings();
+// Once (2026-12-22): the Music tab became as plain as the other tabs. Saved values would hide the new defaults, so they are reset one time; the choices stay in Settings > Music.
+if (!localStorage.getItem("islet-plain-music")) {
+  for (const id of ["tabMusicButtons", "tabMusicLine", "tabMusicBackdrop", "tabMusicWave", "tabMusicWaveColour", "tabMusicTilt", "tabMusicDockColour", "tabMusicDockGlow"]) resetSetting(id);
+  localStorage.setItem("islet-plain-music", "1");
+}
 
 // Read a number setting. The store keeps numbers and words in one place, so turn the value into a number here (settings.ts already made sure it is a sensible one).
 function num(id: string): number {
