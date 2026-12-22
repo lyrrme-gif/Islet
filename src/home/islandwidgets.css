@@ -1,0 +1,29 @@
+/* islandwidgets.css: the Prayer, Network and Top apps widgets. Black tiles with light in them. */
+.iw { position: relative; isolation: isolate; height: 100%; box-sizing: border-box; overflow: hidden; border-radius: inherit; display: flex; flex-direction: column; justify-content: center; padding: 8px 12px; color: #fff; font-family: system-ui, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; } /* every tile: fills its box and clips its light */
+.iw-sub { font-size: 11px; color: rgb(255 255 255 / 0.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; } /* the small line */
+/* Prayer: countdown in the sky colour, water behind it. */
+.iw-prayer { align-items: center; gap: 2px; background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--sky, #8b8cff) 30%, transparent), transparent 75%); } /* a glow from the top */
+.iw-count { font-size: min(30cqh, 19cqw); line-height: 1.1; white-space: nowrap; text-shadow: 0 0 12px var(--sky, #8b8cff); } /* the big glowing countdown */
+.iw-water { position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: calc(8% + var(--level, 0) * 70%); background: linear-gradient(color-mix(in srgb, var(--sky, #8b8cff) 45%, transparent), color-mix(in srgb, var(--sky, #8b8cff) 15%, transparent)); transition: height 1s ease; } /* as high as the wait has gone */
+.iw-water svg { position: absolute; left: 0; bottom: 100%; width: 200%; height: 7px; fill: color-mix(in srgb, var(--sky, #8b8cff) 45%, transparent); animation: iw-wave 2.8s linear infinite; } /* its moving surface */
+.iw-dots { display: flex; gap: 7px; margin-top: 5px; } /* one dot per prayer */
+.iw-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--sky, #555); box-shadow: 0 0 0.5px var(--sky, #555); } /* a dot in its sky colour */
+.iw-dots i.past { opacity: 0.35; } /* already over */
+.iw-dots i.next { animation: iw-beat 2.4s ease-in-out infinite; } /* the next one breathes light */
+/* Network: two numbers over two glowing lines. */
+.iw-net { justify-content: flex-start; gap: 1px; background: radial-gradient(110% 80% at 50% 110%, rgb(85 217 174 / 0.28), transparent 70%); } /* a glow from below */
+.iw-row { display: flex; align-items: baseline; gap: 6px; font-size: min(17cqh, 10cqw, 18px); white-space: nowrap; } /* arrow and speed */
+.iw-row.down span, polyline.down { color: #55d9ae; } /* download is green */
+.iw-row.up span, polyline.up { color: #6cb4ff; } /* upload is blue */
+.iw-net svg { flex: 1; min-height: 0; width: 100%; overflow: visible; } /* the lines take the room left */
+.iw-net polyline { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px currentColor); } /* a line that glows */
+/* Top apps: each row is filled as far as its share. */
+.iw-apps { gap: 4px; align-items: stretch; justify-content: flex-start; background: radial-gradient(100% 80% at 0% 0%, rgb(141 150 255 / 0.28), transparent 70%); } /* a glow from the corner */
+.iw-app { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex: 1; min-height: 0; max-height: 26px; padding: 0 8px; border-radius: 9px; font-size: 11px; background: linear-gradient(90deg, rgb(125 110 255 / 0.55), rgb(191 90 242 / 0.35)) 0 / var(--part) 100% no-repeat rgb(255 255 255 / 0.06); } /* name, share and its bar */
+.iw-app span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* long names are cut */
+.iw-app:first-child { box-shadow: 0 0 10px rgb(141 110 255 / 0.45); } /* the busiest one glows */
+@keyframes iw-wave { to { transform: translateX(-50%); } } /* one wave width, then it loops */
+@keyframes iw-beat { 0%, 100% { box-shadow: 0 0 2px var(--sky); } 50% { box-shadow: 0 0 9px 2px var(--sky); transform: scale(1.3); } } /* glow in, glow out */
+@container (max-height: 90px) { .iw-dots { display: none; } .iw-app:nth-child(n+3) { display: none; } } /* a low tile shows less */
+@container (max-width: 120px) { .iw-row { font-size: 11px; } .iw-app b { display: none; } } /* a narrow tile too */
+@media (prefers-reduced-motion: reduce) { .iw-water svg, .iw-dots i.next { animation: none; } } /* Windows "less motion": keep it still */

@@ -44,18 +44,24 @@ async function timesOf(day: Date, lat: number, lon: number): Promise<{ name: str
   });
 }
 
+// The city, the five times to draw, today's times and the next prayer. The voice tool and the Home widget both use this.
+export async function readPrayers() {
+  const { lat, lon, name } = await place();
+  const now = Date.now();
+  const today = await timesOf(new Date(), lat, lon);
+  // The times drawn: today's, or tomorrow's once Isha has passed (so the row and the countdown agree).
+  let shown = today;
+  if (!today.some((p) => p.at > now)) shown = await timesOf(new Date(now + 86_400_000), lat, lon);
+  // The first one still to come.
+  const next = shown.find((p) => p.at > now) ?? shown[0];
+  return { name, today, shown, next };
+}
+
 registerEngineAction("prayer_times", async () => {
   try {
-    const { lat, lon, name } = await place();
-    const now = Date.now();
-    const today = await timesOf(new Date(), lat, lon);
-    // The times drawn on the card: today's, or tomorrow's once Isha has passed (so the row and the countdown agree).
-    let shown = today;
-    if (!today.some((p) => p.at > now)) shown = await timesOf(new Date(now + 86_400_000), lat, lon);
-    // The first one still to come.
-    const next = shown.find((p) => p.at > now) ?? shown[0];
+    const { name, today, shown, next } = await readPrayers();
     if (viewsOn()) showPrayer(name, shown, next);
-    const left = Math.ceil((next.at - now) / 60_000);
+    const left = Math.ceil((next.at - Date.now()) / 60_000);
     return { ok: true, text: `Next is ${next.name} at ${next.text}, in ${Math.floor(left / 60)} h ${left % 60} min (${name}). Today: ${today.map((p) => `${p.name} ${p.text}`).join(", ")}.` };
   } catch (error) {
     return { ok: false, text: `I could not get the prayer times: ${error instanceof Error ? error.message : String(error)}` };

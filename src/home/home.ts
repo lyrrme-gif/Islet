@@ -32,8 +32,10 @@ import { OPEN_SIZE } from "../settings";
 // The newest features' widgets, and the tidy-up after a drag.
 import { pcWidget, speedWidget, listenWidget, memoryWidget } from "./aiwidgets";
 import { tidy } from "./tidy";
+// The widgets that go with the newest island cards.
+import { prayerWidget, networkWidget, appsWidget } from "./islandwidgets";
 import { arrange } from "./arrange"; // places all widgets by itself (the arrange button, and the rescue for piled tiles)
-const WIDGETS: Widget[] = [clockWidget, calendarWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget, batteryWidget, pcWidget, speedWidget, listenWidget, memoryWidget];
+const WIDGETS: Widget[] = [clockWidget, calendarWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget, batteryWidget, pcWidget, speedWidget, listenWidget, memoryWidget, prayerWidget, networkWidget, appsWidget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
 const SIDE_PADDING = 44;
@@ -69,6 +71,9 @@ const SHELF_ICONS: Record<string, string> = {
   pc: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14v9H3zM7 17h6M10 13.5V17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   speed: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 14a6.5 6.5 0 1 1 13 0M10 14l3.2-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   listen: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8.5v3M7 6v8M10 3.5v13M13 6v8M16 8.5v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  prayer: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.5 13.5A6.5 6.5 0 0 1 8 3.5a6.5 6.5 0 1 0 8.5 8.5a6.5 6.5 0 0 1-3 1.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
+  network: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4v12M3.5 13l3 3l3-3M13.5 16V4M10.5 7l3-3l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  apps: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5h13M3.5 10h9M3.5 15h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
   memory: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 3.5h9v13L10 13.5l-4.5 3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   battery: `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="6" width="13" height="8" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M17.5 8.8v2.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="4.8" y="8.2" width="6" height="3.6" rx="1" fill="currentColor"/></svg>`,
   // A music note.

@@ -96,9 +96,9 @@ function weatherTile(): HTMLElement {
 }
 
 // The sky's colour at each prayer: dawn, noon, afternoon, sunset, night.
-const SKIES = ["#8b8cff", "#ffd15c", "#ffa45c", "#ff6f91", "#5cb2ff"];
+export const SKIES = ["#8b8cff", "#ffd15c", "#ffa45c", "#ff6f91", "#5cb2ff"];
 // Two waves side by side, so that sliding one wave's width loops without a seam.
-const WAVE = `<svg viewBox="0 0 200 10" preserveAspectRatio="none"><path d="M0 5Q25 0 50 5T100 5T150 5T200 5V10H0Z"/></svg>`;
+export const WAVE = `<svg viewBox="0 0 200 10" preserveAspectRatio="none"><path d="M0 5Q25 0 50 5T100 5T150 5T200 5V10H0Z"/></svg>`;
 // PRAYER: the countdown on top, under it one capsule per prayer. The next one fills with water as its time gets closer.
 function prayerCard(): HTMLElement[] {
   const p = data.prayer;
