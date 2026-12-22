@@ -95,19 +95,31 @@ function weatherTile(): HTMLElement {
   return el("div", "hub-tile hub-sky", el("div", "hub-line", el("div", "", el("b", "", w.city), el("small", "", `${w.condition}, ${w.range}`)), art("hub-icon big", w.icon)), el("strong", "hub-temp", w.temp), hours);
 }
 
-// The five places on the sun's path: Fajr at the horizon, Dhuhr at the top, Maghrib setting, Isha below.
-const SPOTS = [[30, 92], [95, 34], [160, 50], [225, 88], [290, 108]];
-// PRAYER: the next one on the left, the sun's path on the right with a light that sends out rings at the next prayer.
+// The sky's colour at each prayer: dawn, noon, afternoon, sunset, night.
+const SKIES = ["#8b8cff", "#ffd15c", "#ffa45c", "#ff6f91", "#5cb2ff"];
+// Two waves side by side, so that sliding one wave's width loops without a seam.
+const WAVE = `<svg viewBox="0 0 200 10" preserveAspectRatio="none"><path d="M0 5Q25 0 50 5T100 5T150 5T200 5V10H0Z"/></svg>`;
+// PRAYER: the countdown on top, under it one capsule per prayer. The next one fills with water as its time gets closer.
 function prayerCard(): HTMLElement[] {
   const p = data.prayer;
   if (!p) return [el("small", "", "Getting the prayer times\u2026")];
+  // Which of the five comes next.
   const at = p.times.findIndex((t) => t.name === p.next.name);
-  const [x, y] = SPOTS[at];
-  const words = el("div", "pray-words", el("small", "", "Next in ", el("span", "", p.city)), el("strong", "", p.next.name), el("div", "pray-when", el("b", "", p.next.text), el("span", "hub-count")), el("i", "pray-bar"));
-  const points = SPOTS.map(([px, py], i) => `<circle class="pray-dot" cx="${px}" cy="${py}" r="3.5"/><text class="${i === at ? "on" : ""}" x="${px}" y="134">${p.times[i].name}</text><text class="time ${i === at ? "on" : ""}" x="${px}" y="149">${p.times[i].text}</text>`).join("");
-  const rings = [0, 1, 2].map((i) => `<circle class="pray-ring" cx="${x}" cy="${y}" r="9" style="animation-delay:${i}s"/>`).join("");
-  const sky = art("pray-sky", `<svg viewBox="0 0 320 156"><defs><radialGradient id="pray-glow"><stop offset="0" stop-color="#ffe9a8"/><stop offset="0.35" stop-color="#ffc65c" stop-opacity="0.55"/><stop offset="1" stop-color="#ffb43c" stop-opacity="0"/></radialGradient></defs><path class="pray-horizon" d="M8 92H312"/><path class="pray-path" d="M30 92C48 62 68 34 95 34S140 42 160 50S205 74 225 88S265 106 290 108"/>${points}${rings}<circle class="pray-glow" cx="${x}" cy="${y}" r="24" fill="url(#pray-glow)"/><circle class="pray-sun" cx="${x}" cy="${y}" r="6.5"/></svg>`);
-  return [words, sky];
+  // The top line: how long is left, then what for and where.
+  const top = el("div", "pray-top", el("strong", "hub-count"), el("small", "", `until ${p.next.name} in ${p.city}`));
+  // One capsule for each prayer, in its sky colour.
+  const row = el("div", "pray-row", ...p.times.map((t, i) => {
+    // Is this the next one, already over, or still to come?
+    const state = i === at ? " next" : i < at ? " past" : "";
+    const capsule = el("div", `pray-cap${state}`, el("i", "pray-light"), el("b", "", t.name), el("span", "", t.text));
+    // Only the next one holds water.
+    if (i === at) capsule.prepend(art("pray-water", WAVE));
+    capsule.style.setProperty("--sky", SKIES[i]);
+    return capsule;
+  }));
+  // The top line takes the next prayer's colour.
+  top.style.setProperty("--sky", SKIES[at]);
+  return [top, row];
 }
 
 // A graph tile: the number now, the peak, and a filled line.
@@ -157,12 +169,15 @@ function tick(): void {
   const p = data.prayer;
   if (!count || !p) return;
   const s = Math.max(0, Math.round((p.next.at - Date.now()) / 1000));
-  count.textContent = `in ${Math.floor(s / 3600)} h ${Math.floor(s / 60) % 60} min`;
+  // Under an hour the "0 h" is left out.
+  const hours = Math.floor(s / 3600);
+  count.textContent = `${hours ? `${hours} h ` : ""}${Math.floor(s / 60) % 60} min`;
   // Minutes between the previous prayer and the next one (over midnight too).
   const minutes = (text: string): number => Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5));
   const at = p.times.findIndex((t) => t.name === p.next.name);
   const whole = ((minutes(p.next.text) - minutes(p.times[(at + 4) % 5].text) + 1440) % 1440) * 60;
-  box.querySelector<HTMLElement>(".pray-bar")?.style.setProperty("--part", `${Math.max(2, Math.min(100, 100 - (s / whole) * 100))}%`);
+  // The water level is the part of the wait that has passed, as a number from 0 to 1.
+  box.querySelector<HTMLElement>(".pray-cap.next")?.style.setProperty("--level", `${Math.max(0, Math.min(1, 1 - s / whole))}`);
 }
 
 // Draw the whole card.
