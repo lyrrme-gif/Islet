@@ -264,8 +264,6 @@ initWifi();
 initTodoReminder();
 // Start the alert pop-ups (prayers, events, rain, PC, battery).
 initAlerts();
-// Console test: notch.alert("prayer"), "event", "rain", "pc" or "battery".
-((window as unknown as { notch?: Record<string, unknown> }).notch ??= {}).alert = testAlert;
 // Start the drag-a-file-onto-the-pill helper (after the tabs exist, it only reacts to dragging, so it can start here).
 // Start the shortcut pills (after the tabs exist, so their icons can be found).
 initShortcuts();
@@ -324,6 +322,8 @@ window.addEventListener("keydown", (event) => {
 (window as unknown as { notch: Record<string, unknown> }).notch.wifi = showWifi;
 // Console test for the to-do reminder: notch.todoReminder("Call mum").
 (window as unknown as { notch: Record<string, unknown> }).notch.todoReminder = testTodoReminder;
+// Console test: notch.alert("prayer"), "event", "rain", "pc" or "battery".
+(window as unknown as { notch: Record<string, unknown> }).notch.alert = testAlert;
 // Console test for the Copied chip: notch.copied("text"), notch.copied("files") or notch.copied("image").
 (window as unknown as { notch: Record<string, unknown> }).notch.copied = showCopied;
 // Console test for the engine chip (task 139): notch.engineAction("some_tool", { ... }) runs a registered page action by hand and shows its chip.
