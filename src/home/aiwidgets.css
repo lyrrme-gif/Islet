@@ -32,3 +32,21 @@
 @container (max-width: 120px) { .ai-listen .ai-text, .ai-listen .ai-title, .ai-more { display: none; } }
 /* A half-height Memory tile: smaller words, two lines at most, so no line is cut in half. */
 @container (max-height: 90px) { .ai-memory .ai-title { display: none; } .ai-memory .ai-text { font-size: 11px; -webkit-line-clamp: 2; } }
+
+/* Glow look: light inside each tile, like the island cards. */
+.ai-pc, .ai-tap { position: relative; isolation: isolate; overflow: hidden; border-radius: inherit; } /* the light is clipped to the tile */
+.ai-pc { background: radial-gradient(110% 90% at 50% 110%, rgb(48 209 88 / 0.25), transparent 70%); } /* light from below */
+.ai-ring { color: rgb(255 255 255 / 0.8); } /* brighter names */
+.ai-ring svg { overflow: visible; filter: none; } /* room for each ring's own glow */
+.ai-ring circle + circle { filter: drop-shadow(0 0 3px rgb(255 255 255 / 0.45)) saturate(1.3); } /* the filled arc shines */
+.ai-speed { background: radial-gradient(90% 90% at 50% 100%, rgb(10 132 255 / 0.55), rgb(94 92 230 / 0.2) 55%, transparent 80%); } /* blue light rising */
+.ai-speed .ai-big { text-shadow: 0 0 14px #4aa8ff; } /* the number glows */
+.ai-speed[data-busy="on"]::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px; background: conic-gradient(from var(--turn), transparent 55%, #4aa8ff 85%, #fff 93%, transparent); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: pray-turn 1.6s linear infinite; pointer-events: none; } /* while measuring, a light runs round the rim */
+.ai-listen { background: radial-gradient(100% 90% at 50% 0%, rgb(191 90 242 / 0.35), transparent 72%); } /* purple light from above */
+.ai-orb { flex: none; animation: ai-breathe 3s ease-in-out infinite; } /* the orb breathes */
+.ai-listen[data-busy="on"] .ai-orb { animation-duration: 1s; } /* faster while it listens */
+.ai-memory { background: radial-gradient(120% 100% at 0% 100%, rgb(255 159 10 / 0.42), rgb(255 55 95 / 0.18) 50%, transparent 80%); } /* warm light from the corner */
+.ai-memory .ai-dim { color: #ffc266; text-shadow: 0 0 8px rgb(255 159 10 / 0.8); } /* a glowing heading */
+@keyframes ai-breathe { 0%, 100% { box-shadow: 0 0 8px rgb(191 90 242 / 0.4); } 50% { box-shadow: 0 0 20px rgb(255 55 95 / 0.75); } } /* glow in, glow out */
+@media (prefers-reduced-motion: reduce) { .ai-orb, .ai-speed[data-busy="on"]::before { animation: none; } } /* Windows "less motion": keep it still */
+@container (max-height: 90px) { .ai-speed { gap: 0; padding-block: 4px; } .ai-speed .ai-more { display: none; } } /* a low Speed tile: number and unit only */
