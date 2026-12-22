@@ -5,7 +5,7 @@ import { registerEngineAction } from "../engineActions";
 // The settings.
 import { getSetting } from "../settingsStore";
 // The view on the island.
-import { viewsOn, showPrayer, setLoader, put } from "./views";
+import { viewsOn, showPrayer } from "./views";
 
 // The five prayers, in order.
 const NAMES = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
@@ -44,7 +44,7 @@ async function timesOf(day: Date, lat: number, lon: number): Promise<{ name: str
   });
 }
 
-async function prayer(render = showPrayer) {
+registerEngineAction("prayer_times", async () => {
   try {
     const { lat, lon, name } = await place();
     const now = Date.now();
@@ -54,13 +54,10 @@ async function prayer(render = showPrayer) {
     if (!today.some((p) => p.at > now)) shown = await timesOf(new Date(now + 86_400_000), lat, lon);
     // The first one still to come.
     const next = shown.find((p) => p.at > now) ?? shown[0];
-    if (viewsOn()) render(name, shown, next);
+    if (viewsOn()) showPrayer(name, shown, next);
     const left = Math.ceil((next.at - now) / 60_000);
     return { ok: true, text: `Next is ${next.name} at ${next.text}, in ${Math.floor(left / 60)} h ${left % 60} min (${name}). Today: ${today.map((p) => `${p.name} ${p.text}`).join(", ")}.` };
   } catch (error) {
     return { ok: false, text: `I could not get the prayer times: ${error instanceof Error ? error.message : String(error)}` };
   }
-}
-registerEngineAction("prayer_times", () => prayer());
-// The Today page asks for it without being told to open.
-setLoader("prayer", () => prayer((city, times, next) => put("prayer", { city, times, next })));
+});

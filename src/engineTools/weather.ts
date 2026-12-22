@@ -5,7 +5,7 @@ import { registerEngineAction } from "../engineActions";
 // The weather words, the unit setting's formatter.
 import { CODES, formatTemp, weatherIcon } from "../home/weather";
 // The view on the island.
-import { viewsOn, showWeather, setLoader, put } from "./views";
+import { viewsOn, showWeather } from "./views";
 // The city set in the settings.
 import { getSetting } from "../settingsStore";
 // Reading the model's arguments.
@@ -31,7 +31,7 @@ async function getJson<T>(url: string): Promise<T> {
 const CHIP_ICON = "info";
 
 // weather_get: the weather now, today or tomorrow, for a city.
-async function weather(args: Record<string, unknown>, render = showWeather) {
+registerEngineAction("weather_get", async (args) => {
   // The city: said by the user, else the one in the settings, else empty (= found by the internet address).
   const asked = str(args, "city");
   const city = asked || String(getSetting("weatherCity") ?? "").trim();
@@ -80,7 +80,7 @@ async function weather(args: Record<string, unknown>, render = showWeather) {
         return { label: t.slice(11, 16), icon: weatherIcon((CODES[d.hourly.weather_code[at]] ?? ["", "cloud"])[1], !d.hourly.is_day[at]), temp: formatTemp(d.hourly.temperature_2m[at]) };
       });
       const code = tomorrow ? d.daily.weather_code[1] : d.current.weather_code;
-      render({ city: tomorrow ? `${name}, tomorrow` : name, temp: tomorrow ? hi : formatTemp(d.current.temperature_2m), condition: tomorrow ? word : nowWord, icon: weatherIcon((CODES[code] ?? ["", "cloud"])[1], !tomorrow && !d.current.is_day), range: `H ${hi}  L ${lo}`, hours });
+      showWeather({ city: tomorrow ? `${name}, tomorrow` : name, temp: tomorrow ? hi : formatTemp(d.current.temperature_2m), condition: tomorrow ? word : nowWord, icon: weatherIcon((CODES[code] ?? ["", "cloud"])[1], !tomorrow && !d.current.is_day), range: `H ${hi}  L ${lo}`, hours });
       return { ok: true, text };
     }
     // The chip: the city and the temperature (now, or tomorrow's high).
@@ -90,7 +90,4 @@ async function weather(args: Record<string, unknown>, render = showWeather) {
     // No internet or the service is down.
     return { ok: false, text: `I could not get the weather: ${error instanceof Error ? error.message : String(error)}` };
   }
-}
-registerEngineAction("weather_get", (args) => weather(args));
-// The Today page asks for it without being told to open.
-setLoader("weather", () => weather({}, (w) => put("weather", w)));
+});

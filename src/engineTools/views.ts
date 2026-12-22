@@ -1,4 +1,4 @@
-// views.ts (engine tools): THE ISLAND HUB. One wide card with a header (day ring, date, time) and pages: Today (weather + prayer), System (processor, memory, disks, battery), Network, Apps. Arrows and dots flip pages. Lists and sums use the same header.
+// views.ts (engine tools): VOICE VIEWS. Each kind of answer has its OWN card on the island, with the same header (day ring, date, time).
 
 // The island manager, the settings, and calling Rust.
 import { registerActivity, showActivity, endActivity } from "../activities";
@@ -12,22 +12,17 @@ export type TopApps = { cpu: { name: string; percent: number }[]; gpu: { name: s
 type Weather = { city: string; temp: string; condition: string; icon: string; range: string; hours: ViewHour[] };
 type Prayer = { city: string; times: { name: string; text: string }[]; next: { name: string; text: string; at: number } };
 
-// The pages that can be flipped through.
-const PAGES = ["today", "system", "network", "apps"] as const;
-type Page = (typeof PAGES)[number] | "plain";
-const TITLES: Record<Page, string> = { today: "Today", system: "System", network: "Network", apps: "Apps", plain: "" };
+// The kinds of card, their headings and widths.
+type Page = "weather" | "prayer" | "system" | "network" | "apps" | "plain";
+const TITLES: Record<Page, string> = { weather: "Weather", prayer: "Prayer", system: "System", network: "Network", apps: "Apps", plain: "" };
+const WIDTHS: Record<Page, number> = { weather: 420, prayer: 540, system: 560, network: 520, apps: 560, plain: 440 };
 
 // The newest facts of each kind.
 const data: { weather?: Weather; prayer?: Prayer; system?: Numbers; apps?: TopApps } = {};
 // The last 30 network speeds (bytes per second).
-// When weather and prayer were last fetched.
-const born = { weather: 0, prayer: 0 };
 const down: number[] = new Array(30).fill(0);
 const up: number[] = new Array(30).fill(0);
 let counters: [number, number, number] | null = null;
-// Weather and prayer are fetched by their own files; they leave a fetcher here.
-const loaders: Partial<Record<"weather" | "prayer", () => unknown>> = {};
-export const setLoader = (key: "weather" | "prayer", load: () => unknown): void => void (loaders[key] = load);
 
 // A new element with a class and, maybe, words.
 function el(tag: string, cls: string, ...inside: (Node | string)[]): HTMLElement {
@@ -58,14 +53,14 @@ const box = document.createElement("div");
 box.id = "voice-view";
 box.setAttribute("data-keep-open", "");
 box.addEventListener("click", (event) => event.stopPropagation());
-let page: Page = "today";
+let page: Page = "weather";
 let title = "";
 let plain: HTMLElement[] = [];
-let height = 262;
+let height = 244;
 let timer = 0;
 let hovered = false;
 const stop = (): void => window.clearInterval(timer);
-registerActivity({ id: "voice-view", priority: 11, waits: true, ms: 12000, element: box, size: () => ({ width: page === "plain" ? 440 : 640, height }), onEnd: () => { stop(); hovered = false; } });
+registerActivity({ id: "voice-view", priority: 11, waits: true, ms: 12000, element: box, size: () => ({ width: WIDTHS[page], height }), onEnd: () => { stop(); hovered = false; } });
 
 // Are the views switched on?
 export const viewsOn = (): boolean => getSetting("voiceViews") !== "off";
@@ -100,13 +95,19 @@ function weatherTile(): HTMLElement {
   return el("div", "hub-tile hub-sky", el("div", "hub-line", el("div", "", el("b", "", w.city), el("small", "", `${w.condition}, ${w.range}`)), art("hub-icon big", w.icon)), el("strong", "hub-temp", w.temp), hours);
 }
 
-// The prayer tile: the next one, the countdown, and the five along a line.
-function prayerTile(): HTMLElement {
+// The five places on the sun's path: Fajr at the horizon, Dhuhr at the top, Maghrib setting, Isha below.
+const SPOTS = [[30, 92], [95, 34], [160, 50], [225, 88], [290, 108]];
+// PRAYER: the next one on the left, the sun's path on the right with a light that sends out rings at the next prayer.
+function prayerCard(): HTMLElement[] {
   const p = data.prayer;
-  if (!p) return el("div", "hub-tile hub-pray", el("small", "", "Getting the prayer times\u2026"));
+  if (!p) return [el("small", "", "Getting the prayer times\u2026")];
   const at = p.times.findIndex((t) => t.name === p.next.name);
-  const row = el("div", "hub-times", ...p.times.map((t, i) => el("div", i === at ? "next" : i < at ? "past" : "", el("i", ""), el("small", "", t.name), el("b", "", t.text))));
-  return el("div", "hub-tile hub-pray", el("div", "hub-line", el("b", "", `${p.next.name} at ${p.next.text}`), el("small", "", p.city)), el("strong", "hub-count"), row);
+  const [x, y] = SPOTS[at];
+  const words = el("div", "pray-words", el("small", "", "Next in ", el("span", "", p.city)), el("strong", "", p.next.name), el("div", "pray-when", el("b", "", p.next.text), el("span", "hub-count")), el("i", "pray-bar"));
+  const points = SPOTS.map(([px, py], i) => `<circle class="pray-dot" cx="${px}" cy="${py}" r="3.5"/><text class="${i === at ? "on" : ""}" x="${px}" y="134">${p.times[i].name}</text><text class="time ${i === at ? "on" : ""}" x="${px}" y="149">${p.times[i].text}</text>`).join("");
+  const rings = [0, 1, 2].map((i) => `<circle class="pray-ring" cx="${x}" cy="${y}" r="9" style="animation-delay:${i}s"/>`).join("");
+  const sky = art("pray-sky", `<svg viewBox="0 0 320 156"><defs><radialGradient id="pray-glow"><stop offset="0" stop-color="#ffe9a8"/><stop offset="0.35" stop-color="#ffc65c" stop-opacity="0.55"/><stop offset="1" stop-color="#ffb43c" stop-opacity="0"/></radialGradient></defs><path class="pray-horizon" d="M8 92H312"/><path class="pray-path" d="M30 92C48 62 68 34 95 34S140 42 160 50S205 74 225 88S265 106 290 108"/>${points}${rings}<circle class="pray-glow" cx="${x}" cy="${y}" r="24" fill="url(#pray-glow)"/><circle class="pray-sun" cx="${x}" cy="${y}" r="6.5"/></svg>`);
+  return [words, sky];
 }
 
 // A graph tile: the number now, the peak, and a filled line.
@@ -130,7 +131,8 @@ function appTile(cls: string, name: string, list: TopApps["cpu"] | undefined): H
 // The tiles of the page on show.
 function tiles(): HTMLElement[] {
   if (page === "plain") return plain;
-  if (page === "today") return [weatherTile(), prayerTile()];
+  if (page === "weather") return [weatherTile()];
+  if (page === "prayer") return prayerCard();
   if (page === "network") return [graph("hub-down", "Download", down), graph("hub-up", "Upload", up)];
   if (page === "apps") return [appTile("hub-cpu", "Processor", data.apps?.cpu), appTile("hub-gpu", "Graphics", data.apps?.gpu)];
   const n = data.system;
@@ -149,23 +151,24 @@ function tiles(): HTMLElement[] {
   return [gauge("CPU", n.cpu, `On for ${Math.floor(n.uptimeMin / 60)} h ${n.uptimeMin % 60} min`), gauge("RAM", ram, `${n.ramUsed.toFixed(1)} of ${n.ramTotal.toFixed(0)} GB`), el("div", "hub-tile hub-store", ...drives)];
 }
 
-// The countdown to the next prayer.
+// The countdown to the next prayer, and how much of the wait since the one before has passed.
 function tick(): void {
   const count = box.querySelector(".hub-count");
-  if (!count || !data.prayer) return;
-  const s = Math.max(0, Math.round((data.prayer.next.at - Date.now()) / 1000));
-  count.textContent = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  const p = data.prayer;
+  if (!count || !p) return;
+  const s = Math.max(0, Math.round((p.next.at - Date.now()) / 1000));
+  count.textContent = `in ${Math.floor(s / 3600)} h ${Math.floor(s / 60) % 60} min`;
+  // Minutes between the previous prayer and the next one (over midnight too).
+  const minutes = (text: string): number => Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5));
+  const at = p.times.findIndex((t) => t.name === p.next.name);
+  const whole = ((minutes(p.next.text) - minutes(p.times[(at + 4) % 5].text) + 1440) % 1440) * 60;
+  box.querySelector<HTMLElement>(".pray-bar")?.style.setProperty("--part", `${Math.max(2, Math.min(100, 100 - (s / whole) * 100))}%`);
 }
 
 // Draw the whole card.
 function draw(): void {
   box.dataset.page = page;
   const parts = [header(), el("div", "hub-body", ...tiles())];
-  if (page !== "plain") {
-    const here = PAGES.indexOf(page);
-    const go = (step: number) => () => open(PAGES[(here + step + PAGES.length) % PAGES.length]);
-    parts.push(el("div", "hub-pager", button("hub-arrow", "Previous page", "\u2039", go(-1)), ...PAGES.map((p, i) => button(i === here ? "hub-dot here" : "hub-dot", TITLES[p], "", () => open(p))), button("hub-arrow", "Next page", "\u203a", go(1))));
-  }
   box.replaceChildren(...parts);
   tick();
 }
@@ -173,10 +176,9 @@ function draw(): void {
 // Only the tiles again (the header and pager stay).
 const paint = (): void => { box.querySelector(".hub-body")?.replaceChildren(...tiles()); tick(); };
 
-// New facts arrived: keep them, and redraw if the card is up.
-export function put<K extends keyof typeof data>(key: K, value: (typeof data)[K]): void {
+// New facts arrived: keep them, and repaint only the tiles.
+function put<K extends keyof typeof data>(key: K, value: (typeof data)[K]): void {
   data[key] = value;
-  if (key === "weather" || key === "prayer") born[key as "weather" | "prayer"] = Date.now();
   if (box.classList.contains("on")) paint();
 }
 
@@ -213,20 +215,17 @@ function open(next: Page, seconds?: number): void {
   stop();
   if (next !== "plain") title = TITLES[next];
   page = next;
-  height = next === "plain" ? height : 262;
+  height = next === "plain" ? height : 244;
   if (next === "network") counters = null;
   draw();
   showActivity("voice-view", hovered ? null : (seconds ?? stay() / 1000) * 1000);
-  if (next === "today") {
-    if (Date.now() - born.weather > 600_000) void loaders.weather?.();
-    if (Date.now() - born.prayer > 600_000 || data.prayer!.next.at < Date.now()) void loaders.prayer?.();
-  } else if (next !== "plain") void refresh();
+  void refresh();
   // Once a second: the countdown, or new numbers (apps every third second, they cost more).
   let beat = 0;
   timer = window.setInterval(() => {
     beat++;
     if (!box.classList.contains("on")) return;
-    if (page === "today") tick();
+    if (page === "prayer") tick();
     else if (page === "system" || page === "network" || (page === "apps" && beat % 3 === 0)) void refresh();
   }, 1000);
 }
@@ -235,8 +234,8 @@ function open(next: Page, seconds?: number): void {
 export function showPc(first: Numbers): void { data.system = first; open("system"); }
 export function showDisk(drives: Numbers["drives"]): void { if (data.system) data.system.drives = drives; open("system"); }
 export function showBattery(battery: NonNullable<Numbers["battery"]>): void { if (data.system) data.system.battery = battery; open("system"); }
-export function showWeather(weather: Weather): void { data.weather = weather; born.weather = Date.now(); open("today"); }
-export function showPrayer(city: string, times: Prayer["times"], next: Prayer["next"]): void { data.prayer = { city, times, next }; born.prayer = Date.now(); open("today"); }
+export function showWeather(weather: Weather): void { data.weather = weather; open("weather"); }
+export function showPrayer(city: string, times: Prayer["times"], next: Prayer["next"]): void { data.prayer = { city, times, next }; open("prayer"); }
 export function showNetwork(nowDown: number, nowUp: number): void { down.push(nowDown); up.push(nowUp); down.shift(); up.shift(); open("network"); }
 export function showTopApps(first: TopApps, _again?: () => Promise<TopApps>): void { data.apps = first; open("apps"); }
 

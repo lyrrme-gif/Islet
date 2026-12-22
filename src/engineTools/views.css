@@ -27,14 +27,6 @@
 .hub-icon.big svg { width: 36px; height: 36px; }
 .hub-hours { display: flex; justify-content: space-between; }
 .hub-hours > div { display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 11px; }
-.hub-pray { background: linear-gradient(165deg, #0c1f1c 20%, #11483d); justify-content: space-between; }
-#voice-view .hub-count { font-size: 40px; font-weight: 300; line-height: 1; color: #6ee7bd; }
-.hub-times { display: flex; justify-content: space-between; position: relative; text-align: center; }
-.hub-times::before { content: ""; position: absolute; left: 16px; right: 16px; top: 3px; height: 2px; background: #2c6a58; }
-.hub-times > div { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 40px; font-size: 11px; }
-.hub-times i { width: 8px; height: 8px; border-radius: 50%; background: #3f8a73; box-shadow: 0 0 0.5px #3f8a73; margin-bottom: 4px; }
-.hub-times .past { opacity: 0.5; }
-.hub-times .next i { background: #6ee7bd; box-shadow: 0 0 0 3px rgba(110, 231, 189, 0.25); }
 /* System. */
 .hub-gauge { flex: 0.8; align-items: center; justify-content: space-between; }
 .hub-dial { display: grid; place-items: center; }
@@ -63,11 +55,6 @@
 .hub-app { display: flex; justify-content: space-between; gap: 8px; padding: 0 9px; line-height: 28px; flex: none; border-radius: 8px; color: #fff; background: linear-gradient(rgba(141, 150, 255, 0.28), rgba(141, 150, 255, 0.28)) 0 / var(--part) 100% no-repeat #1d1d22; }
 .hub-gpu .hub-app { background-image: linear-gradient(rgba(108, 180, 255, 0.28), rgba(108, 180, 255, 0.28)); }
 .hub-app span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Pager. */
-.hub-pager { display: flex; justify-content: center; align-items: center; gap: 6px; height: 14px; flex: none; }
-#voice-view .hub-dot { width: 6px; height: 6px; border-radius: 3px; background: #55555c; box-shadow: 0 0 0.5px #55555c; }
-#voice-view .hub-dot.here { width: 22px; background: #e8e8ec; }
-#voice-view .hub-arrow { font-size: 18px; line-height: 12px; padding: 0 8px; }
 /* Lists and sums. */
 #notch > #voice-view[data-page="plain"] .hub-body { flex-direction: column; gap: 4px; }
 .hub-item { display: flex; align-items: center; gap: 10px; height: 30px; flex: none; padding: 0 12px; border-radius: 12px; background: #151518; font-size: 13px; }
@@ -75,3 +62,27 @@
 .hub-item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hub-sum { align-items: center; justify-content: center; }
 #voice-view .hub-sum strong { font-size: 38px; }
+/* Prayer card: words on the left, the sun's path on the right. */
+#notch > #voice-view[data-page="prayer"] .hub-body { align-items: center; gap: 8px; }
+.pray-words { width: 176px; flex: none; display: flex; flex-direction: column; gap: 3px; }
+#voice-view .pray-words small { font-size: 14px; }
+#voice-view .pray-words small span { color: #7fb6ee; }
+#voice-view .pray-words strong { font-size: 38px; line-height: 1.15; }
+.pray-when { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; font-size: 18px; }
+.pray-when span { color: #7fb6ee; font-size: 14px; font-weight: 600; }
+.pray-bar { display: block; height: 5px; margin-top: 8px; border-radius: 3px; background: linear-gradient(90deg, #22b8ff, #7b5cff) 0 / var(--part) 100% no-repeat #25252b; }
+.pray-sky { flex: 1; min-width: 0; }
+.pray-sky svg { display: block; width: 100%; height: auto; overflow: visible; }
+.pray-horizon { stroke: #2b2b31; stroke-width: 1; }
+.pray-path { fill: none; stroke: #55555e; stroke-width: 2; stroke-linecap: round; }
+.pray-dot { fill: #b9b9c2; }
+.pray-sky text { fill: #9b9ba3; font-size: 11px; text-anchor: middle; }
+.pray-sky text.time { fill: #c9c9d0; }
+.pray-sky text.on { fill: #fff; font-weight: 700; }
+.pray-sun { fill: #fff6d6; filter: drop-shadow(0 0 3px #ffd36b); }
+/* The rings leave the sun one after another and fade; the glow breathes. */
+.pray-ring { fill: none; stroke: #ffd98a; stroke-width: 1; opacity: 0; transform-box: fill-box; transform-origin: center; animation: pray-ring 3s ease-out infinite; }
+.pray-glow { transform-box: fill-box; transform-origin: center; animation: pray-glow 3s ease-in-out infinite; }
+@keyframes pray-ring { from { transform: scale(0.8); opacity: 0.8; } to { transform: scale(3.6); opacity: 0; } }
+@keyframes pray-glow { 50% { transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) { .pray-ring, .pray-glow { animation: none; } }
