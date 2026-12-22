@@ -1,0 +1,13 @@
+{
+    "name":  "islet-whatsapp-bridge",
+    "version":  "1.0.0",
+    "private":  true,
+    "description":  "Links Islet to WhatsApp as a linked device (like WhatsApp Web). Islet runs bridge.js with Node.",
+    "main":  "bridge.js",
+    "engines":  {
+                    "node":  "\u003e=20"
+                },
+    "dependencies":  {
+                         "@whiskeysockets/baileys":  "6.7.24"
+                     }
+}
