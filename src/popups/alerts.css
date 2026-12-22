@@ -1,5 +1,6 @@
 /* ALERT POP-UPS (alerts.ts): a glowing ring with a picture, the words, and when. */
-#notch > #alert-popup { gap: 12px; padding: 0 20px 0 10px; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; --tone: #8b8cff; }
+#notch > #alert-popup { gap: 12px; padding: 0 20px 0 10px; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+#alert-popup { --tone: #8b8cff; } /* prayer colour, and the default */
 #alert-popup[data-kind="event"] { --tone: #22b8ff; }
 #alert-popup[data-kind="rain"] { --tone: #3fd6e0; }
 #alert-popup[data-kind="pc"] { --tone: #ffb340; }
