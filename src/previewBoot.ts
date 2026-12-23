@@ -18,6 +18,10 @@ export async function startPreview(): Promise<void> {
   };
 
   const wall = document.createElement("canvas"); // the pretend desktop picture: shown behind the island AND handed to the glass
+  const photo = new Image(); // the Windows 11 dark wallpaper, read from this PC's own Windows folder
+  photo.crossOrigin = "anonymous"; // without this the glass may not read the picture's dots
+  photo.src = "http://asset.localhost/" + encodeURIComponent("C:\\Windows\\Web\\Wallpaper\\Windows\\img19.jpg"); // Tauri's address for a file on disk
+  await photo.decode().catch(() => {}); // wait for it; a PC without that file keeps the drawn colours
   const paint = () => { // draw it at the screen's real sharpness
     wall.width = Math.round(innerWidth * devicePixelRatio); // width in real dots
     wall.height = Math.round(innerHeight * devicePixelRatio); // height in real dots
@@ -30,6 +34,11 @@ export async function startPreview(): Promise<void> {
       spot.addColorStop(1, "transparent"); // nothing at the rim
       g.fillStyle = spot; // paint with it
       g.fillRect(0, 0, wall.width, wall.height); // over the whole picture
+    }
+    if (photo.naturalWidth) { // the real wallpaper loaded: put it over the drawn colours
+      const grow = Math.max(wall.width / photo.naturalWidth, wall.height / photo.naturalHeight); // big enough to cover everything
+      const w = photo.naturalWidth * grow, h = photo.naturalHeight * grow; // its size on the preview
+      g.drawImage(photo, (wall.width - w) / 2, (wall.height - h) / 2, w, h); // centred, like Windows "Fill"
     }
     document.documentElement.style.background = `url(${wall.toDataURL()}) 0 0 / 100% 100%`; // the same picture as the page's background
   };
@@ -77,7 +86,7 @@ export async function startPreview(): Promise<void> {
   const tab = (id: string) => () => { openIsland(); setTab(id); }; // the open island on one tab
   const rest = () => {}; // just the closed island
   const scenes: Record<string, [string, () => void][]> = {
-    island: [["Closed", rest], ["Volume", () => n.volume(0.6, false)]],
+    island: [["Closed", rest]], // Appearance page: just the island
     visibility: [["On the desktop", rest], ["In an app", () => inApp(true)], ["Cursor touches it", () => { inApp(true); setTimeout(() => emit("cursor-pos", [innerWidth / 2, 10]), 700); }]],
     idle: [["Your closed pill", rest]],
     wallpaper: [["Wallpaper tab", tab("wallpaper")], ["Closed", rest]],
