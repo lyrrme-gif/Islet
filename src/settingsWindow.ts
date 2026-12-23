@@ -567,4 +567,4 @@ document.getElementById("close")?.addEventListener("click", () => {
 });
 
 // Write the name in the top left corner.
-document.getElementById("brand")!.innerHTML = INTRO_WORD; // the drawing keeps its own colours
+document.getElementById("brand")!.innerHTML = INTRO_WORD; // white, like in the startup animation

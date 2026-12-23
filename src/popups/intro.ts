@@ -1,4 +1,4 @@
-// intro.ts: the STARTUP ANIMATION. The island grows, "islet" is written by hand, a little water line runs under it, then the island closes.
+// intro.ts: the STARTUP ANIMATION. The island grows, "islet" is written by hand in white, then the island closes.
 import { registerActivity, showActivity } from "../activities"; // puts our box inside the island
 import { getSetting } from "../settingsStore"; // reads the On / Off switch
 import { INTRO_WORD } from "./introWord"; // the drawing of the word, shared with the settings window

@@ -25,5 +25,5 @@
 #stage .chips button { padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: #262626; color: inherit; font: inherit; cursor: pointer; } /* one scene button */
 #stage .chips button.on { border-color: var(--accent); } /* the shown scene */
 #brand { position: fixed; top: 10px; left: 22px; z-index: 5; pointer-events: none; } /* the name, top left; clicks pass through so the window can be dragged there */
-#brand svg { display: block; width: 85px; height: 40px; fill: none; stroke: url(#intro-ink); stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px #fff); } /* the hand-written word with a soft edge */
+#brand svg { display: block; width: 85px; height: 40px; fill: none; stroke: #fff; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px #fff); } /* the hand-written word with a soft edge */
 #sidebar, #page { scrollbar-width: thin; } /* slim scrollbars without arrow buttons */
