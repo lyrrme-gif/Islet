@@ -24,6 +24,27 @@
   justify-content: center;
 }
 
+/* The stop button: a soft red circle with a small rounded square in it. */
+.rp-stop {
+  width: 22px; /* record.ts counts 22 for it */
+  height: 22px; /* as high as wide: a circle */
+  flex: none; /* the row must not squeeze it */
+  display: grid; /* to centre the square */
+  place-items: center; /* in the middle */
+  padding: 0; /* no inner space */
+  border: 0; /* no frame */
+  border-radius: 50%; /* round */
+  background: rgb(255 69 58 / 0.22); /* faint red */
+  cursor: pointer; /* it can be pressed */
+}
+.rp-stop:hover { background: rgb(255 69 58 / 0.4); } /* brighter under the cursor */
+.rp-stop span { width: 8px; height: 8px; border-radius: 2px; background: #ff453a; filter: drop-shadow(0 0 0.5px #ff453a); } /* the stop square, soft edged */
+/* It takes clicks only while the recording owns the island. */
+#record-pill.on .rp-stop { pointer-events: auto; }
+/* Nothing to stop while the file is saved or already saved. */
+[data-state="saving"] .rp-stop,
+[data-state="saved"] .rp-stop { display: none; }
+
 /* The side form: mark and time in a row. (The black pill around it is made by sidepills.ts.) */
 .rp-side {
   /* A row, centred up and down. */

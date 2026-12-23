@@ -5,7 +5,9 @@ import { registerActivity, showActivity, endActivity, updateActivity } from "../
 // Bring in getSetting (read a setting) and onSettingChange (hear when a setting changes).
 import { getSetting, onSettingChange } from "../settingsStore";
 // Bring in the recording's state: recState says what OBS is doing, recSeconds counts the time, onRec tells us about every change, onRecSaved tells us that a file was saved, holdObs keeps the link to OBS open.
-import { recState, recSeconds, onRec, onRecSaved, holdObs } from "../tabs/recordStore";
+import { recState, recSeconds, onRec, onRecSaved, holdObs, toggleRecord } from "../tabs/recordStore";
+// The words at the bottom of the screen, to say why a stop did not work.
+import { showSubtitle } from "../subtitles";
 // Bring in the helper that writes milliseconds as 00:00 (the stopwatch's text, rounded down).
 import { stopwatchText } from "../tabs/timerStore";
 
@@ -35,7 +37,16 @@ const mainBox = document.createElement("div");
 // Its id, so record.css can style it.
 mainBox.id = "record-pill";
 // Its content.
-mainBox.innerHTML = `${markHtml()}<span class="rp-time"></span><span class="rp-label"></span>`;
+mainBox.innerHTML = `${markHtml()}<span class="rp-time"></span><span class="rp-label"></span><button class="rp-stop" type="button" title="Stop recording" aria-label="Stop recording"><span></span></button>`;
+// The stop button: it stops the recording and does nothing else.
+mainBox.querySelector(".rp-stop")!.addEventListener("click", (event) => {
+  // The click must not also open the island.
+  event.stopPropagation();
+  // Only a running or paused recording can be stopped.
+  if (!recState().recording || recState().saving) return;
+  // Ask OBS to stop; a refusal is said on the screen.
+  void toggleRecord().then((problem) => problem && showSubtitle(problem));
+});
 
 // The SIDE form: the mark and the time only. The side pills layer puts it in a small black pill.
 const sideBox = document.createElement("div");
@@ -108,9 +119,10 @@ function paint(): void {
 function mainSize(): { width: number; height: number } {
   // The "Saved" chip: a mark and the message.
   if (kind === "saved") return { width: Math.max(110, 14 + 16 + 8 + textWidth(shownTime, "600 15px") + 14), height: 36 };
-  // A recording: a dot, the time and the word.
+  // A recording: a dot, the time, the word and the stop button (8 space + 22 wide, gone while saving).
   const label = shownLabel ? 8 + textWidth(shownLabel, "600 11px") : 0;
-  return { width: Math.max(130, 14 + 12 + 8 + textWidth(shownTime, "600 15px") + label + 14), height: 36 };
+  const stop = stateName() === "saving" ? 0 : 8 + 22;
+  return { width: Math.max(130, 14 + 12 + 8 + textWidth(shownTime, "600 15px") + label + stop + 14), height: 36 };
 }
 
 // The width of the side pill: mark and text with a little space around them.

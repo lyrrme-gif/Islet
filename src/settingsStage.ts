@@ -16,6 +16,8 @@ const screen = stage.querySelector<HTMLElement>(".screen")!;
 const frame = stage.querySelector("iframe")!;
 const chips = stage.querySelector<HTMLElement>(".chips")!;
 frame.style.pointerEvents = "none"; // no click or hover reaches the island itself, so nothing inside can be used
+frame.style.opacity = "0"; // unseen until the island inside is ready (no half loaded parts)
+frame.style.transition = "opacity 200ms"; // then it fades in
 screen.addEventListener("click", () => (frame.contentWindow as Island).islandClick?.()); // the box hears the click and passes on just "open / close"
 const WIDE = 900; // the island's pretend screen is this wide (the same as #stage iframe in settingsLook.css)
 const EDGE = 24; // free room around the subtitles
@@ -197,6 +199,7 @@ function begin(): void { // fill the buttons and start the tour
   chips.hidden = names.length < 2; // one scene needs no button
   let at = 0;
   play(0);
+  window.setTimeout(() => (frame.style.opacity = "1"), 750); // show it once the first scene has settled
   if (names.length > 1 && !EDITS[page]) tour = window.setInterval(() => play((at = (at + 1) % names.length)), 3800);
 }
 

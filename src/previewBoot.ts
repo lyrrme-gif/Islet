@@ -5,6 +5,14 @@ const heard = new Map<string, number[]>(); // event name -> listeners
 const emit = (name: string, payload: unknown) => heard.get(name)?.forEach((id) => callbacks[id]({ event: name, id, payload })); // play the part of Rust
 
 export async function startPreview(): Promise<void> {
+  document.documentElement.style.colorScheme = "dark"; // the same as the settings window: with a different one the browser paints white behind this frame
+  const RealSocket = window.WebSocket; // the normal live connection
+  window.WebSocket = new Proxy(RealSocket, { // the preview must not talk to your OBS
+    construct(Socket, [url, protocol]: [string, string?]) { // somebody opens a connection
+      if (protocol !== "obswebsocket.json") return new Socket(url, protocol); // not OBS (the dev server's reload line): as usual
+      return { readyState: 0, send() {}, close() {} }; // OBS: a line that never connects, so no real recording shows
+    },
+  });
   let current = "island"; // the settings page being previewed
   const forced = (): Record<string, string | number> => ({ // what the preview changes in your settings (only in this frame, never saved)
     islandVisibility: "always", islandAppHide: "off", islandFullscreenHide: "off", idleLook: "mini", idleSeconds: 3600, // the preview never hides
@@ -41,7 +49,10 @@ export async function startPreview(): Promise<void> {
       const w = photo.naturalWidth * grow, h = photo.naturalHeight * grow; // its size on the preview
       g.drawImage(photo, (wall.width - w) / 2, (wall.height - h) / 2, w, h); // centred, like Windows "Fill"
     }
-    document.documentElement.style.background = `url(${wall.toDataURL()}) 0 0 / 100% 100%`; // the same picture as the page's background
+    const url = wall.toDataURL(); // the picture as an address
+    const next = new Image(); // read it before showing it, so a redraw never leaves an empty frame
+    next.src = url; // start reading
+    void next.decode().then(() => (document.documentElement.style.background = `#101a38 url(${url}) 0 0 / 100% 100%`)); // the same picture as the page's background
   };
   let region = { x: 0, y: 0, w: 0, h: 0 }; // the piece of the desktop the glass asked for
   const realFetch = window.fetch.bind(window); // the normal fetch
@@ -118,6 +129,8 @@ export async function startPreview(): Promise<void> {
     voice: [["Subtitle", () => n.subtitle("Opening Spotify")]],
   };
   const list = (page: string) => scenes[page] ?? [["Closed", rest]]; // pages without their own
+  await (navigator as unknown as { getBattery?: () => Promise<unknown> }).getBattery?.().catch(() => {}); // wait for the battery, so the pill is never shown half filled
+  await new Promise((done) => setTimeout(done, 300)); // and let the pill reach its width
   Object.assign(window, {
     islandClick: () => { // a click on the preview (Appearance page only): open on Home, or close again
       if (current !== "island") return; // the other pages stay for looking only
