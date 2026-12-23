@@ -5,8 +5,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 // The settings.
 import { getSetting, onSettingChange } from "./settingsStore";
-// The subtitles show what dictation is doing.
+// The subtitles show live words and problems.
 import { showSubtitle, clearSubtitle } from "./subtitles";
+// Dictating / Writing on the island.
+import { showVoiceStatus, hideVoiceStatus, type VoiceStatus } from "./popups/voiceStatus";
 // History and statistics.
 import { recordDictation } from "./dictationLog";
 // Shared with the voice commands.
@@ -19,9 +21,9 @@ let take: Take | null = null;
 
 // Is a switch on?
 const on = (id: string) => getSetting(id) !== "off";
-// A status line, when the switch allows it (errors are shown either way).
-function status(text: string): void {
-  if (on("dictationStatus")) showSubtitle(text, true);
+// A status on the island, when the switch allows it (errors are shown either way).
+function status(kind: VoiceStatus): void {
+  if (on("dictationStatus")) showVoiceStatus(kind);
 }
 
 // Sound to words with the chosen speech service.
@@ -71,15 +73,13 @@ function begin(): void {
   const mine: Take = { ready, chunks, label: 0, shown: false, live: 0, started: Date.now() };
   take = mine;
   // The label waits a moment, so a quick Alt+Tab never flashes it.
-  mine.label = window.setTimeout(() => {
-    mine.shown = on("dictationStatus");
-    status("Dictating\u2026");
-  }, 400);
+  mine.label = window.setTimeout(() => status("dictating"), 400);
   if (getSetting("dictationLive") === "on") watchLive(mine);
   // A blocked or missing microphone: say why.
   ready.catch((error) => {
     if (take === mine) take = null;
     stopTimers(mine);
+    hideVoiceStatus("dictating", "handsfree");
     showSubtitle(micMessage(error));
   });
 }
@@ -102,7 +102,8 @@ function cancel(): void {
   if (!mine) return;
   take = null;
   stopTimers(mine);
-  // Only take away our own label, not another subtitle.
+  // Only take away our own status and live words, not another subtitle.
+  hideVoiceStatus("dictating", "handsfree");
   if (mine.shown) clearSubtitle();
   close(mine).catch(() => {});
 }
@@ -115,7 +116,8 @@ async function finish(): Promise<void> {
   take = null;
   stopTimers(mine);
   const seconds = (Date.now() - mine.started) / 1000;
-  status("Writing\u2026");
+  hideVoiceStatus("dictating", "handsfree");
+  status("writing");
   try {
     const sound = await close(mine);
     const text = await transcribe(sound);
@@ -124,9 +126,11 @@ async function finish(): Promise<void> {
     const [outcome, words] = await invoke<[string, string]>("dictation_write", { text, polish: on("dictationPolish"), corrections: on("dictationCorrections"), lists: on("dictationLists"), keepClipboard: on("dictationKeepClipboard"), pasteAnywhere: getSetting("dictationIfMoved") === "paste", provider, model: String(getSetting("engineModel_" + provider)) });
     recordDictation(words, seconds);
     // Written: the words themselves are the answer. Copied: explain why.
+    hideVoiceStatus("writing");
     if (outcome === "copied") showSubtitle("You changed window: the words are in the Clipboard tab.");
     else clearSubtitle();
   } catch (error) {
+    hideVoiceStatus("writing");
     showSubtitle(typeof error === "string" ? error : "Dictation failed.");
   }
 }
@@ -136,7 +140,11 @@ export function initDictation(): void {
   // Hear the key from Rust.
   listen<string>("dictation-state", (e) => {
     if (e.payload === "start") begin();
-    else if (e.payload === "handsfree") status("Dictating hands-free. Tap the key to finish.");
+    else if (e.payload === "handsfree") {
+      // The late "Dictating" label must not replace this one.
+      if (take) window.clearTimeout(take.label);
+      status("handsfree");
+    }
     else if (e.payload === "stop") void finish();
     else cancel();
   }).catch(() => {});

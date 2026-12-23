@@ -11,6 +11,8 @@ import { getSetting, onSettingChange } from "./settingsStore";
 import { askEngine, cancelEngine } from "./engine";
 // The subtitles: the only place where Islet "says" anything.
 import { showSubtitle, clearSubtitle } from "./subtitles";
+// Listening / Thinking on the island.
+import { showVoiceStatus, hideVoiceStatus } from "./popups/voiceStatus";
 
 // A hold shorter than this (milliseconds) is an accidental tap of the key, not a command: it is thrown away without a word.
 const MIN_HOLD_MS = 400;
@@ -80,8 +82,9 @@ async function onDown(): Promise<void> {
   pressedAt = Date.now();
   // Talking over an answer: stop that answer first.
   cancelEngine().catch(() => {});
-  // Tell the user we are listening (the box stays until we replace it).
-  showSubtitle("Listening\u2026", true);
+  // Take away an old answer, then show that we are listening.
+  clearSubtitle();
+  showVoiceStatus("listening");
   try {
     // Ask for the microphone (the first time Windows may ask the user; the answer is remembered).
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -99,7 +102,7 @@ async function onDown(): Promise<void> {
     if (released) {
       closeMic();
       phase = "idle";
-      clearSubtitle();
+      hideVoiceStatus("listening");
       return;
     }
     // Go.
@@ -111,6 +114,7 @@ async function onDown(): Promise<void> {
     // The microphone did not open: say why and go back to rest.
     closeMic();
     phase = "idle";
+    hideVoiceStatus("listening");
     showSubtitle(micMessage(error));
   }
 }
@@ -144,11 +148,11 @@ async function onUp(): Promise<void> {
   // A tap, not a command: forget it quietly.
   if (held < MIN_HOLD_MS) {
     phase = "idle";
-    clearSubtitle();
+    hideVoiceStatus("listening");
     return;
   }
-  // Tell the user the sound is being turned into words.
-  showSubtitle("\u2026", true);
+  // Tell the user the sound is being worked on.
+  showVoiceStatus("thinking");
   try {
     // All the pieces as one sound, then as text for Rust.
     const audio = await blobToBase64(new Blob(chunks, { type: mime }));
@@ -156,17 +160,18 @@ async function onUp(): Promise<void> {
     const words: string = await invoke("engine_transcribe", { audioBase64: audio, mime, service: String(getSetting("voiceService")) });
     // Nothing understood.
     if (!words.trim()) {
+      hideVoiceStatus("thinking");
       showSubtitle("I did not catch that.");
     } else {
       // Show what was heard (setting), then give it to the engine. The engine's own words (if any) replace it.
       if (getSetting("voiceShowHeard") !== "off") showSubtitle("\u201C" + words.trim() + "\u201D", true);
-      else clearSubtitle();
       // Free the voice before asking, so a new press during a long answer works.
       phase = "idle";
       await askEngine(words);
     }
   } catch (error) {
     // Any failure (no key, no internet, a refused question) becomes a subtitle.
+    hideVoiceStatus("listening", "thinking");
     showSubtitle(typeof error === "string" ? error : error instanceof Error ? error.message : "Something went wrong.");
   } finally {
     // Back to rest, whatever happened.

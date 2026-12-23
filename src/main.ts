@@ -59,6 +59,8 @@ import { initEdgeDock } from "./edgedock";
 import { initSubtitles, showSubtitle } from "./subtitles";
 // Bring in the voice: initVoice starts push to talk (hold Right Ctrl, talk, let go; the words go to the engine).
 import { initVoice } from "./voice";
+// Listening / Thinking on the island: initVoiceStatus ends "Thinking" when the answer arrives.
+import { initVoiceStatus } from "./popups/voiceStatus";
 // Bring in dictation: initDictation records while the dictation key is held and has the words written into the app.
 import { initDictation } from "./dictate";
 // Bring in the Copied chip: initCopied listens for new copies; showCopied is for the console test.
@@ -277,6 +279,8 @@ initIslandVisibility();
 initEdgeDock();
 // Start the subtitles: from now on the words the engine says show at the bottom of the screen like a film's subtitles.
 initSubtitles();
+// After the subtitles: the end of "Thinking" follows the engine too.
+initVoiceStatus();
 // Start the voice (task 103, E4b): hold the Right Ctrl key to talk to the engine.
 initVoice();
 // Start dictation (task 142).
