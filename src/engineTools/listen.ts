@@ -47,6 +47,11 @@ function show(head: string, text: string, ms: number | null, ...list: HTMLButton
   showActivity("listen-card", ms);
 }
 
+// The settings preview shows a finished card with made-up words (nothing is recorded).
+export function previewSummary(): void {
+  show("Summary", "The meeting moves to Friday. Sara sends the plan tonight.", 30000, button("Copy", () => {}), button("Close", () => {}));
+}
+
 // Drop the job and the card.
 function cancel(): void {
   job = 0;

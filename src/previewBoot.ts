@@ -52,7 +52,10 @@ export async function startPreview(): Promise<void> {
     for (let i = 0; i < pixels.length; i += 4) [pixels[i], pixels[i + 2]] = [pixels[i + 2], pixels[i]]; // swap red and blue, the order the real capture uses
     return new Response(new Uint8Array(pixels.buffer), { headers: { "X-Width": String(region.w), "X-Height": String(region.h) } }); // send it with its size
   };
-  const stub = { // stands in for Rust: only remembers who listens
+  const pc = { cpu: 23, ramUsed: 9.4, ramTotal: 16, uptimeMin: 194, drives: [{ name: "C:", used: 180, total: 256 }, { name: "D:", used: 410, total: 1000 }], battery: { percent: 76, plugged: false, minutes: 205 } }; // made-up PC numbers for the answer cards
+  const apps = { cpu: [{ name: "Browser", percent: 18 }, { name: "Spotify", percent: 6 }, { name: "Discord", percent: 3 }], gpu: [{ name: "Browser", percent: 12 }, { name: "Desktop", percent: 4 }] }; // made-up busiest apps
+  let got = 0, sent = 0; // made-up network byte counters, they only grow
+  const stub = { // stands in for Rust: remembers who listens and hands out made-up numbers
     transformCallback: (run: (event: unknown) => void) => callbacks.push(run) - 1,
     invoke: async (command: string, args?: { event?: string; handler?: number; x?: number; y?: number; w?: number; h?: number }) => {
       if (command === "plugin:event|listen") heard.set(args!.event!, [...(heard.get(args!.event!) ?? []), args!.handler!]);
@@ -60,6 +63,9 @@ export async function startPreview(): Promise<void> {
         region = { x: args!.x!, y: args!.y!, w: args!.w!, h: args!.h! }; // remember it
         setTimeout(() => emit("glass:frame", null), 60); // and say a picture is ready
       }
+      if (command === "pc_numbers") return pc; // the PC card asks every second
+      if (command === "top_apps") return apps; // the top apps card too
+      if (command === "net_bytes") return [(got += 900000 + Math.random() * 2500000), (sent += 100000 + Math.random() * 500000)]; // the network card too
       return null;
     },
     metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
@@ -73,6 +79,8 @@ export async function startPreview(): Promise<void> {
   const { openIsland, closeForDrop } = await import("./notch"); // open / close
   const { setTab } = await import("./tabs/tabs"); // choose a tab
   const { state } = await import("./state"); // is the island open?
+  const views = await import("./engineTools/views"); // the answer cards
+  const { previewSummary } = await import("./engineTools/listen"); // the summary card
   const n = (window as unknown as { notch: Record<string, (...a: unknown[]) => void> }).notch; // the console tests
 
   const style = document.createElement("style"); // one extra rule for this frame
@@ -84,7 +92,17 @@ export async function startPreview(): Promise<void> {
 
   const tab = (id: string) => () => { openIsland(); setTab(id); }; // the open island on one tab
   const rest = () => {}; // just the closed island
+  const sun = '<svg viewBox="0 0 24 24" fill="none" stroke="#ffd15c" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>'; // a little sun for the weather card
+  const weather = () => views.showWeather({ city: "your city", temp: "21°", condition: "Sunny", icon: sun, range: "14° to 23°", hours: ["14:00", "15:00", "16:00", "17:00", "18:00"].map((label, i) => ({ label, icon: sun, temp: [21, 23, 22, 19, 17][i] + "°" })) }); // made-up weather
+  const prayer = () => { // made-up prayer times, the next one two hours from now
+    const times = [["Fajr", "06:55"], ["Dhuhr", "13:28"], ["Asr", "16:05"], ["Maghrib", "18:31"], ["Isha", "19:58"]].map(([name, text]) => ({ name, text })); // the five
+    views.showPrayer("your city", times, { ...times[2], at: Date.now() + 2 * 3600000 }); // show them
+  };
+  const network = () => { for (let i = 0; i < 30; i++) views.showNetwork(2000000 + Math.sin(i / 3) * 1200000, 400000 + Math.cos(i / 4) * 250000); }; // fill both lines at once
+  const translation = () => n.engineAction("translate", { text: "Where is the train station?", translation: "Où est la gare ?", from: "English", to: "French" }); // the real translation card
   const scenes: Record<string, [string, () => void][]> = {
+    translate: [["Translation", translation]],
+    cards: [["PC", () => views.showPc(pc)], ["Weather", weather], ["Prayer", prayer], ["Network", network], ["Top apps", () => views.showTopApps(apps)], ["Summary", previewSummary]],
     island: [["Closed", rest]], // Appearance page: just the island
     edge: [["Your docks", rest]], // the two real docks
     idle: [["Your closed pill", rest]],
@@ -111,7 +129,7 @@ export async function startPreview(): Promise<void> {
       current = page; // which page asks
       document.documentElement.dataset.page = page; // the style rules above look at this
       dispatchEvent(new StorageEvent("storage", { key: "islet-settings" })); // read the settings again with this page's changes
-      ["alert","bluetooth","brightness","copied","discord","downloads","engine-chip","gamemode","intro","lockkeys","music","notifications","power","record","shazam","timer","todo-reminder","volume","whatsapp","wifi"].forEach((id) => endActivity(id));
+      ["alert","bluetooth","brightness","copied","discord","downloads","engine-chip","gamemode","intro","lockkeys","music","notifications","power","record","shazam","timer","todo-reminder","volume","whatsapp","wifi","voice-view","translate-card","listen-card"].forEach((id) => endActivity(id));
       for (const off of ["musicOff", "gamemodeOff", "discordOff"]) n[off]?.();
       closeForDrop();
       emit("cursor-pos", [0, 500]);
