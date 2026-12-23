@@ -4,11 +4,11 @@
 // Tauri's "Emitter" lets us send a message to the pages.
 use tauri::{AppHandle, Emitter, Manager};
 // A true / false box that two threads can share safely, and the order they must be read in.
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 // How long to wait between two looks.
 use std::time::Duration;
 // GetForegroundWindow = which window is in front; GetClassNameW = the window's "kind" (the desktop and the taskbar have well known kinds); GetWindowThreadProcessId = which program owns the window.
-use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, GWL_STYLE, WS_CAPTION};
+use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, GWL_STYLE, WS_CAPTION};
 // The window's place (a rectangle) and the facts about the screen it is on.
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST};
@@ -19,6 +19,19 @@ static ON_DESKTOP: AtomicBool = AtomicBool::new(true);
 // The newest answer about full screen: true = the front app covers the whole main screen (task 111).
 static FULLSCREEN: AtomicBool = AtomicBool::new(false);
 
+// The last app window seen in front (its window number; 0 = none yet). Needed to notice that it was minimized.
+static LAST_APP: AtomicIsize = AtomicIsize::new(0);
+
+// Is this window out of sight: minimized or not shown at all?
+unsafe fn out_of_sight(hwnd: HWND) -> bool {
+    IsIconic(hwnd).as_bool() || !IsWindowVisible(hwnd).as_bool()
+}
+
+// What to answer when the front window tells nothing (none, one of ours, a switcher): if the last app was minimized or closed, the user is on the desktop; otherwise None = keep the old answer.
+unsafe fn when_unsure() -> Option<(bool, bool)> {
+    let last = LAST_APP.load(Ordering::Relaxed);
+    (last != 0 && out_of_sight(HWND(last as *mut _))).then_some((true, false))
+}
 // Is this window in full screen: no title bar and covering the whole screen the island is on ("island" = that screen; None = not known yet, then the main screen counts)? A maximized window keeps its title bar style, so it does not count.
 unsafe fn covers_screen(hwnd: HWND, island: Option<HMONITOR>) -> bool {
     // A window with a title bar is a normal or maximized window.
@@ -60,14 +73,18 @@ fn look(app: &AppHandle) -> Option<(bool, bool)> {
         let hwnd = GetForegroundWindow();
         // No window in front at all (it happens for a moment while windows switch): cannot tell.
         if hwnd.0.is_null() {
-            return None;
+            return when_unsure();
         }
         // Which program owns it? The number is written into "pid".
         let mut pid: u32 = 0;
         GetWindowThreadProcessId(hwnd, Some(&mut pid));
         // One of our own windows (the island window after a click, the settings window): keep the old answer, so clicking the island never counts as "left the app".
         if pid == std::process::id() {
-            return None;
+            return when_unsure();
+        }
+        // A minimized or hidden window can stay "in front" after a click on its taskbar button: nothing of it is on screen, so this is the desktop.
+        if out_of_sight(hwnd) {
+            return Some((true, false));
         }
         // A box for the window's kind (up to 255 letters).
         let mut buffer = [0u16; 256];
@@ -80,7 +97,7 @@ fn look(app: &AppHandle) -> Option<(bool, bool)> {
         // Alt+Tab and Task view cover the screen for a moment: keep the old answer (task 112).
         let name = String::from_utf16_lossy(&buffer[..length as usize]);
         if matches!(name.as_str(), "XamlExplorerHostIslandWindow" | "MultitaskingViewFrame" | "ForegroundStaging" | "TaskSwitcherWnd") {
-            return None;
+            return when_unsure();
         }
         // Turn the letters into normal text and check it against the desktop kinds.
         let desktop = is_desktop_class(&String::from_utf16_lossy(&buffer[..length as usize]));
@@ -88,6 +105,10 @@ fn look(app: &AppHandle) -> Option<(bool, bool)> {
         let island = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| MonitorFromWindow(HWND(h.0), MONITOR_DEFAULTTONEAREST)); // tauri uses another version of the windows library, so its window handle is copied into ours (same pointer inside)
         // The front app sits on ANOTHER screen: for the island it is as if only the desktop was there.
         let elsewhere = !desktop && island.is_some_and(|m| MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) != m);
+        // Remember the app, to notice later that it was minimized.
+        if !desktop {
+            LAST_APP.store(hwnd.0 as isize, Ordering::Relaxed);
+        }
         // The desktop covers the screen too, but it is not a full screen app.
         Some((desktop || elsewhere, !desktop && !elsewhere && covers_screen(hwnd, island)))
     }
