@@ -1,4 +1,4 @@
-// In the finished (release) program, do not open a black console window next to our island. While developing (debug) the console stays, so we can read messages.
+﻿// In the finished (release) program, do not open a black console window next to our island. While developing (debug) the console stays, so we can read messages.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 // "Manager" lets us ask the app for its windows by name. "State" hands a command the shared box we keep for it. "Emitter" lets us send a message (an "event") to the pages. "AppHandle" is a pointer to the running app. "WebviewUrl" and "WebviewWindowBuilder" let us build a second window (the settings window) while the app runs.
@@ -204,9 +204,9 @@ fn open_settings(app: &AppHandle) {
         // Double-clicking the drag strip must not maximize it either.
         .maximizable(false)
         // The size when it opens, in CSS pixels: wide enough for a sidebar on the left and a page on the right.
-        .inner_size(760.0, 520.0)
+        .inner_size(1100.0, 760.0)
         // The smallest size the user can drag it to.
-        .min_inner_size(560.0, 360.0)
+        .min_inner_size(760.0, 520.0)
         // Open in the middle of the screen.
         .center()
         // Create it for real.
