@@ -18,24 +18,16 @@ let canvas: HTMLCanvasElement | null = null; // the black drawing behind the isl
 let ctx: CanvasRenderingContext2D | null = null; // its pen
 let drawn = false; // is something drawn on the canvas right now (so we clear it only once)
 
-// ---- Task 128: the dock reacts to the cursor like water too ----
-const DOCK_SWELL_PX = 0; // the dock does NOT swell any more (2026-12-22): on so small a capsule it made a lopsided lump
-const DOCK_SWELL_SPREAD = 26; // how wide the dock's swell is (narrower than the island's 40)
-const dockSwell = { x: 0, y: 0, k: 0 }; // the dock's own swell: place and strength, like the island's bulgeX / bulgeY / bulgeK
-let pullX = 0; // how far the dock is leaning sideways toward the cursor now, in pixels
-let pullText = ""; // the last lean numbers written on the dock, so we write only when they change
-let waterNeck: WaistParams | null = null; // the drop neck between island and dock right now (any theme), for the glass shader to draw in Glass and Frost
+// ---- The drop neck between island and dock (task 127). The dock never reacts to the cursor (user, 2026-12-23). ----
+let waterNeck: WaistParams | null = null; // the drop neck right now (any theme), for the glass shader to draw in Glass and Frost
 
 // The numbers of an hourglass of water between the island and the dock: where it hangs, from where to where, how wide at the ends and how thin in the middle (all in window pixels).
 export type WaistParams = { cx: number; top: number; bottom: number; halfEnd: number; halfWaist: number };
 
-// What the glass drawing needs to give the dock the same water effect in the Glass and Frost themes (task 129): the dock's own swell (place and strength, window pixels), the hover bridge and the drop neck (null = none now).
-export function dockWater(): { swell: { x: number; y: number; k: number }; bridge: WaistParams | null; neck: WaistParams | null } {
-  return { swell: dockSwell, bridge: null /* no hover bridge any more (2026-12-22): it looked like a stub on the dock */, neck: waterNeck }; // the live numbers, they change every frame
+// The drop neck for the glass drawing (null = none now).
+export function dockNeck(): WaistParams | null {
+  return waterNeck; // the live numbers, they change every frame while the dock drops
 }
-
-// The dock's swell numbers on the dock's own scale (so the glass shader uses exactly the same ones as the black drawing).
-export const DOCK_SWELL = { px: DOCK_SWELL_PX, spread: DOCK_SWELL_SPREAD };
 
 // ---- Task 131: the Music tab's colour wash (task 130) also colours the dock's WATER ----
 export const WASH_BLACK = 0.08; // how much colour the drop neck picks up where it meets the black dock (the dock's top is nearly black, its colour is in the rim and the bottom light)
@@ -67,14 +59,14 @@ function washT(box: DOMRect, x: number, y: number): number {
   return Math.max(0, Math.min(1, ((x - (box.left + box.width / 2)) * dx + (y - (box.top + box.height / 2)) * dy) / len + 0.5)); // the place along it
 }
 
-// What colour the washed black dock has at one place (black plus the wash), as red, green, blue 0..255: used for the bottom end of the neck and the bridge.
+// What colour the washed black dock has at one place (black plus the wash), as red, green, blue 0..255: used for the bottom end of the neck.
 function washedBlackAt(box: DOMRect, tint: DockTint, x: number, y: number): number[] {
   const t = washT(box, x, y); // where along the wash this place lies
   const s = WASH_BLACK * tint.k; // wash strength; over black the colour is simply the wash colour times its strength
   return tint.a.map((v, i) => (v + (tint.b[i] - v) * t) * s); // the mix of the two colours, dimmed by the strength
 }
 
-// How to fill a neck or a bridge: plain black normally. While the dock is washed it is a fade from the island's black (top) to the dock's washed colour, but the dock colour takes over EARLY (full by 60 percent of the way down) and only the part next to the island fades, so the water looks like the dock reaching up, not a dark rod stuck on a lighter dock (task 132).
+// How to fill the neck: plain black normally. While the dock is washed it is a fade from the island's black (top) to the dock's washed colour, but the dock colour takes over EARLY (full by 60 percent of the way down) and only the part next to the island fades, so the water looks like the dock reaching up, not a dark rod stuck on a lighter dock (task 132).
 function waterFill(w: WaistParams, tint: DockTint | null, box: DOMRect | null): string | CanvasGradient {
   if (!tint || !box || !ctx) return "#000"; // no wash: plain black
   const c = washedBlackAt(box, tint, w.cx, box.top + 2); // the dock's colour at the place where it hangs
@@ -146,7 +138,7 @@ function frame(now: number): void {
   const outX = Math.max(rect.left - mouseX, 0, mouseX - rect.right); // how far the cursor is outside the island, sideways
   const outY = Math.max(rect.top - mouseY, 0, mouseY - rect.bottom); // and downwards
   const out = Math.hypot(outX, outY); // straight distance outside (0 = cursor inside)
-  const target = document.documentElement.dataset.away === "true" || document.documentElement.dataset.homeEdit === "on" /* editing Home: the edge stays still, the cursor works right beside it */ || glassOn() || out >= REACH || (dockSwell.k > 0 && mouseY > rect.bottom) /* the cursor is at the dock: the island keeps its straight edge, so it never bulges into the dock */ ? 0 : 1 - out / REACH; // 1 with the cursor inside, fading to 0 at the reach
+  const target = document.documentElement.dataset.away === "true" || document.documentElement.dataset.homeEdit === "on" /* editing Home: the edge stays still, the cursor works right beside it */ || glassOn() || out >= REACH || cursorAtDock(rect) /* the cursor is at the dock: the island keeps its straight edge, so it never bulges into the dock */ ? 0 : 1 - out / REACH; // 1 with the cursor inside, fading to 0 at the reach
   if (bulgeK < 0.01 && target > 0) { bulgeX = mouseX; bulgeY = mouseY; } // swelling in from nothing: start right under the cursor
   bulgeK += (target - bulgeK) * (1 - Math.exp(-dt / 0.09)); // the strength follows with a little delay
   if (bulgeK < 0.003 && target === 0) bulgeK = 0; // fully gone
@@ -154,18 +146,18 @@ function frame(now: number): void {
     bulgeX += (mouseX - bulgeX) * (1 - Math.exp(-dt / 0.06)); // across
     bulgeY += (mouseY - bulgeY) * (1 - Math.exp(-dt / 0.06)); // down
   }
-  const dockBox = updateDock(dt); // the dock leans toward the cursor; null = the dock is not out or the switch is off
   const neckNow = neckParams(rect); // the numbers of the thin neck between the island and the dock while the dock drops out (null = none now)
   waterNeck = neckNow; // share them with the glass shader (glass.ts), which draws them in the Glass and Frost themes
   const black = document.documentElement.dataset.theme === "default"; // only the black theme is drawn here; the glass themes draw this water in their own shader
   const neck = black && neckNow ? waistPath(neckNow) : null; // the neck as a shape (black theme only)
+  const dockBox = neckNow ? (document.getElementById("dock")?.getBoundingClientRect() ?? null) : null; // the dock's box, needed only while there is a neck
   if (bulgeK <= 0 && !neck) { // nothing swells, no neck: wipe the drawing once
     if (drawn) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); drawn = false; } // clean canvas
     return; // done
   }
   const dpr = window.devicePixelRatio || 1; // screen pixel density
   const w = window.innerWidth; // window width in CSS pixels
-  const h = Math.ceil(Math.max(rect.bottom, dockBox ? dockBox.bottom : 0) + 80); // enough room below the island AND the dock for the swells, the neck and the bridge
+  const h = Math.ceil(Math.max(rect.bottom, dockBox ? dockBox.bottom : 0) + 80); // enough room below the island AND the dock for the swell and the neck
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { // size changed
     canvas.width = Math.round(w * dpr); // real pixels across
     canvas.height = Math.round(h * dpr); // real pixels down
@@ -176,50 +168,19 @@ function frame(now: number): void {
   ctx.clearRect(0, 0, w, h); // wipe the last frame
   ctx.fillStyle = "#000"; // the island's black
   if (bulgeK > 0) ctx.fill(swollenOutline(island, { x: bulgeX, y: bulgeY, k: bulgeK })); // the island outline, pushed out toward the cursor
-  const tint = dockBox || neckNow ? dockTintNow() : null; // the Music tab's colour wash on the dock right now (null = none), so the dock's water wears it too (task 131)
-  const tintBox = tint ? (dockBox ?? document.getElementById("dock")?.getBoundingClientRect() ?? null) : null; // the dock's box, which the wash gradient is laid over
-  if (neck) { ctx.fillStyle = neckNow ? waterFill(neckNow, tint, tintBox) : "#000"; ctx.fill(neck); } // the neck of the dock drop (a fade from the island's black to the dock's colour while washed)
+  const tint = neckNow ? dockTintNow() : null; // the Music tab's colour wash on the dock right now (null = none), so the neck wears it too (task 131)
+  if (neck) { ctx.fillStyle = neckNow ? waterFill(neckNow, tint, dockBox) : "#000"; ctx.fill(neck); } // the neck of the dock drop (a fade from the island's black to the dock's colour while washed)
   drawn = true; // something is on the canvas now
 }
 
-// The dock reacts to the cursor: it leans a few pixels toward it and grows a hair. Its shape never changes. Returns the dock's box, or null when the dock is not out or the switch is off.
-function updateDock(dt: number): DOMRect | null {
-  const root = document.documentElement; // the page's top element holds the flags
-  const dock = document.getElementById("dock"); // the dock box
-  const notch = document.getElementById("notch"); // the island box (to know if it is open)
-  const box = dock ? dock.getBoundingClientRect() : null; // where the dock is now
-  const on = getSetting("dockWater") !== "off"; // Settings > Island > Dock water
-  const out = !!dock && !!box && !!notch && notch.dataset.mode === "open" && on && root.dataset.away !== "true" && dockDrop() > 0.85 && box.width > 0 && root.dataset.dock !== "off" && root.dataset.homeEdit !== "on"; // island open, dock landed and visible (never while it holds the Home edit shelf: that bar must not move)
-  if (!dock || !box || !out) { // nothing to do
-    dockSwell.k = 0; // forget how near the cursor was
-    if (dock) writePull(dock, 0, 0, 1); // put the dock back in its place
-    return null;
-  }
-  const outX = Math.max(box.left - mouseX, 0, mouseX - box.right); // how far the cursor is outside the dock, sideways
-  const outY = Math.max(box.top - mouseY, 0, mouseY - box.bottom); // and vertically
-  const near = Math.hypot(outX, outY); // straight distance outside the dock (0 = on the dock)
-  const target = near >= REACH ? 0 : 1 - near / REACH; // 1 on the dock, fading to 0 at the reach
-  dockSwell.k += (target - dockSwell.k) * (1 - Math.exp(-dt / 0.09)); // follow with a little delay
-  if (dockSwell.k < 0.003 && target === 0) dockSwell.k = 0; // fully gone
-  const centre = box.left + box.width / 2 - pullX; // where the dock would be without the lean
-  const k = Math.min(1, dockSwell.k); // nearness, capped at 1
-  writePull(dock, Math.max(-5, Math.min(5, (mouseX - centre) * 0.05)) * k, 0, 1 + 0.035 * k); // lean and grow
-  return box;
+// Is the cursor at the open dock, under the island? Then the island keeps its straight edge and does not bulge into the dock. The dock itself is never moved.
+function cursorAtDock(island: DOMRect): boolean {
+  const box = document.getElementById("dock")?.getBoundingClientRect(); // where the dock is
+  if (!box || document.getElementById("notch")?.dataset.mode !== "open" || mouseY <= island.bottom) return false; // closed, or the cursor is not below the island
+  return Math.hypot(Math.max(box.left - mouseX, 0, mouseX - box.right), Math.max(box.top - mouseY, 0, mouseY - box.bottom)) < REACH; // close to the dock
 }
 
-// Write the lean numbers on the dock as CSS variables (tabs.css turns them into movement), only when they changed, and tell click-through to look again so the dock's click box follows.
-function writePull(dock: HTMLElement, x: number, y: number, grow: number): void {
-  const text = `${x.toFixed(2)},${y.toFixed(2)},${grow.toFixed(3)}`; // the three numbers as one short text
-  if (text === pullText) return; // nothing changed
-  pullText = text; // remember
-  pullX = x; // remember the lean, so the next frame can work out where the dock would be without it
-  dock.style.setProperty("--dock-pull-x", `${x.toFixed(2)}px`); // sideways lean
-  dock.style.setProperty("--dock-pull-y", `${y.toFixed(2)}px`); // sink
-  dock.style.setProperty("--dock-grow", grow.toFixed(3)); // growth factor
-  window.dispatchEvent(new Event("notch-reshaped")); // click-through must follow the dock while it leans
-}
-
-// An hourglass shape: wide at the top and bottom (halfEnd) and thin in the middle (halfWaist), centred on cx, from top to bottom. Used by the drop neck and the hover bridge.
+// An hourglass shape: wide at the top and bottom (halfEnd) and thin in the middle (halfWaist), centred on cx, from top to bottom. Used by the drop neck.
 function waistPath(p: WaistParams): Path2D {
   const { cx, top, bottom, halfEnd, halfWaist } = p; // the numbers of the hourglass
   const pull = 2 * halfWaist - halfEnd; // where the curve's control point sits so the middle gets exactly the waist width

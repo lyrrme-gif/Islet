@@ -45,9 +45,7 @@ uniform vec4 dock;
 uniform vec4 lens;
 // x = how visible the dock is (0 to 1), y = how visible the lens is (0 to 1).
 uniform vec2 dk;
-// The dock's own cursor swell (task 129): x, y in canvas CSS pixels, z = how strongly the dock's edge swells toward the cursor (0 to 1).
-uniform vec3 dsw;
-// The water bridge between island and dock: its middle x, its top y, its bottom y, its half width at the two ends (0 = no bridge now). The drop neck uses the same slot.
+// The drop neck between island and dock: its middle x, its top y, its bottom y, its half width at the two ends (0 = no neck now).
 uniform vec4 brA;
 // The bridge's half width at its thinnest, in the middle.
 uniform float brW;
@@ -118,10 +116,9 @@ float sdCap(vec2 p, vec2 c, vec2 hs) {
   vec2 q = abs(p - c);
   return length(vec2(max(q.x - (hs.x - r), 0.0), q.y)) - r;
 }
-// The dock's capsule and the lens' capsule. The dock's edge swells OUT toward the cursor like a drop (the same bell as the island's, only smaller: task 129).
+// The dock's capsule. It keeps its shape wherever the cursor is.
 float sdDock(vec2 p) {
-  vec2 dd = p - dsw.xy;
-  return sdCap(p, vec2(dock.x, dock.y + dock.w * 0.5), dock.zw * 0.5) - dsw.z * ${DOCK_SWELL.px.toFixed(1)} * exp(-dot(dd, dd) / (2.0 * ${DOCK_SWELL.spread.toFixed(1)} * ${DOCK_SWELL.spread.toFixed(1)}));
+  return sdCap(p, vec2(dock.x, dock.y + dock.w * 0.5), dock.zw * 0.5);
 }
 // The water bridge between island and dock (an hourglass: wide at both ends, thin in the middle). Negative inside. It follows the same curve as the black theme's bridge (a quadratic curve whose middle width is exactly brW). Above its top the distance grows quickly, so it ends cleanly at the island's bottom without a hard cut.
 float sdBridge(vec2 p) {
@@ -339,7 +336,7 @@ export function glassSwell(): { x: number; y: number; k: number } | null {
 }
 
 // The black theme's water edge (task 50, blackSwell.ts), so the wave can follow it there too.
-import { demoSwell, dockWater, DOCK_SWELL, dockTintNow, WASH_GLASS } from "./blackSwell"; // (dockWater + DOCK_SWELL: the dock's swell, bridge and neck numbers for the shader, task 129; dockTintNow + WASH_GLASS: the Music tab's colour wash on the dock, task 131)
+import { demoSwell, dockNeck, dockTintNow, WASH_GLASS } from "./blackSwell"; // (dockNeck: the drop neck's numbers for the shader; dockTintNow + WASH_GLASS: the Music tab's colour wash on the dock, task 131)
 // Make one shader (a program part) from its text, or null when it fails to compile.
 function compile(type: number, source: string): WebGLShader | null {
   const shader = gl!.createShader(type)!;
@@ -390,7 +387,7 @@ function build(): boolean {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  for (const name of ["tex", "size", "box", "shape", "bul", "frost", "dock", "lens", "dk", "dsw", "brA", "brW", "tintA", "tintB"]) slot[name] = gl.getUniformLocation(program, name);
+  for (const name of ["tex", "size", "box", "shape", "bul", "frost", "dock", "lens", "dk", "brA", "brW", "tintA", "tintB"]) slot[name] = gl.getUniformLocation(program, name);
   gl.uniform1i(slot.tex, 0);
   return true;
 }
@@ -569,32 +566,20 @@ function frame(now: number): void {
   const lensEl = document.getElementById("dock-lens");
   let dockOpacity = 0;
   let lensOpacity = 0;
-  // The dock's water (task 129, numbers worked out by blackSwell.ts in window pixels): its own swell toward the cursor, the hover bridge to the island and the drop neck. The bridge and the neck use the same shader slot (the bridge wins; they never run together).
-  const water = dockWater();
-  const ws = water.swell;
-  const br = water.bridge ?? water.neck;
-  // Cursor water is running (a swell or a bridge, NOT the drop neck): its drawings are throttled together with the island's swell below.
-  const waterLive = ws.k > 0 || !!water.bridge;
-  let waterKey = "";
+  // The drop neck (numbers worked out by blackSwell.ts in window pixels).
+  const br = dockNeck();
   if (dockEl) {
     // How visible the dock is now (0 while the island is closed).
     dockOpacity = parseFloat(getComputedStyle(dockEl).opacity) || 0;
     // Its box in CSS pixels, relative to the canvas like the island's box.
     const r = dockEl.getBoundingClientRect();
     gl.uniform4f(slot.dock, r.left + r.width / 2 - offsetX, r.top, r.width, r.height);
-    // While the cursor water runs the dock leans a little every frame: keep its box with the throttled swell numbers (30 drawings a second), otherwise with the normal numbers.
-    const dockNums = [r.left + r.width / 2 - offsetX, r.top, r.width, r.height];
-    if (waterLive) waterKey += dockNums.join(",");
-    else sig.push(...dockNums);
+    sig.push(r.left + r.width / 2 - offsetX, r.top, r.width, r.height);
   }
-  // Tell the shader about the dock's swell, and about the bridge or neck (halfEnd 0 = none).
-  gl.uniform3f(slot.dsw, ws.x - offsetX, ws.y, ws.k);
+  // Tell the shader about the neck (halfEnd 0 = none).
   gl.uniform4f(slot.brA, br ? br.cx - offsetX : 0, br ? br.top : 0, br ? br.bottom : 0, br ? br.halfEnd : 0);
   gl.uniform1f(slot.brW, br ? br.halfWaist : 0);
-  // The numbers go into the throttled swell key while the cursor water runs, otherwise (the drop neck) into the normal ones, so the drop stays smooth.
-  const waterNums = [ws.x - offsetX, ws.y, ws.k, br ? br.cx - offsetX : 0, br ? br.top : 0, br ? br.bottom : 0, br ? br.halfEnd : 0, br ? br.halfWaist : 0];
-  if (waterLive) waterKey += `|${waterNums.join(",")}`;
-  else sig.push(...waterNums);
+  sig.push(br ? br.cx - offsetX : 0, br ? br.top : 0, br ? br.bottom : 0, br ? br.halfEnd : 0, br ? br.halfWaist : 0);
   // The Music tab's colour wash on the dock (task 131): two colours (0..1) and how strongly they lie on the glass; strength 0 = no wash. While it glides the numbers change, so they go into the normal key and the glass redraws until the glide ends.
   const tint = dockTintNow(); // the live wash numbers (null = none)
   const tintNums = tint ? [tint.a[0] / 255, tint.a[1] / 255, tint.a[2] / 255, WASH_GLASS * tint.k, tint.b[0] / 255, tint.b[1] / 255, tint.b[2] / 255] : [0, 0, 0, 0, 0, 0, 0]; // main colour + strength, then the partner colour
@@ -613,7 +598,7 @@ function frame(now: number): void {
   sig.push(dockOpacity, lensOpacity);
   // Nothing changed since the last drawing and no new picture: the canvas still shows the right image, so do not draw (this is what saves the graphics card). The cursor swell is kept apart from the other numbers (the island's box, the dock, the lens), so it can be throttled on its own.
   const key = sig.join(",");
-  const swellKey = `${bulgeX},${bulgeY},${bulgeK};${waterKey}`;
+  const swellKey = `${bulgeX},${bulgeY},${bulgeK}`;
   const sameShape = key === lastKey;
   if (sameShape && swellKey === lastSwellKey && !pictureDirty) return;
   // Only the cursor swell changed (the island itself did not move, no new picture): draw at most 30 times a second. The skipped drawing is not lost, the next frame sees the swell numbers still differ and draws then.
