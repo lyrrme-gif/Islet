@@ -16,6 +16,7 @@ export const PAGES: Page[] = [ // in sidebar order
   p("Activities", "music", "Music", "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z", "The music pill, the Music tab and lyrics."),
   p("Activities", "gamemode", "Game mode", "M6 11h4M8 9v4M15 12h.01M18 10h.01M17.3 5H6.7a4 4 0 0 0-4 3.6L2 16a3 3 0 0 0 5.1 2.1L9 16h6l1.9 2.1A3 3 0 0 0 22 16l-.7-7.4a4 4 0 0 0-4-3.6z", "The pill shown while you play."),
   p("Activities", "discord", "Discord", "M3 14v-2a9 9 0 0 1 18 0v2M3 14h3v6H5a2 2 0 0 1-2-2zM21 14h-3v6h1a2 2 0 0 0 2-2z", "Who is talking in your voice channel."),
+  p("Activities", "whatsapp", "WhatsApp", "M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.5z", "Link your phone and choose how messages show."), // the chat-bubble page
   p("Tabs", "tabs", "Tabs and dock", "M12 3L2 8l10 5 10-5zM2 13l10 5 10-5M2 18l10 5 10-5", "Which tabs the open island has."),
   p("Tabs", "home", "Home", "M3 10l9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-8h6v8", "Home widgets and their settings."),
   p("Tabs", "clipboard", "Clipboard", "M9 2h6v4H9zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 12h6M9 16h4", "Copied cards and file drops."),
