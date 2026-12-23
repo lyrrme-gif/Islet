@@ -100,11 +100,4 @@ new MutationObserver(() => { dress(); if (menu) closeMenu(); }).observe(page, { 
 addEventListener("pointerdown", (e) => { if (menu && !menu.contains(e.target as Node) && !(e.target as Element).closest(".fx-select")) closeMenu(); }); // click elsewhere closes
 page.addEventListener("scroll", closeMenu); // scrolling closes
 addEventListener("resize", closeMenu); // resizing closes
-page.addEventListener("pointermove", (e) => { // a soft light follows the cursor over a card
-  const card = (e.target as Element).closest<HTMLElement>(".card"); // the card under the cursor
-  if (!card) return; // not on a card
-  const r = card.getBoundingClientRect(); // its place
-  card.style.setProperty("--mx", `${e.clientX - r.left}px`); // light x
-  card.style.setProperty("--my", `${e.clientY - r.top}px`); // light y
-});
 dress(); // dress what is already there

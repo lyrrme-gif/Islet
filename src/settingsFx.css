@@ -1,10 +1,10 @@
-/* The new feel of the settings controls: every control behaves like the island (black, round, springy, glowing). */
+﻿/* The new feel of the settings controls: every control behaves like the island (black, round, springy, glowing). */
 :root { --spring: cubic-bezier(0.34, 1.45, 0.5, 1); --glow: #7cc4ff; --violet: #9d8cff; } /* bounce and colours */
 body { background: radial-gradient(70% 55% at 85% -10%, rgba(138,108,255,0.16), transparent), radial-gradient(60% 50% at 20% 110%, rgba(47,140,255,0.13), transparent), var(--bg); } /* two soft lights */
 #page-title { font: 700 32px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -0.02em; } /* bigger title */
 
 /* Cards and rows */
-#rows .card { position: relative; border-radius: 22px; background: radial-gradient(260px circle at var(--mx, -300px) var(--my, -300px), rgba(124,196,255,0.09), transparent 70%), var(--card); box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 14px 30px rgba(0,0,0,0.35); } /* cursor light */
+#rows .card { position: relative; border-radius: 22px; background: var(--card); box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 14px 30px rgba(0,0,0,0.35); } /* soft card */
 #rows .row { padding-top: 15px; padding-bottom: 15px; } /* more air */
 #rows .row > div:first-child > div:first-child { font-weight: 600; } /* the setting's name */
 #rows .reset { opacity: 0; border: 0; background: none; color: var(--glow); transition: opacity 0.2s; } /* Reset stays out of the way */
@@ -57,3 +57,12 @@ body { background: radial-gradient(70% 55% at 85% -10%, rgba(138,108,255,0.16), 
 #rows .tiles button:hover { transform: translateY(-4px); } /* lift */
 #rows .tiles button.on { background: #000; box-shadow: 0 0 0 1px var(--glow), 0 10px 28px rgba(47,140,255,0.45); } /* chosen */
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } } /* Windows "less motion" */
+
+/* Sidebar icons: white lines on a small coloured tile, one colour per group */
+#sidebar svg { box-sizing: content-box; width: 15px; height: 15px; padding: 5px; border-radius: 8px; stroke: #fff; background: linear-gradient(145deg, #3d9bff, #2563d9); } /* Island = blue */
+#sidebar svg[data-group="Activities"] { background: linear-gradient(145deg, #ff6b9a, #d93672); } /* pink */
+#sidebar svg[data-group="Tabs"] { background: linear-gradient(145deg, #3fd68f, #159a63); } /* green */
+#sidebar svg[data-group="Assistant"] { background: linear-gradient(145deg, #a78bff, #6d4bd8); } /* violet */
+/* The preview's stand-in for Glass and Frost (no live glass drawing there, so no extra graphics work) */
+html[data-fake="glass"] #notch-shape path { fill: rgba(35, 48, 80, 0.45) !important; stroke: rgba(255, 255, 255, 0.6) !important; } /* clear */
+html[data-fake="frost"] #notch-shape path { fill: rgba(20, 24, 36, 0.78) !important; stroke: rgba(210, 230, 255, 0.55) !important; } /* milky */

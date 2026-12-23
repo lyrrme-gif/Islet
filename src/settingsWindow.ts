@@ -481,7 +481,7 @@ function renderSidebar(): void {
     if (page.head !== head) list.append(make("h3", undefined, (head = page.head)));
     const button = make("button", page.id === currentSection ? "active" : "");
     button.type = "button";
-    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${page.icon}"/></svg>`;
+    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" data-group="${page.head}"><path d="${page.icon}"/></svg>`;
     button.append(page.label);
     button.addEventListener("click", () => {
       // Choosing a page ends a search.

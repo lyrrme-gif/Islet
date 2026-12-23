@@ -155,7 +155,9 @@ function applySetting(id: string): void {
   // The theme: write it on the page's top element as data-theme, so the CSS (and later the glass drawing) can follow it. Only the three known words are accepted.
   else if (id === "theme") {
     // Read the current value of the "theme" setting.
-    const theme = getSetting("theme");
+    let theme = getSetting("theme");
+    // The settings preview cannot capture the screen (it showed white), so it stays on the black drawing and only imitates glass with colours.
+    if (location.search === "?preview") { document.documentElement.dataset.fake = String(theme); theme = "default"; }
     // Apply it only when it is one of the three.
     if (theme === "default" || theme === "glass" || theme === "frost") {
       document.documentElement.dataset.theme = theme;
