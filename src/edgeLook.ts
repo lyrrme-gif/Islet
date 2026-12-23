@@ -1,4 +1,4 @@
-// edgeLook.ts: turns the Edge docks settings (settings.ts, section "edge") into plain numbers. BOTH the real docks (edgedock.ts) and the preview in the settings window (edgePreview.ts) read their numbers from here, so the preview always shows what the real dock will do.
+// edgeLook.ts: turns the Edge docks settings (settings.ts, section "edge") into plain numbers. BOTH the real docks (edgedock.ts) and the settings window read their numbers from here, so both agree on the numbers.
 
 // Bring in the store, to read the current value of a setting.
 import { getSetting } from "./settingsStore";
@@ -79,7 +79,7 @@ export function dockWidth(look: EdgeLook): number {
   return look.names ? NAMES_WIDTH : look.button + PAD_X * 2;
 }
 
-// The height of a dock with this many buttons (used by the preview; the real dock measures itself). Buttons, the gaps between them, the padding.
+// The height of a dock with this many buttons (the real dock measures itself). Buttons, the gaps between them, the padding.
 export function dockHeight(look: EdgeLook, items: number): number {
   return Math.max(0, items * look.button + (items - 1) * ROW_GAP) + PAD_Y * 2;
 }

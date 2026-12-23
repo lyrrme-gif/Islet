@@ -1,5 +1,11 @@
 // settingsStage.ts: the LIVE STAGE on top of the settings pages: your real island at its real size, in a box only as big as what it shows, with buttons to play what this page is about.
 
+// The store: the dragged dock height is saved from here (the preview itself saves nothing).
+import { setSetting } from "./settingsStore";
+import { SCREEN_GAP } from "./edgeLook"; // the room a dock keeps from the top and bottom
+
+export const live = { busy: false }; // true while a slider or a preview dock is dragged: the settings page must not rebuild then
+
 type Island = Window & { islandScenes?: (page: string) => string[]; islandPlay?: (page: string, index: number) => void; islandClick?: () => void }; // what previewBoot.ts offers
 
 const stage = document.createElement("div"); // built once, so the island never restarts
@@ -12,6 +18,9 @@ frame.style.pointerEvents = "none"; // no click or hover reaches the island itse
 screen.addEventListener("click", () => (frame.contentWindow as Island).islandClick?.()); // the box hears the click and passes on just "open / close"
 const WIDE = 900; // the island's pretend screen is this wide (the same as #stage iframe in settingsLook.css)
 const EDGE = 24; // free room around what is shown
+const NARROW = 480; // the pretend screen of the Edge docks page: narrow, so both docks fit at their real size
+
+const docks = (): HTMLElement[] => [...(frame.contentDocument?.querySelectorAll<HTMLElement>(".ed-dock:not(.away)") ?? [])]; // the docks that exist in the preview
 
 function shown(part: Element): boolean { // is this piece really on the screen?
   const r = part.getBoundingClientRect(); // where it is
@@ -22,6 +31,17 @@ function shown(part: Element): boolean { // is this piece really on the screen?
 function fit(): void { // make the box as big as what the island shows now
   const inside = frame.contentDocument; // the page inside the preview
   if (stage.hidden || !inside?.body) return; // nothing to measure
+  if (page === "edge") { // the docks sit on the screen edges: show the whole small screen
+    const high = Math.min(520, Math.max(340, ...docks().map((d) => d.offsetHeight + 120))); // room to move the tallest dock
+    frame.style.width = `${NARROW}px`; // the narrow screen
+    frame.style.height = `${high}px`; // and its height
+    const size = Math.min(1, stage.clientWidth / NARROW); // real size when it fits
+    screen.style.width = `${NARROW * size}px`; // the box follows
+    screen.style.height = `${high * size}px`; // both ways
+    frame.style.transform = `scale(${size})`; // nothing to slide
+    return;
+  }
+  frame.style.width = frame.style.height = ""; // other pages: the normal pretend screen
   const all = (which: string) => [...inside.querySelectorAll(which)].filter(shown).map((part) => part.getBoundingClientRect()); // the visible pieces
   const words = all("#subtitles"); // subtitles sit at the bottom of the screen
   const parts = words.length ? words : all("#notch, #dock, .side-pill, .sc-group, #gamemode-light"); // show the words alone, else the island and what hangs on it
@@ -37,6 +57,38 @@ function fit(): void { // make the box as big as what the island shows now
 window.setInterval(fit, 60); // follow the island while it grows and shrinks
 
 let page = ""; // the page shown
+
+// DRAGGING A DOCK up or down on the Edge docks page: the box hears the mouse, the height setting follows, and the real dock in the preview moves with it.
+function point(event: PointerEvent): { x: number; y: number } { // the mouse, measured on the pretend screen
+  const r = frame.getBoundingClientRect(); // where the pretend screen is
+  const size = r.width / frame.offsetWidth; // how much it is shrunk
+  return { x: (event.clientX - r.left) / size, y: (event.clientY - r.top) / size }; // in the preview's own pixels
+}
+function dockAt(event: PointerEvent): HTMLElement | undefined { // the dock under the mouse, if any
+  if (page !== "edge") return undefined; // only that page has docks
+  const { x, y } = point(event); // where the mouse is
+  return docks().find((d) => { const r = d.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }); // the first dock that holds that spot
+}
+let held: { dock: HTMLElement; grab: number } | undefined; // the dock being dragged, and where it was taken
+screen.addEventListener("pointerdown", (event) => { // the mouse goes down on the box
+  const dock = dockAt(event); // on a dock?
+  if (!dock) return; // no: nothing to drag
+  event.preventDefault(); // no text selection
+  held = { dock, grab: point(event).y - dock.getBoundingClientRect().top }; // remember the dock and the spot
+  screen.setPointerCapture(event.pointerId); // keep hearing the mouse outside the box
+  live.busy = true; // the page must not rebuild now
+});
+screen.addEventListener("pointermove", (event) => { // every mouse move
+  screen.style.cursor = held ? "grabbing" : dockAt(event) ? "grab" : ""; // show that a dock can be taken
+  if (!held) return; // nothing held
+  const free = Math.max(1, frame.offsetHeight - held.dock.offsetHeight - SCREEN_GAP * 2); // how far this dock can move
+  const percent = Math.round(((point(event).y - held.grab - SCREEN_GAP) / free) * 100); // where it is wanted, 0 to 100
+  setSetting(held.dock.dataset.side === "left" ? "edgeLeftPos" : "edgeRightPos", percent); // the store keeps it inside the limits
+});
+screen.addEventListener("lostpointercapture", () => { // let go
+  held = undefined; // forget the dock
+  live.busy = false; // the page may rebuild again
+});
 let tour: number | undefined; // plays the scenes one after another until you pick one
 
 function play(index: number): void {

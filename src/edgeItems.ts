@@ -1,4 +1,4 @@
-// edgeItems.ts: WHAT IS ON the edge docks. Settings > Edge docks writes these lists, the docks (edgedock.ts) and the preview (edgePreview.ts) read them.
+// edgeItems.ts: WHAT IS ON the edge docks. Settings > Edge docks writes these lists, the docks (edgedock.ts) and the settings preview read them.
 
 // The two sides.
 export type Side = "left" | "right";

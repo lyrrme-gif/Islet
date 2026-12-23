@@ -9,7 +9,7 @@ export async function startPreview(): Promise<void> {
   const forced = (): Record<string, string | number> => ({ // what the preview changes in your settings (only in this frame, never saved)
     islandVisibility: "always", islandAppHide: "off", islandFullscreenHide: "off", idleLook: "mini", idleSeconds: 3600, // the preview never hides
     shortcutsMode: current === "shortcuts" ? "always" : "off", // shortcut pills only on their own page
-    edgeLeft: "off", edgeRight: "off", // no edge docks here
+    ...(current === "edge" ? {} : { edgeLeft: "off", edgeRight: "off" }), // edge docks only on their own page
   });
   const read = Storage.prototype.getItem; // the real way to read storage
   Storage.prototype.getItem = function (key: string) { // every read in this frame goes through here
@@ -75,13 +75,16 @@ export async function startPreview(): Promise<void> {
   const n = (window as unknown as { notch: Record<string, (...a: unknown[]) => void> }).notch; // the console tests
 
   const style = document.createElement("style"); // one extra rule for this frame
-  style.textContent = "html,body{overflow:hidden!important}"; // no scrollbars in the preview
+  style.textContent = "html,body{overflow:hidden!important}" // no scrollbars in the preview
+    + "html[data-page=edge] body *{visibility:hidden!important}html[data-page=edge] .ed-dock,html[data-page=edge] .ed-dock *{visibility:visible!important}" // the Edge docks page shows the docks alone
+    + "html[data-page=edge] .ed-dock:not(.away){transform:none!important;transition:none!important}"; // and keeps them slid out
   document.head.append(style); // switch it on
 
   const tab = (id: string) => () => { openIsland(); setTab(id); }; // the open island on one tab
   const rest = () => {}; // just the closed island
   const scenes: Record<string, [string, () => void][]> = {
     island: [["Closed", rest]], // Appearance page: just the island
+    edge: [["Your docks", rest]], // the two real docks
     idle: [["Your closed pill", rest]],
     popups: [["Volume", () => n.volume(0.6, false)], ["Brightness", () => n.brightness(0.8)], ["Bluetooth", () => n.bluetooth("WH-1000XM5", true)], ["Charging", () => n.power("charging", 0.54)], ["Wi-Fi", () => n.wifi("Home", true)], ["Caps Lock", () => n.lockkey(true)], ["Prayer", () => n.alert("prayer")], ["Message", () => n.notification("WhatsApp", "Sara", "See you at 6?")], ["Download", () => n.download("video.mp4")]],
     music: [["Playing", () => n.music()], ["Paused", () => n.music("paused")], ["Music tab", () => { n.music(); tab("music")(); }]],
@@ -104,6 +107,7 @@ export async function startPreview(): Promise<void> {
     islandScenes: (page: string) => list(page).map(([name]) => name), // the buttons the settings window shows
     islandPlay: (page: string, index: number) => { // clear the stage, then play one scene
       current = page; // which page asks
+      document.documentElement.dataset.page = page; // the style rules above look at this
       dispatchEvent(new StorageEvent("storage", { key: "islet-settings" })); // read the settings again with this page's changes
       ["alert","bluetooth","brightness","copied","discord","downloads","engine-chip","gamemode","intro","lockkeys","music","notifications","power","record","shazam","timer","todo-reminder","volume","whatsapp","wifi"].forEach((id) => endActivity(id));
       for (const off of ["musicOff", "gamemodeOff", "discordOff"]) n[off]?.();

@@ -12,7 +12,7 @@ import type { Setting } from "./settings";
 // The pages (sidebar entries) and which setting goes where.
 import { PAGES, settingsOn, searchSettings } from "./settingsPages";
 // The live stage with the real island.
-import { showStage } from "./settingsStage";
+import { showStage, live } from "./settingsStage"; // live = "the user is dragging", shared with the sliders
 // Bring in the games panel (the list of games under the Game mode settings) and the function that tells us when the list changes.
 import { makeGamesPanel } from "./gamesPanel";
 // Bring in onGamesChange: it calls us when the game list changes, here or in the island window.
@@ -25,8 +25,6 @@ import { onAppsChange } from "./musicList";
 import { makeMusicPreview } from "./musicPreview";
 // Bring in the preview pill of the Idle page (drag the clock, date, battery and weather to their places) and the place settings it edits.
 import { makeIdlePreview, IDLE_PLACES } from "./idlePreview";
-// Bring in the preview of the Edge docks page, and the "the user is dragging" flag it shares with the sliders.
-import { makeEdgePreview, live } from "./edgePreview";
 // Bring in how the settings are arranged in cards and which control each one gets.
 import { groupOf, controlOf } from "./settingsGroups";
 // The editor that builds a list of buttons by choosing them, and what is on the edge docks.
@@ -510,11 +508,6 @@ function renderPage(): void {
     for (const setting of searchSettings(search)) if (!MUSIC_PLACES.includes(setting.id) && !IDLE_PLACES.includes(setting.id)) card.append(makeRow(setting));
     rows.append(card.childElementCount ? card : make("p", undefined, "Nothing found."));
     return;
-  }
-  if (currentSection === "edge") {
-    const preview = makeEdgePreview();
-    syncers.push(preview.update);
-    rows.append(preview.element);
   }
   // The cards made so far, by group name.
   const cards = new Map<string, HTMLElement>();
