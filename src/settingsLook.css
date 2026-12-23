@@ -1,39 +1,27 @@
-/* settingsLook.css: the Islet style of the settings window (loaded after settingsWindow.css). Black cards, soft glow, water lines. */
-:root { --bg: #0b0c11; --side-bg: #07080b; --line: rgba(255,255,255,0.08); --accent: #7cc4ff; --card: #15171f; }
-#sidebar { flex-basis: 208px; overflow-y: auto; padding: 40px 10px 16px; } /* wider, scrolls, clear of the drag strip */
-#sidebar input { width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; } /* search */
-#sidebar h3 { margin: 16px 12px 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); } /* headings */
-#sidebar button { display: flex; align-items: center; gap: 10px; border-radius: 999px; padding: 7px 12px; transition: background 0.2s; }
-#sidebar button:hover { background: #12141b; }
-#sidebar button.active { background: linear-gradient(90deg, rgba(124,196,255,0.22), rgba(185,182,255,0.1)); box-shadow: inset 0 0 0 1px rgba(124,196,255,0.35), 0 0 14px rgba(124,196,255,0.18); }
-#sidebar svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px currentColor); }
-#page-title { margin-bottom: 4px; font-size: 26px; }
-#page-about { margin: 0 0 18px; color: var(--muted); }
-#rows h2.group { font-size: 13px; color: var(--muted); margin: 22px 4px 8px; }
-#rows .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
-.tiles { display: flex; flex-wrap: wrap; gap: 10px; } /* picture choices */
-.tiles button { display: grid; gap: 8px; justify-items: center; width: 126px; padding: 10px; border-radius: 14px; border: 1px solid var(--line); background: #0e1016; color: inherit; font: inherit; cursor: pointer; }
-.tiles button.on { border-color: var(--accent); box-shadow: 0 0 14px rgba(124,196,255,0.3); }
-.tiles i { display: block; position: relative; width: 104px; height: 52px; border-radius: 9px; overflow: hidden; background: linear-gradient(135deg, #2b5d9e, #6b5fb5); }
+/* settingsLook.css: only the LAYOUT of the newer settings parts (loaded after settingsWindow.css). Colours are the plain defaults from that file. */
+#sidebar { flex-basis: 208px; overflow-y: auto; padding: 56px 10px 16px; } /* wider, scrolls, leaves room for the name */
+#sidebar input { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: inherit; font: inherit; } /* the search box */
+#sidebar h3 { margin: 16px 12px 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); } /* group headings */
+#sidebar button { display: flex; align-items: center; gap: 10px; } /* icon beside the words */
+#sidebar svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px currentColor); } /* line icons with a soft edge */
+#page-title { margin-bottom: 4px; } /* the line under the title sits close */
+#page-about { margin: 0 0 18px; color: var(--muted); } /* what the page is for */
+.tiles { display: flex; flex-wrap: wrap; gap: 10px; } /* picture choices side by side */
+.tiles button { display: grid; gap: 8px; justify-items: center; width: 126px; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: #262626; color: inherit; font: inherit; cursor: pointer; } /* one choice */
+.tiles button.on { border-color: var(--accent); } /* the chosen one */
+.tiles i { display: block; position: relative; width: 104px; height: 52px; border-radius: 6px; overflow: hidden; background: #5a5a5a; } /* the little screen */
 .tiles i::after { content: ""; position: absolute; top: 0; left: 27px; width: 50px; height: 15px; border-radius: 0 0 10px 10px; background: #000; } /* the little island */
-.tiles i[data-v="floating"]::after { top: 7px; border-radius: 999px; }
-.tiles i[data-v="glass"]::after { background: rgba(255,255,255,0.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.7); }
-.tiles i[data-v="frost"]::after { background: linear-gradient(#000 30%, rgba(225,240,255,0.85)); }
-#stage { margin-bottom: 8px; } /* the live stage */
-#stage[hidden] { display: none; }
-#stage .screen { position: relative; aspect-ratio: 720 / 380; overflow: hidden; border-radius: 20px; border: 1px solid rgba(124,196,255,0.3); box-shadow: 0 0 28px rgba(124,196,255,0.18); background: #101a38; }
+.tiles i[data-v="floating"]::after { top: 7px; border-radius: 999px; } /* floating: a pill with a gap */
+.tiles i[data-v="glass"]::after { background: rgba(255,255,255,0.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.7); } /* glass: see-through with a rim */
+.tiles i[data-v="frost"]::after { background: linear-gradient(#000 30%, rgba(225,240,255,0.85)); } /* frost: black top, milky bottom */
+#stage { margin-bottom: 8px; } /* the live preview */
+#stage[hidden] { display: none; } /* pages without one */
+#stage .screen { position: relative; aspect-ratio: 720 / 380; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: var(--side-bg); } /* the preview box */
 #stage iframe { position: absolute; top: 0; left: 0; width: 720px; height: 380px; border: 0; transform-origin: 0 0; } /* drawn full size, then shrunk */
-#stage .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-#stage .chips button { padding: 6px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; cursor: pointer; }
-#stage .chips button.on { border-color: var(--accent); box-shadow: 0 0 12px rgba(124,196,255,0.35); }
-/* Edge docks: the drag screen looks like a desktop with a taskbar. */
-.ep-screen { border-radius: 18px; background: radial-gradient(60% 80% at 10% 110%, #2f8cff, transparent 70%), radial-gradient(60% 80% at 95% 0%, #8a6cff, transparent 70%), #101a38; }
-.ep-screen::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 18px; background: rgba(8,10,18,0.7); }
-.ep-dock { box-shadow: 0 0 16px rgba(124,196,255,0.45); }
-.ep-btn svg { width: 60%; height: 60%; fill: none; stroke: #7cc4ff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px #7cc4ff); }
-#sidebar, #page { scrollbar-width: thin; scrollbar-color: rgba(124,196,255,0.25) transparent; } /* thin scrollbars */
-/* The two layout editors (idle pill and music pill): a glowing black pill on a little wallpaper, with round drop places. */
-.mp .mp-pill { height: 66px; border-radius: 999px; background: #000; border: 1px solid rgba(124,196,255,0.45); box-shadow: 0 0 0 10px rgba(47,140,255,0.12), 0 0 26px rgba(124,196,255,0.35); margin: 16px 10px 22px; }
-.mp .mp-pill > * { border-radius: 999px; border-color: rgba(124,196,255,0.3); background: rgba(124,196,255,0.05); }
-.mp .mp-tray { border-radius: 18px; border-color: rgba(185,182,255,0.3); background: linear-gradient(135deg, rgba(47,140,255,0.08), rgba(138,108,255,0.08)); }
-.mp .mp-tray-parts > * { border-radius: 16px; box-shadow: 0 0 0 1px rgba(124,196,255,0.3), 0 6px 14px rgba(0,0,0,0.5); }
+#stage .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; } /* the scene buttons */
+#stage .chips button { padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: #262626; color: inherit; font: inherit; cursor: pointer; } /* one scene button */
+#stage .chips button.on { border-color: var(--accent); } /* the shown scene */
+.ep-btn svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px currentColor); } /* dock editor icons */
+#brand { position: fixed; top: 10px; left: 22px; z-index: 5; pointer-events: none; } /* the name, top left; clicks pass through so the window can be dragged there */
+#brand svg { display: block; width: 85px; height: 40px; fill: none; stroke: url(#intro-ink); stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px #fff); } /* the hand-written word with a soft edge */
+#sidebar, #page { scrollbar-width: thin; } /* slim scrollbars without arrow buttons */

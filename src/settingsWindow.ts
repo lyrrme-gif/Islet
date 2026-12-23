@@ -1,3 +1,4 @@
+import { INTRO_WORD } from "./popups/introWord"; // the hand-written name, the same drawing as the startup animation
 // The dictation history panel (task 142).
 import { makeDictationLog } from "./dictationLog";
 // The memory list.
@@ -586,3 +587,6 @@ document.getElementById("close")?.addEventListener("click", () => {
   // Ask Tauri to close this window; the tray menu opens a new one.
   import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().close()).catch(() => {});
 });
+
+// Write the name in the top left corner.
+document.getElementById("brand")!.innerHTML = INTRO_WORD; // the drawing keeps its own colours

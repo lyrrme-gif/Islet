@@ -12,8 +12,7 @@
     <title>Islet settings</title>
     <!-- Load the look of this page (colours, sidebar, rows) from the CSS file. -->
     <link rel="stylesheet" href="/src/settingsWindow.css" />
-    <link rel="stylesheet" href="/src/settingsLook.css" /> <!-- the Islet style of the settings -->
-    <link rel="stylesheet" href="/src/settingsFx.css" /> <!-- the new control styles -->
+    <link rel="stylesheet" href="/src/settingsLook.css" /> <!-- layout of the newer settings parts -->
   <!-- End of the head. -->
   </head>
   <!-- The body holds everything you see. -->
@@ -23,7 +22,7 @@
     <div id="drag-strip" data-tauri-drag-region></div>
     <!-- The only window button: close. -->
     <button id="close" type="button" title="Close" aria-label="Close">&#x2715;</button>
-    <div id="brand">islet</div> <!-- the app's name, top left -->
+    <div id="brand"></div> <!-- the app's hand-written name, top left (settingsWindow.ts draws it) -->
     <div id="layout">
       <!-- The LEFT side: the list of sections. The code fills it from SECTIONS. -->
       <nav id="sidebar"></nav>
@@ -41,7 +40,6 @@
     </div>
     <!-- Start the code that draws the sidebar and the rows. "module" lets the file use import. -->
     <script type="module" src="/src/settingsWindow.ts"></script>
-    <script type="module" src="/src/settingsFx.ts"></script> <!-- the new feel of the controls -->
   <!-- End of the body. -->
   </body>
 <!-- End of the page. -->
