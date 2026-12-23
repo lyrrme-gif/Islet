@@ -1,6 +1,6 @@
 // settingsStage.ts: the LIVE STAGE on top of the settings pages: your real island at its real size, in a box only as big as what it shows, with buttons to play what this page is about.
 
-type Island = Window & { islandScenes?: (page: string) => string[]; islandPlay?: (page: string, index: number) => void }; // what previewBoot.ts offers
+type Island = Window & { islandScenes?: (page: string) => string[]; islandPlay?: (page: string, index: number) => void; islandClick?: () => void }; // what previewBoot.ts offers
 
 const stage = document.createElement("div"); // built once, so the island never restarts
 stage.id = "stage";
@@ -8,7 +8,8 @@ stage.innerHTML = '<div class="screen"><iframe src="/index.html?preview" title="
 const screen = stage.querySelector<HTMLElement>(".screen")!;
 const frame = stage.querySelector("iframe")!;
 const chips = stage.querySelector<HTMLElement>(".chips")!;
-frame.style.pointerEvents = "none"; // the preview is only for looking: no click or hover reaches the island
+frame.style.pointerEvents = "none"; // no click or hover reaches the island itself, so nothing inside can be used
+screen.addEventListener("click", () => (frame.contentWindow as Island).islandClick?.()); // the box hears the click and passes on just "open / close"
 const WIDE = 900; // the island's pretend screen is this wide (the same as #stage iframe in settingsLook.css)
 const EDGE = 24; // free room around what is shown
 
@@ -65,6 +66,7 @@ export function showStage(before: HTMLElement, next: string): void { // called o
   stage.hidden = !next;
   if (next === page) return;
   page = next;
+  screen.classList.toggle("clickable", page === "island"); // only the Appearance preview answers a click
   if (page) begin();
   else clearInterval(tour);
 }

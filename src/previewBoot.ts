@@ -71,6 +71,7 @@ export async function startPreview(): Promise<void> {
   const { endActivity } = await import("./activities"); // to clear pop-ups
   const { openIsland, closeForDrop } = await import("./notch"); // open / close
   const { setTab } = await import("./tabs/tabs"); // choose a tab
+  const { state } = await import("./state"); // is the island open?
   const n = (window as unknown as { notch: Record<string, (...a: unknown[]) => void> }).notch; // the console tests
 
   const style = document.createElement("style"); // one extra rule for this frame
@@ -95,6 +96,11 @@ export async function startPreview(): Promise<void> {
   };
   const list = (page: string) => scenes[page] ?? [["Closed", rest]]; // pages without their own
   Object.assign(window, {
+    islandClick: () => { // a click on the preview (Appearance page only): open on Home, or close again
+      if (current !== "island") return; // the other pages stay for looking only
+      if (state.mode === "open") return closeForDrop(); // it was open: close it
+      tab("home")(); // it was resting: open it on Home
+    },
     islandScenes: (page: string) => list(page).map(([name]) => name), // the buttons the settings window shows
     islandPlay: (page: string, index: number) => { // clear the stage, then play one scene
       current = page; // which page asks
