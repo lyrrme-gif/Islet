@@ -12,7 +12,7 @@ import type { Setting } from "./settings";
 // The pages (sidebar entries) and which setting goes where.
 import { PAGES, settingsOn, searchSettings } from "./settingsPages";
 // The live stage with the real island.
-import { showStage, live } from "./settingsStage"; // live = "the user is dragging", shared with the sliders
+import { showStage, live, IDLE_PLACES } from "./settingsStage"; // live = "the user is dragging", shared with the sliders
 // Bring in the games panel (the list of games under the Game mode settings) and the function that tells us when the list changes.
 import { makeGamesPanel } from "./gamesPanel";
 // Bring in onGamesChange: it calls us when the game list changes, here or in the island window.
@@ -23,8 +23,6 @@ import { makeMusicPanel } from "./musicPanel";
 import { onAppsChange } from "./musicList";
 // Bring in the preview pill of the Music page (drag the parts of the music pill to their places).
 import { makeMusicPreview } from "./musicPreview";
-// Bring in the preview pill of the Idle page (drag the clock, date, battery and weather to their places) and the place settings it edits.
-import { makeIdlePreview, IDLE_PLACES } from "./idlePreview";
 // Bring in how the settings are arranged in cards and which control each one gets.
 import { groupOf, controlOf } from "./settingsGroups";
 // The editor that builds a list of buttons by choosing them, and what is on the edge docks.
@@ -528,13 +526,8 @@ function renderPage(): void {
   for (const setting of settingsOn(currentSection)) {
     // The three place settings of the music pill are edited in the preview pill, not with a drop-down: no row for them.
     if (MUSIC_PLACES.includes(setting.id)) continue;
-    // The four place settings of the idle pill are edited in its preview pill too: no row for them, and the preview comes where the first one was.
-    if (IDLE_PLACES.includes(setting.id)) {
-      // Once, at the place of the first one, inside its card.
-      if (setting.id === IDLE_PLACES[0]) cardOf(groupOf(setting)).append(makeIdlePreview());
-      // No drop-down row.
-      continue;
-    }
+    // The four place settings of the idle pill are edited on the real pill in the preview: no row for them.
+    if (IDLE_PLACES.includes(setting.id)) continue;
     // The card of this setting.
     const card = cardOf(groupOf(setting));
     // The normal row.

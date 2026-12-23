@@ -20,6 +20,7 @@
 #stage .screen.clickable { cursor: pointer; } /* the Appearance preview opens on a click */
 #stage iframe { position: absolute; top: 0; left: 0; width: 900px; height: 520px; border: 0; transform-origin: 0 0; } /* the island's pretend screen, only a part of it is shown */
 #stage .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; } /* the scene buttons */
+#stage .chips small { flex-basis: 100%; text-align: center; opacity: 0.6; } /* the line that says what can be done */
 #stage .chips[hidden] { display: none; } /* a single scene has no buttons */
 #stage .chips button { padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: #262626; color: inherit; font: inherit; cursor: pointer; } /* one scene button */
 #stage .chips button.on { border-color: var(--accent); } /* the shown scene */

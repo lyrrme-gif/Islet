@@ -1,4 +1,4 @@
-// idleText.ts: how the date and the time are written on the idle pill. Shared by the island (idle.ts) and the preview pill in the settings window (idlePreview.ts), so both always write them the same way.
+// idleText.ts: how the date and the time are written on the idle pill (idle.ts uses it).
 
 // The date written in a format: "wdm" = Wed 9 Dec (also anything unknown), "dm" = 9 Dec, "wd" = Wed 9, "num" = 09/12.
 export function dateText(now: Date, format: string): string {

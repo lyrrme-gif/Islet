@@ -1,7 +1,8 @@
 // settingsStage.ts: the LIVE STAGE on top of the settings pages: your real island at its real size, in a box only as big as what it shows, with buttons to play what this page is about.
 
-// The store: the dragged dock height is saved from here (the preview itself saves nothing).
-import { setSetting } from "./settingsStore";
+// The store: what you drag in the preview is saved from here (the preview itself saves nothing).
+import { getSetting, setSetting } from "./settingsStore";
+import { SETTINGS } from "./settings"; // the options and defaults of each setting
 import { SCREEN_GAP } from "./edgeLook"; // the room a dock keeps from the top and bottom
 
 export const live = { busy: false }; // true while a slider or a preview dock is dragged: the settings page must not rebuild then
@@ -39,7 +40,7 @@ function fit(): void { // make the box as big as what the island shows now
     screen.style.width = `${NARROW * size}px`; // the box follows
     screen.style.height = `${high * size}px`; // both ways
     frame.style.transform = `scale(${size})`; // nothing to slide
-    return;
+    return; // the docks page is done
   }
   frame.style.width = frame.style.height = ""; // other pages: the normal pretend screen
   const all = (which: string) => [...inside.querySelectorAll(which)].filter(shown).map((part) => part.getBoundingClientRect()); // the visible pieces
@@ -79,6 +80,7 @@ screen.addEventListener("pointerdown", (event) => { // the mouse goes down on th
   live.busy = true; // the page must not rebuild now
 });
 screen.addEventListener("pointermove", (event) => { // every mouse move
+  if (page !== "edge") return; // the other pages have their own
   screen.style.cursor = held ? "grabbing" : dockAt(event) ? "grab" : ""; // show that a dock can be taken
   if (!held) return; // nothing held
   const free = Math.max(1, frame.offsetHeight - held.dock.offsetHeight - SCREEN_GAP * 2); // how far this dock can move
@@ -89,6 +91,89 @@ screen.addEventListener("lostpointercapture", () => { // let go
   held = undefined; // forget the dock
   live.busy = false; // the page may rebuild again
 });
+// THE IDLE PAGE: the real closed pill is edited. Drag a part left, middle or right, drag it below the pill to remove it, click it for its next style.
+const PARTS = [ // the four parts: where each one sits and how it looks
+  { id: "clock", label: "Clock", place: "idleClockPlace", style: "idleClockStyle" },
+  { id: "date", label: "Date", place: "idleDatePlace", style: "idleDateFormat" },
+  { id: "battery", label: "Battery", place: "idleBatteryPlace", style: "idleBatteryStyle" },
+  { id: "weather", label: "Weather", place: "idleWeatherPlace", style: "idleWeatherStyle" },
+];
+export const IDLE_PLACES = PARTS.map((part) => part.place); // these get no drop-down row: the pill edits them
+
+function partAt(event: PointerEvent): (typeof PARTS)[number] | undefined { // the pill part under the mouse, if any
+  if (page !== "idle") return undefined; // only that page edits the pill
+  const { x, y } = point(event); // where the mouse is
+  return PARTS.find((part) => { // the first part that holds that spot
+    const r = frame.contentDocument?.querySelector("#idle #idle-part-" + part.id)?.getBoundingClientRect(); // a removed part is not there
+    return !!r && x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 6 && y <= r.bottom + 6; // a little room around small parts
+  });
+}
+function placeAt(event: PointerEvent): string { // which place the mouse points at
+  const r = frame.contentDocument!.querySelector("#notch")!.getBoundingClientRect(); // the pill
+  const { x, y } = point(event); // where the mouse is
+  if (y > r.bottom + 12) return "off"; // below the pill: remove
+  const side = x - (r.left + r.width / 2); // how far from the middle of the pill
+  return side < -30 ? "left" : side > 30 ? "right" : "middle"; // left of, right of, or on the middle
+}
+function nextStyle(id: string): void { // the next option of a style setting, round and round
+  const options = SETTINGS.find((setting) => setting.id === id)?.options ?? []; // its options
+  if (options.length < 2) return; // nothing to switch between
+  const at = options.findIndex((option) => option.value === String(getSetting(id))); // the current one
+  setSetting(id, options[(at + 1) % options.length].value); // the one after it
+}
+let taken: { part: (typeof PARTS)[number]; x: number; y: number; moved: boolean } | undefined; // the part being held
+screen.addEventListener("pointerdown", (event) => { // the mouse goes down on the box
+  const part = partAt(event); // on a part?
+  if (!part || event.button !== 0) return; // no, or not the left button
+  event.preventDefault(); // no text selection
+  taken = { part, x: event.clientX, y: event.clientY, moved: false }; // remember it
+  screen.setPointerCapture(event.pointerId); // keep hearing the mouse outside the box
+  live.busy = true; // the page must not rebuild now
+});
+screen.addEventListener("pointermove", (event) => { // every mouse move
+  if (page !== "idle") return; // the other pages have their own
+  screen.style.cursor = taken ? "grabbing" : partAt(event) ? "grab" : ""; // show that a part can be taken
+  if (!taken) return; // nothing held
+  if (Math.hypot(event.clientX - taken.x, event.clientY - taken.y) > 4) taken.moved = true; // a real drag, not a click
+  if (!taken.moved) return; // still a click
+  const place = placeAt(event); // where it is wanted
+  if (String(getSetting(taken.part.place)) !== place) setSetting(taken.part.place, place); // the real pill rearranges at once
+});
+screen.addEventListener("pointerup", () => { // released
+  if (!taken || taken.moved) return; // not a click
+  live.busy = false; // let go first, so the page redraws and its style box shows the new value
+  nextStyle(taken.part.style); // a click: next style
+});
+screen.addEventListener("lostpointercapture", () => { // the hold is over
+  taken = undefined; // forget the part
+  live.busy = false; // the page may rebuild again
+});
+
+const spare = document.createElement("div"); // under the box: the removed parts, to add them back
+spare.className = "chips"; // looks like the scene buttons
+stage.append(spare); // into the stage
+let spareShown = ""; // what the row shows now
+function fillSpare(): void { // redraw the row only when it changes
+  const off = page === "idle" ? PARTS.filter((part) => getSetting(part.place) === "off") : []; // the removed parts
+  const now = page === "idle" ? "idle " + off.map((part) => part.id).join() : ""; // what it should show
+  if (now === spareShown) return; // no change
+  spareShown = now; // remember it
+  spare.hidden = !now; // only on the Idle page
+  const hint = document.createElement("small"); // how to use the pill
+  hint.textContent = "Drag a part to move it, drag it below the pill to remove it, click it for the next style."; // the words
+  spare.replaceChildren(hint, ...off.map((part) => { // one button per removed part
+    const button = document.createElement("button"); // the button
+    button.type = "button"; // a plain one
+    button.textContent = "+ " + part.label; // its name
+    button.addEventListener("click", () => { // put it back
+      const usual = String(SETTINGS.find((setting) => setting.id === part.place)?.default); // its normal place
+      setSetting(part.place, usual === "off" ? "middle" : usual); // back there, or in the middle
+    });
+    return button; // hand it to the row
+  }));
+}
+window.setInterval(fillSpare, 60); // follow the settings
+
 let tour: number | undefined; // plays the scenes one after another until you pick one
 
 function play(index: number): void {
