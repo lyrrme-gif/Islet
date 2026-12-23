@@ -91,21 +91,28 @@ screen.addEventListener("lostpointercapture", () => { // let go
   held = undefined; // forget the dock
   live.busy = false; // the page may rebuild again
 });
-// THE IDLE PAGE: the real closed pill is edited. Drag a part left, middle or right, drag it below the pill to remove it, click it for its next style.
-const PARTS = [ // the four parts: where each one sits and how it looks
-  { id: "clock", label: "Clock", place: "idleClockPlace", style: "idleClockStyle" },
-  { id: "date", label: "Date", place: "idleDatePlace", style: "idleDateFormat" },
-  { id: "battery", label: "Battery", place: "idleBatteryPlace", style: "idleBatteryStyle" },
-  { id: "weather", label: "Weather", place: "idleWeatherPlace", style: "idleWeatherStyle" },
-];
-export const IDLE_PLACES = PARTS.map((part) => part.place); // these get no drop-down row: the pill edits them
+// THE IDLE AND MUSIC PAGES: the real closed pill is edited. Drag a part left, middle or right, drag it below the pill to remove it, click it for its next style.
+type Part = { label: string; find: string; place: string; style: string }; // its name, where it is in the island, and its two settings
+const EDITS: Record<string, Part[]> = { // the parts of the pill on each of those pages
+  idle: [ // the resting pill
+    { label: "Clock", find: "#idle #idle-part-clock", place: "idleClockPlace", style: "idleClockStyle" },
+    { label: "Date", find: "#idle #idle-part-date", place: "idleDatePlace", style: "idleDateFormat" },
+    { label: "Battery", find: "#idle #idle-part-battery", place: "idleBatteryPlace", style: "idleBatteryStyle" },
+    { label: "Weather", find: "#idle #idle-part-weather", place: "idleWeatherPlace", style: "idleWeatherStyle" },
+  ],
+  music: [ // the music pill
+    { label: "Album art", find: "#music-popup .mu-artwrap", place: "musicArtPlace", style: "musicArtStyle" },
+    { label: "Song name", find: "#music-popup .mu-text", place: "musicTextPlace", style: "musicText" },
+    { label: "Wave", find: "#music-popup .mu-wave", place: "musicWavePlace", style: "musicWaveStyle" },
+  ],
+};
+export const PILL_PLACES = Object.values(EDITS).flat().map((part) => part.place); // these get no drop-down row: the pill edits them
 
-function partAt(event: PointerEvent): (typeof PARTS)[number] | undefined { // the pill part under the mouse, if any
-  if (page !== "idle") return undefined; // only that page edits the pill
+function partAt(event: PointerEvent): Part | undefined { // the pill part under the mouse, if any
   const { x, y } = point(event); // where the mouse is
-  return PARTS.find((part) => { // the first part that holds that spot
-    const r = frame.contentDocument?.querySelector("#idle #idle-part-" + part.id)?.getBoundingClientRect(); // a removed part is not there
-    return !!r && x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 6 && y <= r.bottom + 6; // a little room around small parts
+  return EDITS[page]?.find((part) => { // the first part of this page that holds that spot
+    const r = frame.contentDocument?.querySelector(part.find)?.getBoundingClientRect(); // where it is drawn
+    return !!r && r.width > 0 && x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 6 && y <= r.bottom + 6; // a removed part has no size; a little room around small ones
   });
 }
 function placeAt(event: PointerEvent): string { // which place the mouse points at
@@ -121,7 +128,7 @@ function nextStyle(id: string): void { // the next option of a style setting, ro
   const at = options.findIndex((option) => option.value === String(getSetting(id))); // the current one
   setSetting(id, options[(at + 1) % options.length].value); // the one after it
 }
-let taken: { part: (typeof PARTS)[number]; x: number; y: number; moved: boolean } | undefined; // the part being held
+let taken: { part: Part; x: number; y: number; moved: boolean } | undefined; // the part being held
 screen.addEventListener("pointerdown", (event) => { // the mouse goes down on the box
   const part = partAt(event); // on a part?
   if (!part || event.button !== 0) return; // no, or not the left button
@@ -131,7 +138,7 @@ screen.addEventListener("pointerdown", (event) => { // the mouse goes down on th
   live.busy = true; // the page must not rebuild now
 });
 screen.addEventListener("pointermove", (event) => { // every mouse move
-  if (page !== "idle") return; // the other pages have their own
+  if (!EDITS[page]) return; // the other pages have their own
   screen.style.cursor = taken ? "grabbing" : partAt(event) ? "grab" : ""; // show that a part can be taken
   if (!taken) return; // nothing held
   if (Math.hypot(event.clientX - taken.x, event.clientY - taken.y) > 4) taken.moved = true; // a real drag, not a click
@@ -154,11 +161,11 @@ spare.className = "chips"; // looks like the scene buttons
 stage.append(spare); // into the stage
 let spareShown = ""; // what the row shows now
 function fillSpare(): void { // redraw the row only when it changes
-  const off = page === "idle" ? PARTS.filter((part) => getSetting(part.place) === "off") : []; // the removed parts
-  const now = page === "idle" ? "idle " + off.map((part) => part.id).join() : ""; // what it should show
+  const off = EDITS[page]?.filter((part) => getSetting(part.place) === "off") ?? []; // the removed parts
+  const now = EDITS[page] ? page + " " + off.map((part) => part.label).join() : ""; // what it should show
   if (now === spareShown) return; // no change
   spareShown = now; // remember it
-  spare.hidden = !now; // only on the Idle page
+  spare.hidden = !now; // only on the Idle and Music pages
   const hint = document.createElement("small"); // how to use the pill
   hint.textContent = "Drag a part to move it, drag it below the pill to remove it, click it for the next style."; // the words
   spare.replaceChildren(hint, ...off.map((part) => { // one button per removed part
@@ -195,7 +202,7 @@ function begin(): void { // fill the buttons and start the tour
   chips.hidden = names.length < 2; // one scene needs no button
   let at = 0;
   play(0);
-  if (names.length > 1) tour = window.setInterval(() => play((at = (at + 1) % names.length)), 3800);
+  if (names.length > 1 && !EDITS[page]) tour = window.setInterval(() => play((at = (at + 1) % names.length)), 3800);
 }
 
 export function showStage(before: HTMLElement, next: string): void { // called on every redraw of a page

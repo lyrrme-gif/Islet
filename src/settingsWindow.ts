@@ -12,7 +12,7 @@ import type { Setting } from "./settings";
 // The pages (sidebar entries) and which setting goes where.
 import { PAGES, settingsOn, searchSettings } from "./settingsPages";
 // The live stage with the real island.
-import { showStage, live, IDLE_PLACES } from "./settingsStage"; // live = "the user is dragging", shared with the sliders
+import { showStage, live, PILL_PLACES } from "./settingsStage"; // live = "the user is dragging", shared with the sliders
 // Bring in the games panel (the list of games under the Game mode settings) and the function that tells us when the list changes.
 import { makeGamesPanel } from "./gamesPanel";
 // Bring in onGamesChange: it calls us when the game list changes, here or in the island window.
@@ -21,8 +21,6 @@ import { onGamesChange } from "./gameList";
 import { makeMusicPanel } from "./musicPanel";
 // Bring in onAppsChange.
 import { onAppsChange } from "./musicList";
-// Bring in the preview pill of the Music page (drag the parts of the music pill to their places).
-import { makeMusicPreview } from "./musicPreview";
 // Bring in how the settings are arranged in cards and which control each one gets.
 import { groupOf, controlOf } from "./settingsGroups";
 // The editor that builds a list of buttons by choosing them, and what is on the edge docks.
@@ -30,8 +28,6 @@ import { makeListEditor, type Choice } from "./listEditor";
 import { BUILTIN, MAX_ITEMS, loadItems, saveValues, type Side } from "./edgeItems";
 // invoke = call a Rust command (the folder window).
 import { invoke } from "@tauri-apps/api/core";
-// The settings that the preview pill edits, so the page shows no drop-down row for them.
-const MUSIC_PLACES = ["musicArtPlace", "musicTextPlace", "musicWavePlace"];
 // Bring in the store: read the current value, change one, reset one, reset all, and hear about changes.
 import { loadSettings, getSetting, setSetting, resetSetting, resetAllSettings, onSettingChange } from "./settingsStore";
 
@@ -503,7 +499,7 @@ function renderPage(): void {
   // Searching: just the matching rows from every page.
   if (search) {
     const card = make("div", "card");
-    for (const setting of searchSettings(search)) if (!MUSIC_PLACES.includes(setting.id) && !IDLE_PLACES.includes(setting.id)) card.append(makeRow(setting));
+    for (const setting of searchSettings(search)) if (!PILL_PLACES.includes(setting.id)) card.append(makeRow(setting));
     rows.append(card.childElementCount ? card : make("p", undefined, "Nothing found."));
     return;
   }
@@ -524,16 +520,12 @@ function renderPage(): void {
   };
   // One row per setting of this section.
   for (const setting of settingsOn(currentSection)) {
-    // The three place settings of the music pill are edited in the preview pill, not with a drop-down: no row for them.
-    if (MUSIC_PLACES.includes(setting.id)) continue;
-    // The four place settings of the idle pill are edited on the real pill in the preview: no row for them.
-    if (IDLE_PLACES.includes(setting.id)) continue;
+    // The places of the parts on the idle and music pills are edited on the real pill in the preview: no row for them.
+    if (PILL_PLACES.includes(setting.id)) continue;
     // The card of this setting.
     const card = cardOf(groupOf(setting));
     // The normal row.
     card.append(makeRow(setting));
-    // The preview pill comes right under the on / off row of the music pill.
-    if (setting.id === "musicPill") card.append(makeMusicPreview());
   }
   // The Edge docks page: the two button lists come right after the card with the on / off switches.
   if (currentSection === "edge") cards.get("Docks")?.after(...dockCard("left"), ...dockCard("right"));

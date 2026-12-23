@@ -3,13 +3,23 @@
 
 // invoke = call a Rust command (list the apps, open the pick window).
 import { invoke } from "@tauri-apps/api/core";
-// The "make an element" helper.
-import { make } from "./musicPreview";
 // A short name for a path or link.
 import { nameOf } from "./edgeItems";
 
 // One thing that can be on the list: the word that is saved and the name that is shown.
 export type Choice = { value: string; label: string };
+
+// Make a small element with a CSS class and some text.
+function make(tag: string, className = "", text = ""): HTMLElement {
+  // Create it.
+  const element = document.createElement(tag);
+  // Its class.
+  element.className = className;
+  // Its text (never read as HTML).
+  element.textContent = text;
+  // Hand it back.
+  return element;
+}
 
 // What the editor needs to know.
 export type ListEditor = {
