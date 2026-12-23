@@ -4,7 +4,20 @@ import { defineConfig } from "vite";
 import { resolve } from "path";
 
 // Export the settings Vite (our dev server) should use.
+// In the Tauri library only: use the preview's fake connection when there is one, else the real one (mocks.js writes to it, so it is left alone).
+const previewStub = {
+  name: "islet-preview-stub", // a name for error messages
+  enforce: "pre" as const, // run before other steps
+  transform(code: string, id: string) { // called for every file
+    if (!id.includes("@tauri-apps/api") || id.includes("mocks")) return; // other files stay as they are
+    return code.replace(/window\.__TAURI_INTERNALS__/g, "(window.isletStub ?? window.__TAURI_INTERNALS__)"); // stub first
+  },
+};
+
 export default defineConfig({
+  plugins: [previewStub], // lets the settings preview run inside the app
+  optimizeDeps: { exclude: ["@tauri-apps/api"] }, // so the step above also applies while developing
+
   // Settings for the dev server (the thing that serves the page while we work).
   server: {
     // Settings for how the server watches files for changes.

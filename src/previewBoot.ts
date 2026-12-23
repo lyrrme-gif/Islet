@@ -13,7 +13,7 @@ export async function startPreview(): Promise<void> {
     },
     metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
   };
-  Object.defineProperty(window, "__TAURI_INTERNALS__", { value: stub, configurable: true }); // throws if it cannot be replaced, so nothing real is ever called
+  Object.assign(window, { isletStub: stub }); // Tauri locks its own name inside the app, so vite.config.ts makes the Tauri code look here first
   Storage.prototype.setItem = Storage.prototype.removeItem = Storage.prototype.clear = () => {}; // this frame never saves (the settings window still does)
   await import("./main"); // the real island
   const { endActivity } = await import("./activities"); // to clear pop-ups

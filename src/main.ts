@@ -156,7 +156,7 @@ function applySetting(id: string): void {
   else if (id === "theme") {
     // Read the current value of the "theme" setting.
     let theme = getSetting("theme");
-    // The settings preview cannot capture the screen (it showed white), so it stays on the black drawing and only imitates glass with colours.
+    // The settings preview has no screen capture, so it stays on the black drawing and only imitates glass with colours.
     if (location.search === "?preview") { document.documentElement.dataset.fake = String(theme); theme = "default"; }
     // Apply it only when it is one of the three.
     if (theme === "default" || theme === "glass" || theme === "frost") {
