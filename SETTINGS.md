@@ -198,3 +198,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 
 - Pop-ups > Alerts: prayer (minutes before), calendar events (minutes before), rain, PC memory / disk, battery full, time on screen.
 - Wallpaper video fit (wallpaperDefaultFit: Original default | Fill | Stretch); the Wallpaper tab also has these three buttons for the playing video, remembered per video. Code: src/tabs/wallpaper.ts, wallpaper.html.
+- Startup animation (Island): On / Off, the island writes 'islet' by hand when the app starts.

@@ -1,0 +1,11 @@
+/* STARTUP ANIMATION (intro.ts): handwriting inside the grown island. */
+#notch > #intro-popup { justify-content: center; } /* the word sits in the middle */
+#intro-popup svg { width: 148px; height: 70px; fill: none; stroke: url(#intro-ink); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px #fff) drop-shadow(0 0 5px rgba(120, 190, 255, 0.65)); } /* smooth edge + soft glow */
+#intro-popup .wave { stroke-width: 1.8; opacity: 0; } /* the water line is thinner */
+#intro-popup path { stroke-dasharray: 1 2; stroke-dashoffset: 1; opacity: 0; } /* nothing drawn yet */
+#intro-popup.play .word { animation: intro-draw 1.8s cubic-bezier(0.45, 0.05, 0.35, 1) 0.35s forwards; } /* write the word */
+#intro-popup.play .cross { animation: intro-draw 0.2s ease-out 2.15s forwards; } /* cross the t */
+#intro-popup.play .dot { animation: intro-draw 0.15s ease-out 2.35s forwards; } /* dot the i */
+#intro-popup.play .wave { animation: intro-draw 0.7s ease-out 2.4s forwards; } /* the water line runs under it */
+@keyframes intro-draw { 0% { stroke-dashoffset: 1; opacity: 0; } 2% { opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 1; } } /* the pen moving */
+@media (prefers-reduced-motion: reduce) { #intro-popup path { animation: none !important; stroke-dashoffset: 0; opacity: 1; } } /* less motion: show it written */

@@ -45,6 +45,8 @@ import { initWifi, showWifi } from "./popups/wifi";
 import { initTodoReminder, testTodoReminder } from "./popups/todoreminder";
 // Bring in the alert pop-ups.
 import { initAlerts, testAlert } from "./popups/alerts";
+// Bring in the startup animation.
+import { initIntro, playIntro } from "./popups/intro";
 // Bring in the drag-a-file-onto-the-pill helper: it opens the island on the Clipboard tab while a file is dragged over the pill.
 import { initDropOpen } from "./dropOpen";
 // The shortcut pills left and right of the closed island.
@@ -264,6 +266,8 @@ initWifi();
 initTodoReminder();
 // Start the alert pop-ups (prayers, events, rain, PC, battery).
 initAlerts();
+// The startup animation (handwritten name) and its console test notch.intro().
+initIntro();
 // Start the drag-a-file-onto-the-pill helper (after the tabs exist, it only reacts to dragging, so it can start here).
 // Start the shortcut pills (after the tabs exist, so their icons can be found).
 initShortcuts();
@@ -324,6 +328,8 @@ window.addEventListener("keydown", (event) => {
 (window as unknown as { notch: Record<string, unknown> }).notch.todoReminder = testTodoReminder;
 // Console test: notch.alert("prayer"), "event", "rain", "pc" or "battery".
 (window as unknown as { notch: Record<string, unknown> }).notch.alert = testAlert;
+// Console test: notch.intro() plays the startup animation again.
+(window as unknown as { notch: Record<string, unknown> }).notch.intro = playIntro;
 // Console test for the Copied chip: notch.copied("text"), notch.copied("files") or notch.copied("image").
 (window as unknown as { notch: Record<string, unknown> }).notch.copied = showCopied;
 // Console test for the engine chip (task 139): notch.engineAction("some_tool", { ... }) runs a registered page action by hand and shows its chip.
