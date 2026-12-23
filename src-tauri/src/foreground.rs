@@ -169,6 +169,8 @@ pub fn start(app: AppHandle) {
             ON_DESKTOP.store(now.0, Ordering::Relaxed);
             FULLSCREEN.store(now.1, Ordering::Relaxed);
             let _ = app.emit("foreground-desktop", now.0);
+            // The live wallpaper may pause for a focused or full screen app.
+            crate::wallpaper::set_front(&app, !now.0, now.1);
             // Full screen started or ended (the page ignores a repeat).
             let _ = app.emit("foreground-fullscreen", now.1);
         }

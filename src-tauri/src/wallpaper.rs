@@ -25,13 +25,16 @@ const LABEL: &str = "wallpaper";
 static GAME_ON: AtomicBool = AtomicBool::new(false);
 // true while the screen is locked (found by the watcher thread below).
 static LOCKED: AtomicBool = AtomicBool::new(false);
+// true while an app fills the screen / while any app is in front (told by foreground.rs through set_front).
+static FULL_ON: AtomicBool = AtomicBool::new(false);
+static APP_ON: AtomicBool = AtomicBool::new(false);
 // Makes sure the lock watcher thread is started only once.
 static WATCHER: Once = Once::new();
 
 // The two facts as a small piece of script text, for example "{game:true,locked:false}". The wallpaper page reads it and decides what to do with the settings.
 fn state_text() -> String {
     // Read both flags and write them as true / false words (JavaScript understands them).
-    format!("{{game:{},locked:{}}}", GAME_ON.load(Ordering::Relaxed), LOCKED.load(Ordering::Relaxed))
+    format!("{{game:{},locked:{},full:{},app:{}}}", GAME_ON.load(Ordering::Relaxed), LOCKED.load(Ordering::Relaxed), FULL_ON.load(Ordering::Relaxed), APP_ON.load(Ordering::Relaxed))
 }
 
 // Tell the wallpaper page the newest facts. Does nothing when there is no wallpaper window.
@@ -47,6 +50,16 @@ fn push_state(app: &AppHandle) {
 pub fn set_game(app: &AppHandle, on: bool) {
     // Remember it, and only when it really changed tell the page.
     if GAME_ON.swap(on, Ordering::Relaxed) != on {
+        push_state(app);
+    }
+}
+
+// foreground.rs calls this when the front window changes.
+pub fn set_front(app: &AppHandle, in_app: bool, full: bool) {
+    // Remember both; tell the page only when one really changed.
+    let app_changed = APP_ON.swap(in_app, Ordering::Relaxed) != in_app;
+    let full_changed = FULL_ON.swap(full, Ordering::Relaxed) != full;
+    if app_changed || full_changed {
         push_state(app);
     }
 }

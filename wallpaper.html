@@ -175,7 +175,7 @@
       if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onVideoFrame);
 
       // The facts from Rust: is a game running, is the screen locked. wallpaper.rs hands over the start values before the page starts and calls __setState whenever one changes.
-      let state = window.__WALLPAPER_STATE__ || { game: false, locked: false };
+      let state = window.__WALLPAPER_STATE__ || { game: false, locked: false, full: false, app: false };
       // Rust calls this with the newest facts. Remember them and decide again.
       window.__setState = function (next) {
         state = next;
@@ -282,7 +282,10 @@
         const locked = s.wallpaperPauseLock !== "off" && state.locked === true;
         // Reason 4: the music scene covers the video, so nobody sees it (saves power).
         // Stop the video (the last picture stays on the screen) when any reason is true.
-        if (onBattery || gaming || locked || sceneOn) {
+        // Reason 4: an app fills the screen (on unless switched off). Reason 5: an app is focused (off unless switched on).
+        const covered = s.wallpaperPauseFullscreen !== "off" && state.full === true;
+        const busy = s.wallpaperPauseApp === "on" && state.app === true;
+        if (onBattery || gaming || locked || covered || busy || sceneOn) {
           video.pause();
         } else {
           // Play it again. A refusal is ignored (the video then stays as it was).

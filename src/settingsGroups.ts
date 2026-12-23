@@ -14,6 +14,7 @@ const GROUPS: Record<string, [string, RegExp][]> = {
   music: [["Music tab", /^tabMusic/], ["Lyrics and text", /^music(Text|Lyric)/], ["Which apps", /^music(Only|Browsers)$/], ["Music pill", /./]],
   tabs: [["Tabs", /^(tabsDock|tabOn_|tabStart)/], ["Clipboard", /^(dropOpen|clipboard)/], ["Recording and OBS", /^(obs|record)/], ["Timer and Pomodoro", /^(timer|pomodoro)/]],
   home: [["Clock", /^clock/], ["Weather", /^weather/], ["Shazam", /^shazam/]],
+  wallpaper: [["Folders and start", /(Folder|AutoStart)$/], ["When it pauses", /^wallpaperPause/], ["Music", /Music$/], ["Look and sound", /./]],
   shortcuts: [["Shortcut pills", /./]],
 };
 

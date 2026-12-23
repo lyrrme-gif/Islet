@@ -63,6 +63,8 @@ export const SECTIONS: Section[] = [
   { id: "music", label: "Music" },
   // The Home tab: its widgets (clock, date, calendar ...) and their settings.
   { id: "home", label: "Home" },
+  // The live video wallpaper: folders, look and when it pauses.
+  { id: "wallpaper", label: "Wallpaper" },
   // The tabs of the open island (Home, Timer ...) and the dock under it.
   { id: "tabs", label: "Tabs" },
   // The shortcut pills: small buttons left and right of the closed island (Shazam, tabs, Record, apps).
@@ -279,32 +281,36 @@ export const SETTINGS: Setting[] = [
   // The Wallpaper tab (live video wallpaper behind the desktop icons, task 101).
   { id: "tabOn_wallpaper", section: "tabs", label: "Wallpaper tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Plays a video as your desktop wallpaper, behind the icons. Pick a folder of videos (mp4, webm, mov)." },
   // The folder the Wallpaper tab lists its videos from.
-  { id: "wallpaperFolder", section: "tabs", label: "Wallpaper videos folder", kind: "text", default: "", control: "folder", maxLength: 1000, help: "The Wallpaper tab shows the videos inside this folder." },
+  { id: "wallpaperFolder", section: "wallpaper", label: "Videos folder", kind: "text", default: "", control: "folder", maxLength: 1000, help: "The Wallpaper tab shows the videos inside this folder." },
   // The folder the Wallpaper tab lists its pictures from (they become the normal Windows wallpaper). Empty = your Pictures\Wallpapers folder, or Pictures.
-  { id: "wallpaperPicFolder", section: "tabs", label: "Wallpaper pictures folder", kind: "text", default: "", control: "folder", maxLength: 1000, help: "The Wallpaper tab shows the pictures (jpg, png, bmp) inside this folder. Empty = Pictures\\Wallpapers." },
+  { id: "wallpaperPicFolder", section: "wallpaper", label: "Pictures folder", kind: "text", default: "", control: "folder", maxLength: 1000, help: "The Wallpaper tab shows the pictures (jpg, png, bmp) inside this folder. Empty = Pictures\\Wallpapers." },
   // Start the last live wallpaper again when the app starts (only if its file still exists).
-  { id: "wallpaperAutoStart", section: "tabs", label: "Wallpaper: start at launch", kind: "choice", default: "on", control: "toggle", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "On: the live video you used last plays again when the app starts." },
+  { id: "wallpaperAutoStart", section: "wallpaper", label: "Start at launch", kind: "choice", default: "on", control: "toggle", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "On: the live video you used last plays again when the app starts." },
   // How the live video fills the screen: "fill" crops the edges, "fit" shows the whole video with black bars.
-  { id: "wallpaperDefaultFit", section: "tabs", label: "Wallpaper: video fit", kind: "choice", default: "fit", control: "segments", options: [{ value: "fit", label: "Original" }, { value: "fill", label: "Fill" }, { value: "stretch", label: "Stretch" }], help: "For videos you have not set yourself in the Wallpaper tab. Original shows the whole video, Fill crops the edges, Stretch bends it to the screen." },
+  { id: "wallpaperDefaultFit", section: "wallpaper", label: "Video fit", kind: "choice", default: "fit", control: "segments", options: [{ value: "fit", label: "Original" }, { value: "fill", label: "Fill" }, { value: "stretch", label: "Stretch" }], help: "For videos you have not set yourself in the Wallpaper tab. Original shows the whole video, Fill crops the edges, Stretch bends it to the screen." },
   // How blurred the live video is (0 = sharp).
-  { id: "wallpaperBlur", section: "tabs", label: "Wallpaper: blur", kind: "number", default: 0, min: 0, max: 40, step: 1, unit: "px", control: "slider", help: "Softens the live video, so icons are easier to read." },
+  { id: "wallpaperBlur", section: "wallpaper", label: "Blur", kind: "number", default: 0, min: 0, max: 40, step: 1, unit: "px", control: "slider", help: "Softens the live video, so icons are easier to read." },
   // How much the live video is darkened (0 = not at all).
-  { id: "wallpaperDim", section: "tabs", label: "Wallpaper: dim", kind: "number", default: 0, min: 0, max: 90, step: 5, unit: "%", control: "slider", help: "Darkens the live video." },
+  { id: "wallpaperDim", section: "wallpaper", label: "Dim", kind: "number", default: 0, min: 0, max: 90, step: 5, unit: "%", control: "slider", help: "Darkens the live video." },
   // How fast the live video plays (1 = normal).
-  { id: "wallpaperSpeed", section: "tabs", label: "Wallpaper: speed", kind: "number", default: 1, min: 0.25, max: 2, step: 0.25, unit: "x", control: "slider", help: "1 = normal speed. Lower is slow motion." },
+  { id: "wallpaperSpeed", section: "wallpaper", label: "Speed", kind: "number", default: 1, min: 0.25, max: 2, step: 0.25, unit: "x", control: "slider", help: "1 = normal speed. Lower is slow motion." },
   // Sound of the live video (a wallpaper is silent by default).
-  { id: "wallpaperMute", section: "tabs", label: "Wallpaper: mute", kind: "choice", default: "on", control: "toggle", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "On: the live video is silent. Off: it plays its sound (Windows may block sound until you click once)." },
+  { id: "wallpaperMute", section: "wallpaper", label: "Mute", kind: "choice", default: "on", control: "toggle", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "On: the live video is silent. Off: it plays its sound (Windows may block sound until you click once)." },
   // Whether the live video stops while the laptop runs on battery (saves power; it plays again when plugged in).
-  { id: "wallpaperPauseBattery", section: "tabs", label: "Wallpaper: pause on battery", kind: "choice", default: "off", control: "toggle", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "On: the live video pauses while the charger is unplugged, and plays again when you plug it in. Saves battery." },
+  { id: "wallpaperPauseBattery", section: "wallpaper", label: "Pause on battery", kind: "choice", default: "off", control: "toggle", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "On: the live video pauses while the charger is unplugged, and plays again when you plug it in. Saves battery." },
   // The most pictures per second the live video is drawn with (Auto = as the video itself is made).
-  { id: "wallpaperFps", section: "tabs", label: "Wallpaper: frame-rate cap", kind: "choice", default: "auto", control: "segments", options: [{ value: "auto", label: "Auto" }, { value: "30", label: "30" }, { value: "15", label: "15" }], help: "Limits how often the live video is redrawn. 30 or 15 is lighter on the PC (the video looks a little less smooth). Auto = no limit." },
+  { id: "wallpaperFps", section: "wallpaper", label: "Frame-rate cap", kind: "choice", default: "auto", control: "segments", options: [{ value: "auto", label: "Auto" }, { value: "30", label: "30" }, { value: "15", label: "15" }], help: "Limits how often the live video is redrawn. 30 or 15 is lighter on the PC (the video looks a little less smooth). Auto = no limit." },
   // Whether the live video stops while one of your games runs (the games of Settings > Game mode).
-  { id: "wallpaperPauseGame", section: "tabs", label: "Wallpaper: pause while gaming", kind: "choice", default: "on", control: "toggle", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "On: the live video pauses while a game from the Game mode list runs, so the game gets all the power. Full screen apps are not detected." },
+  { id: "wallpaperPauseGame", section: "wallpaper", label: "Pause while gaming", kind: "choice", default: "on", control: "toggle", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "On: the live video pauses while a game from the Game mode list runs, so the game gets all the power. Full screen apps have their own switch." },
+  // Whether the live video stops while an app fills the whole screen (you cannot see it then).
+  { id: "wallpaperPauseFullscreen", section: "wallpaper", label: "Pause in full screen", default: "on", kind: "choice", control: "toggle", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "On: the live video pauses while an app fills the whole screen. Off: it keeps playing." },
+  // Whether the live video stops while any app window is focused.
+  { id: "wallpaperPauseApp", section: "wallpaper", label: "Pause while an app is focused", default: "off", kind: "choice", control: "toggle", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "On: the live video plays only while the desktop is in front. Off: it keeps playing behind your apps." },
   // Whether the live video stops while the screen is locked (nobody sees it).
-  { id: "wallpaperPauseLock", section: "tabs", label: "Wallpaper: pause when locked", kind: "choice", default: "on", control: "toggle", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "On: the live video pauses while the screen is locked (Win + L)." },
+  { id: "wallpaperPauseLock", section: "wallpaper", label: "Pause when locked", kind: "choice", default: "on", control: "toggle", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "On: the live video pauses while the screen is locked (Win + L)." },
   // Music mode of the live wallpaper (task 101, step 4): while a song plays, the wallpaper shows the cover, the title and the synced lyrics.
-  { id: "wallpaperMusic", section: "tabs", label: "Wallpaper: music mode", kind: "choice", default: "off", control: "toggle", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "On: while a song plays, the wallpaper shows its cover, title and synced lyrics instead of the video. When the music stops, the video comes back. Needs a live video wallpaper." },
-  { id: "wallpaperLockMusic", section: "tabs", label: "Lock screen: album art", kind: "choice", default: "off", control: "toggle", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "On: the Windows lock screen shows the cover of the song that plays (a still picture with the title and artist). It changes when the song changes. Use Restore lock in the Wallpaper tab to get your old lock screen back." },
+  { id: "wallpaperMusic", section: "wallpaper", label: "Music mode", kind: "choice", default: "off", control: "toggle", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "On: while a song plays, the wallpaper shows its cover, title and synced lyrics instead of the video. When the music stops, the video comes back. Needs a live video wallpaper." },
+  { id: "wallpaperLockMusic", section: "wallpaper", label: "Lock screen: album art", kind: "choice", default: "off", control: "toggle", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "On: the Windows lock screen shows the cover of the song that plays (a still picture with the title and artist). It changes when the song changes. Use Restore lock in the Wallpaper tab to get your old lock screen back." },
   // Where OBS is. Almost always this PC.
   { id: "obsHost", section: "tabs", label: "OBS address", kind: "text", default: "127.0.0.1", help: "127.0.0.1 = OBS on this PC." },
   // The port of OBS' WebSocket server (OBS shows it in its settings).
