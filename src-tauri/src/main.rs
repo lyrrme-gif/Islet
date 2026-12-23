@@ -355,6 +355,10 @@ fn main() {
             std::thread::spawn(move || {
                 // The last answer we gave the window ("ignore clicks" or "take clicks"). None = we have not told it anything yet.
                 let mut ignoring: Option<bool> = None;
+                // Was another window of ours (the settings window) in front in the last round?
+                let mut settings_front = false;
+                // The island window's own number, to tell it apart from our other windows.
+                let island_number = click_window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
                 // The last thing we told the page about the top edge: true = the cursor touches the middle of the top edge of the screen. We only send a message when this changes.
                 let mut edge_touching = false;
                 // The last cursor position we sent for the glass swell (so we only send when it moved).
@@ -459,22 +463,33 @@ fn main() {
                     // Remember the button state for the next round.
                     was_down = down;
                     // Only talk to the window when the answer changed (so we do not repeat the same order 60 times a second).
-                    if ignoring != Some(want_ignore) {
+                    let clicks_changed = ignoring != Some(want_ignore);
+                    if clicks_changed {
                         // Tell the window: true = clicks fall through to the apps below, false = the window takes clicks again.
                         if click_window.set_ignore_cursor_events(want_ignore).is_ok() {
                             // Remember what we told it.
                             ignoring = Some(want_ignore);
-                            // BRAVE FREEZE FIX (task 89): while the window takes clicks, Windows (tao) strips its "layered" style and the full-screen window then looks like a solid cover to Chromium browsers, which stop drawing the video behind it. So put the layered style back with a tiny see-through value (254 of 255): Chromium then knows the window is not solid.
-                            if !want_ignore {
-                                keep_window_layered(&click_window);
-                            } else {
-                                // Back to click-through: the 254 is not needed there, so take it away again (it cost a lot of graphics power for nothing).
-                                settle_window_alpha(&click_window);
-                            }
                             // The moment the window started taking clicks again (the tap watch uses it).
                             if !want_ignore {
                                 last_taking = std::time::Instant::now();
                             }
+                        }
+                    }
+                    // Is the settings window in front? Ask Windows which window is in front: ours, but not the island itself.
+                    let front_now = unsafe {
+                        let front = windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow();
+                        let mut owner: u32 = 0;
+                        windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId(front, Some(&mut owner));
+                        owner == std::process::id() && front.0 as isize != island_number
+                    };
+                    // Set the see-through value again when clicks start / stop (just above) or the settings window comes to / leaves the front.
+                    if clicks_changed || front_now != settings_front {
+                        settings_front = front_now;
+                        // 254 while the window takes clicks (task 89: browsers freeze their video behind a solid cover) and while settings is in front (a solid full-screen window of the app in front can hide everything behind it). Otherwise 255, which costs no graphics power.
+                        if !want_ignore || settings_front {
+                            keep_window_layered(&click_window);
+                        } else {
+                            settle_window_alpha(&click_window);
                         }
                     }
                 }
