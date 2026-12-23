@@ -6,6 +6,8 @@ import { moveOldKeys, restoreIfWiped, startBackup } from "./backup";
 
 // The start sequence.
 async function boot(): Promise<void> {
+  // The copy inside the settings window: the real island, but it touches no saved data and no Rust.
+  if (new URLSearchParams(location.search).has("preview")) return (await import("./previewBoot")).startPreview();
   // 0. Move data saved under the old project name to the new name.
   moveOldKeys();
   // 1. Put the saved data back if it is gone (needs the Rust backup file).

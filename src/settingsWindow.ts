@@ -10,8 +10,8 @@ import { makeWhatsappPanel } from "./whatsappPanel";
 import type { Setting } from "./settings";
 // The pages (sidebar entries) and which setting goes where.
 import { PAGES, settingsOn, searchSettings } from "./settingsPages";
-// The live preview on top of a page.
-import { makeHero } from "./settingsHero";
+// The live stage with the real island.
+import { showStage } from "./settingsStage";
 // Bring in the games panel (the list of games under the Game mode settings) and the function that tells us when the list changes.
 import { makeGamesPanel } from "./gamesPanel";
 // Bring in onGamesChange: it calls us when the game list changes, here or in the island window.
@@ -501,6 +501,8 @@ function renderPage(): void {
   about.textContent = search ? `Settings matching "${search}"` : page.about;
   rows.replaceChildren();
   syncers = [];
+  // The real island on top (not while searching).
+  showStage(rows, search ? "" : page.id);
   // Searching: just the matching rows from every page.
   if (search) {
     const card = make("div", "card");
@@ -508,8 +510,6 @@ function renderPage(): void {
     rows.append(card.childElementCount ? card : make("p", undefined, "Nothing found."));
     return;
   }
-  // Idle and edge docks have previews of their own.
-  if (currentSection !== "idle" && currentSection !== "edge") rows.append(makeHero(page));
   if (currentSection === "edge") {
     const preview = makeEdgePreview();
     syncers.push(preview.update);

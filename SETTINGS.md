@@ -201,3 +201,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - Startup animation (Island): On / Off, the island writes 'islet' by hand when the app starts.
 - Wallpaper has its own page: folders, look, sound, and when it pauses (now also: full screen On by default, focused app Off by default).
 - Settings window: grouped pages with icons, search, a live island preview, picture tiles for Look and Theme.
+- Settings previews run your real island: scene buttons per page, and the island reacts to your mouse.

@@ -26,6 +26,6 @@ export function playIntro(): void {
 
 // main.ts calls this once at start. The short wait lets the island appear first.
 export function initIntro(): void {
-  if (getSetting("introAnimation") === "off") return; // switched off in Settings
+  if (getSetting("introAnimation") === "off" || location.search.includes("preview")) return; // switched off in Settings
   window.setTimeout(playIntro, 700); // after the page settled
 }

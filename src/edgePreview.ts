@@ -18,13 +18,18 @@ const SCREEN_H = 300;
 const SCALE = 0.65;
 
 // Fill one miniature dock with its buttons.
+// Pictures of the built-in dock buttons (24 x 24 grid).
+const ICONS: Record<string, string> = { Clipboard: "M7 5h10v15H7zM9 3h6v4H9z", Shazam: "M10 14a4 4 0 0 1 0-6l2-2a4 4 0 0 1 6 6M14 10a4 4 0 0 1 0 6l-2 2a4 4 0 0 1-6-6", Record: "M12 5a7 7 0 1 0 .1 0M12 9a3 3 0 1 0 .1 0" };
+
 function fill(dock: HTMLElement, names: string[], look: EdgeLook): void {
   // One row per item: a round button with the first letter, and the name when names are always shown.
   const rows = names.map((name) => {
     // The row.
     const row = make("div", "ep-row");
     // The round button.
-    const button = make("span", "ep-btn", name.charAt(0).toUpperCase());
+    // Built-in buttons get their picture, apps their first letter.
+    const button = make("span", "ep-btn", ICONS[name] ? "" : name.charAt(0).toUpperCase());
+    if (ICONS[name]) button.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ICONS[name]}"/></svg>`;
     // Its size.
     button.style.width = button.style.height = `${look.button}px`;
     // Into the row.

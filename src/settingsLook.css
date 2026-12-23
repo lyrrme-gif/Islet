@@ -1,4 +1,4 @@
-﻿/* settingsLook.css: the Islet style of the settings window (loaded after settingsWindow.css). Black cards, soft glow, water lines. */
+/* settingsLook.css: the Islet style of the settings window (loaded after settingsWindow.css). Black cards, soft glow, water lines. */
 :root { --bg: #0b0c11; --side-bg: #07080b; --line: rgba(255,255,255,0.08); --accent: #7cc4ff; --card: #15171f; }
 #sidebar { flex-basis: 208px; overflow-y: auto; padding: 40px 10px 16px; } /* wider, scrolls, clear of the drag strip */
 #sidebar input { width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; } /* search */
@@ -19,19 +19,21 @@
 .tiles i[data-v="floating"]::after { top: 7px; border-radius: 999px; }
 .tiles i[data-v="glass"]::after { background: rgba(255,255,255,0.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.7); }
 .tiles i[data-v="frost"]::after { background: linear-gradient(#000 30%, rgba(225,240,255,0.85)); }
-.hero { display: block; position: relative; width: 100%; height: 168px; padding: 0; margin-bottom: 6px; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; background: #000; color: #fff; font: inherit; cursor: pointer; }
-.hero-wall { position: absolute; inset: -12px; background: radial-gradient(60% 90% at 20% 110%, #2f8cff, transparent 70%), radial-gradient(55% 80% at 85% 0%, #8a6cff, transparent 70%), #101a38; }
-.hero-island { position: absolute; top: 0; left: 50%; translate: -50% 0; display: flex; align-items: center; justify-content: center; gap: 9px; width: 200px; height: 36px; background: #000; border-radius: 0 0 18px 18px; transition: width 0.4s cubic-bezier(0.22,1,0.36,1), height 0.4s cubic-bezier(0.22,1,0.36,1), top 0.3s; }
-.hero[data-look="floating"] .hero-island { top: 10px; border-radius: 26px; }
-.hero[data-theme="glass"] .hero-island { background: rgba(20,24,40,0.35); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.45); }
-.hero[data-theme="frost"] .hero-island { background: linear-gradient(#000 35%, rgba(190,215,255,0.55)); backdrop-filter: blur(14px); }
-.hero[data-theme="default"][data-shadow="on"] .hero-island { box-shadow: 0 8px 20px rgba(0,0,0,0.55); }
-.hero.open .hero-island { width: 340px; height: 112px; }
-.hero svg { width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px var(--accent)); }
-.hero em { width: 18px; height: 12px; background: repeating-linear-gradient(90deg, var(--accent) 0 3px, transparent 3px 5px); transform-origin: bottom; animation: hero-bars 0.9s ease-in-out infinite alternate; } /* sound bars */
-.hero u { position: absolute; bottom: 8px; left: 30%; right: 30%; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--accent), #b9b6ff, transparent); animation: hero-water 2.4s ease-in-out infinite alternate; } /* water line */
-.hero small { position: absolute; right: 12px; bottom: 8px; color: rgba(255,255,255,0.65); }
-@keyframes hero-bars { to { transform: scaleY(0.35); } }
-@keyframes hero-water { to { left: 18%; right: 18%; opacity: 0.5; } }
-@media (prefers-reduced-motion: reduce) { .hero em, .hero u { animation: none; } .hero-island { transition: none; } }
+#stage { margin-bottom: 8px; } /* the live stage */
+#stage[hidden] { display: none; }
+#stage .screen { position: relative; aspect-ratio: 720 / 380; overflow: hidden; border-radius: 20px; border: 1px solid rgba(124,196,255,0.3); box-shadow: 0 0 28px rgba(124,196,255,0.18); background: #101a38; }
+#stage iframe { position: absolute; top: 0; left: 0; width: 720px; height: 380px; border: 0; transform-origin: 0 0; } /* drawn full size, then shrunk */
+#stage .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+#stage .chips button { padding: 6px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; cursor: pointer; }
+#stage .chips button.on { border-color: var(--accent); box-shadow: 0 0 12px rgba(124,196,255,0.35); }
+/* Edge docks: the drag screen looks like a desktop with a taskbar. */
+.ep-screen { border-radius: 18px; background: radial-gradient(60% 80% at 10% 110%, #2f8cff, transparent 70%), radial-gradient(60% 80% at 95% 0%, #8a6cff, transparent 70%), #101a38; }
+.ep-screen::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 18px; background: rgba(8,10,18,0.7); }
+.ep-dock { box-shadow: 0 0 16px rgba(124,196,255,0.45); }
+.ep-btn svg { width: 60%; height: 60%; fill: none; stroke: #7cc4ff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px #7cc4ff); }
 #sidebar, #page { scrollbar-width: thin; scrollbar-color: rgba(124,196,255,0.25) transparent; } /* thin scrollbars */
+/* The two layout editors (idle pill and music pill): a glowing black pill on a little wallpaper, with round drop places. */
+.mp .mp-pill { height: 66px; border-radius: 999px; background: #000; border: 1px solid rgba(124,196,255,0.45); box-shadow: 0 0 0 10px rgba(47,140,255,0.12), 0 0 26px rgba(124,196,255,0.35); margin: 16px 10px 22px; }
+.mp .mp-pill > * { border-radius: 999px; border-color: rgba(124,196,255,0.3); background: rgba(124,196,255,0.05); }
+.mp .mp-tray { border-radius: 18px; border-color: rgba(185,182,255,0.3); background: linear-gradient(135deg, rgba(47,140,255,0.08), rgba(138,108,255,0.08)); }
+.mp .mp-tray-parts > * { border-radius: 16px; box-shadow: 0 0 0 1px rgba(124,196,255,0.3), 0 6px 14px rgba(0,0,0,0.5); }
