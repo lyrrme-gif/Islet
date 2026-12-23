@@ -502,8 +502,8 @@ function renderPage(): void {
   about.textContent = search ? `Settings matching "${search}"` : page.about;
   rows.replaceChildren();
   syncers = [];
-  // The real island on top (not while searching).
-  showStage(rows, search ? "" : page.id);
+  // The real island on top (not while searching, and not where it would show nothing about the page).
+  showStage(rows, search || page.id === "visibility" || page.id === "wallpaper" ? "" : page.id);
   // Searching: just the matching rows from every page.
   if (search) {
     const card = make("div", "card");

@@ -14,11 +14,12 @@
 .tiles i[data-v="floating"]::after { top: 7px; border-radius: 999px; } /* floating: a pill with a gap */
 .tiles i[data-v="glass"]::after { background: rgba(255,255,255,0.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.7); } /* glass: see-through with a rim */
 .tiles i[data-v="frost"]::after { background: linear-gradient(#000 30%, rgba(225,240,255,0.85)); } /* frost: black top, milky bottom */
-#stage { margin-bottom: 8px; } /* the live preview */
+#stage { margin-bottom: 8px; max-width: 760px; } /* the live preview, as wide as the cards at most */
 #stage[hidden] { display: none; } /* pages without one */
-#stage .screen { position: relative; aspect-ratio: 720 / 380; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: var(--side-bg); } /* the preview box */
-#stage iframe { position: absolute; top: 0; left: 0; width: 720px; height: 380px; border: 0; transform-origin: 0 0; } /* drawn full size, then shrunk */
-#stage .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; } /* the scene buttons */
+#stage .screen { position: relative; margin: 0 auto; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: var(--side-bg); box-sizing: content-box; } /* the preview box, sized by settingsStage.ts */
+#stage iframe { position: absolute; top: 0; left: 0; width: 900px; height: 520px; border: 0; transform-origin: 0 0; } /* the island's pretend screen, only a part of it is shown */
+#stage .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; } /* the scene buttons */
+#stage .chips[hidden] { display: none; } /* a single scene has no buttons */
 #stage .chips button { padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: #262626; color: inherit; font: inherit; cursor: pointer; } /* one scene button */
 #stage .chips button.on { border-color: var(--accent); } /* the shown scene */
 .ep-btn svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px currentColor); } /* dock editor icons */

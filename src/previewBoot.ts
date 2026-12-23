@@ -7,7 +7,7 @@ const emit = (name: string, payload: unknown) => heard.get(name)?.forEach((id) =
 export async function startPreview(): Promise<void> {
   let current = "island"; // the settings page being previewed
   const forced = (): Record<string, string | number> => ({ // what the preview changes in your settings (only in this frame, never saved)
-    ...(current === "visibility" ? {} : { islandVisibility: "always", islandAppHide: "off", islandFullscreenHide: "off", idleLook: "mini", idleSeconds: 3600 }), // always visible, except on the page about hiding
+    islandVisibility: "always", islandAppHide: "off", islandFullscreenHide: "off", idleLook: "mini", idleSeconds: 3600, // the preview never hides
     shortcutsMode: current === "shortcuts" ? "always" : "off", // shortcut pills only on their own page
     edgeLeft: "off", edgeRight: "off", // no edge docks here
   });
@@ -73,23 +73,15 @@ export async function startPreview(): Promise<void> {
   const { setTab } = await import("./tabs/tabs"); // choose a tab
   const n = (window as unknown as { notch: Record<string, (...a: unknown[]) => void> }).notch; // the console tests
 
-  const desk = document.createElement("div"); // a pretend desktop behind the island
-  desk.id = "desk";
-  desk.innerHTML = "<div class=app><i></i></div>"; // an app window, only shown by the hiding scenes
-  const style = document.createElement("style");
-  style.textContent = "html,body{overflow:hidden!important}#desk{position:fixed;inset:0;z-index:-1}#desk .app{position:absolute;inset:14px 90px 62px;border-radius:12px;background:#e9edf5;opacity:0;transform:scale(.96);transition:.35s}#desk .app i{display:block;height:34px;background:#cfd6e6;border-radius:12px 12px 0 0}#desk.in-app .app{opacity:1;transform:none}";
-  document.head.append(style);
-  document.body.append(desk);
+  const style = document.createElement("style"); // one extra rule for this frame
+  style.textContent = "html,body{overflow:hidden!important}"; // no scrollbars in the preview
+  document.head.append(style); // switch it on
 
-
-  const inApp = (yes: boolean) => { desk.classList.toggle("in-app", yes); emit("foreground-desktop", !yes); }; // an app comes to the front, or not
   const tab = (id: string) => () => { openIsland(); setTab(id); }; // the open island on one tab
   const rest = () => {}; // just the closed island
   const scenes: Record<string, [string, () => void][]> = {
     island: [["Closed", rest]], // Appearance page: just the island
-    visibility: [["On the desktop", rest], ["In an app", () => inApp(true)], ["Cursor touches it", () => { inApp(true); setTimeout(() => emit("cursor-pos", [innerWidth / 2, 10]), 700); }]],
     idle: [["Your closed pill", rest]],
-    wallpaper: [["Wallpaper tab", tab("wallpaper")], ["Closed", rest]],
     popups: [["Volume", () => n.volume(0.6, false)], ["Brightness", () => n.brightness(0.8)], ["Bluetooth", () => n.bluetooth("WH-1000XM5", true)], ["Charging", () => n.power("charging", 0.54)], ["Wi-Fi", () => n.wifi("Home", true)], ["Caps Lock", () => n.lockkey(true)], ["Prayer", () => n.alert("prayer")], ["Message", () => n.notification("WhatsApp", "Sara", "See you at 6?")], ["Download", () => n.download("video.mp4")]],
     music: [["Playing", () => n.music()], ["Paused", () => n.music("paused")], ["Music tab", () => { n.music(); tab("music")(); }]],
     gamemode: [["In a game", () => n.gamemode()]],
@@ -110,8 +102,7 @@ export async function startPreview(): Promise<void> {
       ["alert","bluetooth","brightness","copied","discord","downloads","engine-chip","gamemode","intro","lockkeys","music","notifications","power","record","shazam","timer","todo-reminder","volume","whatsapp","wifi"].forEach((id) => endActivity(id));
       for (const off of ["musicOff", "gamemodeOff", "discordOff"]) n[off]?.();
       closeForDrop();
-      inApp(false);
-      emit("cursor-pos", [0, 380]);
+      emit("cursor-pos", [0, 500]);
       setTimeout(list(page)[index][1], 350);
     },
   });
