@@ -1,20 +1,63 @@
-﻿// previewBoot.ts: the REAL island running inside the settings window (index.html?preview). It is a copy that can change nothing: no Rust calls, nothing saved.
+// previewBoot.ts: the REAL island running inside the settings window (index.html?preview). It is a copy that can change nothing: no Rust calls, nothing saved.
 
 const callbacks: ((event: unknown) => void)[] = []; // the page's event listeners
 const heard = new Map<string, number[]>(); // event name -> listeners
 const emit = (name: string, payload: unknown) => heard.get(name)?.forEach((id) => callbacks[id]({ event: name, id, payload })); // play the part of Rust
 
 export async function startPreview(): Promise<void> {
+  let current = "island"; // the settings page being previewed
+  const forced = (): Record<string, string | number> => ({ // what the preview changes in your settings (only in this frame, never saved)
+    ...(current === "visibility" ? {} : { islandVisibility: "always", islandAppHide: "off", islandFullscreenHide: "off", idleLook: "mini", idleSeconds: 3600 }), // always visible, except on the page about hiding
+    shortcutsMode: current === "shortcuts" ? "always" : "off", // shortcut pills only on their own page
+    edgeLeft: "off", edgeRight: "off", // no edge docks here
+  });
+  const read = Storage.prototype.getItem; // the real way to read storage
+  Storage.prototype.getItem = function (key: string) { // every read in this frame goes through here
+    const text = read.call(this, key); // what is really saved
+    return key === "islet-settings" ? JSON.stringify({ ...JSON.parse(text || "{}"), ...forced() }) : text; // settings get the preview's changes on top
+  };
+
+  const wall = document.createElement("canvas"); // the pretend desktop picture: shown behind the island AND handed to the glass
+  const paint = () => { // draw it at the screen's real sharpness
+    wall.width = Math.round(innerWidth * devicePixelRatio); // width in real dots
+    wall.height = Math.round(innerHeight * devicePixelRatio); // height in real dots
+    const g = wall.getContext("2d")!; // the pen
+    g.fillStyle = "#101a38"; // dark blue base
+    g.fillRect(0, 0, wall.width, wall.height); // fill everything
+    for (const [x, y, r, colour] of [[0.15, 1.1, 0.6, "#2f8cff"], [0.9, 0, 0.5, "#8a6cff"], [0.42, 0.02, 0.14, "#ff7ab6"], [0.55, 0.1, 0.12, "#ffc46b"], [0.62, 0, 0.13, "#4fe0c0"]] as const) { // soft colour spots, some right behind the island so glass has something to show
+      const spot = g.createRadialGradient(x * wall.width, y * wall.height, 0, x * wall.width, y * wall.height, r * wall.width); // fades from the middle outwards
+      spot.addColorStop(0, colour); // full colour in the middle
+      spot.addColorStop(1, "transparent"); // nothing at the rim
+      g.fillStyle = spot; // paint with it
+      g.fillRect(0, 0, wall.width, wall.height); // over the whole picture
+    }
+    document.documentElement.style.background = `url(${wall.toDataURL()}) 0 0 / 100% 100%`; // the same picture as the page's background
+  };
+  let region = { x: 0, y: 0, w: 0, h: 0 }; // the piece of the desktop the glass asked for
+  const realFetch = window.fetch.bind(window); // the normal fetch
+  window.fetch = async (input, init) => { // the glass asks a made-up address for its picture
+    if (input !== "http://glass.localhost/capture") return realFetch(input, init); // everything else is untouched
+    if (!region.w || !region.h) return new Response(null, { status: 204 }); // nothing asked for yet
+    const pixels = wall.getContext("2d")!.getImageData(region.x, region.y, region.w, region.h).data; // cut that piece out
+    for (let i = 0; i < pixels.length; i += 4) [pixels[i], pixels[i + 2]] = [pixels[i + 2], pixels[i]]; // swap red and blue, the order the real capture uses
+    return new Response(new Uint8Array(pixels.buffer), { headers: { "X-Width": String(region.w), "X-Height": String(region.h) } }); // send it with its size
+  };
   const stub = { // stands in for Rust: only remembers who listens
     transformCallback: (run: (event: unknown) => void) => callbacks.push(run) - 1,
-    invoke: async (command: string, args?: { event?: string; handler?: number }) => {
+    invoke: async (command: string, args?: { event?: string; handler?: number; x?: number; y?: number; w?: number; h?: number }) => {
       if (command === "plugin:event|listen") heard.set(args!.event!, [...(heard.get(args!.event!) ?? []), args!.handler!]);
+      if (command === "glass_set_region") { // the glass chose its piece of the desktop
+        region = { x: args!.x!, y: args!.y!, w: args!.w!, h: args!.h! }; // remember it
+        setTimeout(() => emit("glass:frame", null), 60); // and say a picture is ready
+      }
       return null;
     },
     metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
   };
   Object.assign(window, { isletStub: stub }); // Tauri locks its own name inside the app, so vite.config.ts makes the Tauri code look here first
   Storage.prototype.setItem = Storage.prototype.removeItem = Storage.prototype.clear = () => {}; // this frame never saves (the settings window still does)
+  paint(); // the desktop picture must exist before the island starts
+  addEventListener("resize", paint); // and follows the frame's size
   await import("./main"); // the real island
   const { endActivity } = await import("./activities"); // to clear pop-ups
   const { openIsland, closeForDrop } = await import("./notch"); // open / close
@@ -23,14 +66,12 @@ export async function startPreview(): Promise<void> {
 
   const desk = document.createElement("div"); // a pretend desktop behind the island
   desk.id = "desk";
-  desk.innerHTML = "<div class=app><i></i></div><div class=bar><b></b><b></b><b></b><b></b></div>"; // an app window and a taskbar
+  desk.innerHTML = "<div class=app><i></i></div>"; // an app window, only shown by the hiding scenes
   const style = document.createElement("style");
-  style.textContent = "html,body{overflow:hidden!important}html{background:radial-gradient(70% 90% at 15% 110%,#2f8cff,transparent 65%),radial-gradient(60% 80% at 90% 0,#8a6cff,transparent 65%),#101a38}#desk{position:fixed;inset:0;z-index:-1}#desk .app{position:absolute;inset:14px 90px 62px;border-radius:12px;background:#e9edf5;opacity:0;transform:scale(.96);transition:.35s}#desk .app i{display:block;height:34px;background:#cfd6e6;border-radius:12px 12px 0 0}#desk.in-app .app{opacity:1;transform:none}#desk .bar{position:absolute;left:0;right:0;bottom:0;height:42px;display:flex;justify-content:center;align-items:center;gap:10px;background:rgba(14,16,24,.75)}#desk .bar b{width:22px;height:22px;border-radius:6px;background:#7cc4ff}";
+  style.textContent = "html,body{overflow:hidden!important}#desk{position:fixed;inset:0;z-index:-1}#desk .app{position:absolute;inset:14px 90px 62px;border-radius:12px;background:#e9edf5;opacity:0;transform:scale(.96);transition:.35s}#desk .app i{display:block;height:34px;background:#cfd6e6;border-radius:12px 12px 0 0}#desk.in-app .app{opacity:1;transform:none}";
   document.head.append(style);
   document.body.append(desk);
 
-  addEventListener("mousemove", (e) => emit("cursor-pos", [e.clientX, e.clientY])); // your mouse is the island's cursor: the water swells, touch-hide works
-  document.documentElement.addEventListener("mouseleave", () => emit("cursor-pos", [0, 380])); // and it leaves again
 
   const inApp = (yes: boolean) => { desk.classList.toggle("in-app", yes); emit("foreground-desktop", !yes); }; // an app comes to the front, or not
   const tab = (id: string) => () => { openIsland(); setTab(id); }; // the open island on one tab
@@ -55,6 +96,8 @@ export async function startPreview(): Promise<void> {
   Object.assign(window, {
     islandScenes: (page: string) => list(page).map(([name]) => name), // the buttons the settings window shows
     islandPlay: (page: string, index: number) => { // clear the stage, then play one scene
+      current = page; // which page asks
+      dispatchEvent(new StorageEvent("storage", { key: "islet-settings" })); // read the settings again with this page's changes
       ["alert","bluetooth","brightness","copied","discord","downloads","engine-chip","gamemode","intro","lockkeys","music","notifications","power","record","shazam","timer","todo-reminder","volume","whatsapp","wifi"].forEach((id) => endActivity(id));
       for (const off of ["musicOff", "gamemodeOff", "discordOff"]) n[off]?.();
       closeForDrop();

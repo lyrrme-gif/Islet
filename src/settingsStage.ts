@@ -8,6 +8,7 @@ stage.innerHTML = '<div class="screen"><iframe src="/index.html?preview" title="
 const screen = stage.querySelector<HTMLElement>(".screen")!;
 const frame = stage.querySelector("iframe")!;
 const chips = stage.querySelector<HTMLElement>(".chips")!;
+frame.style.pointerEvents = "none"; // the preview is only for looking: no click or hover reaches the island
 new ResizeObserver(() => (frame.style.transform = `scale(${screen.clientWidth / 720})`)).observe(screen); // the island keeps its true proportions
 
 let page = ""; // the page shown
