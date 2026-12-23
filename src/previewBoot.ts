@@ -1,4 +1,4 @@
-// previewBoot.ts: the REAL island running inside the settings window (index.html?preview). It is a copy that can change nothing: no Rust calls, nothing saved.
+﻿// previewBoot.ts: the REAL island running inside the settings window (index.html?preview). It is a copy that can change nothing: no Rust calls, nothing saved.
 
 const callbacks: ((event: unknown) => void)[] = []; // the page's event listeners
 const heard = new Map<string, number[]>(); // event name -> listeners
@@ -25,7 +25,7 @@ export async function startPreview(): Promise<void> {
   desk.id = "desk";
   desk.innerHTML = "<div class=app><i></i></div><div class=bar><b></b><b></b><b></b><b></b></div>"; // an app window and a taskbar
   const style = document.createElement("style");
-  style.textContent = "html{background:radial-gradient(70% 90% at 15% 110%,#2f8cff,transparent 65%),radial-gradient(60% 80% at 90% 0,#8a6cff,transparent 65%),#101a38}#desk{position:fixed;inset:0;z-index:-1}#desk .app{position:absolute;inset:14px 90px 62px;border-radius:12px;background:#e9edf5;opacity:0;transform:scale(.96);transition:.35s}#desk .app i{display:block;height:34px;background:#cfd6e6;border-radius:12px 12px 0 0}#desk.in-app .app{opacity:1;transform:none}#desk .bar{position:absolute;left:0;right:0;bottom:0;height:42px;display:flex;justify-content:center;align-items:center;gap:10px;background:rgba(14,16,24,.75)}#desk .bar b{width:22px;height:22px;border-radius:6px;background:#7cc4ff}";
+  style.textContent = "html,body{overflow:hidden!important}html{background:radial-gradient(70% 90% at 15% 110%,#2f8cff,transparent 65%),radial-gradient(60% 80% at 90% 0,#8a6cff,transparent 65%),#101a38}#desk{position:fixed;inset:0;z-index:-1}#desk .app{position:absolute;inset:14px 90px 62px;border-radius:12px;background:#e9edf5;opacity:0;transform:scale(.96);transition:.35s}#desk .app i{display:block;height:34px;background:#cfd6e6;border-radius:12px 12px 0 0}#desk.in-app .app{opacity:1;transform:none}#desk .bar{position:absolute;left:0;right:0;bottom:0;height:42px;display:flex;justify-content:center;align-items:center;gap:10px;background:rgba(14,16,24,.75)}#desk .bar b{width:22px;height:22px;border-radius:6px;background:#7cc4ff}";
   document.head.append(style);
   document.body.append(desk);
 
@@ -36,7 +36,7 @@ export async function startPreview(): Promise<void> {
   const tab = (id: string) => () => { openIsland(); setTab(id); }; // the open island on one tab
   const rest = () => {}; // just the closed island
   const scenes: Record<string, [string, () => void][]> = {
-    island: [["Closed", rest], ["Open", tab("home")], ["Volume", () => n.volume(0.6, false)]],
+    island: [["Closed", rest], ["Volume", () => n.volume(0.6, false)]],
     visibility: [["On the desktop", rest], ["In an app", () => inApp(true)], ["Cursor touches it", () => { inApp(true); setTimeout(() => emit("cursor-pos", [innerWidth / 2, 10]), 700); }]],
     idle: [["Your closed pill", rest]],
     wallpaper: [["Wallpaper tab", tab("wallpaper")], ["Closed", rest]],
@@ -51,7 +51,7 @@ export async function startPreview(): Promise<void> {
     record: [["Record tab", tab("record")]],
     voice: [["Subtitle", () => n.subtitle("Opening Spotify")]],
   };
-  const list = (page: string) => scenes[page] ?? [["Closed", rest], ["Open", tab("home")]]; // pages without their own
+  const list = (page: string) => scenes[page] ?? [["Closed", rest]]; // pages without their own
   Object.assign(window, {
     islandScenes: (page: string) => list(page).map(([name]) => name), // the buttons the settings window shows
     islandPlay: (page: string, index: number) => { // clear the stage, then play one scene
