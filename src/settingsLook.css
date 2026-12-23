@@ -16,7 +16,7 @@
 .tiles i[data-v="frost"]::after { background: linear-gradient(#000 30%, rgba(225,240,255,0.85)); } /* frost: black top, milky bottom */
 #stage { margin-bottom: 8px; max-width: 760px; } /* the live preview, as wide as the cards at most */
 #stage[hidden] { display: none; } /* pages without one */
-#stage .screen { position: relative; margin: 0 auto; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: var(--side-bg); box-sizing: content-box; } /* the preview box, sized by settingsStage.ts */
+#stage .screen { position: relative; margin: 0 auto; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: var(--side-bg); box-sizing: content-box; } /* the preview box, one fixed size set by settingsStage.ts */
 #stage .screen.clickable { cursor: pointer; } /* the Appearance preview opens on a click */
 #stage iframe { position: absolute; top: 0; left: 0; width: 900px; height: 520px; border: 0; transform-origin: 0 0; } /* the island's pretend screen, only a part of it is shown */
 #stage .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; } /* the scene buttons */

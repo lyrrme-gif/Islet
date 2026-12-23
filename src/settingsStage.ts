@@ -18,7 +18,9 @@ const chips = stage.querySelector<HTMLElement>(".chips")!;
 frame.style.pointerEvents = "none"; // no click or hover reaches the island itself, so nothing inside can be used
 screen.addEventListener("click", () => (frame.contentWindow as Island).islandClick?.()); // the box hears the click and passes on just "open / close"
 const WIDE = 900; // the island's pretend screen is this wide (the same as #stage iframe in settingsLook.css)
-const EDGE = 24; // free room around what is shown
+const EDGE = 24; // free room around the subtitles
+const BOX_WIDE = 680; // the preview box: one fixed width
+const BOX_TALL = 250; // and one fixed height: the tallest scene (open island + dock) is 226
 const NARROW = 480; // the pretend screen of the Edge docks page: narrow, so both docks fit at their real size
 
 const docks = (): HTMLElement[] => [...(frame.contentDocument?.querySelectorAll<HTMLElement>(".ed-dock:not(.away)") ?? [])]; // the docks that exist in the preview
@@ -29,31 +31,24 @@ function shown(part: Element): boolean { // is this piece really on the screen?
   return r.width > 1 && r.height > 1 && look.visibility !== "hidden" && Number(look.opacity) > 0.05; // has a size and can be seen
 }
 
-function fit(): void { // make the box as big as what the island shows now
+function fit(): void { // the box has ONE size; only the picture inside it moves
   const inside = frame.contentDocument; // the page inside the preview
   if (stage.hidden || !inside?.body) return; // nothing to measure
-  if (page === "edge") { // the docks sit on the screen edges: show the whole small screen
+  const zoom = Math.min(1, stage.clientWidth / BOX_WIDE); // real size, smaller only when the window is too narrow
+  screen.style.width = `${BOX_WIDE * zoom}px`; // always the same width
+  screen.style.height = `${BOX_TALL * zoom}px`; // and the same height
+  if (page === "edge") { // the docks sit on the screen edges: show the whole small screen, shrunk to fit the box
     const high = Math.min(520, Math.max(340, ...docks().map((d) => d.offsetHeight + 120))); // room to move the tallest dock
     frame.style.width = `${NARROW}px`; // the narrow screen
     frame.style.height = `${high}px`; // and its height
-    const size = Math.min(1, stage.clientWidth / NARROW); // real size when it fits
-    screen.style.width = `${NARROW * size}px`; // the box follows
-    screen.style.height = `${high * size}px`; // both ways
-    frame.style.transform = `scale(${size})`; // nothing to slide
+    const size = Math.min(1, BOX_TALL / high) * zoom; // shrink until the height fits
+    frame.style.transform = `translate(${(BOX_WIDE * zoom - NARROW * size) / 2}px, 0) scale(${size})`; // in the middle of the box
     return; // the docks page is done
   }
   frame.style.width = frame.style.height = ""; // other pages: the normal pretend screen
-  const all = (which: string) => [...inside.querySelectorAll(which)].filter(shown).map((part) => part.getBoundingClientRect()); // the visible pieces
-  const words = all("#subtitles"); // subtitles sit at the bottom of the screen
-  const parts = words.length ? words : all("#notch, #dock, .side-pill, .sc-group, #gamemode-light"); // show the words alone, else the island and what hangs on it
-  if (!parts.length) return; // keep the last size
-  const half = Math.max(...parts.map((r) => Math.max(WIDE / 2 - r.left, r.right - WIDE / 2))) + EDGE; // the island stays in the middle
-  const top = words.length ? Math.min(...words.map((r) => r.top)) - EDGE : 0; // the island keeps the screen's top edge
-  const tall = Math.max(...parts.map((r) => r.bottom)) + EDGE - top; // down to the lowest piece
-  const scale = Math.min(1, stage.clientWidth / (half * 2)); // real size, smaller only when the window is too narrow
-  screen.style.width = `${half * 2 * scale}px`; // the box's width
-  screen.style.height = `${tall * scale}px`; // the box's height
-  frame.style.transform = `scale(${scale}) translate(${half - WIDE / 2}px, ${-top}px)`; // slide the pretend screen so the shown part is in the box
+  const words = [...inside.querySelectorAll("#subtitles")].filter(shown).map((part) => part.getBoundingClientRect()); // subtitles sit at the bottom of the screen
+  const top = words.length ? Math.max(...words.map((r) => r.bottom)) + EDGE - BOX_TALL : 0; // show them, else keep the screen's top edge
+  frame.style.transform = `scale(${zoom}) translate(${(BOX_WIDE - WIDE) / 2}px, ${-top}px)`; // the island stays in the middle
 }
 window.setInterval(fit, 60); // follow the island while it grows and shrinks
 
