@@ -58,11 +58,13 @@ uniform vec3 tintB;
 // Distance from a point to the island's body (a box with round corners): negative inside, positive outside.
 float sdBody(vec2 p) {
   // Position relative to the box centre.
-  vec2 c = vec2(box.x, box.y + box.w * 0.5);
+  // Attached: the flat top is the screen edge, not a glass edge, so the measured box reaches far above it (no bend along the top, no jagged seam at the shoulders).
+  float up = 48.0 * shape.z;
+  vec2 c = vec2(box.x, box.y + (box.w - up) * 0.5);
   vec2 q = p - c;
   // Corner roundness: the top corners are round only when floating.
   float rr = (q.y < 0.0) ? shape.x * (1.0 - shape.z) : shape.x;
-  vec2 d = abs(q) - vec2(box.z * 0.5 - rr, box.w * 0.5 - rr);
+  vec2 d = abs(q) - vec2(box.z * 0.5 - rr, (box.w + up) * 0.5 - rr);
   return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - rr;
 }
 
@@ -72,8 +74,9 @@ float sdShoulder(vec2 p) {
   // Mirror so only the right shoulder has to be described; y counted from the top of the island.
   vec2 a = vec2(abs(p.x - box.x), p.y - box.y);
   // The little square next to the body. It reaches one shoulder INTO the body, so no false edge appears where the two meet.
-  vec2 bc = vec2(box.z * 0.5, s * 0.5);
-  vec2 bd = abs(a - bc) - vec2(s, s * 0.5);
+  // It also reaches 48 px above the screen edge, like the body.
+  vec2 bc = vec2(box.z * 0.5, (s - 48.0) * 0.5);
+  vec2 bd = abs(a - bc) - vec2(s, (s + 48.0) * 0.5);
   float sb = length(max(bd, 0.0)) + min(max(bd.x, bd.y), 0.0);
   // The quarter circle that is cut out of it: we keep what is outside the circle.
   float disc = s - length(a - vec2(box.z * 0.5 + s, s));
