@@ -1,4 +1,4 @@
-<!-- Tells the browser this is a modern HTML page. -->
+﻿<!-- Tells the browser this is a modern HTML page. -->
 <!doctype html>
 <!-- The page starts here. "lang" says the text is English. -->
 <html lang="en">
@@ -13,6 +13,7 @@
     <!-- Load the look of this page (colours, sidebar, rows) from the CSS file. -->
     <link rel="stylesheet" href="/src/settingsWindow.css" />
     <link rel="stylesheet" href="/src/settingsLook.css" /> <!-- the Islet style of the settings -->
+    <link rel="stylesheet" href="/src/settingsFx.css" /> <!-- the new control styles -->
   <!-- End of the head. -->
   </head>
   <!-- The body holds everything you see. -->
@@ -39,6 +40,7 @@
     </div>
     <!-- Start the code that draws the sidebar and the rows. "module" lets the file use import. -->
     <script type="module" src="/src/settingsWindow.ts"></script>
+    <script type="module" src="/src/settingsFx.ts"></script> <!-- the new feel of the controls -->
   <!-- End of the body. -->
   </body>
 <!-- End of the page. -->
