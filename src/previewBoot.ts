@@ -12,7 +12,6 @@ export async function startPreview(): Promise<void> {
     ...(current === "edge" ? {} : { edgeLeft: "off", edgeRight: "off" }), // edge docks only on their own page
   });
   const read = Storage.prototype.getItem; // the real way to read storage
-  const { INTRO_WORD } = await import("./popups/introWord"); // the hand-written word, for the empty Home
   Storage.prototype.getItem = function (key: string) { // every read in this frame goes through here
     const text = read.call(this, key); // what is really saved
     if (key === "islet-home-layout") return "[]"; // no widgets in the preview: Home is empty (your saved layout is not touched)
@@ -80,14 +79,8 @@ export async function startPreview(): Promise<void> {
   style.textContent = "html,body{overflow:hidden!important}" // no scrollbars in the preview
     + "html[data-page=edge] body *{visibility:hidden!important}html[data-page=edge] .ed-dock,html[data-page=edge] .ed-dock *{visibility:visible!important}" // the Edge docks page shows the docks alone
     + "html[data-page=edge] .ed-dock:not(.away){transform:none!important;transition:none!important}"; // and keeps them slid out
-  style.textContent += ".home>:not(.preview-word){display:none!important}" // the empty Home: no Edit button, no tiles
-    + ".preview-word{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}" // the word sits in the middle
-    + ".preview-word svg{width:148px;height:70px;fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 0.5px #fff)}"; // drawn like the name in the settings corner
+  style.textContent += ".home-bar{display:none!important}"; // the empty Home in the preview shows the name only, no Edit button
   document.head.append(style); // switch it on
-  const word = document.createElement("div"); // the box for the word
-  word.className = "preview-word"; // styled above
-  word.innerHTML = INTRO_WORD; // "islet"
-  document.querySelector(".home")?.append(word); // inside Home, so other tabs do not show it
 
   const tab = (id: string) => () => { openIsland(); setTab(id); }; // the open island on one tab
   const rest = () => {}; // just the closed island

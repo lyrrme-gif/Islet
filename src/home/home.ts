@@ -26,6 +26,7 @@ import { GAP, MAX_COLS, MIN_COLS, fit, footprint, limitsFor, loadLayout, lookFor
 // Bring in the island state (which tab is chosen), the function that makes the open island wider, and the settings reader.
 import { state } from "../state";
 import { setOpenExtraWidth } from "../notch";
+import { INTRO_WORD } from "../popups/introWord"; // the hand-written name, shown while Home has no widgets
 // Bring in the tab switch (a click on a widget opens its tab).
 import { setTab } from "../tabs/tabs";
 // The widget gallery, and the way to make the open island taller for it.
@@ -650,6 +651,8 @@ function render(): void {
     // Collect the tile.
     tiles.push(tile);
   }
+  // No widgets at all: home.css shows the name and keeps the Edit button in sight.
+  page.toggleAttribute("data-empty", layout.length === 0);
   // Replace everything in the layer with the new tiles.
   // The "+" tile in free space, while editing.
   const free = editing ? plusPlace() : null;
@@ -724,6 +727,7 @@ export const homeTab: Tab = {
       <div class="home-stage">
         <div class="home-grid"></div>
       </div>
+      <div class="home-word">${INTRO_WORD}</div>
       <div class="home-bar">
         <button type="button" class="home-btn" data-act="edit">Edit</button>
       </div>`;

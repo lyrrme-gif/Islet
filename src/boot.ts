@@ -24,6 +24,8 @@ async function boot(): Promise<void> {
   await restoreIfWiped();
   // Still nothing saved after that = Islet's very first start on this PC.
   const firstStart = localStorage.length === 0;
+  // First start only: Home begins with no widgets (it shows the name and the Edit button). Someone who already uses Islet keeps their Home.
+  if (firstStart) localStorage.setItem("islet-home-layout", "[]");
   // 2. Start keeping the backup up to date (also catches everything the island writes while it starts).
   startBackup();
   // First start only: give the desktop Islet's default picture.

@@ -732,3 +732,9 @@ html[data-home-edit="on"] #dock {
 
 /* The one button on the edit shelf that opens the widget gallery. */
 .shelf-add { border: 0; border-radius: 999px; padding: 7px 16px; background: #2f6bff; color: #fff; font: 600 12px "Segoe UI", sans-serif; white-space: nowrap; cursor: pointer; box-shadow: 0 0 10px rgb(61 107 255 / 0.6); }
+
+/* Home with no widgets (a first start): the hand-written name in the middle, and the Edit button always in sight. */
+.home-word { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: none; } /* clicks pass through it */
+.home-word svg { width: 148px; height: 70px; fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px #fff); } /* white, with a soft edge */
+.home[data-empty][data-edit="off"] .home-word { display: flex; } /* only while empty and not being edited */
+.home[data-empty] .home-bar { opacity: 1; } /* no need to hover to find Edit */
