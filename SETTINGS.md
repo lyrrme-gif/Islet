@@ -200,3 +200,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - Wallpaper video fit (wallpaperDefaultFit: Original default | Fill | Stretch); the Wallpaper tab also has these three buttons for the playing video, remembered per video. Code: src/tabs/wallpaper.ts, wallpaper.html.
 - Startup animation (Island): On / Off, the island writes 'islet' by hand when the app starts.
 - Wallpaper has its own page: folders, look, sound, and when it pauses (now also: full screen On by default, focused app Off by default).
+- Settings window: grouped pages with icons, search, a live island preview, picture tiles for Look and Theme.

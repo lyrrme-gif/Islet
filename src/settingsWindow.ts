@@ -7,7 +7,11 @@ import { makeWhatsappPanel } from "./whatsappPanel";
 // THE SETTINGS WINDOW PAGE. It draws the sidebar (from SECTIONS) and the rows of the chosen section (from settingsOf), and writes every change with setSetting. It knows nothing about the island: the island will listen to the same store later (step 4).
 
 // Bring in the sections and the helper that gives the settings of one section.
-import { SECTIONS, settingsOf, type Setting } from "./settings";
+import type { Setting } from "./settings";
+// The pages (sidebar entries) and which setting goes where.
+import { PAGES, settingsOn, searchSettings } from "./settingsPages";
+// The live preview on top of a page.
+import { makeHero } from "./settingsHero";
 // Bring in the games panel (the list of games under the Game mode settings) and the function that tells us when the list changes.
 import { makeGamesPanel } from "./gamesPanel";
 // Bring in onGamesChange: it calls us when the game list changes, here or in the island window.
@@ -54,7 +58,9 @@ const rows = byId<HTMLElement>("rows");
 const resetAllButton = byId<HTMLButtonElement>("reset-all");
 
 // Which section is open now. It starts with the first one (Island).
-let currentSection: string = SECTIONS[0].id;
+let currentSection: string = PAGES[0].id;
+// What is typed in the search box ("" = not searching).
+let search = "";
 
 // Make a small element with a CSS class and some text. A helper so the code below stays short.
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -73,8 +79,10 @@ let syncers: (() => void)[] = [];
 
 // A choice drawn as a row of buttons, the chosen one filled in.
 function makeSegments(setting: Setting): HTMLElement {
+  // Look and theme are picked from little pictures.
+  const tiles = setting.id === "look" || setting.id === "theme";
   // The box around the buttons.
-  const box = make("div", "seg");
+  const box = make("div", tiles ? "tiles" : "seg");
   // One button per option.
   for (const option of setting.options ?? []) {
     // The button, marked when it is the current value.
@@ -84,6 +92,12 @@ function makeSegments(setting: Setting): HTMLElement {
     // A click chooses it.
     button.addEventListener("click", () => setSetting(setting.id, option.value));
     // Into the box.
+    // The picture goes above the words (the CSS draws it from the value).
+    if (tiles) {
+      const picture = make("i");
+      picture.dataset.v = option.value;
+      button.prepend(picture);
+    }
     box.append(button);
   }
   // Done.
@@ -167,7 +181,7 @@ function makeButtons(setting: Setting): HTMLElement {
 function makeFolder(setting: Setting): HTMLElement {
   const box = make("div", "folder");
   const chosen = String(getSetting(setting.id));
-  const path = make("span", "folder-path", chosen || "OBS's own folder");
+  const path = make("span", "folder-path", chosen || (setting.id === "recordFolder" ? "OBS's own folder" : "Default folder"));
   path.title = chosen;
   const choose = make("button", "reset", "Choose folder...");
   choose.type = "button";
@@ -412,7 +426,9 @@ function makeControl(setting: Setting): HTMLElement {
 // Build one row: label (and help) on the left, control + unit + reset button on the right.
 function makeRow(setting: Setting): HTMLElement {
   // The row box. A list of buttons needs the whole width, under its label.
-  const row = make("div", setting.control === "buttons" || setting.control === "dictlog" || setting.control === "whatsapp" ? "row stack" : "row");
+  // Picture tiles need the full width.
+  const wide = setting.id === "look" || setting.id === "theme";
+  const row = make("div", wide || setting.control === "buttons" || setting.control === "dictlog" || setting.control === "whatsapp" ? "row stack" : "row");
   // The left part.
   const left = make("div");
   // The label text.
@@ -440,38 +456,60 @@ function makeRow(setting: Setting): HTMLElement {
 }
 
 // Draw the sidebar: one button per section, the open one marked.
+// The search box is built once, so typing never loses the cursor.
+const searchBox = make("input");
+searchBox.type = "search";
+searchBox.placeholder = "Search settings";
+searchBox.addEventListener("input", () => {
+  search = searchBox.value.trim();
+  renderPage();
+});
+// One line under the page title.
+const about = make("p");
+about.id = "page-about";
+pageTitle.after(about);
+
 function renderSidebar(): void {
   // Remove the old buttons.
-  sidebar.replaceChildren();
-  // One button per section, in order.
-  for (const section of SECTIONS) {
-    // The button shows the section's label.
-    const button = make("button", section.id === currentSection ? "active" : "", section.label);
-    // A plain button, no form.
+  // Only the list under the search box is rebuilt.
+  if (!searchBox.isConnected) sidebar.append(searchBox, make("div"));
+  const list = sidebar.lastElementChild as HTMLElement;
+  list.replaceChildren();
+  let head = "";
+  for (const page of PAGES) {
+    // A new heading starts.
+    if (page.head !== head) list.append(make("h3", undefined, (head = page.head)));
+    const button = make("button", page.id === currentSection ? "active" : "");
     button.type = "button";
-    // Clicking it opens that section.
+    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${page.icon}"/></svg>`;
+    button.append(page.label);
     button.addEventListener("click", () => {
-      // Remember which section is open.
-      currentSection = section.id;
-      // Redraw the sidebar (to move the mark) and the page.
+      // Choosing a page ends a search.
+      currentSection = page.id;
+      search = searchBox.value = "";
       render();
     });
-    // Put it into the sidebar.
-    sidebar.append(button);
+    list.append(button);
   }
 }
 
 // Draw the right side: the title and the rows of the open section.
 function renderPage(): void {
   // Find the open section's entry to read its label.
-  const section = SECTIONS.find((entry) => entry.id === currentSection);
-  // Show the label as the title.
-  pageTitle.textContent = section ? section.label : "";
-  // Remove the old rows.
+  const page = PAGES.find((entry) => entry.id === currentSection)!;
+  pageTitle.textContent = search ? "Search" : page.label;
+  about.textContent = search ? `Settings matching "${search}"` : page.about;
   rows.replaceChildren();
-  // The old page's refreshers are gone with it.
   syncers = [];
-  // The Edge docks page starts with its preview.
+  // Searching: just the matching rows from every page.
+  if (search) {
+    const card = make("div", "card");
+    for (const setting of searchSettings(search)) if (!MUSIC_PLACES.includes(setting.id) && !IDLE_PLACES.includes(setting.id)) card.append(makeRow(setting));
+    rows.append(card.childElementCount ? card : make("p", undefined, "Nothing found."));
+    return;
+  }
+  // Idle and edge docks have previews of their own.
+  if (currentSection !== "idle" && currentSection !== "edge") rows.append(makeHero(page));
   if (currentSection === "edge") {
     const preview = makeEdgePreview();
     syncers.push(preview.update);
@@ -493,7 +531,7 @@ function renderPage(): void {
     return card;
   };
   // One row per setting of this section.
-  for (const setting of settingsOf(currentSection)) {
+  for (const setting of settingsOn(currentSection)) {
     // The three place settings of the music pill are edited in the preview pill, not with a drop-down: no row for them.
     if (MUSIC_PLACES.includes(setting.id)) continue;
     // The four place settings of the idle pill are edited in its preview pill too: no row for them, and the preview comes where the first one was.
