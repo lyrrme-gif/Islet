@@ -96,8 +96,8 @@ html, body {
 
 /* The island must cut off anything that sticks out of its rounded shape (the idle content, while the island is small). */
 #notch {
-  /* Hide whatever goes outside the pill. */
-  overflow: hidden;
+  /* Cut off whatever goes outside the pill. "clip", not "hidden": a hidden box can still be scrolled by the browser (focusing a field that sticks out), which slid everything inside to the left. */
+  overflow: clip;
 }
 
 /* The idle-full row (the div with id "idle" in index.html): the parts of the closed pill (clock, date, battery, weather). idle.ts puts the parts into the holders below and writes --idle-w (the width they need). */
