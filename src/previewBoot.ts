@@ -15,6 +15,7 @@ export async function startPreview(): Promise<void> {
   });
   let current = "island"; // the settings page being previewed
   const forced = (): Record<string, string | number> => ({ // what the preview changes in your settings (only in this frame, never saved)
+    voiceStatusPlace: "island", // the voice states show on the pill, never as subtitles
     islandVisibility: "always", islandAppHide: "off", islandFullscreenHide: "off", idleLook: "mini", idleSeconds: 3600, // the preview never hides
     shortcutsMode: current === "shortcuts" ? "always" : "off", // shortcut pills only on their own page
     ...(current === "edge" ? {} : { edgeLeft: "off", edgeRight: "off" }), // edge docks only on their own page
@@ -92,6 +93,7 @@ export async function startPreview(): Promise<void> {
   const { state } = await import("./state"); // is the island open?
   const views = await import("./engineTools/views"); // the answer cards
   const { previewSummary } = await import("./engineTools/listen"); // the summary card
+  const { showVoiceStatus, hideVoiceStatus } = await import("./popups/voiceStatus"); // Listening, Thinking ...
   const n = (window as unknown as { notch: Record<string, (...a: unknown[]) => void> }).notch; // the console tests
 
   const style = document.createElement("style"); // one extra rule for this frame
@@ -126,7 +128,7 @@ export async function startPreview(): Promise<void> {
     clipboard: [["Clipboard tab", tab("clipboard")], ["Copied", () => n.copied("text")]],
     timer: [["Timer tab", tab("timer")]],
     record: [["Record tab", tab("record")]],
-    voice: [["Subtitle", () => n.subtitle("Opening Spotify")]],
+    voice: (["listening", "thinking", "dictating", "handsfree", "writing"] as const).map((kind) => [kind === "handsfree" ? "Hands-free" : kind[0].toUpperCase() + kind.slice(1), () => showVoiceStatus(kind)]), // the voice states, always on the pill
   };
   const list = (page: string) => scenes[page] ?? [["Closed", rest]]; // pages without their own
   await (navigator as unknown as { getBattery?: () => Promise<unknown> }).getBattery?.().catch(() => {}); // wait for the battery, so the pill is never shown half filled
@@ -145,6 +147,7 @@ export async function startPreview(): Promise<void> {
       ["alert","bluetooth","brightness","copied","discord","downloads","engine-chip","gamemode","intro","lockkeys","music","notifications","power","record","shazam","timer","todo-reminder","volume","whatsapp","wifi","voice-view","translate-card","listen-card"].forEach((id) => endActivity(id));
       for (const off of ["musicOff", "gamemodeOff", "discordOff"]) n[off]?.();
       closeForDrop();
+      hideVoiceStatus(); // forget the voice state shown before
       emit("cursor-pos", [0, 500]);
       setTimeout(list(page)[index][1], 350);
     },
