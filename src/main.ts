@@ -67,6 +67,8 @@ import { initDictation } from "./dictate";
 import { initCopied, showCopied } from "./popups/copied";
 // Bring in the engine bridge (task 139, P1): initEngineActions lets the voice engine run tools that live in the page; testEngineAction is for the console test.
 import { initEngineActions, testEngineAction } from "./engineActions";
+// The "done" sound: initDoneSound plays it when the engine finishes doing something.
+import { initDoneSound } from "./doneSound";
 // The engine tools that live in the page (task 139): importing this registers them all with the bridge.
 import "./engineTools/index";
 
@@ -298,6 +300,8 @@ initWhatsappPhoto();
 initCopied();
 // Start the engine bridge (task 139, P1): the voice engine can now run tools that live in the page and show their chip on the island.
 initEngineActions();
+// Play the "done" sound after each finished action.
+initDoneSound();
 
 // Start game mode: from now on, when one of your games is in front, the island becomes a slim pill with FPS, CPU, GPU and RAM. The first start also scans the PC for installed games.
 initGameMode();

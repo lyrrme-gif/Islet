@@ -193,6 +193,8 @@ fn run_fast(app: AppHandle, fast: fastpath::Fast) -> u64 {
         // The tool and its arguments.
         let (name, args) = fastpath::to_call(&fast);
         let outcome = enginetools::run(name, &args);
+        // A fast command ran a tool too, so say so (the done sound listens for this).
+        let _ = app.emit("engine-tool", json!({ "turn": turn, "name": name, "ok": outcome.ok, "text": outcome.text }));
         // Tell the page what happened.
         if outcome.ok {
             let _ = app.emit("engine-done", json!({ "turn": turn, "text": "", "cancelled": false }));

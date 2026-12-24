@@ -35,7 +35,7 @@ const MOVES: [string, RegExp, string][] = [ // [old section, ids, new page]: eve
   ["tabs", /^(obs|record)/, "record"],
   ["engine", /^(voice(?!View)|dictation|subtitles)/, "voice"],
   ["engine", /^(translate|interpreter)/, "translate"],
-  ["engine", /^(listen|stats|speedTest|voiceView|netView|topApps|prayer|engineChip)/, "cards"],
+  ["engine", /^(listen|stats|speedTest|voiceView|netView|topApps|prayer|engineChip|doneSound)/, "cards"],
 ];
 
 export const pageOf = (s: Setting): string => MOVES.find(([from, ids]) => s.section === from && ids.test(s.id))?.[2] ?? s.section; // the page of one setting
