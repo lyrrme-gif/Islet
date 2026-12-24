@@ -1,7 +1,8 @@
 <!-- Tells the browser this is a modern HTML5 page. -->
 <!doctype html>
 <!-- The root of the page; lang="en" says the text is English. -->
-<html lang="en">
+<!-- data-booting keeps the island out of sight while it starts; src/popups/intro.ts lifts it. -->
+<html lang="en" data-booting="all">
   <!-- The head holds information ABOUT the page (not shown on screen). -->
   <head>
     <!-- The text encoding, so every character is read correctly. -->
@@ -10,6 +11,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- The name shown on the browser tab. -->
     <title>Islet</title>
+    <style>
+      /* While starting, the normal pill is not shown, so the startup animation is the first thing seen. */
+      html[data-booting="all"] #app { visibility: hidden; animation: boot-safety 0s 6s forwards; } /* if the start ever fails, the island still shows after 6 s */
+      html[data-booting] #idle { opacity: 0 !important; transition: none !important; } /* no date or battery while the island grows */
+      @keyframes boot-safety { to { visibility: visible; } } /* the safety net */
+    </style>
     <!-- Loads our style file (src/style.css) so the page gets its look. -->
     <link rel="stylesheet" href="/src/style.css" />
     <!-- Loads the look of the tabs and the dock (src/tabs/tabs.css). -->

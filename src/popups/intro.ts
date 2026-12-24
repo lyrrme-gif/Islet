@@ -18,8 +18,18 @@ export function playIntro(): void {
   showActivity("intro", 3600); // grow the island
 }
 
-// main.ts calls this once at start. The short wait lets the island appear first.
+// Show the island again (index.html hides it while starting): "idle" keeps only the date, battery ... hidden, nothing = show all.
+function reveal(stage?: "idle"): void {
+  if (stage) document.documentElement.dataset.booting = stage; // part of it
+  else delete document.documentElement.dataset.booting; // everything
+}
+
+// main.ts calls this once at start. The short wait lets the island take its place while still hidden.
 export function initIntro(): void {
-  if (getSetting("introAnimation") === "off" || location.search.includes("preview")) return; // switched off in Settings
-  window.setTimeout(playIntro, 700); // after the page settled
+  if (getSetting("introAnimation") === "off" || location.search.includes("preview")) return reveal(); // switched off in Settings (or the preview): show the island at once
+  window.setTimeout(() => {
+    playIntro(); // the animation takes the island first
+    reveal("idle"); // then the island is shown, growing
+    window.setTimeout(reveal, 800); // the pill's own content is free again once the animation covers it
+  }, 150); // after the page settled
 }
