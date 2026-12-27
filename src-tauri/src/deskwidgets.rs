@@ -5,6 +5,8 @@ use windows::Win32::Foundation::{HWND, RECT}; // a window's number and place
 use windows::Win32::Graphics::Gdi::{CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, SelectObject, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS}; // a picture in memory
 use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS}; // ask a window to draw itself
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowRect, IsWindow, SetWindowLongPtrW, GWLP_HWNDPARENT}; // find the desktop, check a window, set the owner
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON}; // is the mouse button down?
+use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON}; // are the buttons swapped?
 use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE}; // change only the front-to-back order
 
 // Show or remove one widget. "async": windows must not be built inside a plain command.
@@ -100,6 +102,25 @@ fn edit_while_open(app: &AppHandle, gallery: &tauri::WebviewWindow) {
             let _ = app.emit("desk-edit", false);
         }
     });
+}
+
+// A widget is being held: the gallery turns invisible until the mouse button is let go.
+// Rust watches the button, because a page hears nothing of it during Windows' own window drag.
+#[tauri::command]
+pub async fn desk_hold(app: AppHandle) {
+    if app.get_webview_window("desk-gallery").is_none() {
+        return; // no menu to hide
+    }
+    let _ = app.emit_to("desk-gallery", "desk-held", true); // fade out
+    let _ = tauri::async_runtime::spawn_blocking(|| {
+        // The main button is the right one when the user swapped the mouse buttons.
+        let button = if unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0 { VK_RBUTTON } else { VK_LBUTTON };
+        while unsafe { GetAsyncKeyState(button.0 as i32) } < 0 {
+            std::thread::sleep(std::time::Duration::from_millis(30)); // still held: look again soon
+        }
+    })
+    .await;
+    let _ = app.emit_to("desk-gallery", "desk-held", false); // let go: show it again
 }
 
 // Send the calling widget to the very back, so the taskbar and every app are drawn over it.

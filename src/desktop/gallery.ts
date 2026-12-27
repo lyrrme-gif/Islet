@@ -15,6 +15,7 @@ card.innerHTML = '<header><h2>Widgets <small>drag one to the desktop</small></h2
 card.querySelector("header")!.addEventListener("mousedown", (e) => { if (!(e.target as Element).closest("button")) void getCurrentWindow().startDragging(); }); // move it by the top
 card.querySelector<HTMLElement>(".close")!.onclick = () => void invoke("desktop_widget", { kind: "gallery", on: false }); // close
 const list = card.querySelector("ul")!; // the tiles
+void getCurrentWindow().listen<boolean>("desk-held", ({ payload }) => document.body.classList.toggle("held", payload)); // a widget is held: get out of sight
 
 // A small live copy of one widget.
 function preview(box: HTMLElement, kind: string): void {
@@ -51,15 +52,18 @@ for (const [id, kind, name, about] of CATALOG) { // one tile per widget
   button.onclick = () => { setSetting(id, getSetting(id) === "on" ? "off" : "on"); show(); }; // the island window hears this and opens or closes it
   show();
   // Drag the preview out of this window and let go: the widget appears there.
+  let from = [0, 0]; // where the press began
   stage.onpointerdown = (e) => {
     if (e.button !== 0 || getSetting(id) === "on") return; // already on the desktop: drag it there
     stage.setPointerCapture(e.pointerId); // keep hearing the mouse outside the window
     stage.classList.add("dragging");
+    from = [e.clientX, e.clientY]; // where the press began
+    void invoke("desk_hold"); // hide the menu while it is carried
   };
   stage.onpointerup = async (e) => {
     if (!stage.classList.contains("dragging")) return;
     stage.classList.remove("dragging");
-    if (e.clientX >= 0 && e.clientY >= 0 && e.clientX < innerWidth && e.clientY < innerHeight) return; // let go inside: nothing
+    if (Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 12) return; // only a click: nothing (the hidden menu is no place to miss)
     const at = await cursorPosition(), [w, h] = SIZES[kind]; // where the mouse is, in screen dots
     localStorage.setItem(`islet-desk-${kind}`, JSON.stringify({ x: Math.round(at.x - (w / 2) * devicePixelRatio), y: Math.round(at.y - (h / 2) * devicePixelRatio) })); // the widget reads this when it opens
     setSetting(id, "on");
