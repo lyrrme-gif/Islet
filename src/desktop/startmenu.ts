@@ -56,7 +56,16 @@ function draw(): void {
 // Each time the menu opens: look, name, a fresh list.
 async function refresh(): Promise<void> {
   search.value = "";
-  apps = await invoke<App[]>("list_apps");
+  const list = await invoke<App[]>("list_apps");
+  apps = list.filter(([name]) => !/documentation|readme|read me|elamigos|application verifier|website|help$/i.test(name)); // not real apps
+  // First time only: start with the same apps as the Windows taskbar.
+  try {
+    if (localStorage.getItem("islet-start-pins") === null) {
+      const bar = await invoke<{ name: string }[]>("taskbar_pins");
+      const paths = bar.flatMap((pin) => apps.filter((app) => app[0].toLowerCase() === pin.name.toLowerCase()).map((app) => app[1]));
+      if (paths.length) localStorage.setItem("islet-start-pins", JSON.stringify(paths));
+    }
+  } catch { /* no pins then */ }
   draw();
   document.querySelector("main")!.scrollTop = 0;
   search.focus();
