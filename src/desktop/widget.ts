@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core"; // Rust commands
 import { currentMonitor, cursorPosition, getCurrentWindow, PhysicalPosition } from "@tauri-apps/api/window"; // this window
 import { CATALOG } from "./catalog"; // every widget
 import { LIVE } from "./live"; // the moving widgets
-import { setSetting } from "../settingsStore"; // switch a widget off
+import { getSetting, setSetting } from "../settingsStore"; // read a switch, switch a widget off
 import { makeGlass } from "./glass"; // the liquid glass
 import { card as glassCard } from "./shapes"; // the glass card's shape
 import { addHandle } from "./size"; // resize by the corner
@@ -41,13 +41,13 @@ async function keepPlace(): Promise<void> {
   await glass?.shoot(); // the first picture
 }
 void keepPlace(); // start it
-// The glass follows the wallpaper: picture after picture while a live one moves, else only when the wallpaper changes.
+// The glass follows the wallpaper: picture after picture while a live one moves (the "Live glass" switch), else only when the wallpaper changes.
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 async function followWallpaper(): Promise<void> {
   let seen = ""; // the desktop as last looked at
   for (;;) {
     const now = await invoke<string>("desk_wall").catch(() => seen);
-    if (now === "live") { await glass!.shoot(); await pause(100); } // about 8 pictures a second
+    if (now.startsWith("live") && getSetting("deskGlassLive") === "on") { await glass!.shoot(); await pause(100); } // about 8 pictures a second
     else {
       if (seen && now !== seen) { await glass!.shoot(); await pause(1500); await glass!.shoot(); } // Windows fades to the new one: look again after
       await pause(1000);

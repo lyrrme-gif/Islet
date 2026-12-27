@@ -10,9 +10,12 @@ import { SKINS } from "./rainmeter"; // the see-through skins
 const SIZES: Record<string, [number, number]> = { music: [360, 230], day: [660, 240], visualizer: [660, 200] };
 const card = document.getElementById("card")!; // the panel
 document.body.className = "gallery"; // its look
-card.innerHTML = '<header><h2>Widgets <small>drag one to the desktop</small></h2><button class="close" aria-label="Close">\u2715</button></header><ul></ul>';
-card.querySelector("header")!.addEventListener("mousedown", (e) => { if (!(e.target as Element).closest("button")) void getCurrentWindow().startDragging(); }); // move it by the top
+card.innerHTML = '<header><h2>Widgets <small>drag one to the desktop</small></h2><label title="Off: the glass takes one picture of a live wallpaper instead of following it. Lighter on the PC."><input type="checkbox" class="live"> Glass follows live wallpaper</label><button class="close" aria-label="Close">\u2715</button></header><ul></ul>';
+card.querySelector("header")!.addEventListener("mousedown", (e) => { if (!(e.target as Element).closest("button, label")) void getCurrentWindow().startDragging(); }); // move it by the top
 card.querySelector<HTMLElement>(".close")!.onclick = () => void invoke("desktop_widget", { kind: "gallery", on: false }); // close
+const live = card.querySelector<HTMLInputElement>(".live")!; // the "Live glass" switch
+live.checked = getSetting("deskGlassLive") === "on";
+live.onchange = () => setSetting("deskGlassLive", live.checked ? "on" : "off"); // the widgets hear this at once
 const list = card.querySelector("ul")!; // the tiles
 void getCurrentWindow().listen<boolean>("desk-held", ({ payload }) => document.body.classList.toggle("held", payload)); // a widget is held: get out of sight
 

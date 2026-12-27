@@ -48,9 +48,10 @@ fn push_state(app: &AppHandle) {
     }
 }
 
-// Is a live wallpaper moving where it can be seen? The desktop widgets' glass asks this.
-pub fn moving(app: &AppHandle) -> bool {
-    app.get_webview_window(LABEL).is_some() && !GAME_ON.load(Ordering::Relaxed) && !LOCKED.load(Ordering::Relaxed) && !FULL_ON.load(Ordering::Relaxed)
+// The video of the live wallpaper, if one is moving where it can be seen. The desktop widgets' glass asks this.
+pub fn moving(app: &AppHandle) -> Option<String> {
+    let seen = app.get_webview_window(LABEL).is_some() && !GAME_ON.load(Ordering::Relaxed) && !LOCKED.load(Ordering::Relaxed) && !FULL_ON.load(Ordering::Relaxed);
+    if seen { CURRENT.lock().unwrap().clone() } else { None } // which video it is
 }
 
 // gamemode.rs calls this whenever a game starts or closes. "on" = a game is running.

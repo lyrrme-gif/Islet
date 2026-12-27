@@ -116,11 +116,11 @@ pub fn desk_sink(window: tauri::WebviewWindow) {
     }
 }
 
-// What the desktop looks like right now, as a short text: "live" while a live wallpaper moves, else the time Windows last wrote the wallpaper picture.
+// What the desktop looks like right now, as a short text: "live <video>" while a live wallpaper moves, else the time Windows last wrote the wallpaper picture.
 #[tauri::command]
 pub fn desk_wall(app: AppHandle) -> String {
-    if crate::wallpaper::moving(&app) {
-        return "live".into();
+    if let Some(video) = crate::wallpaper::moving(&app) {
+        return format!("live {video}"); // another video is another text
     }
     // Windows keeps a copy of the current wallpaper here and rewrites it on every change.
     let copy = std::path::PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(r"Microsoft\Windows\Themes\TranscodedWallpaper");
