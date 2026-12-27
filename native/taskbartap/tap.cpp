@@ -92,13 +92,12 @@ static void Cover(wux::FrameworkElement const& part, wux::Shapes::Shape const& b
 }  // end of Cover
 
 // work out where the rounded pieces go
-static std::vector<Box> Layout(wux::Shapes::Shape const& back, Parts const& apps, Parts const& trays, bool full) {
+static std::vector<Box> Layout(wux::Shapes::Shape const& back, Parts const& apps, Parts const& trays) {
     float width = static_cast<float>(back.ActualWidth()), height = static_cast<float>(back.ActualHeight());  // size of the bar
     if (width < 1 || height < 1) return {};  // not shown yet
     if (width < 600) return {{0, 0, width, height}};  // a small pop-up background: one piece
     float top = height >= 56 ? 10.0f : 4.0f;  // the room for the water: more on a taller taskbar
     float deep = height - top - 2;  // how tall the glass is
-    if (full) return {{4, top, width - 8, deep}};  // water on: one bar from end to end, so it can swell anywhere
     std::vector<Box> boxes;  // the answer
     for (auto const* list : {&apps, &trays}) {  // first the apps, then the tray
         float left = width, right = 0;  // nothing found yet
@@ -159,7 +158,7 @@ static bool Update(Piece& piece, Frame const& frame, Parts const& apps, Parts co
         bool fresh = piece.look != look;  // a new look?
         if (fresh || frame.relayout) {  // time to measure the bar again
             Space(apps, true);  // room between the buttons (new apps too)
-            auto boxes = piece.line ? std::vector<Box>{} : Layout(shape, apps, trays, frame.water);  // where the pieces go (the line has none)
+            auto boxes = piece.line ? std::vector<Box>{} : Layout(shape, apps, trays);  // where the pieces go (the line has none)
             if (fresh || !Same(boxes, piece.boxes)) shape.Fill(wux::Media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));  // hide Windows' own paint
             fresh = fresh || boxes.size() != piece.boxes.size();  // a different number of pieces
             piece.boxes = boxes;  // the new goal
@@ -186,11 +185,17 @@ static bool Update(Piece& piece, Frame const& frame, Parts const& apps, Parts co
             changed = Ease(at.y, goal.y, part, 0.3f) || changed;  // and the height
             changed = Ease(at.w, goal.w, part, 0.3f) || changed;  // and the width
             changed = Ease(at.h, goal.h, part, 0.3f) || changed;  // and the depth
-            float want = 0;  // how strong the swell should be
-            if (frame.water && frame.reach && at.y > 0 && frame.x > at.x - 20 && frame.x < at.x + at.w + 20)  // cursor close to this piece
-                want = (std::max)(0.0f, 1 - (std::max)(0.0f, at.y - frame.y) / 50);  // stronger the closer it gets
-            if (want > 0 && water.power == 0) water.x = frame.x;  // a new swell starts under the cursor
-            if (want > 0) changed = Ease(water.x, frame.x, part, 0.5f) || changed;  // it follows the cursor
+            float want = 0;  // how strong the water should be
+            if (frame.water && frame.reach) {  // the cursor is around the bar
+                float dx = (std::max)({at.x - frame.x, frame.x - (at.x + at.w), 0.0f});  // how far beside the piece
+                float dy = (std::max)({at.y - frame.y, frame.y - (at.y + at.h), 0.0f});  // how far above or below it
+                want = (std::max)(0.0f, 1 - std::sqrt(dx * dx + dy * dy) / 45);  // stronger the closer it gets
+            }  // end of strength
+            if (want > 0) {  // the water follows the cursor
+                if (water.power == 0) { water.x = frame.x; water.y = frame.y; }  // a new swell starts right there
+                changed = Ease(water.x, frame.x, part, 0.5f) || changed;  // along
+                changed = Ease(water.y, frame.y, part, 0.5f) || changed;  // and up or down
+            }  // end of following
             changed = Ease(water.power, want, part, 0.01f) || changed;  // it rises and sinks softly
             if (changed) { Place(piece.shown[i], at, water); moving = true; }  // redraw this piece
         }  // end of pieces

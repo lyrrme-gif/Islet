@@ -3,7 +3,8 @@
 #include <windows.graphics.interop.h>      // handing a Direct2D outline to the drawing engine
 #include <winrt/Windows.Graphics.h>        // the "this is an outline" interface
 
-struct Water { float x = 0, power = 0; };  // where the swell is (along the bar) and how strong (0 to 1)
+struct Water { float x = 0, y = 0, power = 0; };  // where the cursor pulls from (bar coordinates) and how strongly (0 to 1)
+static constexpr float SIDE = 10;  // free room at each end of a piece for its swell
 
 // a wrapper so the drawing engine can read our Direct2D outline
 struct Outline : winrt::implements<Outline, winrt::Windows::Graphics::IGeometrySource2D, ABI::Windows::Graphics::IGeometrySource2DInterop> {
@@ -22,33 +23,55 @@ static ID2D1Factory* Shapes() {
     return factory.get();  // give it
 }  // end of Shapes
 
-// a rounded rectangle of width w and height h, starting "rise" down, whose top edge can bulge up into that space
+// one point of the outline: where it is, and which way is "outward" there
+struct Dot { float x, y, nx, ny; };
+
+// walk once around a rounded rectangle (w by h, corner size r), a point every couple of pixels
+static std::vector<Dot> Around(float w, float h, float r) {
+    std::vector<Dot> dots;  // the answer
+    auto side = [&](float x, float y, float dx, float dy, float length, float nx, float ny) {  // a straight side
+        int steps = (std::max)(1, static_cast<int>(length / 2));  // one point every 2 pixels
+        for (int i = 0; i < steps; i++) dots.push_back({x + dx * length * i / steps, y + dy * length * i / steps, nx, ny});  // add them
+    };  // end of side
+    auto corner = [&](float cx, float cy, float from) {  // a quarter circle around (cx, cy), starting at angle "from"
+        for (int i = 0; i < 12; i++) {  // twelve points
+            float angle = from + 1.5707963f * i / 12;  // the angle of this one
+            dots.push_back({cx + r * std::cos(angle), cy + r * std::sin(angle), std::cos(angle), std::sin(angle)});  // add it
+        }  // end of points
+    };  // end of corner
+    side(r, 0, 1, 0, w - 2 * r, 0, -1);      // top, left to right
+    corner(w - r, r, -1.5707963f);           // top right corner
+    side(w, r, 0, 1, h - 2 * r, 1, 0);       // right end, downward
+    corner(w - r, h - r, 0);                 // bottom right corner
+    side(w - r, h, -1, 0, w - 2 * r, 0, 1);  // bottom, right to left
+    corner(r, h - r, 1.5707963f);            // bottom left corner
+    side(0, h - r, 0, -1, h - 2 * r, -1, 0); // left end, upward
+    corner(r, r, 3.1415927f);                // top left corner
+    return dots;  // the whole way round
+}  // end of Around
+
+// the outline of a piece, pushed outward like water where the cursor is near. "left" and "top" = where the piece is on the bar.
 static wuc::CompositionPath Swollen(float w, float h, float rise, Water const& water, float left) {
     auto outline = winrt::make_self<Outline>();  // the wrapper
     winrt::check_hresult(Shapes()->CreatePathGeometry(outline->path.put()));  // an empty outline
     winrt::com_ptr<ID2D1GeometrySink> pen;  // the pen that draws it
     winrt::check_hresult(outline->path->Open(pen.put()));  // start drawing
-    float r = (std::min)({16.0f, w / 2, h / 2}), top = rise, bottom = rise + h;  // corner size, top and bottom
-    auto corner = [&](float x, float y) {  // a quarter circle to (x, y)
-        pen->AddArc(D2D1::ArcSegment({x, y}, {r, r}, 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));  // draw it
-    };  // end of corner
-    pen->BeginFigure({r, top}, D2D1_FIGURE_BEGIN_FILLED);  // start after the top left corner
-    if (water.power > 0.002f) {  // there is a swell to draw
-        float centre = water.x - left;  // where it is on this piece
-        for (float x = (std::max)(r + 3, centre - 150); x < (std::min)(w - r, centre + 150); x += 3) {  // walk along the top near the cursor
-            float away = (x - centre) / 45;  // how far from the cursor
-            float ends = (std::min)(1.0f, (std::min)(x - r, w - r - x) / 16);  // flatten near the corners
-            pen->AddLine({x, top - rise * water.power * ends * std::exp(-away * away)});  // a smooth hill
-        }  // end of walk
-    }  // end of swell
-    pen->AddLine({w - r, top});  // to the top right corner
-    corner(w, top + r);  // round it
-    pen->AddLine({w, bottom - r});  // down the right side
-    corner(w - r, bottom);  // round it
-    pen->AddLine({r, bottom});  // along the bottom
-    corner(0, bottom - r);  // round it
-    pen->AddLine({0, top + r});  // up the left side
-    corner(r, top);  // round it
+    auto dots = Around(w, h, (std::min)({16.0f, w / 2, h / 2}));  // the calm outline
+    float cx = water.x - left, cy = water.y - rise;  // the cursor, measured from the piece
+    auto gap = [&](Dot const& d) { return (d.x - cx) * (d.x - cx) + (d.y - cy) * (d.y - cy); };  // distance to it, squared
+    float closest = 1e12f;  // the smallest distance found
+    for (auto const& d : dots) closest = (std::min)(closest, gap(d));  // look at every point
+    bool first = true;  // the first point starts the shape
+    for (auto const& d : dots) {  // each point
+        float near1 = std::exp(-(gap(d) - closest) / (30.0f * 30.0f));  // 1 at the closest point, fading smoothly around it
+        float up = (std::max)(0.0f, -d.ny);  // how much this point belongs to the top
+        float push = water.power * near1 * (9 - 2 * up);  // how far outward
+        float dip = water.power * 3 * up;  // the calm top sinks a little, so the hill has room to rise
+        D2D1_POINT_2F point{SIDE + d.x + d.nx * push, rise + d.y + d.ny * push + dip};  // the new place
+        if (first) pen->BeginFigure(point, D2D1_FIGURE_BEGIN_FILLED);  // start there
+        else pen->AddLine(point);  // or draw to it
+        first = false;  // started
+    }  // end of points
     pen->EndFigure(D2D1_FIGURE_END_CLOSED);  // close the shape
     winrt::check_hresult(pen->Close());  // finished
     return wuc::CompositionPath(outline.as<winrt::Windows::Graphics::IGeometrySource2D>());  // ready for the drawing engine

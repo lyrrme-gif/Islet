@@ -19,10 +19,10 @@ struct Shown {
 // move, resize and swell one piece. The painted area starts above the piece, to leave room for the swell.
 static void Place(Shown const& shown, Box const& box, Water const& water) {
     float rise = box.y;  // the free room between the piece and the top of the bar
-    shown.glass.Offset({box.x, box.y - rise, 0});  // where
-    shown.glass.Size({box.w, box.h + rise});  // how big
+    shown.glass.Offset({box.x - SIDE, box.y - rise, 0});  // where
+    shown.glass.Size({box.w + 2 * SIDE, box.h + rise});  // how big
     shown.outline.Path(Swollen(box.w, box.h, rise, water, box.x));  // the outline follows
-    if (shown.shade) shown.shade.Size({box.w, box.h + rise});  // and the black fade
+    if (shown.shade) shown.shade.Size({box.w + 2 * SIDE, box.h + rise});  // and the black fade
 }  // end of Place
 
 // draw the pieces into one container and remember them in "list"
