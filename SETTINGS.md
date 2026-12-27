@@ -210,3 +210,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - Desktop widgets: a look for each widget (Black / Glass / Frost tabs in the widget gallery; Day and Visualizer have one default look). New Prayer widget (uses Weather: city and Prayer times country).
 - Desktop widgets: Prayer reminder glow (On default): the coming prayer glows in its last 10 minutes.
 - Tray > Widget layouts: Chill, Focus, My layout; load one or save the desktop into it.
+- Desktop widgets: Snap widgets into line (On default): edit mode lines widgets up with each other and the screen middle.

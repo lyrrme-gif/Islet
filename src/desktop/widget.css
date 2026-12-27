@@ -71,3 +71,6 @@ html.style-black body:not(.gallery)::before { content: ""; position: fixed; inse
 .pray li.next { position: relative; }
 .soon .pray li.next::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 14px 2px #ffd98a, inset 0 0 10px #ffd98a80; animation: soon 2.400s ease-in-out infinite; }
 @keyframes soon { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+/* The snapping lines */
+body.guides { padding: 0; } .guides i { position: fixed; background: #4ea1ff; box-shadow: 0 0 4px #4ea1ff; }
+.guides .upright { top: 0; bottom: 0; width: 1px; } .guides .flat { left: 0; right: 0; height: 1px; } .guides i[hidden] { display: none; }

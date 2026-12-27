@@ -12,6 +12,10 @@ use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_BOTTOM, SWP_NOA
 // Show or remove one widget. "async": windows must not be built inside a plain command.
 #[tauri::command]
 pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<(), String> {
+    // The snapping lines' sheet covers the whole main screen; every click passes through it.
+    if kind == "guides" {
+        return guides(&app, on);
+    }
     // Size and first place (from the right edge of the main screen) of each kind.
     let (width, height, top, right) = match kind.as_str() {
         "music" => (360.0, 230.0, 400.0, 30.0),
@@ -69,6 +73,51 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
         }
     }
     Ok(())
+}
+
+// Open or close the see-through sheet for the snapping lines (only while the widgets are being edited).
+fn guides(app: &AppHandle, on: bool) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("desk-guides") {
+        if !on {
+            window.destroy().map_err(|e| e.to_string())?;
+        }
+        return Ok(());
+    }
+    if !on {
+        return Ok(());
+    }
+    let screen = app.primary_monitor().map_err(|e| e.to_string())?.ok_or("no screen")?;
+    let size = screen.size().to_logical::<f64>(screen.scale_factor()); // the screen in page pixels
+    let window = WebviewWindowBuilder::new(app, "desk-guides", WebviewUrl::App("desktop.html#guides".into()))
+        .title("Islet guides")
+        .inner_size(size.width, size.height)
+        .position(0.0, 0.0)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .resizable(false)
+        .skip_taskbar(true)
+        .focused(false)
+        .always_on_top(true) // the lines are drawn over the widgets
+        .build()
+        .map_err(|e| e.to_string())?;
+    window.set_ignore_cursor_events(true).map_err(|e| e.to_string()) // clicks go through it
+}
+
+// The other widgets on screen, for snapping: kind, left, top, width, height (screen dots).
+#[tauri::command]
+pub fn desk_others(app: AppHandle, window: tauri::WebviewWindow) -> Vec<(String, i32, i32, u32, u32)> {
+    app.webview_windows()
+        .iter()
+        .filter_map(|(label, other)| {
+            let kind = label.strip_prefix("desk-")?; // widgets only
+            if label == window.label() || matches!(kind, "gallery" | "done" | "guides") {
+                return None;
+            }
+            let (at, size) = (other.outer_position().ok()?, other.outer_size().ok()?);
+            Some((kind.to_string(), at.x, at.y, size.width, size.height))
+        })
+        .collect()
 }
 
 // Turn edit mode on for as long as this gallery window lives. If it was already on, leave it on afterwards.

@@ -24,7 +24,7 @@ export const LIVE: Record<string, (card: HTMLElement) => void> = {
     let song: Session | undefined; // the newest answer
     let asked = "", lines: { t: number; text: string }[] = [], wait = true; // lyrics: the song asked for, its timed lines, still searching?
     let tinted = ""; // the cover the glow colour was taken from
-    const lyrics = lyricsView(box.nextElementSibling as HTMLElement, (ms) => send("seek", ms)); // the lyric column
+    const lyrics = lyricsView(box.nextElementSibling as HTMLElement, (ms) => { if (!document.documentElement.classList.contains("edit")) send("seek", ms); }); // the lyric column (a click in edit mode is a drag, not a jump)
     art.addEventListener("click", () => { if (box.dataset.size === "small" && !document.documentElement.classList.contains("edit")) send("toggle"); }); // small: the cover plays or pauses
     void listen<{ key: string; pending: boolean; lyrics: { lines: { t: number; text: string }[] } }>("lyrics", ({ payload }) => { if (payload.key === asked) { lines = payload.lyrics.lines; wait = payload.pending; } }).catch(() => {}); // Rust answers
     const send = (action: string, positionMs = 0) => { if (song) void invoke("media_control", { app: song.app, action, positionMs }); };

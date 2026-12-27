@@ -2,5 +2,6 @@
 import { loadSettings } from "../settingsStore"; // the saved settings
 loadSettings(); // read them before anything asks
 if (location.hash === "#gallery") void import("./gallery"); // the list of widgets
+else if (location.hash === "#guides") void import("./guides"); // the snapping lines
 else if (location.hash === "#done") void import("./done"); // the button that ends edit mode
 else void import("./size").then((s) => s.applySize().catch((e) => console.warn("size", e))).then(() => import("./widget")); // size it, then one widget

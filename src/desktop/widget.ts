@@ -9,6 +9,7 @@ import { makeGlass } from "./glass"; // the liquid glass
 import { makeFilm } from "./film"; // the live video behind the glass
 import { card as glassCard } from "./shapes"; // the glass card's shape
 import { addHandle } from "./size"; // resize by the corner
+import { dragWidget } from "./snap"; // dragging with snapping
 import { SKINS } from "./rainmeter"; // the see-through skins
 
 const kind = location.hash.slice(1); // which widget this is
@@ -96,25 +97,8 @@ window.addEventListener("resize", () => { cancelAnimationFrame(frame); frame = r
 if (kind === "visualizer") window.setInterval(() => void invoke("desk_sink"), 1000); // stay behind the taskbar, whatever happens
 // Holding a widget in edit mode (moving or resizing it) hides the gallery until the button is let go.
 document.addEventListener("pointerdown", (e) => { if (e.button === 0 && document.documentElement.classList.contains("edit") && !(e.target as Element).closest("button, input, textarea, label")) void invoke("desk_hold"); }, true); // "true": heard before the drag starts
-// Drag from anywhere except a button.
-card.addEventListener("mousedown", (e) => { if (kind !== "visualizer" && e.button === 0 && document.documentElement.classList.contains("edit") && !(e.target as Element).closest("button, input, textarea, label")) { void glass?.shoot(); void own.startDragging(); } }); // one new picture per drag
-
-// The wave is moved by hand: during Windows' own window drag the mouse cannot go down past the taskbar.
-if (kind === "visualizer") card.addEventListener("pointerdown", async (down) => {
-  if (down.button !== 0 || !document.documentElement.classList.contains("edit")) return; // left button, edit mode only
-  card.setPointerCapture(down.pointerId); // keep hearing the mouse outside the window
-  let held = true, busy = false; // button still down, a move still running
-  card.onpointerup = card.onpointercancel = () => { held = false; card.onpointermove = null; }; // let go
-  const from = await cursorPosition(), at = await own.outerPosition(), size = await own.outerSize(), screen_ = await currentMonitor(); // where it all began
-  const lowest = screen_ ? screen_.position.y + screen_.size.height - Math.round(size.height * 0.7) : Infinity; // the wave's flat edge (140 of 200) stops at the screen's bottom
-  card.onpointermove = async () => {
-    if (busy || !held) return; // one move at a time
-    busy = true;
-    const now = await cursorPosition();
-    await own.setPosition(new PhysicalPosition(at.x + now.x - from.x, Math.min(lowest, at.y + now.y - from.y))); // follow the mouse
-    busy = false;
-  };
-});
+// Drag from anywhere except a button, by hand (snap.ts): it snaps into line, and the wave can pass the taskbar.
+dragWidget(card, kind, () => void glass?.shoot());
 
 (SKINS[kind] ?? LIVE[kind])?.(card); // fill the card
 glass?.shape(glassCard); // the glass behind it, if this look has one

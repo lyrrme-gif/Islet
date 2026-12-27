@@ -18,7 +18,7 @@ function apply(id: string): void {
 // Called once from main.ts after the settings are loaded.
 export function initDesktopWidgets(): void {
   localStorage.setItem("islet-desk-edit", "0"); // edit mode is off at every start
-  void listen<boolean>("desk-edit", ({ payload }) => { localStorage.setItem("islet-desk-edit", payload ? "1" : "0"); void invoke("desktop_widget", { kind: "done", on: payload }); }).catch(() => {}); // the tray tick
+  void listen<boolean>("desk-edit", ({ payload }) => { localStorage.setItem("islet-desk-edit", payload ? "1" : "0"); void invoke("desktop_widget", { kind: "done", on: payload }); void invoke("desktop_widget", { kind: "guides", on: payload }); }).catch(() => {}); // the tray tick
   void listen<string>("desk-layout", ({ payload }) => onLayout(payload)).catch(() => {}); // the tray's "Widget layouts"
   const all = () => Object.keys(SWITCHES).forEach(apply); // every widget
   all(); // open them now
