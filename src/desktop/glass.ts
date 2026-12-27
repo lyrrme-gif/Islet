@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core"; // Rust commands
 const VERTEX = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }"; // one triangle over the whole window
 // The colour of every dot: the SAME glass as the island's Glass theme (src/glass/glass.ts): keep the numbers the same.
 const PIXEL = `precision mediump float;
-uniform sampler2D pic, mask, field; uniform vec2 size, at, picSize; uniform float ratio, edge; // pictures, window size and place, screen scale, rim width
+uniform sampler2D pic, mask, field; uniform vec2 size, at, picSize; uniform float ratio, edge, tint; // pictures, window size and place, screen scale, rim width
 vec3 look(vec2 p) { return texture2D(pic, (at + p) / picSize).rgb; } // one dot of the desktop picture
 void main(){
   vec2 px = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), uv = px / size; // this dot, counted from the top
@@ -21,6 +21,7 @@ void main(){
   }
   vec3 c = sum / 17.0; // no tint, no brightening, no shadow
   c += smoothstep(-3.0, 0.0, d) * 0.12; // the faint light rim
+  c = mix(c, vec3(1.0), tint); // light tint (thin digits only)
   gl_FragColor = vec4(c * alpha, alpha); // colour already multiplied by its cover
 }`;
 
@@ -86,14 +87,14 @@ export function makeGlass(canvas: HTMLCanvasElement) {
   };
   return {
     // New shapes (only when the content changes). "edge" = how wide the curved border is (the island's is 24).
-    shape(paint: (c: CanvasRenderingContext2D) => void, edge = 24): void {
+    shape(paint: (c: CanvasRenderingContext2D) => void, edge = 24, tint = 0): void {
       const { width: w, height: h } = canvas, sharp = new OffscreenCanvas(w, h); // the drawing
       const c = sharp.getContext("2d", { willReadFrequently: true })! as unknown as CanvasRenderingContext2D; // we read it back
       c.scale(devicePixelRatio, devicePixelRatio); c.fillStyle = c.strokeStyle = "#fff"; paint(c); // the shapes, in page units
       put(1, sharp); // the cover
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, textures[2]); // the distance picture
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, field(c.getImageData(0, 0, w, h).data, w, h, devicePixelRatio));
-      gl.uniform1f(uniform("edge"), edge); gl.uniform1f(uniform("ratio"), devicePixelRatio); draw(); // show
+      gl.uniform1f(uniform("edge"), edge); gl.uniform1f(uniform("tint"), tint); gl.uniform1f(uniform("ratio"), devicePixelRatio); draw(); // show
     },
     // The window moved: slide the same picture, no new one.
     move(x: number, y: number): void { place = [x, y]; draw(); },

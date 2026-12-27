@@ -30,3 +30,26 @@ h1, h2 { margin: 0; font-weight: 600; } h1 { font-size: 21px; margin-top: -6px; 
 .date strong { display: block; font-size: 82px; font-weight: 300; line-height: 1.15; } /* the big number */
 .week .month { margin-top: 0; } /* the strip */
 .orb svg { position: fixed; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); stroke: #fff; stroke-linecap: round; } /* the hands */
+/* Corner buttons, shown under the mouse */
+.tools { position: fixed; top: 12px; right: 12px; display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s; } body:hover .tools, .tools:focus-within { opacity: 1; }
+.tools button { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #000a; color: #fff; font-size: 12px; line-height: 1; cursor: pointer; }
+/* Rings */
+figure { margin: 0; flex: 1; display: grid; justify-items: center; } figure svg { width: 64px; height: 64px; transform: rotate(-90deg); fill: none; stroke: #ffffff2e; stroke-width: 4; }
+figure .fill { stroke: #fff; stroke-linecap: round; } figure b { margin-top: -42px; height: 42px; font-size: 13px; } figcaption { font-size: 12px; opacity: 0.8; }
+.system { display: flex; flex-direction: row; align-items: center; gap: 6px; } .system div { display: block; background: none; }
+.battery, .weather, .focus { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.battery figure { flex: none; } .battery figure svg, .focus figure svg { width: 110px; height: 110px; } .battery figure b, .focus figure b { margin-top: -68px; height: 68px; font-size: 21px; } .focus figure { flex: none; }
+.weather svg { width: 56px; height: 56px; } .weather strong { font-size: 44px; font-weight: 300; }
+progress { appearance: none; width: 100%; height: 5px; border: 0; } progress::-webkit-progress-bar { background: #ffffff2e; border-radius: 3px; } progress::-webkit-progress-value { background: #fff; border-radius: 3px; }
+.music progress { margin-top: 6px; } .music nav { margin-top: 6px; }
+.progress { display: flex; flex-direction: column; justify-content: center; gap: 12px; } .progress label { display: grid; grid-template-columns: 48px 1fr 38px; align-items: center; gap: 8px; font-size: 13px; }
+.todo ul { list-style: none; margin: 10px 0; padding: 0; height: 180px; overflow: hidden; } .todo li { font-size: 13px; line-height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .todo input[type="checkbox"] { margin: 0 8px 0 0; }
+.todo input:not([type]), textarea { width: 100%; box-sizing: border-box; border: 0; border-radius: 10px; background: #0004; color: #fff; padding: 8px 10px; font: inherit; font-size: 13px; user-select: text; }
+textarea { height: 100%; resize: none; padding-top: 22px; }
+.focus nav { display: flex; gap: 8px; margin-top: 8px; } .focus button, .gallery li button { border: 0; border-radius: 9px; background: #ffffff24; color: #fff; padding: 7px 14px; cursor: pointer; }
+/* The gallery panel */
+.gallery #card { display: flex; flex-direction: column; background: #1c1c22; border-radius: 18px; text-shadow: none; cursor: default; }
+.gallery header { display: flex; justify-content: space-between; align-items: center; cursor: move; } .gallery .close { border: 0; background: none; color: #fff; font-size: 15px; cursor: pointer; }
+.gallery ul { list-style: none; margin: 10px 0 0; padding: 0; overflow-y: auto; } .gallery li { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-top: 1px solid #ffffff14; }
+.gallery li b, .gallery li span { display: block; font-size: 13.5px; } .gallery li span { font-size: 12px; opacity: 0.65; } .gallery li[data-on="false"] button { background: #2f6fed; }
+html:has(.gallery) { color-scheme: dark; } /* dark scrollbar */

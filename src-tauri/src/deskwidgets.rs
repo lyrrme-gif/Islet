@@ -12,14 +12,21 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
     // Size and first place (from the right edge of the main screen) of each kind.
     let (width, height, top, right) = match kind.as_str() {
         "clock" => (240.0, 290.0, 90.0, 30.0),
-        "music" => (360.0, 140.0, 400.0, 30.0),
-        "system" => (240.0, 160.0, 560.0, 30.0),
+        "music" => (360.0, 160.0, 400.0, 30.0),
+        "system" => (280.0, 140.0, 560.0, 30.0),
         "time" => (420.0, 260.0, 60.0, 420.0),
         "stack" => (220.0, 420.0, 60.0, 870.0),
         "calendar" => (280.0, 300.0, 340.0, 420.0),
         "date" => (170.0, 190.0, 340.0, 720.0),
         "week" => (420.0, 110.0, 660.0, 420.0),
         "orb" => (220.0, 220.0, 500.0, 720.0),
+        "weather" => (240.0, 180.0, 90.0, 720.0),
+        "battery" => (200.0, 210.0, 560.0, 300.0),
+        "todo" => (280.0, 320.0, 340.0, 920.0),
+        "notes" => (260.0, 240.0, 480.0, 600.0),
+        "progress" => (300.0, 180.0, 200.0, 920.0),
+        "focus" => (220.0, 250.0, 200.0, 620.0),
+        "gallery" => (420.0, 560.0, 100.0, 500.0),
         _ => return Err("unknown widget".into()),
     };
     let label = format!("desk-{kind}"); // the window's name
@@ -29,6 +36,9 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
         let gone = window.hwnd().is_ok_and(|h| unsafe { !IsWindow(Some(HWND(h.0 as _))).as_bool() });
         if !on || gone {
             window.destroy().map_err(|e| e.to_string())?;
+        }
+        if on && kind == "gallery" {
+            window.set_focus().map_err(|e| e.to_string())?; // already open: bring it forward
         }
         return Ok(());
     }
@@ -47,12 +57,12 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
         .shadow(false)
         .resizable(false)
         .skip_taskbar(true)
-        .focused(false)
-        .always_on_bottom(true) // under every app
+        .focused(kind == "gallery")
+        .always_on_bottom(kind != "gallery") // widgets go under every app
         .build()
         .map_err(|e| e.to_string())?;
     // Owned by the desktop: "Show desktop" (Win + D) then leaves it where it is.
-    if let Ok(hwnd) = window.hwnd() {
+    if let (Ok(hwnd), false) = (window.hwnd(), kind == "gallery") {
         unsafe {
             if let Ok(desktop) = FindWindowW(w!("Progman"), PCWSTR::null()) {
                 SetWindowLongPtrW(HWND(hwnd.0 as _), GWLP_HWNDPARENT, desktop.0 as isize);

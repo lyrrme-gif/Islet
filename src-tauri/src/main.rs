@@ -499,6 +499,8 @@ fn main() {
 
             // TRAY ICON: build the menu lines first. Each line gets an id (to know which one was clicked), the text shown, "true" = it can be clicked, and no keyboard shortcut.
             let settings_item = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+            // The line that opens the desktop widget gallery.
+            let widgets_item = MenuItem::with_id(app, "widgets", "Desktop widgets", true, None::<&str>)?;
             // The line that switches the island to the attached look (flat on the top edge).
             let attached_item = MenuItem::with_id(app, "look-attached", "Attached look", true, None::<&str>)?;
             // The line that switches the island to the floating look (a small gap below the top edge).
@@ -516,7 +518,7 @@ fn main() {
             // The line that closes the whole app.
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             // Put the lines together into one menu, in the order they should appear.
-            let menu = Menu::with_items(app, &[&settings_item, &attached_item, &floating_item, &separator, &theme_default_item, &theme_glass_item, &theme_frost_item, &separator_two, &quit_item])?;
+            let menu = Menu::with_items(app, &[&settings_item, &widgets_item, &attached_item, &floating_item, &separator, &theme_default_item, &theme_glass_item, &theme_frost_item, &separator_two, &quit_item])?;
             // Build the tray icon (the little icon next to the Windows clock).
             TrayIconBuilder::new()
                 // Use the same icon as the window (from the icons folder in tauri.conf.json).
@@ -529,6 +531,8 @@ fn main() {
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     // "Settings": open (or bring forward) the settings window.
                     "settings" => open_settings(app),
+                    // "Desktop widgets": open the gallery.
+                    "widgets" => { let app = app.clone(); tauri::async_runtime::spawn(async move { let _ = deskwidgets::desktop_widget(app, "gallery".into(), true).await; }); }
                     // "Attached look": send the message "look-changed" with the word "attached" to the pages. The island page will listen to it in a later step.
                     "look-attached" => { let _ = app.emit("look-changed", "attached"); }
                     // "Floating look": same message with the word "floating".

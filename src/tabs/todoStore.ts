@@ -194,3 +194,6 @@ export function dueLabel(due: number): string {
   if (days === 1) return `Tomorrow ${time}`;
   return ` ${d.toLocaleString([], { month: "short" })} ${time}`;
 }
+
+// Another window (a desktop widget or the island) saved the list: read it again, so neither overwrites the other.
+window.addEventListener("storage", (e) => { if (e.key === KEY) { items = load(); listeners.forEach((fn) => fn()); } });

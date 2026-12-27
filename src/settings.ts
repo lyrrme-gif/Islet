@@ -1,3 +1,4 @@
+import { CATALOG } from "./desktop/catalog"; // every desktop widget
 // THE SETTINGS LIST (the "registry"). Every setting of the island is written ONCE here. The settings window will draw its pages from this list, so a new setting later = one new entry here and no new window code.
 // This file only DESCRIBES the settings. It does not change the island and it does not save anything yet (saving is step 2).
 
@@ -283,16 +284,8 @@ export const SETTINGS: Setting[] = [
   { id: "tabOn_controls", section: "tabs", label: "Controls tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Brightness and volume sliders, Wi-Fi, Bluetooth, night light, focus, mute and the power mode. A control this PC does not have is greyed out." },
   // The Wallpaper tab (live video wallpaper behind the desktop icons, task 101).
   { id: "tabOn_wallpaper", section: "tabs", label: "Wallpaper tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Plays a video as your desktop wallpaper, behind the icons. Pick a folder of videos (mp4, webm, mov)." },
-  { id: "deskTime", section: "desktop", label: "Glass time", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] }, // glass widget
-  { id: "deskStack", section: "desktop", label: "Glass hour (tall)", kind: "choice", default: "off", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] }, // glass widget
-  { id: "deskCalendar", section: "desktop", label: "Glass calendar", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] }, // glass widget
-  { id: "deskDate", section: "desktop", label: "Glass date", kind: "choice", default: "off", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] }, // glass widget
-  { id: "deskWeek", section: "desktop", label: "Glass week", kind: "choice", default: "off", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] }, // glass widget
-  { id: "deskOrb", section: "desktop", label: "Glass round clock", kind: "choice", default: "off", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] }, // glass widget
-  { id: "deskClock", section: "desktop", label: "Clock", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] }, // desktop clock
+  ...CATALOG.map(([id, , label, help, on]): Setting => ({ id, section: "desktop", label, help, kind: "choice", default: on, options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] })), // one switch per widget
   { id: "deskClockStyle", section: "desktop", label: "Clock style", kind: "choice", default: "classic", options: [{ value: "classic", label: "Classic" }, { value: "digital", label: "Digital" }] }, // its look
-  { id: "deskMusic", section: "desktop", label: "Music", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] }, // desktop music
-  { id: "deskSystem", section: "desktop", label: "System", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Drag a widget to move it." }, // desktop system
   // The folder the Wallpaper tab lists its videos from.
   { id: "wallpaperFolder", section: "wallpaper", label: "Videos folder", kind: "text", default: "", control: "folder", maxLength: 1000, help: "The Wallpaper tab shows the videos inside this folder." },
   // The folder the Wallpaper tab lists its pictures from (they become the normal Windows wallpaper). Empty = your Pictures\Wallpapers folder, or Pictures.

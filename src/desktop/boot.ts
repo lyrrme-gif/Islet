@@ -1,9 +1,10 @@
 // boot.ts: the island window opens and closes the desktop widgets as the switches in Settings > Desktop widgets say.
 import { invoke } from "@tauri-apps/api/core"; // Rust commands
+import { CATALOG } from "./catalog"; // every widget
 import { getSetting, onSettingChange } from "../settingsStore"; // the settings
 
 // Setting id of each widget's switch.
-const SWITCHES: Record<string, string> = { deskClock: "clock", deskMusic: "music", deskSystem: "system", deskTime: "time", deskStack: "stack", deskCalendar: "calendar", deskDate: "date", deskWeek: "week", deskOrb: "orb" };
+const SWITCHES: Record<string, string> = Object.fromEntries(CATALOG.map((r) => [r[0], r[1]]));
 
 // Show or remove one widget, as its switch says.
 function apply(id: string): void {
