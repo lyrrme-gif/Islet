@@ -213,3 +213,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - Desktop widgets: Snap widgets into line (On default): edit mode lines widgets up with each other and the screen middle.
 - Islet taskbar (Off default) and Taskbar look: Glass / Transparent / Frost.
 - Desktop widgets page: Windows taskbar look (Off / Glass / Frost).
+- Desktop widgets > Windows taskbar water edge (On default): the taskbar pieces swell toward the cursor (Glass / Frost).

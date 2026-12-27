@@ -9,6 +9,7 @@ use windows::Win32::System::Threading::{OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE}
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowThreadProcessId}; // finding the taskbar
 
 static LOOK: AtomicI32 = AtomicI32::new(0); // 0 = off, 1 = glass, 2 = frost
+static WATER: AtomicI32 = AtomicI32::new(1); // 1 = the water edge is on
 static START: Once = Once::new(); // the worker thread starts once
 const TAP_ID: GUID = GUID::from_u128(0x6f1d7a52_3c1e_4b8a_9a11_5e2b7c40d821); // same id as in tap.cpp
 
@@ -20,22 +21,24 @@ fn wide(text: &str) -> Vec<u16> { text.encode_utf16().chain(std::iter::once(0)).
 
 // The page calls this with the setting's value.
 #[tauri::command]
-pub fn winbar_look(look: String) {
+pub fn winbar_look(look: String, water: bool) {
     let number = match look.as_str() { "glass" => 1, "frost" => 2, _ => 0 }; // word to number
     LOOK.store(number, Ordering::SeqCst); // remember it
+    WATER.store(i32::from(water), Ordering::SeqCst); // and the water edge
     if number != 0 { START.call_once(|| { std::thread::spawn(work); }); } // start the worker the first time it is needed
 }
 
 // Keeps the shared number up to date and loads the helper when it is missing (also after Explorer restarts).
 fn work() {
     // Shared memory that only exists while Islet runs: when Islet closes, the helper sees it gone and restores the taskbar.
-    let Ok(map) = (unsafe { CreateFileMappingW(INVALID_HANDLE_VALUE, None, PAGE_READWRITE, 0, 4, w!("Local\\IsletTaskbarLook")) }) else { return };
-    let view = unsafe { MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, 4) }; // open it for writing
+    let Ok(map) = (unsafe { CreateFileMappingW(INVALID_HANDLE_VALUE, None, PAGE_READWRITE, 0, 8, w!("Local\\IsletTaskbarLook")) }) else { return };
+    let view = unsafe { MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, 8) }; // open it for writing
     if view.Value.is_null() { return; } // could not: give up
     let mut wait = 0; // ticks left before the next loading try
     loop {
         let look = LOOK.load(Ordering::SeqCst); // the wanted look
         unsafe { *(view.Value as *mut i32) = look }; // put it in the shared memory
+        unsafe { *(view.Value as *mut i32).add(1) = WATER.load(Ordering::SeqCst) }; // the second number: water edge
         if wait > 0 { wait -= 1; } // count down
         else if look != 0 && !loaded() { // wanted, but no helper in Explorer
             if let Err(error) = load() { eprintln!("winbar: {error}"); } // load it, print what went wrong

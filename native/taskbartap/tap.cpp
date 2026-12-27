@@ -13,6 +13,7 @@
 #include <cstdio>   // writing the log file
 #include <mutex>    // a lock, so two threads do not change the list at once
 #include <algorithm>  // smallest and biggest
+#include <atomic>     // a flag two threads can share safely
 #include <cmath>    // distance between numbers
 #include <memory>   // shared pointers
 #include <string>   // text
@@ -21,6 +22,7 @@
 
 namespace wux = winrt::Windows::UI::Xaml;  // short name for the XAML part
 #include "blur.h"  // our blur brush
+#include "swell.h" // the water edge
 #include "skin.h"  // the rounded pieces
 
 // let "do you support this interface?" answer yes for both versions of the callback
@@ -45,18 +47,18 @@ static void Log(const std::wstring& text) {  // the text to write
     }  // end of if
 }  // end of Log
 
-// which look Islet asks for: 0 = off, 1 = glass, 2 = frost. Islet keeps the number in shared memory.
-static int WantedLook() {  // read it now
+// what Islet asks for, from its shared memory: look (0 = off, 1 = glass, 2 = frost) and the water edge (1 = on)
+static void Wanted(int& look, bool& water) {  // read it now
+    look = 0; water = false;  // the answer when Islet is closed
     HANDLE map = OpenFileMappingW(FILE_MAP_READ, FALSE, L"Local\\IsletTaskbarLook");  // open Islet's shared memory
-    if (!map) return 0;  // not there = Islet is closed = off
-    int look = 0;  // the answer
-    if (void* view = MapViewOfFile(map, FILE_MAP_READ, 0, 0, sizeof(int))) {  // look inside
-        look = *static_cast<int*>(view);  // copy the number
+    if (!map) return;  // not there = Islet is closed = off
+    if (void* view = MapViewOfFile(map, FILE_MAP_READ, 0, 0, 2 * sizeof(int))) {  // look inside
+        look = static_cast<int*>(view)[0];  // the first number
+        water = static_cast<int*>(view)[1] != 0;  // the second number
         UnmapViewOfFile(view);  // stop looking
     }  // end of if
     CloseHandle(map);  // let go, so it disappears when Islet closes
-    return look;  // give the number back
-}  // end of WantedLook
+}  // end of Wanted
 
 // an ARGB colour (see-through amount, red, green, blue)
 static winrt::Windows::UI::Color Colour(uint8_t a, uint8_t r, uint8_t g, uint8_t b) { return {a, r, g, b}; }
@@ -67,9 +69,15 @@ struct Piece {
     winrt::Windows::Foundation::IInspectable old{nullptr};  // its own paint from before
     bool line = false;       // true = the thin top edge line
     int look = 0;            // the look it has now (0 = untouched)
-    std::vector<Box> boxes;  // the rounded pieces drawn now
-    std::vector<Shown> shown;  // their parts, so they can be moved
+    std::vector<Box> boxes;  // where the rounded pieces should be
+    std::vector<Box> now;    // where they are drawn (they glide toward "boxes")
+    std::vector<Water> water;  // the swell of each piece
+    std::vector<Shown> shown;  // their parts, so they can be changed
+    ULONGLONG last = 0;      // when it was last moved (milliseconds)
 };
+
+// what one tick knows: the wanted look and where the cursor is, measured from the taskbar's top left corner
+struct Frame { int look; bool water; bool reach; float x, y; bool relayout; };
 
 using Parts = std::vector<winrt::weak_ref<wux::FrameworkElement>>;  // a list of screen elements
 
@@ -101,40 +109,76 @@ static std::vector<Box> Layout(wux::Shapes::Shape const& back, Parts const& apps
         }  // end of elements
         if (right > left) {  // something was found
             float x = (std::max)(4.0f, left - 8), end = (std::min)(width - 4, right + 8);  // a little space around
-            boxes.push_back({x, 4, end - x, height - 8});  // one floating piece
+            boxes.push_back({x, 7, end - x, height - 11});  // one floating piece, with room above for the water edge
         }  // end of if
     }  // end of lists
-    if (boxes.empty()) boxes.push_back({8, 4, width - 16, height - 8});  // nothing found: one long rounded bar
+    if (boxes.empty()) boxes.push_back({8, 7, width - 16, height - 11});  // nothing found: one long rounded bar
     return boxes;  // done
 }  // end of Layout
 
-// bring one rectangle up to date (must run on the taskbar's own thread)
-static void Update(Piece& piece, int look, Parts const& apps, Parts const& trays) {
+// move "value" a part of the way to "goal"; says whether it changed
+static bool Ease(float& value, float goal, float part, float close) {
+    if (value == goal) return false;  // already there
+    value = std::fabs(goal - value) < close ? goal : value + (goal - value) * part;  // step, or finish
+    return true;  // it changed
+}  // end of Ease
+
+// bring one rectangle up to date (must run on the taskbar's own thread). Says whether it is still moving.
+static bool Update(Piece& piece, Frame const& frame, Parts const& apps, Parts const& trays) {
     try {  // never let an error reach Explorer
         auto shape = piece.shape.get();  // still there?
-        if (!shape) return;  // no
+        if (!shape) return false;  // no
         auto property = wux::Shapes::Shape::FillProperty();  // the "what am I filled with" setting
+        int look = frame.look;  // the wanted look
         if (look != 1 && look != 2) {  // off
-            if (!piece.look) return;  // never touched
+            if (!piece.look) return false;  // never touched
             wux::Hosting::ElementCompositionPreview::SetElementChildVisual(shape, nullptr);  // remove our pieces
             if (piece.old == wux::DependencyProperty::UnsetValue()) shape.ClearValue(property);  // had no paint of its own
             else shape.SetValue(property, piece.old);  // had one: set it again
-            piece.look = 0; piece.boxes.clear(); piece.shown.clear();  // forget
-            return;  // done
+            piece.look = 0; piece.boxes.clear(); piece.now.clear(); piece.water.clear(); piece.shown.clear();  // forget
+            return false;  // done
         }  // end of off
-        auto boxes = piece.line ? std::vector<Box>{} : Layout(shape, apps, trays);  // where the pieces go (the line has none)
-        if (piece.look == look && Same(boxes, piece.boxes)) return;  // nothing changed
-        shape.Fill(wux::Media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));  // hide Windows' own paint
-        if (!piece.line && piece.look == look && boxes.size() == piece.shown.size()) {  // same pieces, new place
-            for (size_t i = 0; i < boxes.size(); i++) Place(piece.shown[i], boxes[i]);  // they glide there
-        } else if (!piece.line) {  // new look or new count: draw again
+        bool fresh = piece.look != look;  // a new look?
+        if (fresh || frame.relayout) {  // time to measure the bar again
+            auto boxes = piece.line ? std::vector<Box>{} : Layout(shape, apps, trays);  // where the pieces go (the line has none)
+            if (fresh || !Same(boxes, piece.boxes)) shape.Fill(wux::Media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));  // hide Windows' own paint
+            fresh = fresh || boxes.size() != piece.boxes.size();  // a different number of pieces
+            piece.boxes = boxes;  // the new goal
+        }  // end of measuring
+        piece.look = look;  // remember it
+        if (piece.line) return false;  // the edge line is only hidden
+        ULONGLONG time = GetTickCount64();  // now
+        float passed = static_cast<float>((std::min)(time - piece.last, ULONGLONG{50}));  // since the last step, at most 50 ms
+        piece.last = time;  // remember it
+        if (fresh) {  // draw again from nothing
+            piece.now = piece.boxes;  // no gliding for new pieces
+            piece.water.assign(piece.boxes.size(), Water{});  // calm
             auto compositor = wux::Hosting::ElementCompositionPreview::GetElementVisual(shape).Compositor();  // the drawing engine
-            wux::Hosting::ElementCompositionPreview::SetElementChildVisual(shape, Draw(compositor, boxes, look, piece.shown));  // show them
-            for (auto const& box : boxes) Log(L"piece x=" + std::to_wstring((int)box.x) + L" w=" + std::to_wstring((int)box.w));  // note them
-        }  // end of if
-        piece.look = look; piece.boxes = boxes;  // remember what is on screen
+            wux::Hosting::ElementCompositionPreview::SetElementChildVisual(shape, Draw(compositor, piece.now, piece.water, look, piece.shown));  // show them
+            for (auto const& box : piece.now) Log(L"piece x=" + std::to_wstring((int)box.x) + L" w=" + std::to_wstring((int)box.w));  // note them
+        }  // end of drawing
+        float part = 1 - std::exp(-passed / 70);  // how far to step: the same speed at any frame rate
+        bool moving = false;  // anything still on its way?
+        for (size_t i = 0; i < piece.now.size(); i++) {  // each piece
+            Box& at = piece.now[i];  // where it is
+            Box const& goal = piece.boxes[i];  // where it should be
+            Water& water = piece.water[i];  // its swell
+            bool changed = Ease(at.x, goal.x, part, 0.3f);  // glide the place
+            changed = Ease(at.y, goal.y, part, 0.3f) || changed;  // and the height
+            changed = Ease(at.w, goal.w, part, 0.3f) || changed;  // and the width
+            changed = Ease(at.h, goal.h, part, 0.3f) || changed;  // and the depth
+            float want = 0;  // how strong the swell should be
+            if (frame.water && frame.reach && at.y > 0 && frame.x > at.x - 20 && frame.x < at.x + at.w + 20)  // cursor close to this piece
+                want = (std::max)(0.0f, 1 - (std::max)(0.0f, at.y - frame.y) / 50);  // stronger the closer it gets
+            if (want > 0 && water.power == 0) water.x = frame.x;  // a new swell starts under the cursor
+            if (want > 0) changed = Ease(water.x, frame.x, part, 0.5f) || changed;  // it follows the cursor
+            changed = Ease(water.power, want, part, 0.01f) || changed;  // it rises and sinks softly
+            if (changed) { Place(piece.shown[i], at, water); moving = true; }  // redraw this piece
+        }  // end of pieces
+        return moving;  // tell the caller
     } catch (winrt::hresult_error const& error) {  // something failed
         Log(L"paint error " + std::wstring(error.message()));  // note what
+        return false;  // stop moving
     }  // end of try
 }  // end of Update
 
@@ -161,23 +205,43 @@ struct Tap : winrt::implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2
         return diagnostics->QueryInterface(id, result);  // forward the question
     }  // end of GetSite
 
+    std::atomic<bool> moving{false};  // true while a piece is still gliding or swelling
+
     void Run() {  // the helper's whole life inside Explorer
         CreateMutexW(nullptr, FALSE, L"Local\\IsletTaskbarTapAlive");  // a flag: "already loaded", so Islet does not load it twice
         HRESULT hr = tree->AdviseVisualTreeChange(this);  // report every element, now and later
         Log(L"watching, result " + std::to_wstring(hr));  // note whether it worked
+        ULONGLONG measured = 0;  // when the bar was last measured
+        bool was = false;  // was the cursor close on the last tick?
         for (;;) {  // forever
-            Sleep(250);  // four times a second: follow apps opening and closing
-            int look = WantedLook();  // what does Islet want?
-            std::lock_guard<std::mutex> guard(lock);  // hold the lock for this round
-            for (auto const& piece : pieces) {  // each background
-                auto shape = piece->shape.get();  // still there?
-                if (!shape) continue;  // no
-                winrt::com_ptr<Tap> self; self.copy_from(this);  // keep ourselves alive for the job
-                shape.Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Low, [self, piece, look] {  // on its thread
-                    std::lock_guard<std::mutex> inner(self->lock);  // the lists must not change meanwhile
-                    Update(*piece, look, self->apps, self->trays);  // bring it up to date
-                });  // end of the job
-            }  // end of loop
+            Frame frame{};  // what this tick knows
+            Wanted(frame.look, frame.water);  // what does Islet want?
+            POINT cursor{};  // the cursor, in screen pixels
+            RECT bar{};  // the taskbar, in screen pixels
+            HWND window = FindWindowW(L"Shell_TrayWnd", nullptr);  // the main taskbar
+            if (frame.look && frame.water && window && GetCursorPos(&cursor) && GetWindowRect(window, &bar)) {  // water is wanted
+                float scale = GetDpiForWindow(window) / 96.0f;  // Windows display scaling
+                frame.x = (cursor.x - bar.left) / scale;  // along the bar
+                frame.y = (cursor.y - bar.top) / scale;  // below its top (negative = above)
+                frame.reach = cursor.x >= bar.left && cursor.x < bar.right && cursor.y <= bar.bottom && frame.y > -50;  // close enough to matter
+            }  // end of cursor
+            frame.relayout = GetTickCount64() - measured >= 250;  // follow apps opening and closing, four times a second
+            if (frame.relayout) measured = GetTickCount64();  // remember it
+            bool busy = moving.exchange(false) || frame.reach || was;  // anything to animate?
+            was = frame.reach;  // for next time
+            if (frame.relayout || busy) {  // there is work
+                std::lock_guard<std::mutex> guard(lock);  // hold the lock for this round
+                for (auto const& piece : pieces) {  // each background
+                    auto shape = piece->shape.get();  // still there?
+                    if (!shape) continue;  // no
+                    winrt::com_ptr<Tap> self; self.copy_from(this);  // keep ourselves alive for the job
+                    shape.Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Low, [self, piece, frame] {  // on its thread
+                        std::lock_guard<std::mutex> inner(self->lock);  // the lists must not change meanwhile
+                        if (Update(*piece, frame, self->apps, self->trays)) self->moving = true;  // bring it up to date
+                    });  // end of the job
+                }  // end of loop
+            }  // end of work
+            Sleep(busy ? 16 : 50);  // 60 times a second while something moves, else 20
         }  // end of forever
     }  // end of Run
 
