@@ -9,6 +9,7 @@ const saved = (): Size => { const s = localStorage.getItem(key); return s === "S
 
 // Before the widget draws: give the window and the page the saved size.
 export async function applySize(): Promise<void> {
+  if (location.hash === "#music") return musicSize(); // the music widget has three layouts, not three zooms
   const size = saved(), f = FACTORS[size];
   const window_ = getCurrentWindow(), view = getCurrentWebview();
   const scale = await window_.scaleFactor(), now = await window_.innerSize(); // the size now, in screen dots
@@ -21,9 +22,11 @@ export async function applySize(): Promise<void> {
 
 // The curved handle in the bottom right corner, as on a phone: drag it and the widget follows, let go and it settles on S, M or L.
 export function addHandle(): void {
+  const music = location.hash === "#music"; // its handle picks a layout and a height
   const grip = document.body.appendChild(document.createElement("i"));
   grip.className = "grip"; grip.title = "Drag to resize";
   grip.onpointerdown = async (down) => {
+    if (music && down.button === 0) return dragMusic(grip, down);
     if (down.button !== 0) return;
     grip.setPointerCapture(down.pointerId); // keep hearing the mouse outside the window
     const own = getCurrentWindow(), view = getCurrentWebview(), base = JSON.parse(sessionStorage.getItem(key)!) as { w: number; h: number };
@@ -43,5 +46,42 @@ export function addHandle(): void {
       localStorage.setItem(key, near);
       location.reload(); // draw again, sharp, at that size
     };
+  };
+}
+// ---- Music: small = the cover, medium = the player, big = player + lyrics, as tall as you drag it ----
+type Look = "small" | "medium" | "big";
+const LOOK = "islet-desk-music-look", TALL = "islet-desk-music-tall"; // where the choice is saved
+const savedLook = (): Look => { const s = localStorage.getItem(LOOK); return s === "small" || s === "medium" ? s : "big"; }; // big when nothing is saved
+const tallness = (h: number) => Math.max(230, Math.min(640, h || 230)); // the lowest and highest big widget
+const box = (look: Look, tall: number): [number, number] => look === "small" ? [170, 170] : look === "medium" ? [290, 180] : [360, tallness(tall)]; // window size of a look
+
+// Before the widget draws: the saved layout and its window size.
+async function musicSize(): Promise<void> {
+  const look = savedLook();
+  document.documentElement.dataset.size = look; // live.ts and widget.css read it
+  await getCurrentWebview().setZoom(1); // layouts are never zoomed
+  await getCurrentWindow().setSize(new LogicalSize(...box(look, Number(localStorage.getItem(TALL)))));
+  await new Promise((done) => setTimeout(done, 150)); // let the page take its new size
+}
+
+// Drag the corner: the width picks the layout, the height adds lyric lines.
+async function dragMusic(grip: HTMLElement, down: PointerEvent): Promise<void> {
+  grip.setPointerCapture(down.pointerId); // keep hearing the mouse outside the window
+  let held = true, busy = false, look = savedLook(), tall = tallness(Number(localStorage.getItem(TALL)));
+  grip.onpointerup = grip.onpointercancel = () => { // let go: save and draw again, so the glass fits
+    held = false;
+    localStorage.setItem(LOOK, look); localStorage.setItem(TALL, String(tall));
+    location.reload();
+  };
+  const own = getCurrentWindow(), scale = await own.scaleFactor(), from = await cursorPosition(), [w, h] = box(look, tall); // where it began
+  grip.onpointermove = async () => {
+    if (busy || !held) return; // one change at a time
+    busy = true;
+    const now = await cursorPosition(), wide = w + (now.x - from.x) / scale, high = h + (now.y - from.y) / scale; // the size asked for
+    look = wide < 230 ? "small" : wide < 325 ? "medium" : "big";
+    if (look === "big") tall = tallness(Math.round(high));
+    document.documentElement.dataset.size = look; // the layout changes while dragging
+    await own.setSize(new LogicalSize(...box(look, tall)));
+    busy = false;
   };
 }

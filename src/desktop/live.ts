@@ -20,11 +20,12 @@ export const LIVE: Record<string, (card: HTMLElement) => void> = {
     const icon = (d: string) => `<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`; // one button picture
     const PLAY = icon("M6 4.500c0-1 1-1.500 1.800-1l8 5.400c.700.500.700 1.700 0 2.200l-8 5.400c-.800.500-1.800 0-1.800-1z"), PAUSE = icon("M6 3h1a1.500 1.500 0 011.500 1.500v11A1.500 1.500 0 017 17H6a1.500 1.500 0 01-1.500-1.500v-11A1.500 1.500 0 016 3zm7 0h1a1.500 1.500 0 011.500 1.500v11A1.500 1.500 0 0114 17h-1a1.500 1.500 0 01-1.500-1.500v-11A1.500 1.500 0 0113 3z"); // the island's pictures
     const PREV = icon("M9.500 6v8c0 .800-.800 1.200-1.400.800l-6-4c-.500-.400-.500-1.200 0-1.600l6-4c.600-.400 1.400 0 1.400.800zm8.500 0v8c0 .800-.800 1.200-1.400.800l-6-4c-.500-.400-.500-1.200 0-1.600l6-4c.600-.400 1.400 0 1.400.800z"), NEXT = icon("M10.500 6v8c0 .800.800 1.200 1.400.800l6-4c.500-.400.500-1.200 0-1.600l-6-4c-.600-.400-1.400 0-1.400.800zM2 6v8c0 .800.800 1.200 1.400.800l6-4c.500-.400.500-1.200 0-1.600l-6-4C2.800 4.800 2 5.200 2 6z");
-    card.innerHTML = `<div class="wmus" data-size="big"><div class="wmus-art"><img alt=""></div><div class="wmus-main"><div class="wmus-names"><b></b><span></span></div><div class="wmus-line"><canvas></canvas></div><div class="wmus-buttons"><button type="button" data-do="previous" title="Previous">${PREV}</button><button type="button" data-do="toggle" title="Play or pause">${PLAY}</button><button type="button" data-do="next" title="Next">${NEXT}</button></div></div></div><div class="lyrics"><b></b><span></span></div>`;
+    card.innerHTML = `<div class="wmus" data-size="big"><div class="wmus-art"><img alt=""></div><div class="wmus-main"><div class="wmus-names"><b></b><span></span></div><div class="wmus-line"><canvas></canvas></div><div class="wmus-buttons"><button type="button" data-do="previous" title="Previous">${PREV}</button><button type="button" data-do="toggle" title="Play or pause">${PLAY}</button><button type="button" data-do="next" title="Next">${NEXT}</button></div></div></div><div class="lyrics"></div>`;
     const box = card.querySelector<HTMLElement>(".wmus")!, art = box.querySelector("img")!, toggle = box.querySelector('[data-do="toggle"]')!;
     let song: Session | undefined; // the newest answer
     let asked = "", lines: { t: number; text: string }[] = [], wait = true; // lyrics: the song asked for, its timed lines, still searching?
-    const [now_, next_] = [box.nextElementSibling!.querySelector("b")!, box.nextElementSibling!.querySelector("span")!]; // the line sung now, the one after
+    const words = box.nextElementSibling as HTMLElement; // the lyric lines
+    art.addEventListener("click", () => { if (box.dataset.size === "small" && !document.documentElement.classList.contains("edit")) send("toggle"); }); // small: the cover plays or pauses
     void listen<{ key: string; pending: boolean; lyrics: { lines: { t: number; text: string }[] } }>("lyrics", ({ payload }) => { if (payload.key === asked) { lines = payload.lyrics.lines; wait = payload.pending; } }).catch(() => {}); // Rust answers
     const send = (action: string, positionMs = 0) => { if (song) void invoke("media_control", { app: song.app, action, positionMs }); };
     box.querySelectorAll<HTMLElement>("button").forEach((b) => b.addEventListener("click", () => send(b.dataset.do!)));
@@ -35,9 +36,18 @@ export const LIVE: Record<string, (card: HTMLElement) => void> = {
       const playing = song?.status === "playing", passed = playing ? (Date.now() - song!.updated_at) * song!.rate : 0;
       const at = song ? song.position_ms + passed + 200 : 0, i = lines.filter((l) => l.t <= at).length - 1; // the last line that has started (a little early reads better)
       const sung = !song ? "" : lines.length ? lines[i]?.text || "\u266a" : wait ? "Looking for lyrics..." : "No synced lyrics";
-      const after = lines[i + 1]?.text ?? "";
-      if (now_.textContent !== sung) now_.textContent = sung; // plain text: it comes from the internet
-      if (next_.textContent !== after) next_.textContent = after;
+      const size = document.documentElement.dataset.size ?? "big"; // small, medium or big (size.ts)
+      if (box.dataset.size !== size) box.dataset.size = size; // musicwidget.css shows the right parts
+      const rows = size === "big" ? Math.max(2, Math.floor((card.clientHeight - 150) / 30)) : 0; // as many 30 px lines as fit under the player
+      while (words.children.length < rows) words.append(document.createElement("p"));
+      while (words.children.length > rows) words.lastChild!.remove();
+      const before = rows >= 4 ? 1 : 0; // a tall widget also keeps the line just sung
+      [...words.children].forEach((row, k) => {
+        const text = k === before ? sung : lines[i - before + k]?.text ?? ""; // plain text: it comes from the internet
+        if (row.textContent !== text) row.textContent = text;
+        row.classList.toggle("now", k === before);
+      });
+      if (size === "small") return; // no time line to draw
       draw({ progress: song?.duration_ms ? Math.min((song.position_ms + passed) / song.duration_ms, 1) : 0, playing, style: String(getSetting("tabMusicLine")), seed: song?.title ?? "", time });
     };
     requestAnimationFrame(step);
