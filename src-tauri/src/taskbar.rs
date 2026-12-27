@@ -1,6 +1,9 @@
 // taskbar.rs: the ISLET TASKBAR. Its window (page: desktop.html#taskbar), the list of open apps, and what a click on one does.
 use std::{collections::HashMap, sync::Mutex}; // a safe cache of app icons
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder}; // the app and how to build a window
+use windows::core::{Interface, PCWSTR}; // ask an object for another of its faces
+use windows::Win32::System::Com::{CoCreateInstance, IPersistFile, CLSCTX_INPROC_SERVER, STGM_READ}; // load a shortcut file
+use windows::Win32::UI::Shell::{IShellLinkW, ShellLink}; // read a shortcut
 use windows::Win32::Foundation::RECT; // a window's place
 use windows::Win32::Graphics::Gdi::{CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, SelectObject, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS}; // a picture in memory
 use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS}; // ask a window to draw itself
@@ -176,5 +179,38 @@ pub async fn taskbar_thumb(id: isize) -> Result<tauri::ipc::Response, String> {
         let _ = DeleteObject(bitmap.into());
         let _ = DeleteDC(dc);
         if ok { Ok(tauri::ipc::Response::new(out)) } else { Err("no picture".into()) }
+    }
+}
+#[derive(serde::Serialize)]
+pub struct Pin { name: String, open: String, path: String, icon: Option<String> } // open = what to start, path = its program
+
+// The apps pinned to the Windows taskbar: the shortcuts Windows keeps in one folder (Store apps are not in it).
+#[tauri::command]
+pub async fn taskbar_pins() -> Vec<Pin> {
+    crate::icon::init_com(); // shortcuts and icons need it
+    let folder = std::env::var("APPDATA").unwrap_or_default() + r"\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar";
+    let Ok(files) = std::fs::read_dir(folder) else { return Vec::new() };
+    files.filter_map(|file| {
+        let file = file.ok()?.path();
+        if !file.extension()?.eq_ignore_ascii_case("lnk") { return None; }
+        let name = file.file_stem()?.to_string_lossy().into_owned();
+        let open = file.to_string_lossy().into_owned();
+        let mut path = target(&open); // the program the shortcut starts
+        if path.is_empty() && name == "File Explorer" { path = std::env::var("WINDIR").unwrap_or_default() + r"\explorer.exe"; } // its shortcut names a folder, not a program
+        let icon = crate::icon::icon_data_url_large(if path.is_empty() { &open } else { &path });
+        Some(Pin { name, open, path, icon })
+    }).collect()
+}
+
+// The program a .lnk shortcut points at ("" when it has none).
+fn target(link: &str) -> String {
+    unsafe {
+        let Ok(shortcut) = CoCreateInstance::<_, IShellLinkW>(&ShellLink, None, CLSCTX_INPROC_SERVER) else { return String::new() };
+        let Ok(file) = shortcut.cast::<IPersistFile>() else { return String::new() };
+        let wide: Vec<u16> = link.encode_utf16().chain([0]).collect(); // Windows text ends with a zero
+        if file.Load(PCWSTR(wide.as_ptr()), STGM_READ).is_err() { return String::new(); }
+        let mut text = [0u16; 520];
+        if shortcut.GetPath(&mut text, std::ptr::null_mut(), 0).is_err() { return String::new(); }
+        String::from_utf16_lossy(&text[..text.iter().position(|&c| c == 0).unwrap_or(0)])
     }
 }

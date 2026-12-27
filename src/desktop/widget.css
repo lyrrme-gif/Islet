@@ -93,3 +93,5 @@ body.peek #card { display: flex; gap: 8px; padding: 8px; height: 100%; box-sizin
 .peek button:hover { background: #ffffff22; }
 .peek span { display: block; margin-bottom: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .peek canvas { position: static; width: 208px; height: 120px; } /* static: not the glass rule */
+.bar button:not(.tray) { width: var(--button); height: var(--button); }
+.bar button.open:not(.front)::after { content: ""; position: absolute; left: 45%; right: 45%; bottom: 1px; height: 3px; border-radius: 2px; background: #fff9; filter: drop-shadow(0 0 0.5px #fff); } /* a dot: running */

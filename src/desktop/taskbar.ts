@@ -10,7 +10,7 @@ const card = document.getElementById("card")!;
 const own = getCurrentWindow();
 const look = String(getSetting("taskbarLook")); // glass, transparent or frost
 document.body.className = "bar";
-onSettingChange((id) => { if (id === "taskbarLook") location.reload(); }); // another look: draw again
+onSettingChange((id) => { if (id.startsWith("taskbar") && id !== "taskbarOn") location.reload(); }); // another look: draw again
 const canvas = document.body.insertBefore(document.createElement("canvas"), card); // the glass sits behind
 canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio;
 const glass = makeGlass(canvas, look === "frost", look === "transparent");
@@ -36,14 +36,15 @@ window.setInterval(() => void status(), 4000);
 
 let closing = 0, opening = 0; // waiting times for the preview
 // Show the preview above one app button (after a short rest on it).
-function peek(button: HTMLElement, windows: Win[]): void {
+function peek(button: HTMLElement, windows: Win[], menu?: object): void {
   clearTimeout(closing); clearTimeout(opening);
   opening = window.setTimeout(async () => {
+    localStorage.setItem("islet-peek-menu", JSON.stringify(menu ?? null));
     localStorage.setItem("islet-peek", JSON.stringify(windows.map((w) => ({ id: w.id, title: w.title }))));
     const at = await own.outerPosition(), r = devicePixelRatio, box = button.getBoundingClientRect();
-    const wide = windows.length * 224 + 16, x = Math.max(8, at.x / r + box.left + box.width / 2 - wide / 2);
+    const wide = Math.max(1, windows.length) * 224 + 16, x = Math.max(8, at.x / r + box.left + box.width / 2 - wide / 2);
     await invoke("taskbar_peek", { place: [x, at.y / r - 164, wide, 168] });
-  }, 350);
+  }, menu ? 0 : 350);
 }
 // Close it, unless the cursor went onto it.
 function unpeek(): void {
@@ -51,6 +52,12 @@ function unpeek(): void {
   closing = window.setTimeout(() => { if (localStorage.getItem("islet-peek-over") !== "1") void invoke("taskbar_peek", { place: null }); }, 400);
 }
 localStorage.setItem("islet-peek-over", "0");
+
+const size = { small: 32, medium: 40, large: 48 }[String(getSetting("taskbarSize")) as "small"] ?? 40; // one button, page units
+const align = String(getSetting("taskbarAlign")); // left, center or full
+document.body.style.setProperty("--button", size + "px");
+card.style.justifyContent = align === "full" ? "center" : "";
+for (const [id, part] of [["taskbarStart", ".start"], ["taskbarStatus", ".tray"], ["taskbarClock", "time"]]) if (getSetting(id) === "off") card.querySelector<HTMLElement>(part)!.style.display = "none";
 
 const apps = card.querySelector<HTMLElement>(".apps")!, clock = card.querySelector("time")!;
 
@@ -62,9 +69,9 @@ async function place(): Promise<void> {
   width = want;
   const screen_ = await currentMonitor();
   if (!screen_) return;
-  const scale = screen_.scaleFactor, area = screen_.workArea, wide = Math.min(want, area.size.width / scale);
+  const scale = screen_.scaleFactor, area = screen_.workArea, wide = align === "full" ? area.size.width / scale : Math.min(want, area.size.width / scale);
   await own.setSize(new LogicalSize(wide, 76));
-  const x = Math.round(area.position.x + (area.size.width - wide * scale) / 2), y = Math.round(area.position.y + area.size.height - 76 * scale);
+  const x = align === "left" ? area.position.x : Math.round(area.position.x + (area.size.width - wide * scale) / 2), y = Math.round(area.position.y + area.size.height - 76 * scale);
   await own.setPosition(new PhysicalPosition(x, y));
   glass.move(x, y);
   await glass.shoot();
@@ -72,7 +79,7 @@ async function place(): Promise<void> {
 
 // An icon shrunk smoothly to exactly the screen dots it covers, so it has no rough edges.
 function picture(source: string): HTMLCanvasElement {
-  const out = document.createElement("canvas"), side = Math.round(26 * devicePixelRatio); // 26 = the button minus its padding
+  const out = document.createElement("canvas"), side = Math.round((size - 14) * devicePixelRatio); // the button minus its padding
   out.width = out.height = side;
   const image = new Image();
   image.onload = () => void createImageBitmap(image, { resizeWidth: side, resizeHeight: side, resizeQuality: "high" }).then((small) => out.getContext("2d")!.drawImage(small, 0, 0));
@@ -80,6 +87,12 @@ function picture(source: string): HTMLCanvasElement {
   return out;
 }
 
+type Pin = { name: string; open: string; path: string; icon: string | null }; // a pinned app
+type Saved = { added: Pin[]; hidden: string[]; order: string[] }; // your own pins, removed ones, the dragged order
+const saved = (): Saved => ({ added: [], hidden: [], order: [], ...JSON.parse(localStorage.getItem("islet-taskbar-pins") ?? "{}") });
+let windowsPins: Pin[] = []; // what the Windows taskbar has pinned
+const loadPins = async () => { windowsPins = await invoke<Pin[]>("taskbar_pins").catch(() => windowsPins); };
+void loadPins(); window.setInterval(() => void loadPins(), 30000);
 let shown = ""; // what the bar shows now
 const order: number[] = []; // windows stay where they first appeared
 async function refresh(): Promise<void> {
@@ -88,18 +101,43 @@ async function refresh(): Promise<void> {
   if (!windows) return;
   windows.forEach((w) => { if (!order.includes(w.id)) order.push(w.id); });
   windows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-  const now = JSON.stringify(windows.map((w) => [w.id, w.title, w.front]));
+  const mem = saved(), on = String(getSetting("taskbarPins")) === "on";
+  const pins = on ? [...windowsPins.filter((p) => !mem.hidden.includes((p.path || p.open).toLowerCase())), ...mem.added] : [];
+  const keyOf = (w: Win) => (w.path || String(w.id)).toLowerCase();
+  const keys = [...new Set([...pins.map((p) => (p.path || p.open).toLowerCase()), ...windows.map(keyOf)])]; // pinned first, then the other open apps
+  const rank = (k: string) => (mem.order.includes(k) ? mem.order.indexOf(k) : mem.order.length + keys.indexOf(k));
+  const sorted = [...keys].sort((a, b) => rank(a) - rank(b));
+  const now = JSON.stringify([sorted, windows.map((w) => [w.id, w.title, w.front]), pins.length]);
   if (now !== shown) {
     shown = now;
-    apps.replaceChildren(...[...new Set(windows.map((w) => w.path || String(w.id)))].map((key) => { // one button per program
-      const mine = windows.filter((w) => (w.path || String(w.id)) === key), w = mine.find((m) => m.front) ?? mine[0];
+    apps.replaceChildren(...sorted.map((key) => { // one button per app
+      const pin = pins.find((p) => (p.path || p.open).toLowerCase() === key);
+      const mine = windows.filter((w) => keyOf(w) === key), w = mine.find((m) => m.front) ?? mine[0];
+      const name = w?.title ?? pin!.name, icon = w?.icon ?? pin?.icon;
       const button = document.createElement("button");
-      button.setAttribute("aria-label", w.title); // text from another app: never as HTML
-      button.classList.toggle("front", w.front);
-      if (w.icon) button.append(picture(w.icon)); else button.textContent = w.title.slice(0, 1);
-      button.onmouseenter = () => peek(button, mine);
+      button.setAttribute("aria-label", name); // text from another app: never as HTML
+      button.classList.toggle("front", !!w?.front);
+      button.classList.toggle("open", !!w);
+      if (icon) button.append(picture(icon)); else button.textContent = name.slice(0, 1);
+      button.onmouseenter = () => { if (w) peek(button, mine); else button.title = name; };
       button.onmouseleave = unpeek;
-      button.onclick = () => { if (mine.length > 1) peek(button, mine); else void invoke("taskbar_activate", { id: w.id }).then(refresh); }; // several windows: pick one in the preview
+      button.onclick = () => {
+        if (!w) void invoke("shortcut_open", { target: pin!.open });
+        else if (mine.length > 1) peek(button, mine); // several windows: pick one in the preview
+        else void invoke("taskbar_activate", { id: w.id }).then(refresh);
+      };
+      button.oncontextmenu = (e) => { e.preventDefault(); peek(button, mine, { key, pinned: !!pin, app: { name: pin?.name ?? name, open: pin?.open ?? w!.path, path: w?.path ?? pin!.path, icon: icon ?? null } }); };
+      button.draggable = true; // drag to reorder
+      button.ondragstart = (e) => e.dataTransfer!.setData("text/plain", key);
+      button.ondragover = (e) => e.preventDefault();
+      button.ondrop = (e) => {
+        e.preventDefault();
+        const moved = e.dataTransfer!.getData("text/plain"), order = sorted.filter((k) => k !== moved);
+        if (!sorted.includes(moved)) return;
+        order.splice(sorted.indexOf(key), 0, moved);
+        localStorage.setItem("islet-taskbar-pins", JSON.stringify({ ...saved(), order }));
+        void refresh();
+      };
       return button;
     }));
   }
