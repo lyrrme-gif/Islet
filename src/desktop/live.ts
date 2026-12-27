@@ -45,7 +45,7 @@ export const LIVE: Record<string, (card: HTMLElement) => void> = {
       const snap = await invoke<{ sessions: Session[]; arts: Record<string, [string, string]> }>("media_snapshot").catch(() => null); // ask
       if (!snap) return; // keep what is shown
       song = snap.sessions.find((s) => s.status === "playing" && s.title) ?? snap.sessions.find((s) => s.current && s.title); // playing first
-      const key = song?.title ? `desk:${song.title}|${song.artist}` : ""; // a new song: ask for its words
+      const key = song?.title ? `${song.title}|${song.artist}` : ""; // a new song: ask for its words
       if (key !== asked) { asked = key; lines = []; wait = true; if (song && key) void invoke("lyrics_get", { key, title: song.title, artist: song.artist, album: (song as { album?: string }).album ?? "", durationMs: Math.round(song.duration_ms) }); }
       box.querySelector("b")!.textContent = song?.title ?? "Nothing is playing"; // plain text: it comes from another app
       box.querySelector("span")!.textContent = song?.artist ?? "";

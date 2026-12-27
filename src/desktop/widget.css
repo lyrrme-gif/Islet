@@ -70,3 +70,5 @@ html:not(.edit) .tools, html:not(.edit) .grip { display: none; } html.edit .tool
 .music .lyrics { padding: 0 16px 10px; text-align: center; } .lyrics b, .lyrics span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .lyrics b { font-size: 17px; line-height: 30px; } .lyrics span { font-size: 13px; opacity: 0.55; min-height: 20px; } /* two lines of lyrics under the player */
 /* The wave: 140 px of room above its bottom line and 20 px below */
 .visualizer #notch { position: relative; height: 100%; } .visualizer canvas { position: absolute; left: 0; bottom: 0; width: 100%; height: 160px; }
+/* The Done button window */
+.done { padding: 0; } .done #card { padding: 6px; cursor: default; } .done button { width: 100%; height: 100%; border: 0; border-radius: 999px; background: #1c1c22; color: #fff; font: 600 14px "Segoe UI", sans-serif; cursor: pointer; }

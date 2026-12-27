@@ -30,6 +30,7 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
         "words" => (300.0, 260.0, 340.0, 620.0),
         "halo" => (260.0, 260.0, 340.0, 320.0),
         "visualizer" => (660.0, 200.0, 620.0, 500.0),
+        "done" => (120.0, 48.0, 60.0, 0.0),
         "gallery" => (760.0, 640.0, 60.0, 380.0),
         _ => return Err("unknown widget".into()),
     };
@@ -51,7 +52,8 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
     }
     // The screen's width in page pixels, to start near the right edge.
     let screen = app.primary_monitor().map_err(|e| e.to_string())?.ok_or("no screen")?;
-    let left = screen.size().width as f64 / screen.scale_factor() - width - right;
+    let across = screen.size().width as f64 / screen.scale_factor(); // the screen in page pixels
+    let left = if kind == "done" { (across - width) / 2.0 } else { across - width - right }; // Done sits in the middle
     let window = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(format!("desktop.html#{kind}").into()))
         .title("Islet widget")
         .inner_size(width, height)
@@ -62,11 +64,12 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
         .resizable(false)
         .skip_taskbar(true)
         .focused(kind == "gallery")
-        .always_on_bottom(kind != "gallery") // widgets go under every app
+        .always_on_bottom(kind != "gallery" && kind != "done") // widgets go under every app
+        .always_on_top(kind == "done") // Done is always reachable
         .build()
         .map_err(|e| e.to_string())?;
     // Owned by the desktop: "Show desktop" (Win + D) then leaves it where it is.
-    if let (Ok(hwnd), false) = (window.hwnd(), kind == "gallery") {
+    if let (Ok(hwnd), false) = (window.hwnd(), kind == "gallery" || kind == "done") {
         unsafe {
             if let Ok(desktop) = FindWindowW(w!("Progman"), PCWSTR::null()) {
                 SetWindowLongPtrW(HWND(hwnd.0 as _), GWLP_HWNDPARENT, desktop.0 as isize);
@@ -108,4 +111,11 @@ pub async fn desk_picture() -> Result<tauri::ipc::Response, String> {
         let _ = DeleteDC(dc);
         if ok { Ok(tauri::ipc::Response::new(out)) } else { Err("the desktop gave no picture".into()) }
     }
+}
+
+// The Done button: untick the tray line and tell the pages that editing is over.
+#[tauri::command]
+pub fn desk_edit_done(app: AppHandle, tick: tauri::State<tauri::menu::CheckMenuItem<tauri::Wry>>) {
+    let _ = tick.set_checked(false); // the tray menu shows the same state
+    let _ = tauri::Emitter::emit(&app, "desk-edit", false); // the island page closes this button and locks the widgets
 }
