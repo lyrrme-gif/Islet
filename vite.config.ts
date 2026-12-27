@@ -23,7 +23,8 @@ export default defineConfig({
     // Settings for how the server watches files for changes.
     watch: {
       // Do NOT watch the src-tauri folder: Rust writes the compiled program there (src-tauri/target) and Windows reports those files as "busy", which printed the EBUSY errors. The page does not need anything from that folder.
-      ignored: ["**/src-tauri/**"],
+      // Also not the native folder: the C++ helper is built there, which gave the same "busy" errors.
+      ignored: ["**/src-tauri/**", "**/native/**"], // both folders are left alone
     },
   },
   // Settings for "npm run build" (the finished program).
