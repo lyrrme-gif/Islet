@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 // How long to wait between two looks.
 use std::time::Duration;
 // GetForegroundWindow = which window is in front; GetClassNameW = the window's "kind" (the desktop and the taskbar have well known kinds); GetWindowThreadProcessId = which program owns the window.
-use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, GWL_STYLE, WS_CAPTION};
+use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetShellWindow, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, GWL_STYLE, WS_CAPTION};
 // The window's place (a rectangle) and the facts about the screen it is on.
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST};
@@ -101,6 +101,11 @@ fn look(app: &AppHandle) -> Option<(bool, bool)> {
         }
         // Turn the letters into normal text and check it against the desktop kinds.
         let desktop = is_desktop_class(&String::from_utf16_lossy(&buffer[..length as usize]));
+        // The desktop's own menus and fly-outs (right-click menu) are windows of the desktop's program with no title bar: they are part of the desktop, not an app. File Explorer windows have a title bar, so they still count as apps.
+        let mut shell_pid: u32 = 0;
+        GetWindowThreadProcessId(GetShellWindow(), Some(&mut shell_pid));
+        let shell_popup = pid == shell_pid && GetWindowLongW(hwnd, GWL_STYLE) as u32 & WS_CAPTION.0 != WS_CAPTION.0;
+        let desktop = desktop || shell_popup;
         // The screen the island is on right now (read every look, so moving the island to another screen is noticed). None = the island window is not ready yet.
         let island = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| MonitorFromWindow(HWND(h.0), MONITOR_DEFAULTTONEAREST)); // tauri uses another version of the windows library, so its window handle is copied into ours (same pointer inside)
         // The front app sits on ANOTHER screen: for the island it is as if only the desktop was there.
