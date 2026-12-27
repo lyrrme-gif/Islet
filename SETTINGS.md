@@ -211,3 +211,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - Desktop widgets: Prayer reminder glow (On default): the coming prayer glows in its last 10 minutes.
 - Tray > Widget layouts: Chill, Focus, My layout; load one or save the desktop into it.
 - Desktop widgets: Snap widgets into line (On default): edit mode lines widgets up with each other and the screen middle.
+- Islet taskbar (Off default) and Taskbar look: Glass / Transparent / Frost.

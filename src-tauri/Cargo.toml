@@ -91,6 +91,8 @@ windows = { version = "0.61", features = [
   "Win32_UI_Shell_Common",
   "Win32_UI_Controls",
   "Win32_Graphics_Gdi",
+  # Islet taskbar (taskbar.rs): "is this window secretly hidden?".
+  "Win32_Graphics_Dwm",
   # Desktop widgets (deskwidgets.rs): PrintWindow, a picture of the desktop for the glass.
   "Win32_Storage_Xps",
   "Win32_Storage_FileSystem",
