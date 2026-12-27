@@ -1,3 +1,5 @@
+import { createLine } from "../tabs/musicLine"; // the island's time line
+import { getSetting } from "../settingsStore"; // the chosen line style
 // live.ts: the widgets with moving data or buttons. Each one fills the card and keeps itself fresh.
 import { invoke } from "@tauri-apps/api/core"; // Rust commands
 import { addTodo, getTodos, setTodoDone, onTodos } from "../tabs/todoStore"; // the island's to-do list
@@ -12,24 +14,35 @@ const ring = (part: number, text: string, name: string) => `<figure><svg viewBox
 const every = (ms: number, run: () => void) => { run(); window.setInterval(run, ms); };
 
 export const LIVE: Record<string, (card: HTMLElement) => void> = {
-  // Cover, title, artist, a progress line and three buttons.
+  // The island's big music widget (src/home/musicwidget.ts): same parts, same look (musicwidget.css), same time line.
   music: (card) => {
-    card.innerHTML = `<i class="art"></i><div><b></b><span></span><progress max="1" value="0"></progress><nav><button data-do="previous" aria-label="Previous">\u23ee\ufe0e</button><button data-do="toggle" aria-label="Play or pause">\u23ef\ufe0e</button><button data-do="next" aria-label="Next">\u23ed\ufe0e</button></nav></div>`;
-    let app = ""; // the player the buttons talk to
-    const art = card.querySelector<HTMLElement>(".art")!; // the cover box
-    card.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { if (app) void invoke("media_control", { app, action: b.dataset.do, positionMs: 0 }); }));
+    const icon = (d: string) => `<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`; // one button picture
+    const PLAY = icon("M6 4.500c0-1 1-1.500 1.800-1l8 5.400c.700.500.700 1.700 0 2.200l-8 5.400c-.800.500-1.800 0-1.800-1z"), PAUSE = icon("M6 3h1a1.500 1.500 0 011.500 1.500v11A1.500 1.500 0 017 17H6a1.500 1.500 0 01-1.500-1.500v-11A1.500 1.500 0 016 3zm7 0h1a1.500 1.500 0 011.500 1.500v11A1.500 1.500 0 0114 17h-1a1.500 1.500 0 01-1.500-1.500v-11A1.500 1.500 0 0113 3z"); // the island's pictures
+    const PREV = icon("M9.500 6v8c0 .800-.800 1.200-1.400.800l-6-4c-.500-.400-.500-1.200 0-1.600l6-4c.600-.400 1.400 0 1.400.800zm8.500 0v8c0 .800-.800 1.200-1.400.800l-6-4c-.500-.400-.500-1.200 0-1.600l6-4c.600-.400 1.400 0 1.400.800z"), NEXT = icon("M10.500 6v8c0 .800.800 1.200 1.400.800l6-4c.500-.400.500-1.200 0-1.600l-6-4c-.600-.400-1.400 0-1.400.800zM2 6v8c0 .800.800 1.200 1.400.800l6-4c.500-.400.500-1.200 0-1.600l-6-4C2.800 4.800 2 5.200 2 6z");
+    card.innerHTML = `<div class="wmus" data-size="big"><div class="wmus-art"><img alt=""></div><div class="wmus-main"><div class="wmus-names"><b></b><span></span></div><div class="wmus-line"><canvas></canvas></div><div class="wmus-buttons"><button type="button" data-do="previous" title="Previous">${PREV}</button><button type="button" data-do="toggle" title="Play or pause">${PLAY}</button><button type="button" data-do="next" title="Next">${NEXT}</button></div></div></div>`;
+    const box = card.querySelector<HTMLElement>(".wmus")!, art = box.querySelector("img")!, toggle = box.querySelector('[data-do="toggle"]')!;
+    let song: Session | undefined; // the newest answer
+    const send = (action: string, positionMs = 0) => { if (song) void invoke("media_control", { app: song.app, action, positionMs }); };
+    box.querySelectorAll<HTMLElement>("button").forEach((b) => b.addEventListener("click", () => send(b.dataset.do!)));
+    const line = box.querySelector<HTMLElement>(".wmus-line")!, draw = createLine(line.querySelector("canvas")!); // the island's time line
+    line.addEventListener("click", (e) => { const r = line.getBoundingClientRect(); if (song?.duration_ms && !document.documentElement.classList.contains("edit")) send("seek", Math.round(((e.clientX - r.left) / r.width) * song.duration_ms)); }); // jump there
+    const step = (time: number) => { // every screen frame
+      requestAnimationFrame(step);
+      const playing = song?.status === "playing", passed = playing ? (Date.now() - song!.updated_at) * song!.rate : 0;
+      draw({ progress: song?.duration_ms ? Math.min((song.position_ms + passed) / song.duration_ms, 1) : 0, playing, style: String(getSetting("tabMusicLine")), seed: song?.title ?? "", time });
+    };
+    requestAnimationFrame(step);
     every(1000, async () => {
       const snap = await invoke<{ sessions: Session[]; arts: Record<string, [string, string]> }>("media_snapshot").catch(() => null); // ask
       if (!snap) return; // keep what is shown
-      const now = snap.sessions.find((s) => s.status === "playing" && s.title) ?? snap.sessions.find((s) => s.current && s.title); // playing first
-      app = now?.app ?? ""; // for the buttons
-      card.querySelector("b")!.textContent = now?.title ?? "Nothing playing"; // plain text: it comes from another app
-      card.querySelector("span")!.textContent = now?.artist ?? ""; // artist
-      const passed = now?.status === "playing" ? (Date.now() - now.updated_at) * now.rate : 0; // time since it was measured
-      card.querySelector("progress")!.value = now?.duration_ms ? Math.min((now.position_ms + passed) / now.duration_ms, 1) : 0; // the line
-      const data = snap.arts[app]?.[1] ?? ""; // the cover
-      art.style.backgroundImage = data ? `url("${data.startsWith("data:") ? data : `data:image/jpeg;base64,${data}`}")` : ""; // show it
-      art.textContent = data ? "" : "\u266a"; // or a note
+      song = snap.sessions.find((s) => s.status === "playing" && s.title) ?? snap.sessions.find((s) => s.current && s.title); // playing first
+      box.querySelector("b")!.textContent = song?.title ?? "Nothing is playing"; // plain text: it comes from another app
+      box.querySelector("span")!.textContent = song?.artist ?? "";
+      const data = snap.arts[song?.app ?? ""]?.[1] ?? "", url = data && !data.startsWith("data:") ? `data:image/jpeg;base64,${data}` : data; // the cover
+      if (!url) art.removeAttribute("src"); else if (art.getAttribute("src") !== url) art.src = url;
+      box.dataset.playing = String(song?.status === "playing"); // a paused cover is dimmed
+      const want = song?.status === "playing" ? PAUSE : PLAY;
+      if (toggle.getAttribute("data-icon") !== String(want === PAUSE)) { toggle.setAttribute("data-icon", String(want === PAUSE)); toggle.innerHTML = want; }
     });
   },
   // Three rings: processor, memory, disk C.

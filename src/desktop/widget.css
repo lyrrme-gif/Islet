@@ -13,12 +13,6 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: n
 .clock strong { display: none; font-size: 68px; font-weight: 400; line-height: 1.1; font-variant-numeric: tabular-nums; } /* digital time */
 .clock span { margin-top: 8px; font-size: 16px; opacity: 0.85; } /* the date */
 .clock[data-style="digital"] svg { display: none; } .clock[data-style="digital"] strong { display: block; } /* the digital look */
-.music { display: flex; gap: 14px; align-items: center; } /* cover, then words */
-.music .art { flex: none; width: 96px; height: 96px; border-radius: 14px; background: #2c2c34 center / cover; display: grid; place-items: center; font-style: normal; font-size: 30px; } /* the cover */
-.music div { flex: 1; min-width: 0; } .music b, .music span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* long names are cut */
-.music b { font-size: 15px; } .music span { font-size: 12.5px; color: #e4e4ec; min-height: 17px; } /* title and artist */
-.music nav { display: flex; gap: 8px; margin-top: 10px; } /* the buttons */
-.music button { width: 40px; height: 30px; border: 0; border-radius: 9px; background: #ffffff1a; color: #fff; font-size: 14px; cursor: pointer; } .music button:hover { background: #ffffff33; } /* one button */
 .system { display: flex; flex-direction: column; justify-content: center; gap: 10px; } /* three rows */
 .system div { display: flex; justify-content: space-between; font-size: 13px; padding-bottom: 7px; background: linear-gradient(to right, #6ea8ff var(--part, 0%), #ffffff22 var(--part, 0%)) bottom / 100% 4px no-repeat; } /* a row with its bar */
 /* The new glass widgets */
@@ -41,7 +35,6 @@ figure .fill { stroke: #fff; stroke-linecap: round; } figure b { margin-top: -42
 .battery figure { flex: none; } .battery figure svg, .focus figure svg { width: 110px; height: 110px; } .battery figure b, .focus figure b { margin-top: -68px; height: 68px; font-size: 21px; } .focus figure { flex: none; }
 .weather svg { width: 56px; height: 56px; } .weather strong { font-size: 44px; font-weight: 300; }
 progress { appearance: none; width: 100%; height: 5px; border: 0; } progress::-webkit-progress-bar { background: #ffffff2e; border-radius: 3px; } progress::-webkit-progress-value { background: #fff; border-radius: 3px; }
-.music progress { margin-top: 6px; } .music nav { margin-top: 6px; }
 .progress { display: flex; flex-direction: column; justify-content: center; gap: 12px; } .progress label { display: grid; grid-template-columns: 48px 1fr 38px; align-items: center; gap: 8px; font-size: 13px; }
 .todo ul { list-style: none; margin: 10px 0; padding: 0; height: 180px; overflow: hidden; } .todo li { font-size: 13px; line-height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .todo input[type="checkbox"] { margin: 0 8px 0 0; }
 .todo input:not([type]), textarea { width: 100%; box-sizing: border-box; border: 0; border-radius: 10px; background: #0004; color: #fff; padding: 8px 10px; font: inherit; font-size: 13px; user-select: text; }
@@ -69,8 +62,9 @@ html:has(.gallery) { color-scheme: dark; } /* dark scrollbar */
 .visualizer { display: flex; align-items: flex-end; gap: 4px; } .visualizer i { flex: 1; border-radius: 4px; background: linear-gradient(to top, #fff, #ffffff55); transition: height 80ms linear; } /* the bars */
 figure .fill { stroke: #7fe3ff; filter: drop-shadow(0 0 3px #7fe3ff99); } .battery figure .fill { stroke: #6dffa8; filter: drop-shadow(0 0 3px #6dffa899); } .focus figure .fill { stroke: #ffb26b; filter: drop-shadow(0 0 3px #ffb26b99); } /* glowing rings */
 progress::-webkit-progress-value { background: linear-gradient(to right, #7fe3ff, #b69bff); } /* two-colour bars */
-.music .art { width: 112px; height: 112px; border-radius: 18px; box-shadow: 0 8px 20px #0007; } .music b { font-size: 17px; } /* a bigger cover */
 .weather strong { font-size: 58px; line-height: 1.1; } .date strong { font-weight: 700; } /* bold numbers *//* Phone-style edit marks, shown in edit mode only: minus badge top left, curved handle bottom right */
 .tools { left: 12px; justify-content: flex-end; } .tools button[title="Remove"] { order: -1; margin-right: auto; background: #8e8e93e6; font-size: 18px; }
 .grip { position: fixed; right: 4px; bottom: 4px; width: 26px; height: 26px; box-sizing: border-box; border: 5px solid #ffffffb3; border-top: 0; border-left: 0; border-bottom-right-radius: 24px; cursor: nwse-resize; opacity: 0; transition: opacity 0.15s; touch-action: none; } body:hover .grip { opacity: 1; }/* Edit mode (tray menu): outside it nothing can be moved, resized or removed */
 html:not(.edit) .tools, html:not(.edit) .grip { display: none; } html.edit .tools, html.edit .grip { opacity: 1; } html:not(.edit) body:not(.gallery) #card { cursor: default; }
+/* The music widget is the island's own (musicwidget.css); here it only fills the glass card */
+#card.music, .face.music.plate { padding: 0; } .music .wmus { height: 100%; text-align: left; }
