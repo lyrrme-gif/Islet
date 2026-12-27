@@ -1,5 +1,4 @@
 // widget.ts: draws one desktop widget (clock, music or system), lets you drag it, and remembers where you put it.
-import { invoke } from "@tauri-apps/api/core"; // Rust commands
 import { getCurrentWindow, PhysicalPosition } from "@tauri-apps/api/window"; // this window
 import { CATALOG } from "./catalog"; // every widget
 import { LIVE } from "./live"; // the moving widgets
@@ -72,10 +71,9 @@ function glassy(): void {
 if (kind in SKINS) SKINS[kind](card); // no card and no glass
 else if (kind in GLASSY) { document.body.className = "glassy"; glassy(); }
 else { glass!.shape(glassCard); if (kind === "clock") clock(); else LIVE[kind]?.(card); } // these sit on a glass card
-// Two small buttons shown under the mouse: add another widget, remove this one.
+// The minus badge shown under the mouse: removes this widget.
 const tools = document.body.appendChild(document.createElement("nav"));
 tools.className = "tools";
-tools.innerHTML = '<button aria-label="Add widgets" title="Add widgets">+</button><button aria-label="Remove this widget" title="Remove">\u2212</button>';
-tools.children[0].addEventListener("click", () => void invoke("desktop_widget", { kind: "gallery", on: true })); // the gallery
-tools.children[1].addEventListener("click", () => { const row = CATALOG.find((r) => r[1] === kind); if (row) setSetting(row[0], "off"); }); // switch this one off
+tools.innerHTML = '<button aria-label="Remove this widget" title="Remove">\u2212</button>';
+tools.children[0].addEventListener("click", () => { const row = CATALOG.find((r) => r[1] === kind); if (row) setSetting(row[0], "off"); }); // switch this one off
 addHandle(); // resize by the corner
