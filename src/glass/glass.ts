@@ -300,8 +300,8 @@ let lastKey = "";
 // Swell throttle (2026-12-13, GPU load): the numbers of the cursor swell (position + strength) of the last drawing, and when the last drawing happened. While ONLY the swell changes (the mouse moves over the island), the glass is drawn at most every SWELL_MIN_MS, not on every display frame.
 let lastSwellKey = "";
 let lastDrawTime = 0;
-// The shortest time between two drawings that only follow the cursor swell (33 ms = 30 drawings a second; the swell is soft, so it looks the same).
-const SWELL_MIN_MS = 33;
+// The shortest time between two drawings that only follow the cursor swell (15 ms = every frame of a 60 Hz screen; user asked for 60 on 2026-12-27).
+const SWELL_MIN_MS = 15;
 let pictureDirty = true;
 // True once at least one picture has been loaded.
 let hasPicture = false;

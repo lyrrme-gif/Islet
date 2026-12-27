@@ -86,8 +86,8 @@ pub fn start(handle: AppHandle) {
                 Some(bands) => { let _ = handle.emit("audio-spectrum", bands); }
                 None => spectrum = None,
             }
-            // About 30 readings a second is plenty for a wave.
-            std::thread::sleep(Duration::from_millis(33));
+            // About 60 readings a second, one per screen frame.
+            std::thread::sleep(Duration::from_millis(16));
         }
     });
 }

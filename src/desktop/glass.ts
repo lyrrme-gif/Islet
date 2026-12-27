@@ -122,8 +122,8 @@ export function makeGlass(canvas: HTMLCanvasElement) {
       const want = Math.max(0, 1 - out / (56 * r)); // full on the card, gone 56 away (as on the island)
       if (strong < 0.01 && want > 0) { bx = x; by = y; } // starts right under the cursor
       const before = [bx, by, strong].join();
-      strong += (want - strong) * 0.3; if (strong < 0.003 && want === 0) strong = 0; // follows with a little delay
-      if (strong > 0) { bx += (x - bx) * 0.45; by += (y - by) * 0.45; }
+      strong += (want - strong) * 0.16; if (strong < 0.003 && want === 0) strong = 0; // follows with a little delay
+      if (strong > 0) { bx += (x - bx) * 0.26; by += (y - by) * 0.26; }
       if ([bx, by, strong].join() !== before) { gl.uniform3f(uniform("swell"), bx, by, strong); draw(); } // only when it changed
       return strong > 0;
     },

@@ -52,7 +52,7 @@ function fit(): void { // the box has ONE size; only the picture inside it moves
   const top = words.length ? Math.max(...words.map((r) => r.bottom)) + EDGE - BOX_TALL : 0; // show them, else keep the screen's top edge
   frame.style.transform = `scale(${zoom}) translate(${(BOX_WIDE - WIDE) / 2}px, ${-top}px)`; // the island stays in the middle
 }
-window.setInterval(fit, 60); // follow the island while it grows and shrinks
+window.setInterval(fit, 16); // follow the island while it grows and shrinks
 
 let page = ""; // the page shown
 

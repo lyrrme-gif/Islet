@@ -47,7 +47,7 @@ async function followWallpaper(): Promise<void> {
   let seen = ""; // the desktop as last looked at
   for (;;) {
     const now = await invoke<string>("desk_wall").catch(() => seen);
-    if (now.startsWith("live") && getSetting("deskGlassLive") === "on") { await glass!.shoot(); await pause(100); } // about 8 pictures a second
+    if (now.startsWith("live") && getSetting("deskGlassLive") === "on") { const began = performance.now(); await glass!.shoot(); await pause(Math.max(0, 16 - (performance.now() - began))); } // up to 60 a second, as fast as Windows hands over the pictures
     else {
       if (seen && now !== seen) { await glass!.shoot(); await pause(1500); await glass!.shoot(); } // Windows fades to the new one: look again after
       await pause(1000);
@@ -61,7 +61,7 @@ async function followCursor(): Promise<void> {
   for (;;) {
     const on = getSetting("deskGlassWater") === "on";
     const busy = glass!.pointer(on ? await cursorPosition().catch(() => null) : null);
-    await pause(busy ? 33 : on ? 120 : 500);
+    await pause(busy ? 16 : on ? 120 : 500);
   }
 }
 if (glass) void followCursor();
