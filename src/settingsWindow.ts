@@ -29,6 +29,7 @@ import { BUILTIN, MAX_ITEMS, loadItems, saveValues, type Side } from "./edgeItem
 // invoke = call a Rust command (the folder window).
 import { invoke } from "@tauri-apps/api/core";
 // Bring in the store: read the current value, change one, reset one, reset all, and hear about changes.
+import { SETTINGS } from "./settings"; // every setting (to offer only the real screens)
 import { loadSettings, getSetting, setSetting, resetSetting, resetAllSettings, onSettingChange } from "./settingsStore";
 
 // Find an element on the page by its id. If it is missing the page is broken, so we stop with a clear message instead of failing later.
@@ -547,6 +548,13 @@ function render(): void {
 loadSettings();
 // Draw the window for the first time.
 render();
+// The island screen list: only the screens this PC really has. Asked from Rust, then drawn again.
+invoke<{ main: boolean; width: number; height: number }[]>("screen_list").then((screens) => {
+  const setting = SETTINGS.find((entry) => entry.id === "islandScreen")!;
+  const others = screens.map((screen, i) => ({ screen, value: String(i + 1) })).filter((entry) => !entry.screen.main);
+  setting.options = [{ value: "main", label: `Main screen` }, ...others.map((entry) => ({ value: entry.value, label: `Screen ${entry.value} (${entry.screen.width} × ${entry.screen.height})` })), { value: "follow", label: "Follow the cursor" }];
+  render();
+}).catch(() => {});
 // Whenever a setting changes (a reset, or later another window), redraw so every box shows the true value.
 onSettingChange(() => {
   // While the user drags a slider or a preview dock, only refresh the values (rebuilding would drop what is under the mouse).

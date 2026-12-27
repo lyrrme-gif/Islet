@@ -170,7 +170,7 @@ function applySetting(id: string): void {
     }
   }
   // The screen the island lives on: "main" = the main screen, "1" ... "4" = that screen in Windows' order. Rust moves the window (a missing screen = the main one).
-  else if (id === "islandScreen") invoke("set_island_screen", { index: getSetting("islandScreen") === "main" ? 0 : Number(getSetting("islandScreen")) || 0 }).catch(() => {});
+  else if (id === "islandScreen") invoke("set_island_screen", { index: getSetting("islandScreen") === "follow" ? -1 : getSetting("islandScreen") === "main" ? 0 : Number(getSetting("islandScreen")) || 0 }).catch(() => {});
   // Windows taskbar look (off / glass / frost): Rust tells the helper inside Explorer.
   else if (id === "winBarLook" || id === "winBarWater") invoke("winbar_look", { look: getSetting("winBarLook"), water: getSetting("winBarWater") !== "off" }).catch(() => {});
   // Islet Start menu (off / glass / frost).

@@ -252,9 +252,67 @@ fn settle_window_alpha(window: &tauri::WebviewWindow) {
     }
 }
 
-// Put the island on a chosen screen (task 125). index 0 = the main screen, 1 and up = the Nth screen in the order Windows lists them; a number with no screen falls back to the main screen. The window always covers its whole screen, so it takes that screen's position and size.
+// "Follow the cursor": true while the island jumps to whatever screen the cursor is on.
+static FOLLOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+// Makes sure the following thread is started only once.
+static FOLLOWER: std::sync::Once = std::sync::Once::new();
+
+// One screen, as the settings window gets it.
+#[derive(serde::Serialize)]
+struct ScreenInfo {
+    main: bool,  // is it Windows' main screen?
+    width: u32,  // real dots across
+    height: u32, // real dots down
+}
+
+// The settings window asks which screens exist, so it only offers real ones.
+#[tauri::command]
+fn screen_list(window: tauri::WebviewWindow) -> Result<Vec<ScreenInfo>, String> {
+    let main = window.primary_monitor().map_err(|e| e.to_string())?.map(|m| *m.position()); // where the main screen starts
+    let screens = window.available_monitors().map_err(|e| e.to_string())?; // every screen, in Windows' order
+    Ok(screens.iter().map(|m| ScreenInfo { main: Some(*m.position()) == main, width: m.size().width, height: m.size().height }).collect())
+}
+
+// Move the island's window so it covers one screen.
+fn cover_screen(window: &tauri::WebviewWindow, monitor: &tauri::Monitor) -> Result<(), String> {
+    // The screen's top-left corner and size in real dots.
+    let position = *monitor.position();
+    let size = *monitor.size();
+    // Twice: when the new screen has another display scale, Windows may change the window size once while it moves, so the second round puts it right.
+    for _ in 0..2 {
+        // Top-left corner onto the screen's top-left corner.
+        window.set_position(position).map_err(|e| e.to_string())?;
+        // 1 dot shorter than the screen: a window that covers the screen exactly is treated as "full screen" by Windows and the graphics driver, which can hide everything else, cursor included.
+        window.set_size(tauri::PhysicalSize::new(size.width, size.height - 1)).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+// Five times a second, while following is on: is the cursor on another screen than the island? Then move there.
+fn follow_cursor(window: tauri::WebviewWindow) {
+    loop {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        if !FOLLOW.load(std::sync::atomic::Ordering::Relaxed) { continue } // switched off
+        // Not while the left button is held: something may be being dragged.
+        if unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(1) } < 0 { continue }
+        let (Ok(cursor), Ok(screens), Ok(Some(now))) = (window.cursor_position(), window.available_monitors(), window.current_monitor()) else { continue };
+        // The screen the cursor is inside of.
+        let under = screens.iter().find(|m| {
+            let (p, s) = (m.position(), m.size());
+            cursor.x >= p.x as f64 && cursor.x < (p.x + s.width as i32) as f64 && cursor.y >= p.y as f64 && cursor.y < (p.y + s.height as i32) as f64
+        });
+        if let Some(screen) = under.filter(|m| m.position() != now.position()) { let _ = cover_screen(&window, screen); }
+    }
+}
+
+// Put the island on a chosen screen (task 125). index -1 = follow the cursor, 0 = the main screen, 1 and up = the Nth screen in the order Windows lists them; a number with no screen falls back to the main screen.
 #[tauri::command]
 fn set_island_screen(window: tauri::WebviewWindow, index: i32) -> Result<(), String> {
+    FOLLOW.store(index < 0, std::sync::atomic::Ordering::Relaxed); // following or not
+    if index < 0 {
+        FOLLOWER.call_once(move || { std::thread::spawn(move || follow_cursor(window)); }); // the thread does the moving
+        return Ok(());
+    }
     // Every screen, in Windows' order.
     let screens = window.available_monitors().map_err(|e| e.to_string())?;
     // The wanted screen: only when a number of 1 or more was asked and that screen exists.
@@ -264,19 +322,7 @@ fn set_island_screen(window: tauri::WebviewWindow, index: i32) -> Result<(), Str
         Some(m) => m,
         None => window.primary_monitor().map_err(|e| e.to_string())?.ok_or("no main screen found")?,
     };
-    // The screen's top-left corner and size in real dots.
-    let position = *monitor.position();
-    let size = *monitor.size();
-    // Twice: when the new screen has another display scale, Windows may change the window size once while it moves, so the second round puts it right.
-    for _ in 0..2 {
-        // Top-left corner onto the screen's top-left corner.
-        window.set_position(position).map_err(|e| e.to_string())?;
-        // As big as the whole screen.
-        // 1 dot shorter than the screen: a window that covers the screen exactly is treated as "full screen" by Windows and the graphics driver, which can hide everything else, cursor included.
-        window.set_size(tauri::PhysicalSize::new(size.width, size.height - 1)).map_err(|e| e.to_string())?;
-    }
-    // Done.
-    Ok(())
+    cover_screen(&window, &monitor)
 }
 
 fn main() {
@@ -300,7 +346,7 @@ fn main() {
         .manage(PanelRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
         // Tell Tauri which commands the page is allowed to call.
         // set_island_rect: the island page reports where the island is. gamescan::scan_games: the settings page asks for the list of installed games. gamemode::set_games: the page hands game mode the list of games to react to.
-        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, set_edge_rect, set_panel_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, clipboard::clipboard_read_text, clipboard::clipboard_write_text, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, controls::controls_get, controls::controls_set, btbattery::bluetooth_batteries, backup::backup_load, backup::backup_save, shortcuts::shortcut_open, shortcuts::shortcut_icon, picker::list_apps, picker::pick_path, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status, wallpaper::wallpaper_start, wallpaper::wallpaper_stop, wallpaper::wallpaper_list, thumbs::wallpaper_thumb, wallpaper::wallpaper_set_picture, lockscreen::lockscreen_set, lockscreen::lockscreen_restore, lockscreen::lockscreen_has_original, lockscreen::lockscreen_watch_unlock, lockscreen::lockscreen_set_art, foreground::foreground_desktop, foreground::foreground_fullscreen, enginekeys::engine_key_set, enginekeys::engine_key_status, engineapi::engine_test, engineapi::engine_models, engine::engine_ask, engine::engine_cancel, engine::engine_reset, engine::engine_interpreter, searchcards::search_cards, enginepage::engine_page_result, appvolume::app_volume_control, windowsctl::windows_control, ptt::ptt_set_enabled, dictation::dictation_set_key, dictation::dictation_write, enginestt::engine_transcribe, listen::listen_record, listen::listen_stop, listen::listen_summarize, pcstats::pc_stats, pcstats::pc_numbers, pcstats::speed_part, pcstats::speed_stop, netstats::net_bytes, topapps::top_apps, set_island_screen, winbar::winbar_look, winstart::winstart_look, startmenu::start_look, startmenu::start_power, startmenu::start_picture, startmenu::start_user, startmenu::start_icon, startmenu::start_seed, deskwidgets::desktop_widget, deskwidgets::desk_picture, deskwidgets::desk_wall, deskwidgets::desk_edit_done, deskwidgets::desk_sink, deskwidgets::desk_covered, deskwidgets::desk_hold, deskwidgets::desk_others, taskbar::taskbar_show, taskbar::taskbar_windows, taskbar::taskbar_activate, taskbar::taskbar_start, taskbar::taskbar_quick, taskbar::taskbar_peek, taskbar::taskbar_close, taskbar::taskbar_panel, taskbar::taskbar_tray, taskbar::taskbar_tray_do, taskbar::taskbar_pins, taskbar::taskbar_settings, whatsapp::whatsapp_set_enabled, whatsapp::whatsapp_status, whatsapp::whatsapp_logout, whatsapp::whatsapp_send, whatsapp::whatsapp_send_file, whatsapp::whatsapp_send_voice])
+        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, set_edge_rect, set_panel_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, clipboard::clipboard_read_text, clipboard::clipboard_write_text, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, controls::controls_get, controls::controls_set, btbattery::bluetooth_batteries, backup::backup_load, backup::backup_save, shortcuts::shortcut_open, shortcuts::shortcut_icon, picker::list_apps, picker::pick_path, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status, wallpaper::wallpaper_start, wallpaper::wallpaper_stop, wallpaper::wallpaper_list, thumbs::wallpaper_thumb, wallpaper::wallpaper_set_picture, lockscreen::lockscreen_set, lockscreen::lockscreen_restore, lockscreen::lockscreen_has_original, lockscreen::lockscreen_watch_unlock, lockscreen::lockscreen_set_art, foreground::foreground_desktop, foreground::foreground_fullscreen, enginekeys::engine_key_set, enginekeys::engine_key_status, engineapi::engine_test, engineapi::engine_models, engine::engine_ask, engine::engine_cancel, engine::engine_reset, engine::engine_interpreter, searchcards::search_cards, enginepage::engine_page_result, appvolume::app_volume_control, windowsctl::windows_control, ptt::ptt_set_enabled, dictation::dictation_set_key, dictation::dictation_write, enginestt::engine_transcribe, listen::listen_record, listen::listen_stop, listen::listen_summarize, pcstats::pc_stats, pcstats::pc_numbers, pcstats::speed_part, pcstats::speed_stop, netstats::net_bytes, topapps::top_apps, set_island_screen, screen_list, winbar::winbar_look, winstart::winstart_look, startmenu::start_look, startmenu::start_power, startmenu::start_picture, startmenu::start_user, startmenu::start_icon, startmenu::start_seed, deskwidgets::desktop_widget, deskwidgets::desk_picture, deskwidgets::desk_wall, deskwidgets::desk_edit_done, deskwidgets::desk_sink, deskwidgets::desk_covered, deskwidgets::desk_hold, deskwidgets::desk_others, taskbar::taskbar_show, taskbar::taskbar_windows, taskbar::taskbar_activate, taskbar::taskbar_start, taskbar::taskbar_quick, taskbar::taskbar_peek, taskbar::taskbar_close, taskbar::taskbar_panel, taskbar::taskbar_tray, taskbar::taskbar_tray_do, taskbar::taskbar_pins, taskbar::taskbar_settings, whatsapp::whatsapp_set_enabled, whatsapp::whatsapp_status, whatsapp::whatsapp_logout, whatsapp::whatsapp_send, whatsapp::whatsapp_send_file, whatsapp::whatsapp_send_voice])
         // The address http://glass.localhost/capture answers with the newest desktop picture (raw bytes), so the page can read it fast without going through JSON.
         .register_uri_scheme_protocol("glass", |_ctx, _request| glassdxgi::capture_response())
         // "setup" runs ONE time, right when the app starts and the window exists.
