@@ -94,7 +94,7 @@ void followFront();
 // Any change of size: redraw the glass to fit and keep taking pictures, so the background is never behind.
 let frame = 0; // one redraw per screen frame is enough
 window.addEventListener("resize", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { glass?.fit(); void glass?.shoot(); }); });
-if (kind === "visualizer") window.setInterval(() => void invoke("desk_sink"), 1000); // stay behind the taskbar, whatever happens
+window.setInterval(() => void invoke("desk_sink"), 500); // every widget goes back behind all windows, whatever raised it (a restart, a click, a drag)
 // Holding a widget in edit mode (moving or resizing it) hides the gallery until the button is let go.
 document.addEventListener("pointerdown", (e) => { if (e.button === 0 && document.documentElement.classList.contains("edit") && !(e.target as Element).closest("button, input, textarea, label")) void invoke("desk_hold"); }, true); // "true": heard before the drag starts
 // Drag from anywhere except a button, by hand (snap.ts): it snaps into line, and the wave can pass the taskbar.
