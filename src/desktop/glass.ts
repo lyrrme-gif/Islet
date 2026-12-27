@@ -2,26 +2,57 @@
 import { invoke } from "@tauri-apps/api/core"; // Rust commands
 
 const VERTEX = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }"; // one triangle over the whole window
-// The colour of every dot of the window.
+// The colour of every dot: the SAME glass as the island's Glass theme (src/glass/glass.ts): keep the numbers the same.
 const PIXEL = `precision mediump float;
-uniform sampler2D pic, mask, soft; uniform vec2 size, at, picSize; // pictures, window size, window place, picture size
+uniform sampler2D pic, mask, field; uniform vec2 size, at, picSize; uniform float ratio, edge; // pictures, window size and place, screen scale, rim width
+vec3 look(vec2 p) { return texture2D(pic, (at + p) / picSize).rgb; } // one dot of the desktop picture
 void main(){
   vec2 px = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), uv = px / size; // this dot, counted from the top
-  float shape = texture2D(mask, uv).a; // 1 inside the glass
-  float h = texture2D(soft, uv).a; // the blurred shape: how deep inside we are
-  vec2 e = 4.0 / size; // step for the slope
-  vec2 g = vec2(texture2D(soft, uv + vec2(e.x, 0.0)).a - texture2D(soft, uv - vec2(e.x, 0.0)).a, texture2D(soft, uv + vec2(0.0, e.y)).a - texture2D(soft, uv - vec2(0.0, e.y)).a); // slope, points inward
-  vec2 from = at + px + g * 46.0; // the rim bends the picture like a lens
-  vec3 c = vec3(0.0); // frost: average of a small cloud of dots
-  for (int i = 0; i < 16; i++) { float a = float(i) * 2.4, r = sqrt(float(i) + 0.5) * 2.2; c += texture2D(pic, (from + vec2(cos(a), sin(a)) * r) / picSize).rgb; }
-  c = mix(c / 16.0 * 1.12, vec3(1.0), 0.16); // a little brighter and milky
-  float edge = clamp((1.0 - h) * 2.0, 0.0, 1.0); // 1 at the border
-  vec2 n = g / max(length(g), 0.0001); // which way the border faces
-  float light = pow(abs(dot(n, normalize(vec2(0.6, 0.8)))), 2.0); // lit top-left and bottom-right
-  c += edge * edge * (0.18 + 0.7 * light); // the bright rim
-  float shade = h * 0.22 * (1.0 - shape); // soft shadow around the glass
-  gl_FragColor = vec4(c * shape, shape + shade); // colour already multiplied by its cover
+  float alpha = texture2D(mask, uv).a; // 1 inside the glass
+  vec3 f = texture2D(field, uv).rgb; // distance to the border + the way out
+  float d = -f.r * 32.0; // page pixels, negative inside
+  vec2 g = f.gb * 2.0 - 1.0; // points out of the shape
+  float lens = pow(smoothstep(-edge, 0.0, d), 1.5); // the curved border
+  vec2 p = px - g * lens * 18.0 * ratio; // bend the picture inward near the edge
+  vec3 sum = look(p); // a little blur: two rings of looks, 3 pixels wide
+  for (int i = 0; i < 8; i++) {
+    float a = 6.2831853 * float(i) / 8.0; vec2 ring = vec2(cos(a), sin(a)) * 3.0 * ratio;
+    sum += look(p + ring) + look(p + ring * 0.5);
+  }
+  vec3 c = sum / 17.0; // no tint, no brightening, no shadow
+  c += smoothstep(-3.0, 0.0, d) * 0.12; // the faint light rim
+  gl_FragColor = vec4(c * alpha, alpha); // colour already multiplied by its cover
 }`;
+
+// For every dot of a shape: how far the border is and which way it lies (packed into the three colours of a picture).
+function field(alpha: Uint8ClampedArray, w: number, h: number, ratio: number): Uint8Array {
+  const far = 1e9, d = new Float32Array(w * h); // squared distances
+  for (let i = 0; i < d.length; i++) d[i] = alpha[i * 4 + 3] > 127 ? far : 0; // inside is unknown, outside is 0
+  const line = (start: number, step: number, n: number) => { // the classic exact distance pass along one row or column
+    const f = new Float32Array(n), v = new Int32Array(n), z = new Float32Array(n + 1); // values, curve places, borders
+    for (let q = 0; q < n; q++) f[q] = d[start + q * step]; // copy the line
+    let k = 0; z[0] = -far; z[1] = far; // first curve
+    for (let q = 1; q < n; q++) { // add the others
+      let s = (f[q] + q * q - f[v[k]] - v[k] * v[k]) / (2 * (q - v[k])); // where two curves cross
+      while (s <= z[k]) { k--; s = (f[q] + q * q - f[v[k]] - v[k] * v[k]) / (2 * (q - v[k])); } // drop hidden ones
+      v[++k] = q; z[k] = s; z[k + 1] = far; // keep this one
+    }
+    k = 0;
+    for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; d[start + q * step] = (q - v[k]) ** 2 + f[v[k]]; } // read the lowest curve
+  };
+  for (let x = 0; x < w; x++) line(x, w, h); // all columns
+  for (let y = 0; y < h; y++) line(y * w, 1, w); // all rows
+  for (let i = 0; i < d.length; i++) d[i] = Math.sqrt(d[i]); // real distances
+  const soft = d.slice(); // smoothed, so the rim has no steps
+  for (let i = w + 1; i < d.length - w - 1; i++) soft[i] = (d[i - w - 1] + d[i - w] + d[i - w + 1] + d[i - 1] + d[i] + d[i + 1] + d[i + w - 1] + d[i + w] + d[i + w + 1]) / 9; // average of 3 x 3
+  const out = new Uint8Array(w * h * 4); // the packed picture
+  for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { // every dot but the very border
+    const i = y * w + x, gx = soft[i - 2] - soft[i + 2], gy = soft[i - 2 * w] - soft[i + 2 * w]; // slope, pointing outward
+    const len = Math.hypot(gx, gy) || 1; // its length
+    out.set([Math.min(soft[i] / ratio / 32, 1) * 255, (gx / len) * 127 + 128, (gy / len) * 127 + 128, 255], i * 4); // distance, way out
+  }
+  return out;
+}
 
 // Make the glass on one canvas. "shape" draws the white shapes, "move" says where the window is, "shoot" takes a new picture.
 export function makeGlass(canvas: HTMLCanvasElement) {
@@ -36,7 +67,7 @@ export function makeGlass(canvas: HTMLCanvasElement) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); // one big triangle
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); // hand them over
   const uniform = (name: string) => gl.getUniformLocation(program, name); // find a value in the program
-  const textures = ["pic", "mask", "soft"].map((name, i) => { // the three pictures
+  const textures = ["pic", "mask", "field"].map((name, i) => { // the three pictures
     const texture = gl.createTexture()!; // a slot on the card
     gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, texture); // use slot i
     for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE); // no repeating
@@ -54,13 +85,15 @@ export function makeGlass(canvas: HTMLCanvasElement) {
     gl.drawArrays(gl.TRIANGLES, 0, 3); // paint
   };
   return {
-    // New shapes (only when the content changes).
-    shape(paint: (c: CanvasRenderingContext2D) => void): void {
-      const sharp = new OffscreenCanvas(canvas.width, canvas.height), soft = new OffscreenCanvas(canvas.width, canvas.height); // two drawings
-      const c = sharp.getContext("2d")! as unknown as CanvasRenderingContext2D; // draw on the first
+    // New shapes (only when the content changes). "edge" = how wide the curved border is (the island's is 24).
+    shape(paint: (c: CanvasRenderingContext2D) => void, edge = 24): void {
+      const { width: w, height: h } = canvas, sharp = new OffscreenCanvas(w, h); // the drawing
+      const c = sharp.getContext("2d", { willReadFrequently: true })! as unknown as CanvasRenderingContext2D; // we read it back
       c.scale(devicePixelRatio, devicePixelRatio); c.fillStyle = c.strokeStyle = "#fff"; paint(c); // the shapes, in page units
-      const s = soft.getContext("2d")!; s.filter = `blur(${7 * devicePixelRatio}px)`; s.drawImage(sharp, 0, 0); // the blurred copy
-      put(1, sharp); put(2, soft); draw(); // show
+      put(1, sharp); // the cover
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, textures[2]); // the distance picture
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, field(c.getImageData(0, 0, w, h).data, w, h, devicePixelRatio));
+      gl.uniform1f(uniform("edge"), edge); gl.uniform1f(uniform("ratio"), devicePixelRatio); draw(); // show
     },
     // The window moved: slide the same picture, no new one.
     move(x: number, y: number): void { place = [x, y]; draw(); },
