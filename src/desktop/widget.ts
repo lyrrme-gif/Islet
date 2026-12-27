@@ -1,12 +1,17 @@
 // widget.ts: draws one desktop widget (clock, music or system), lets you drag it, and remembers where you put it.
 import { invoke } from "@tauri-apps/api/core"; // Rust commands
 import { getCurrentWindow, PhysicalPosition } from "@tauri-apps/api/window"; // this window
+import { makeGlass } from "./glass"; // the liquid glass
+import { GLASSY, card as glassCard } from "./shapes"; // the glass widgets
 
 const kind = location.hash.slice(1); // which widget this is
 const card = document.getElementById("card")!; // the visible card
 card.className = kind; // its look
 const own = getCurrentWindow(); // this window
 const PLACE = `islet-desk-${kind}`; // where its place is saved
+const canvas = document.body.insertBefore(document.createElement("canvas"), card); // the glass sits behind
+canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio; // sharp on scaled screens
+const glass = makeGlass(canvas); // start it
 
 // Put it back where it was left, then remember every move.
 async function keepPlace(): Promise<void> {
@@ -14,11 +19,14 @@ async function keepPlace(): Promise<void> {
     const saved = JSON.parse(localStorage.getItem(PLACE) ?? "null") as { x: number; y: number } | null; // last place
     if (saved) await own.setPosition(new PhysicalPosition(saved.x, saved.y)); // go there
   } catch { /* a broken or missing place: stay at the start place */ }
-  await own.onMoved(({ payload }) => localStorage.setItem(PLACE, JSON.stringify({ x: payload.x, y: payload.y }))); // save moves
+  await own.onMoved(({ payload }) => { glass.move(payload.x, payload.y); localStorage.setItem(PLACE, JSON.stringify({ x: payload.x, y: payload.y })); }); // slide the glass, save the place
+  const at = await own.innerPosition(); // where we are now
+  glass.move(at.x, at.y);
+  await glass.shoot(); // the first picture
 }
 void keepPlace(); // start it
 // Drag from anywhere except a button.
-card.addEventListener("mousedown", (e) => { if (e.button === 0 && !(e.target as Element).closest("button")) void own.startDragging(); });
+card.addEventListener("mousedown", (e) => { if (e.button === 0 && !(e.target as Element).closest("button")) { void glass.shoot(); void own.startDragging(); } }); // one new picture per drag
 
 // The settings are shared with the island window through the browser storage.
 function setting(id: string): string {
@@ -89,4 +97,17 @@ function system(): void {
   window.setInterval(() => void read(), 3000);
 }
 
-({ clock, music, system } as Record<string, () => void>)[kind]?.(); // run the one this window is for
+// ---- The glass widgets: redraw the shapes once a minute, the words only when they change ----
+function glassy(): void {
+  const widget = GLASSY[kind]; // which one
+  let minute = -1, words = ""; // what is shown now
+  const tick = () => {
+    const now = new Date(), html = widget.html(now); // the time and the words
+    if (html !== words) card.innerHTML = words = html; // words changed
+    if (now.getMinutes() !== minute) { minute = now.getMinutes(); glass.shape((c) => widget.paint(c, now)); } // shapes changed
+  };
+  tick();
+  window.setInterval(tick, 1000);
+}
+if (kind in GLASSY) { document.body.className = "glassy"; glassy(); }
+else { glass.shape(glassCard); ({ clock, music, system } as Record<string, () => void>)[kind]?.(); } // the older ones get a glass card // run the one this window is for

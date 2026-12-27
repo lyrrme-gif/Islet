@@ -1,17 +1,25 @@
 // deskwidgets.rs: the DESKTOP WIDGETS. Each one is its own small see-through window that stays at the bottom, on the wallpaper (page: desktop.html#<kind>).
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder}; // the app, and how to build a window
 use windows::core::{w, PCWSTR}; // wide text for Windows
-use windows::Win32::Foundation::HWND; // a window's number
-use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IsWindow, SetWindowLongPtrW, GWLP_HWNDPARENT}; // find the desktop, check a window, set the owner
+use windows::Win32::Foundation::{HWND, RECT}; // a window's number and place
+use windows::Win32::Graphics::Gdi::{CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, SelectObject, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS}; // a picture in memory
+use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS}; // ask a window to draw itself
+use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowRect, IsWindow, SetWindowLongPtrW, GWLP_HWNDPARENT}; // find the desktop, check a window, set the owner
 
 // Show or remove one widget. "async": windows must not be built inside a plain command.
 #[tauri::command]
 pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<(), String> {
     // Size and first place (from the right edge of the main screen) of each kind.
-    let (width, height, top) = match kind.as_str() {
-        "clock" => (240.0, 290.0, 90.0),
-        "music" => (360.0, 140.0, 400.0),
-        "system" => (240.0, 160.0, 560.0),
+    let (width, height, top, right) = match kind.as_str() {
+        "clock" => (240.0, 290.0, 90.0, 30.0),
+        "music" => (360.0, 140.0, 400.0, 30.0),
+        "system" => (240.0, 160.0, 560.0, 30.0),
+        "time" => (420.0, 260.0, 60.0, 420.0),
+        "stack" => (220.0, 420.0, 60.0, 870.0),
+        "calendar" => (280.0, 300.0, 340.0, 420.0),
+        "date" => (170.0, 190.0, 340.0, 720.0),
+        "week" => (420.0, 110.0, 660.0, 420.0),
+        "orb" => (220.0, 220.0, 500.0, 720.0),
         _ => return Err("unknown widget".into()),
     };
     let label = format!("desk-{kind}"); // the window's name
@@ -29,7 +37,7 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
     }
     // The screen's width in page pixels, to start near the right edge.
     let screen = app.primary_monitor().map_err(|e| e.to_string())?.ok_or("no screen")?;
-    let left = screen.size().width as f64 / screen.scale_factor() - width - 30.0;
+    let left = screen.size().width as f64 / screen.scale_factor() - width - right;
     let window = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(format!("desktop.html#{kind}").into()))
         .title("Islet widget")
         .inner_size(width, height)
@@ -52,4 +60,38 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
         }
     }
     Ok(())
+}
+
+// One picture of the desktop (wallpaper and icons, never the apps) for the glass: 8 bytes of top-left corner, then a BMP.
+#[tauri::command]
+pub async fn desk_picture() -> Result<tauri::ipc::Response, String> {
+    unsafe {
+        let desktop = FindWindowW(w!("Progman"), PCWSTR::null()).map_err(|e| e.to_string())?; // the desktop window
+        let mut area = RECT::default(); // where it is and how big
+        GetWindowRect(desktop, &mut area).map_err(|e| e.to_string())?;
+        let (width, height) = (area.right - area.left, area.bottom - area.top);
+        let info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: 40, biWidth: width, biHeight: -height, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() }; // 32 bit, top row first
+        let dc = CreateCompatibleDC(None); // a drawing surface in memory
+        let mut dots = std::ptr::null_mut(); // will point at the picture's dots
+        let bitmap = match CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut dots, None, 0) {
+            Ok(bitmap) => bitmap,
+            Err(e) => { let _ = DeleteDC(dc); return Err(e.to_string()); }
+        };
+        let old = SelectObject(dc, bitmap.into()); // draw into our picture
+        let ok = PrintWindow(desktop, dc, PRINT_WINDOW_FLAGS(2)).as_bool(); // 2 = the full content
+        let size = (width * height * 4) as usize; // bytes of dots
+        let mut out = Vec::with_capacity(62 + size); // corner + header + dots
+        out.extend(area.left.to_le_bytes());
+        out.extend(area.top.to_le_bytes());
+        out.extend(b"BM"); // the BMP file header
+        out.extend((54 + size as u32).to_le_bytes());
+        out.extend([0u8; 4]);
+        out.extend(54u32.to_le_bytes());
+        out.extend(std::slice::from_raw_parts(&info.bmiHeader as *const _ as *const u8, 40)); // the picture header
+        out.extend(std::slice::from_raw_parts(dots as *const u8, size)); // the dots
+        SelectObject(dc, old); // tidy up
+        let _ = DeleteObject(bitmap.into());
+        let _ = DeleteDC(dc);
+        if ok { Ok(tauri::ipc::Response::new(out)) } else { Err("the desktop gave no picture".into()) }
+    }
 }

@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core"; // Rust commands
 import { getSetting, onSettingChange } from "../settingsStore"; // the settings
 
 // Setting id of each widget's switch.
-const SWITCHES: Record<string, string> = { deskClock: "clock", deskMusic: "music", deskSystem: "system" };
+const SWITCHES: Record<string, string> = { deskClock: "clock", deskMusic: "music", deskSystem: "system", deskTime: "time", deskStack: "stack", deskCalendar: "calendar", deskDate: "date", deskWeek: "week", deskOrb: "orb" };
 
 // Show or remove one widget, as its switch says.
 function apply(id: string): void {
