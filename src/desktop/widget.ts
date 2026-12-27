@@ -15,7 +15,7 @@ const own = getCurrentWindow(); // this window
 const PLACE = `islet-desk-${kind}`; // where its place is saved
 const canvas = document.body.insertBefore(document.createElement("canvas"), card); // the glass sits behind
 canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio; // sharp on scaled screens
-const glass = makeGlass(canvas); // start it
+const glass = kind in SKINS ? null : makeGlass(canvas); // only glass widgets use the desktop picture
 
 // Put it back where it was left, then remember every move.
 async function keepPlace(): Promise<void> {
@@ -23,14 +23,14 @@ async function keepPlace(): Promise<void> {
     const saved = JSON.parse(localStorage.getItem(PLACE) ?? "null") as { x: number; y: number } | null; // last place
     if (saved) await own.setPosition(new PhysicalPosition(saved.x, saved.y)); // go there
   } catch { /* a broken or missing place: stay at the start place */ }
-  await own.onMoved(({ payload }) => { glass.move(payload.x, payload.y); localStorage.setItem(PLACE, JSON.stringify({ x: payload.x, y: payload.y })); }); // slide the glass, save the place
+  await own.onMoved(({ payload }) => { glass?.move(payload.x, payload.y); localStorage.setItem(PLACE, JSON.stringify({ x: payload.x, y: payload.y })); }); // slide the glass, save the place
   const at = await own.innerPosition(); // where we are now
-  glass.move(at.x, at.y);
-  await glass.shoot(); // the first picture
+  glass?.move(at.x, at.y);
+  await glass?.shoot(); // the first picture
 }
 void keepPlace(); // start it
 // Drag from anywhere except a button.
-card.addEventListener("mousedown", (e) => { if (e.button === 0 && !(e.target as Element).closest("button, input, textarea, label")) { void glass.shoot(); void own.startDragging(); } }); // one new picture per drag
+card.addEventListener("mousedown", (e) => { if (e.button === 0 && !(e.target as Element).closest("button, input, textarea, label")) { void glass?.shoot(); void own.startDragging(); } }); // one new picture per drag
 
 // The settings are shared with the island window through the browser storage.
 function setting(id: string): string {
@@ -63,14 +63,14 @@ function glassy(): void {
   const tick = () => {
     const now = new Date(), html = widget.html(now); // the time and the words
     if (html !== words) card.innerHTML = words = html; // words changed
-    if (now.getMinutes() !== minute) { minute = now.getMinutes(); glass.shape((c) => widget.paint(c, now), kind === "time" || kind === "stack" ? 11 : 24); } // shapes changed
+    if (now.getMinutes() !== minute) { minute = now.getMinutes(); glass!.shape((c) => widget.paint(c, now), kind === "time" || kind === "stack" ? 11 : 24); } // shapes changed
   };
   tick();
   window.setInterval(tick, 1000);
 }
 if (kind in SKINS) SKINS[kind](card); // no card and no glass
 else if (kind in GLASSY) { document.body.className = "glassy"; glassy(); }
-else { glass.shape(glassCard); if (kind === "clock") clock(); else LIVE[kind]?.(card); } // these sit on a glass card
+else { glass!.shape(glassCard); if (kind === "clock") clock(); else LIVE[kind]?.(card); } // these sit on a glass card
 // Two small buttons shown under the mouse: add another widget, remove this one.
 const tools = document.body.appendChild(document.createElement("nav"));
 tools.className = "tools";
