@@ -94,9 +94,9 @@ fn look(app: &AppHandle) -> Option<(bool, bool)> {
         if length <= 0 {
             return None;
         }
-        // Alt+Tab and Task view cover the screen for a moment: keep the old answer (task 112).
+        // Alt+Tab, Task view, Start, Search and Quick settings cover the screen for a moment: keep the old answer (task 112).
         let name = String::from_utf16_lossy(&buffer[..length as usize]);
-        if matches!(name.as_str(), "XamlExplorerHostIslandWindow" | "MultitaskingViewFrame" | "ForegroundStaging" | "TaskSwitcherWnd") {
+        if matches!(name.as_str(), "XamlExplorerHostIslandWindow" | "MultitaskingViewFrame" | "ForegroundStaging" | "TaskSwitcherWnd" | "Windows.UI.Core.CoreWindow" | "ControlCenterWindow") {
             return when_unsure();
         }
         // Turn the letters into normal text and check it against the desktop kinds.
@@ -104,7 +104,7 @@ fn look(app: &AppHandle) -> Option<(bool, bool)> {
         // The desktop's own menus and fly-outs (right-click menu) are windows of the desktop's program with no title bar: they are part of the desktop, not an app. File Explorer windows have a title bar, so they still count as apps.
         let mut shell_pid: u32 = 0;
         GetWindowThreadProcessId(GetShellWindow(), Some(&mut shell_pid));
-        let shell_popup = pid == shell_pid && GetWindowLongW(hwnd, GWL_STYLE) as u32 & WS_CAPTION.0 != WS_CAPTION.0;
+        let shell_popup = pid == shell_pid && name != "CabinetWClass" && GetWindowLongW(hwnd, GWL_STYLE) as u32 & WS_CAPTION.0 != WS_CAPTION.0;
         let desktop = desktop || shell_popup;
         // The screen the island is on right now (read every look, so moving the island to another screen is noticed). None = the island window is not ready yet.
         let island = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| MonitorFromWindow(HWND(h.0), MONITOR_DEFAULTTONEAREST)); // tauri uses another version of the windows library, so its window handle is copied into ours (same pointer inside)
@@ -147,14 +147,36 @@ pub fn foreground_fullscreen() -> bool {
     FULLSCREEN.load(Ordering::Relaxed)
 }
 
+// Make the island window fit its screen again when the size no longer matches (1 dot shorter than the screen, like main.rs). Does nothing when it already fits.
+fn fit_island(app: &AppHandle) {
+    // The island window, the screen it is on and its size now (any of them unknown = try again later).
+    let Some(window) = app.get_webview_window("main") else { return };
+    let Ok(Some(screen)) = window.current_monitor() else { return };
+    let Ok(now) = window.inner_size() else { return };
+    // The size it should have.
+    let wanted = tauri::PhysicalSize::new(screen.size().width, screen.size().height - 1);
+    // Different: move to the screen's corner and take the right size.
+    if now != wanted {
+        let _ = window.set_position(*screen.position());
+        let _ = window.set_size(wanted);
+    }
+}
+
 // Start the watching thread. main.rs calls this once.
 pub fn start(app: AppHandle) {
     // A thread of its own, so waiting never freezes the island.
     std::thread::spawn(move || {
         // A new answer must be seen twice in a row before we believe it (windows flicker for a moment while you switch between them).
         let mut pending: Option<(bool, bool)> = None;
+        // Counts the looks, for the screen size check below.
+        let mut looks: u32 = 0;
         // Repeat forever.
         loop {
+            // Every 40th look (about 2 seconds): did the screen's size change (resolution, scale, unplugged screen)?
+            looks = looks.wrapping_add(1);
+            if looks % 40 == 0 {
+                fit_island(&app);
+            }
             // About 20 looks per second: still very cheap, and an answer (two looks) takes about 0.1 s, so touch-hide is not late right after switching into an app (task 108).
             std::thread::sleep(Duration::from_millis(50));
             // Look. Nothing useful: try again next time.

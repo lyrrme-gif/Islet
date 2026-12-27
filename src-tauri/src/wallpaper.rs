@@ -4,10 +4,10 @@
 // "AppHandle" is a pointer to the running app. "Manager" lets us look a window up by name. "WebviewUrl" and "WebviewWindowBuilder" build a window.
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 // HWND = the number Windows uses to name one window. COLORREF = a colour value (only needed because the see-through function asks for one).
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, RECT, WPARAM};
 // The Windows window functions we need (find a window, change its styles, move it into the desktop, ask the desktop for its wallpaper layer) and their flag names.
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowExW, FindWindowW, GetSystemMetrics, GetWindowLongPtrW, SendMessageTimeoutW, SetLayeredWindowAttributes, SetParent, SetWindowLongPtrW, SetWindowPos,
+    FindWindowExW, FindWindowW, GetSystemMetrics, GetWindowRect, IsWindow, SWP_NOZORDER, GetWindowLongPtrW, SendMessageTimeoutW, SetLayeredWindowAttributes, SetParent, SetWindowLongPtrW, SetWindowPos,
     SystemParametersInfoW, GWL_EXSTYLE, GWL_STYLE, LWA_ALPHA, SM_CXSCREEN, SM_CYSCREEN, SMTO_NORMAL, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SPI_SETDESKWALLPAPER, SWP_NOACTIVATE, SWP_SHOWWINDOW, WS_CHILD, WS_EX_LAYERED, WS_VISIBLE,
 };
 // "w!" turns a text into the wide text Windows functions want. "PCWSTR" is that text's type (an empty one = "any title").
@@ -28,6 +28,8 @@ static LOCKED: AtomicBool = AtomicBool::new(false);
 // true while an app fills the screen / while any app is in front (told by foreground.rs through set_front).
 static FULL_ON: AtomicBool = AtomicBool::new(false);
 static APP_ON: AtomicBool = AtomicBool::new(false);
+// The video that should be playing right now (None = the live wallpaper is off). The watcher uses it to bring the window back.
+static CURRENT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 // Makes sure the lock watcher thread is started only once.
 static WATCHER: Once = Once::new();
 
@@ -95,10 +97,40 @@ fn start_lock_watcher(app: &AppHandle) {
             if LOCKED.swap(locked, Ordering::Relaxed) != locked {
                 push_state(&app);
             }
+            // Is the wallpaper window still there and the right size?
+            repair(&app);
             // Wait 2 seconds before the next look.
             std::thread::sleep(std::time::Duration::from_secs(2));
         });
     });
+}
+
+// Bring the wallpaper back when Windows Explorer restarted (that destroys every window inside the desktop), and resize it when the screen's size changed.
+fn repair(app: &AppHandle) {
+    // Off: nothing to do. (The copy also lets go of the lock before start() below takes it.)
+    let Some(path) = CURRENT.lock().unwrap().clone() else { return };
+    // No window at all: build it again.
+    let Some(window) = app.get_webview_window(LABEL) else {
+        let _ = start(app, &path);
+        return;
+    };
+    // Its Windows handle.
+    let Ok(tauri_hwnd) = window.hwnd() else { return };
+    let hwnd = HWND(tauri_hwnd.0 as _);
+    unsafe {
+        // Windows destroyed it behind Tauri's back: throw the leftover away, the next look builds a new one.
+        if !IsWindow(Some(hwnd)).as_bool() {
+            let _ = window.destroy();
+            return;
+        }
+        // The size it has and the size the main screen has.
+        let mut now = RECT::default();
+        let (width, height) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+        // Different: resize only (same place in the stack of windows, no focus).
+        if GetWindowRect(hwnd, &mut now).is_ok() && (now.right - now.left, now.bottom - now.top) != (width, height) {
+            let _ = SetWindowPos(hwnd, None, 0, 0, width, height, SWP_NOACTIVATE | SWP_NOZORDER);
+        }
+    }
 }
 
 // Put the (already created) window INTO the desktop, directly under the icons. Returns a short error text when a step fails.
@@ -136,6 +168,8 @@ pub fn start(app: &AppHandle, path: &str) -> Result<(), String> {
     if let Some(window) = app.get_webview_window(LABEL) {
         // serde_json adds the quotes and escapes backslashes.
         let file = serde_json::to_string(path).map_err(|e| e.to_string())?;
+        // Remember it for repair().
+        *CURRENT.lock().unwrap() = Some(path.to_string());
         // Remember the path (for a page that is still loading), and switch now when the page is ready.
         return window.eval(format!("window.__WALLPAPER_PATH__ = {file}; window.__setPath && window.__setPath({file});")).map_err(|e| format!("could not change the video: {e}"));
     }
@@ -169,12 +203,16 @@ pub fn start(app: &AppHandle, path: &str) -> Result<(), String> {
         // Pass the reason on.
         return Err(message);
     }
+    // Remember it for repair().
+    *CURRENT.lock().unwrap() = Some(path.to_string());
     // Done.
     Ok(())
 }
 
 // Stop the live wallpaper: close its window (the normal desktop picture shows again).
 pub fn stop(app: &AppHandle) {
+    // Off on purpose: repair() must not bring it back.
+    *CURRENT.lock().unwrap() = None;
     // Only when the window exists.
     if let Some(window) = app.get_webview_window(LABEL) {
         // Remove it for good (we do not care if it fails).
