@@ -7,12 +7,12 @@ h2 { margin: 0; font-weight: 600; font-size: 16px; } /* headings */
 /* Corner buttons, shown under the mouse */
 .tools { position: fixed; top: 12px; right: 12px; display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s; } body:hover .tools, .tools:focus-within { opacity: 1; }
 .tools button { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #000a; color: #fff; font-size: 12px; line-height: 1; cursor: pointer; }
-.gallery li button { border: 0; border-radius: 9px; background: #ffffff24; color: #fff; padding: 7px 14px; cursor: pointer; }
+.gallery footer button { border: 0; border-radius: 9px; background: #ffffff24; color: #fff; padding: 7px 14px; cursor: pointer; }
 /* The gallery panel */
 .gallery #card { display: flex; flex-direction: column; background: #1c1c22; border-radius: 18px; text-shadow: none; cursor: default; }
 .gallery header { display: flex; justify-content: space-between; align-items: center; cursor: move; } .gallery .close { border: 0; background: none; color: #fff; font-size: 15px; cursor: pointer; }
-.gallery ul { list-style: none; margin: 10px 0 0; padding: 0; overflow-y: auto; } .gallery li { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-top: 1px solid #ffffff14; }
-.gallery footer b, .gallery footer span { display: block; font-size: 13.5px; } .gallery footer span { font-size: 12px; opacity: 0.65; } .gallery li[data-on="false"] button { background: #2f6fed; }
+.gallery #card > ul { list-style: none; margin: 10px 0 0; padding: 0; overflow-y: auto; } .gallery #card > ul > li { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-top: 1px solid #ffffff14; }
+.gallery footer b, .gallery footer span { display: block; font-size: 13.5px; } .gallery footer span { font-size: 12px; opacity: 0.65; } .gallery li[data-on="false"] footer button { background: #2f6fed; }
 html:has(.gallery) { color-scheme: dark; } /* dark scrollbar */
 /* See-through skins */
 .day { display: flex; flex-direction: column; align-items: center; justify-content: center; text-shadow: 0 1px 6px #0008; } /* centred, readable on any wallpaper */
@@ -20,7 +20,7 @@ html:has(.gallery) { color-scheme: dark; } /* dark scrollbar */
 .day b { margin-top: 18px; font-size: 18px; letter-spacing: 3px; } .day span { margin-top: 14px; font-size: 16px; letter-spacing: 2px; } /* date, time */
 /* The gallery tiles */
 .gallery h2 small { font-size: 12px; font-weight: 400; opacity: 0.6; margin-left: 8px; }
-.gallery ul { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; align-content: start; gap: 10px; flex: 1; min-height: 0; } .gallery li { display: block; padding: 0; border: 0; border-radius: 14px; background: #ffffff0d; overflow: hidden; }
+.gallery #card > ul { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; align-content: start; gap: 10px; flex: 1; min-height: 0; } .gallery #card > ul > li { display: block; padding: 0; border: 0; border-radius: 14px; background: #ffffff0d; overflow: hidden; }
 .gallery .stage { height: 196px; position: relative; overflow: hidden; background: linear-gradient(135deg, #101c3a, #2b5fc4); cursor: grab; touch-action: none; } .gallery .stage.dragging { cursor: grabbing; outline: 2px dashed #fff; outline-offset: -4px; }
 .gallery .face { position: absolute; left: 50%; top: 50%; translate: -50% -50%; pointer-events: none; text-align: center; box-sizing: border-box; } .gallery .face.plate { padding: 14px; border-radius: 18px; background: #ffffff24; }
 .gallery footer { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; }
@@ -50,3 +50,16 @@ html[data-size="small"] .music .lyrics, html[data-size="medium"] .music .lyrics 
 body.gallery { transition: opacity 0.12s; } body.gallery.held { opacity: 0; }
 .gallery header label { margin-left: auto; margin-right: 16px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; } .gallery header input { margin: 0; accent-color: #2f6fed; } /* the "Live glass" switch */
 .gallery header label ~ label { margin-left: 0; }
+/* The looks: black is drawn here, glass and frost by the canvas (glass.ts) */
+html.style-black body:not(.gallery)::before { content: ""; position: fixed; inset: 10px; border-radius: 28px; background: #000; z-index: -1; }
+.gallery .face.look-black, .gallery .face.look-glass, .gallery .face.look-frost { padding: 14px; border-radius: 18px; }
+.gallery .face.look-black { background: #000; } .gallery .face.look-glass { background: #ffffff24; } .gallery .face.look-frost { background: linear-gradient(#000 40%, #ffffff33 90%); }
+.gallery .face.music { padding: 0; }
+.gallery ul h3 { grid-column: 1 / -1; margin: 6px 2px 0; font-size: 14px; }
+/* The prayer widget */
+.pray { height: 100%; display: flex; flex-direction: column; justify-content: space-between; text-align: left; font-variant-numeric: tabular-nums; }
+.pray header { display: flex; align-items: center; gap: 10px; } .pray header i { width: 34px; height: 34px; } .pray header svg { width: 100%; height: 100%; fill: none; filter: drop-shadow(0 0 0.5px currentColor); }
+.pray header b { font-size: 40px; font-weight: 600; } .pray header div { margin-left: auto; text-align: right; } .pray header span, .pray header em { display: block; font-style: normal; }
+.pray header span { font-size: 13px; opacity: 0.7; } .pray header em { font-size: 15px; font-weight: 600; }
+.pray ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; text-align: center; }
+.pray li { padding: 8px 0; border-radius: 14px; } .pray li.next { background: #ffffff2e; } .pray li span { display: block; font-size: 12px; opacity: 0.75; } .pray li b { font-size: 16px; }

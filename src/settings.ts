@@ -1,4 +1,4 @@
-import { CATALOG } from "./desktop/catalog"; // every desktop widget
+import { CATALOG, CLEAR, STYLES } from "./desktop/catalog"; // every desktop widget
 // THE SETTINGS LIST (the "registry"). Every setting of the island is written ONCE here. The settings window will draw its pages from this list, so a new setting later = one new entry here and no new window code.
 // This file only DESCRIBES the settings. It does not change the island and it does not save anything yet (saving is step 2).
 
@@ -289,6 +289,7 @@ export const SETTINGS: Setting[] = [
   { id: "waveVisibility", section: "desktop", label: "Wave visibility", kind: "choice", default: "desktop", options: [{ value: "always", label: "Always shown" }, { value: "desktop", label: "Desktop only" }], help: "Desktop only: the wave widget is shown while the desktop is in front and hidden inside an app. Always shown: it stays in every app." }, // like the island's visibility setting
   { id: "deskGlassVideo", section: "desktop", label: "Smooth live glass (video)", kind: "choice", control: "toggle", default: "on", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "On: the music widget plays the live wallpaper's video behind its glass, smoother but uses more of the graphics chip. Off: it takes pictures of the desktop." }, // also a switch in the widget menu
   { id: "deskGlassWater", section: "desktop", label: "Water edge on glass", kind: "choice", control: "toggle", default: "off", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }], help: "The edge of the glass widgets swells toward the cursor like water, as the island does." }, // also a switch in the widget menu
+  ...CATALOG.map(([, kind, label]): Setting => ({ id: `deskStyle_${kind}`, section: "desktop", label: `${label}: look`, help: "Black: a solid black card. Glass: bends the desktop behind it. Frost: black on top, glass at the bottom. Clear: no card.", kind: "choice", default: CLEAR.includes(kind) ? "clear" : "glass", options: STYLES.filter(([v]) => v !== "clear" || CLEAR.includes(kind)).map(([value, name]) => ({ value, label: name })) })), // one look per widget
   ...CATALOG.map(([id, , label, help, on]): Setting => ({ id, section: "desktop", label, help, kind: "choice", default: on, options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] })), // one switch per widget
   // The folder the Wallpaper tab lists its videos from.
   { id: "wallpaperFolder", section: "wallpaper", label: "Videos folder", kind: "text", default: "", control: "folder", maxLength: 1000, help: "The Wallpaper tab shows the videos inside this folder." },

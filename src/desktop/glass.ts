@@ -7,6 +7,7 @@ const VERTEX = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); 
 const PIXEL = `precision mediump float;
 uniform sampler2D pic, mask, field; uniform vec2 size, at, picSize; uniform float ratio, edge; // pictures, window size and place, screen scale, rim width
 vec3 look(vec2 p) { return texture2D(pic, (at + p) / picSize).rgb; } // one dot of the desktop picture
+uniform float frost; // 1 = frost: black on top, glass at the bottom
 uniform vec3 swell; // the water edge: the cursor's place in this window + how strong (0 = off)
 // Distance to the card's border (below 0 inside), pushed out toward the cursor like water. Same card as shapes.ts: 10 from each side, corners 28.
 float card(vec2 p) {
@@ -34,6 +35,7 @@ void main(){
   }
   vec3 c = sum / 17.0; // no tint, no brightening, no shadow
   c += smoothstep(-3.0, 0.0, d) * 0.12; // the faint light rim
+  c = mix(vec3(0.0), c, mix(1.0, smoothstep(size.y * 0.45, size.y * 0.85, px.y), frost)); // frost: the top melts into black, as on the island
   gl_FragColor = vec4(c * alpha, alpha); // colour already multiplied by its cover
 }`;
 
@@ -68,7 +70,7 @@ function field(alpha: Uint8ClampedArray, w: number, h: number, ratio: number): U
 }
 
 // Make the glass on one canvas. "shape" draws the white shapes, "move" says where the window is, "shoot" takes a new picture.
-export function makeGlass(canvas: HTMLCanvasElement) {
+export function makeGlass(canvas: HTMLCanvasElement, frosted = false) {
   const gl = canvas.getContext("webgl", { premultipliedAlpha: true, preserveDrawingBuffer: true })!; // the graphics card
   const program = gl.createProgram()!; // the two small programs together
   for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, PIXEL]] as const) { // build both
@@ -76,6 +78,7 @@ export function makeGlass(canvas: HTMLCanvasElement) {
     gl.shaderSource(part, text); gl.compileShader(part); gl.attachShader(program, part); // compile and add
   }
   gl.linkProgram(program); gl.useProgram(program); // ready
+  gl.uniform1f(gl.getUniformLocation(program, "frost"), frosted ? 1 : 0); // which glass
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); // the corners
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); // one big triangle
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); // hand them over

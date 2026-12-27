@@ -16,6 +16,7 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
     let (width, height, top, right) = match kind.as_str() {
         "music" => (360.0, 230.0, 400.0, 30.0),
         "day" => (660.0, 240.0, 80.0, 500.0),
+        "prayer" => (420.0, 180.0, 160.0, 30.0),
         "visualizer" => (660.0, 200.0, 620.0, 500.0),
         "done" => (120.0, 48.0, 60.0, 0.0),
         "gallery" => (760.0, 640.0, 120.0, 380.0), // starts below the Done button

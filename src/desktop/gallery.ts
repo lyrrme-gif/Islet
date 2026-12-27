@@ -2,12 +2,12 @@
 import { invoke } from "@tauri-apps/api/core"; // Rust commands
 import { cursorPosition, getCurrentWindow } from "@tauri-apps/api/window"; // this window and the mouse on the screen
 import { getSetting, setSetting } from "../settingsStore"; // the switches
-import { CATALOG } from "./catalog"; // every widget
+import { CATALOG, CLEAR, STYLES } from "./catalog"; // every widget
 import { LIVE } from "./live"; // the moving widgets
 import { SKINS } from "./rainmeter"; // the see-through skins
 
 // Width and height of each widget's window (the same numbers as deskwidgets.rs).
-const SIZES: Record<string, [number, number]> = { music: [360, 230], day: [660, 240], visualizer: [660, 200] };
+const SIZES: Record<string, [number, number]> = { music: [360, 230], prayer: [420, 180], day: [660, 240], visualizer: [660, 200] };
 const card = document.getElementById("card")!; // the panel
 document.body.className = "gallery"; // its look
 card.innerHTML = '<header><h2>Widgets <small>drag one to the desktop</small></h2><label title="Off: the glass takes one picture of a live wallpaper instead of following it. Lighter on the PC."><input type="checkbox" class="live"> Glass follows live wallpaper</label><label title="On: the music widget plays the wallpaper video behind its glass. Smoother, but more work for the graphics chip."><input type="checkbox" class="video"> Smooth live glass (video)</label><label title="Hide the wave while an app is in front."><input type="checkbox" class="wave"> Wave on desktop only</label><label title="The glass edge swells toward the cursor like water."><input type="checkbox" class="water"> Water edge</label><button class="close" aria-label="Close">\u2715</button></header><ul></ul>';
@@ -29,23 +29,28 @@ const list = card.querySelector("ul")!; // the tiles
 void getCurrentWindow().listen<boolean>("desk-held", ({ payload }) => document.body.classList.toggle("held", payload)); // a widget is held: get out of sight
 
 // A small live copy of one widget.
-function preview(box: HTMLElement, kind: string): void {
+function preview(box: HTMLElement, kind: string, style: string): void {
   const [w, h] = SIZES[kind], scale = Math.min(320 / w, 180 / h, 1); // fit the tile
   const face = box.appendChild(document.createElement("div")); // the copy, at full size then shrunk
-  face.className = `face ${kind}`;
+  face.className = `face ${kind} look-${style}`;
   face.style.cssText = `width:${w - 16}px;height:${h - 16}px;scale:${scale}`;
-  if (kind in SKINS) return SKINS[kind](face); // see-through skin
-  face.classList.add("plate"); // the music card
-  LIVE[kind]?.(face);
+  (SKINS[kind] ?? LIVE[kind])?.(face);
 }
 
-for (const [id, kind, name, about] of CATALOG) { // one tile per widget
+const shows: (() => void)[] = []; // every tile's button, to refresh them together
+for (const [style, title] of STYLES) { // one section per look
+  list.appendChild(document.createElement("h3")).textContent = title;
+  for (const [id, kind, name, about] of CATALOG) { // one tile per widget
+  if (style === "clear" && !CLEAR.includes(kind)) continue; // this one always has a card
+  const look = `deskStyle_${kind}`; // its look setting
   const tile = list.appendChild(document.createElement("li"));
   tile.innerHTML = `<div class="stage"></div><footer><div><b>${name}</b><span>${about}</span></div><button></button></footer>`;
   const stage = tile.querySelector<HTMLElement>(".stage")!, button = tile.querySelector("button")!;
-  preview(stage, kind);
-  const show = () => { const on = getSetting(id) === "on"; button.textContent = on ? "Remove" : "Add"; tile.dataset.on = String(on); };
-  button.onclick = () => { setSetting(id, getSetting(id) === "on" ? "off" : "on"); show(); }; // the island window hears this and opens or closes it
+  preview(stage, kind, style);
+  const mine = () => getSetting(id) === "on" && getSetting(look) === style; // is this very tile on the desktop?
+  const show = () => { button.textContent = mine() ? "Remove" : getSetting(id) === "on" ? "Use this" : "Add"; tile.dataset.on = String(mine()); };
+  shows.push(show);
+  button.onclick = () => { if (mine()) setSetting(id, "off"); else { setSetting(look, style); setSetting(id, "on"); } shows.forEach((f) => f()); }; // the island window hears this and opens or closes it
   show();
   // Drag the preview out of this window and let go: the widget appears there.
   let from = [0, 0]; // where the press began
@@ -62,8 +67,10 @@ for (const [id, kind, name, about] of CATALOG) { // one tile per widget
     if (Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 12) return; // only a click: nothing (the hidden menu is no place to miss)
     const at = await cursorPosition(), [w, h] = SIZES[kind]; // where the mouse is, in screen dots
     localStorage.setItem(`islet-desk-${kind}`, JSON.stringify({ x: Math.round(at.x - (w / 2) * devicePixelRatio), y: Math.round(at.y - (h / 2) * devicePixelRatio) })); // the widget reads this when it opens
+    setSetting(look, style);
     setSetting(id, "on");
-    show();
+    shows.forEach((f) => f());
   };
   stage.onpointercancel = () => stage.classList.remove("dragging");
+  }
 }

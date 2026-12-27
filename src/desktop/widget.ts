@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event"; // Rust messages
 import { currentMonitor, cursorPosition, getCurrentWindow, PhysicalPosition } from "@tauri-apps/api/window"; // this window
 import { CATALOG } from "./catalog"; // every widget
 import { LIVE } from "./live"; // the moving widgets
-import { getSetting, setSetting } from "../settingsStore"; // read a switch, switch a widget off
+import { getSetting, onSettingChange, setSetting } from "../settingsStore"; // read, hear and change settings
 import { makeGlass } from "./glass"; // the liquid glass
 import { makeFilm } from "./film"; // the live video behind the glass
 import { card as glassCard } from "./shapes"; // the glass card's shape
@@ -18,7 +18,10 @@ const own = getCurrentWindow(); // this window
 const PLACE = `islet-desk-${kind}`; // where its place is saved
 const canvas = document.body.insertBefore(document.createElement("canvas"), card); // the glass sits behind
 canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio; // sharp on scaled screens
-const glass = kind in SKINS ? null : makeGlass(canvas); // only glass widgets use the desktop picture
+const style = String(getSetting(`deskStyle_${kind}`)); // black, glass, frost or clear
+document.documentElement.classList.add(`style-${style}`); // widget.css draws the black card
+const glass = style === "glass" || style === "frost" ? makeGlass(canvas, style === "frost") : null; // only glass looks use the desktop picture
+onSettingChange((id) => { if (id === `deskStyle_${kind}`) location.reload(); }); // another look: draw again from the start
 
 // Never over the taskbar (the wave is the exception, see the first line): if the bottom edge is below the free part of the screen, move up.
 async function keepAboveTaskbar(): Promise<void> {
@@ -113,8 +116,8 @@ if (kind === "visualizer") card.addEventListener("pointerdown", async (down) => 
   };
 });
 
-if (kind in SKINS) SKINS[kind](card); // no card and no glass
-else { glass!.shape(glassCard); LIVE[kind]?.(card); } // the music widget sits on a glass card
+(SKINS[kind] ?? LIVE[kind])?.(card); // fill the card
+glass?.shape(glassCard); // the glass behind it, if this look has one
 // The minus badge shown under the mouse: removes this widget.
 const tools = document.body.appendChild(document.createElement("nav"));
 tools.className = "tools";

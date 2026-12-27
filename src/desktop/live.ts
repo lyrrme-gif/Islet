@@ -1,5 +1,6 @@
 import { listen } from "@tauri-apps/api/event"; // Rust messages
 import { createLine } from "../tabs/musicLine"; // the island's time line
+import { prayerWidget } from "./prayer"; // the prayer times
 import { getSetting } from "../settingsStore"; // the chosen line style
 import { lyricsView } from "./lyrics"; // the moving lyrics
 import { isAppOff, isBrowser } from "../musicList"; // which apps are browsers or switched off
@@ -12,6 +13,7 @@ type Session = { app: string; title: string; artist: string; status: string; cur
 const every = (ms: number, run: () => void) => { run(); window.setInterval(run, ms); };
 
 export const LIVE: Record<string, (card: HTMLElement) => void> = {
+  prayer: prayerWidget, // prayer.ts
   // The island's big music widget (src/home/musicwidget.ts): same parts, same look (musicwidget.css), same time line.
   music: (card) => {
     const icon = (d: string) => `<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`; // one button picture
