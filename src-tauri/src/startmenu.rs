@@ -6,6 +6,7 @@ use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM}; // the numbers Window
 use windows::Win32::UI::Input::KeyboardAndMouse::*; // sending key presses
 use windows::Win32::UI::WindowsAndMessaging::*; // the keyboard hook
 
+const OURS: usize = 0x151E7; // our mark on the keys we send ourselves
 static LOOK: AtomicU8 = AtomicU8::new(0); // 0 = off, 1 = glass, 2 = frost
 static APP: OnceLock<AppHandle> = OnceLock::new(); // the running app, for the hook
 static HELD: AtomicBool = AtomicBool::new(false); // the Windows key is down
@@ -19,32 +20,46 @@ pub fn start_look(app: AppHandle, look: String) {
     if number == 0 { if let Some(w) = app.get_webview_window("startmenu") { let _ = w.hide(); } return; }
     if APP.set(app).is_err() { return; } // the hook already runs
     std::thread::spawn(|| unsafe {
-        if SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook), None, 0).is_err() { return; }
+        if let Err(e) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook), None, 0) { note(&format!("key hook failed: {e}")); return; }
+        note("key hook on");
         let mut message = MSG::default(); // a hook needs a message loop on its thread
         while GetMessageW(&mut message, None, 0, 0).as_bool() {}
     });
 }
 
+// A short diary in %APPDATA%\Islet\startmenu.log: only what the menu does, never what is typed.
+fn note(text: &str) {
+    use std::io::Write; // writing to a file
+    let path = std::env::var("APPDATA").unwrap_or_default() + r"\Islet\startmenu.log";
+    let fresh = std::fs::metadata(&path).map(|m| m.len() > 20_000).unwrap_or(false); // too long: start again
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).write(true).append(!fresh).truncate(fresh).open(&path) {
+        let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|t| t.as_secs()).unwrap_or(0);
+        let _ = writeln!(file, "{seconds} {text}");
+    }
+}
+
 // One key press or release, as data for SendInput.
 fn key(code: u16, up: bool) -> INPUT {
     let flags = if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) };
-    INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(code), dwFlags: flags, ..Default::default() } } }
+    INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(code), dwFlags: flags, dwExtraInfo: OURS, ..Default::default() } } }
 }
 
 // Windows calls this for every key.
 unsafe extern "system" fn hook(code: i32, what: WPARAM, data: LPARAM) -> LRESULT {
     if code >= 0 {
         let info = &*(data.0 as *const KBDLLHOOKSTRUCT); // which key
-        let injected = info.flags.0 & 0x10 != 0; // made by a program, not by hand
+        let ours = info.dwExtraInfo == OURS; // sent by this menu itself (keys from keyboard software still count)
         let win = info.vkCode == VK_LWIN.0 as u32 || info.vkCode == VK_RWIN.0 as u32;
         let down = what.0 as u32 == WM_KEYDOWN || what.0 as u32 == WM_SYSKEYDOWN;
-        if !injected {
+        if !ours {
             if win && down {
                 if !HELD.swap(true, Ordering::SeqCst) { ALONE.store(true, Ordering::SeqCst); }
             } else if down {
                 ALONE.store(false, Ordering::SeqCst); // a shortcut like Win+E
             } else if win {
                 HELD.store(false, Ordering::SeqCst);
+                let alone = ALONE.load(Ordering::SeqCst);
+                std::thread::spawn(move || note(&format!("Windows key released, alone={alone}, look={}", LOOK.load(Ordering::SeqCst))));
                 if ALONE.swap(false, Ordering::SeqCst) && LOOK.load(Ordering::SeqCst) > 0 {
                     // An unused key first, so Windows does not open its own menu, then the release we held back.
                     SendInput(&[key(0xE8, false), key(0xE8, true), key(info.vkCode as u16, true)], std::mem::size_of::<INPUT>() as i32);
@@ -68,7 +83,7 @@ fn toggle() {
                 .transparent(true).shadow(false).disable_drag_drop_handler() /* lets the page drag icons */.always_on_top(true).skip_taskbar(true).visible(false)
 
                 .build();
-            let Ok(w) = built else { return };
+            let w = match built { Ok(w) => w, Err(e) => { note(&format!("window failed: {e}")); return; } };
             let copy = w.clone();
             w.on_window_event(move |event| { if let WindowEvent::Focused(false) = event { let _ = copy.hide(); } }); // click elsewhere = close
             std::thread::sleep(std::time::Duration::from_millis(600)); // let the page load the first time
@@ -85,7 +100,8 @@ fn toggle() {
     }
     if let (Ok(at), Ok(size)) = (window.outer_position(), window.outer_size()) { *SHOT.lock().unwrap() = shot(at.x, at.y, size.width as i32, size.height as i32); } // picture first, while still hidden
     let _ = window.show();
-    let _ = window.set_focus();
+    let focus = window.set_focus();
+    note(&format!("menu shown, visible={:?}, focus={focus:?}", window.is_visible()));
     let look = if LOOK.load(Ordering::SeqCst) == 2 { "frost" } else { "glass" };
     let _ = window.emit("start-open", (look, std::env::var("USERNAME").unwrap_or_default()));
 }
