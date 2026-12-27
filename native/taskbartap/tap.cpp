@@ -68,6 +68,7 @@ struct Piece {
     bool line = false;       // true = the thin top edge line
     int look = 0;            // the look it has now (0 = untouched)
     std::vector<Box> boxes;  // the rounded pieces drawn now
+    std::vector<Shown> shown;  // their parts, so they can be moved
 };
 
 using Parts = std::vector<winrt::weak_ref<wux::FrameworkElement>>;  // a list of screen elements
@@ -118,15 +119,17 @@ static void Update(Piece& piece, int look, Parts const& apps, Parts const& trays
             wux::Hosting::ElementCompositionPreview::SetElementChildVisual(shape, nullptr);  // remove our pieces
             if (piece.old == wux::DependencyProperty::UnsetValue()) shape.ClearValue(property);  // had no paint of its own
             else shape.SetValue(property, piece.old);  // had one: set it again
-            piece.look = 0; piece.boxes.clear();  // forget
+            piece.look = 0; piece.boxes.clear(); piece.shown.clear();  // forget
             return;  // done
         }  // end of off
         auto boxes = piece.line ? std::vector<Box>{} : Layout(shape, apps, trays);  // where the pieces go (the line has none)
         if (piece.look == look && Same(boxes, piece.boxes)) return;  // nothing changed
         shape.Fill(wux::Media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));  // hide Windows' own paint
-        if (!piece.line) {  // the background gets our pieces
+        if (!piece.line && piece.look == look && boxes.size() == piece.shown.size()) {  // same pieces, new place
+            for (size_t i = 0; i < boxes.size(); i++) Place(piece.shown[i], boxes[i]);  // they glide there
+        } else if (!piece.line) {  // new look or new count: draw again
             auto compositor = wux::Hosting::ElementCompositionPreview::GetElementVisual(shape).Compositor();  // the drawing engine
-            wux::Hosting::ElementCompositionPreview::SetElementChildVisual(shape, Draw(compositor, boxes, look));  // show them
+            wux::Hosting::ElementCompositionPreview::SetElementChildVisual(shape, Draw(compositor, boxes, look, piece.shown));  // show them
             for (auto const& box : boxes) Log(L"piece x=" + std::to_wstring((int)box.x) + L" w=" + std::to_wstring((int)box.w));  // note them
         }  // end of if
         piece.look = look; piece.boxes = boxes;  // remember what is on screen
