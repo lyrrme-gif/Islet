@@ -1,4 +1,4 @@
-// Test helper: Explorer loads this DLL and it paints the taskbar background one colour for 15 seconds
+// Explorer loads this DLL and it paints the taskbar background Glass or Frost, as Islet asks
 #include <windows.h>   // basic Windows types and functions
 #include <unknwn.h>    // classic COM, must come before the winrt headers
 #include <ocidl.h>     // IObjectWithSite: how Windows hands us its debugging object
@@ -40,18 +40,58 @@ static void Log(const std::wstring& text) {  // the text to write
     }  // end of if
 }  // end of Log
 
-// one background we painted, with what it looked like before
-struct Painted {
+// which look Islet asks for: 0 = off, 1 = glass, 2 = frost. Islet keeps the number in shared memory.
+static int WantedLook() {  // read it now
+    HANDLE map = OpenFileMappingW(FILE_MAP_READ, FALSE, L"Local\\IsletTaskbarLook");  // open Islet's shared memory
+    if (!map) return 0;  // not there = Islet is closed = off
+    int look = 0;  // the answer
+    if (void* view = MapViewOfFile(map, FILE_MAP_READ, 0, 0, sizeof(int))) {  // look inside
+        look = *static_cast<int*>(view);  // copy the number
+        UnmapViewOfFile(view);  // stop looking
+    }  // end of if
+    CloseHandle(map);  // let go, so it disappears when Islet closes
+    return look;  // give the number back
+}  // end of WantedLook
+
+// an ARGB colour (see-through amount, red, green, blue)
+static winrt::Windows::UI::Color Colour(uint8_t a, uint8_t r, uint8_t g, uint8_t b) { return {a, r, g, b}; }
+
+// one taskbar piece we know about, with what it looked like before
+struct Piece {
     winrt::weak_ref<wux::Shapes::Shape> shape;  // the rectangle (weak: does not keep it alive)
     winrt::Windows::Foundation::IInspectable old{nullptr};  // its own paint from before
+    bool line = false;  // true = the thin top edge line, false = the background
 };
+
+// paint one piece with a look (must run on the taskbar's own thread)
+static void Paint(wux::Shapes::Shape const& shape, Piece const& piece, int look) {  // shape, what we know, wanted look
+    try {  // never let an error reach Explorer
+        auto property = wux::Shapes::Shape::FillProperty();  // the "what am I filled with" setting
+        if (look != 1 && look != 2) {  // off: put the old paint back
+            if (piece.old == wux::DependencyProperty::UnsetValue()) shape.ClearValue(property);  // had none of its own
+            else shape.SetValue(property, piece.old);  // had one: set it again
+        } else if (piece.line) {  // the thin edge line
+            shape.Fill(wux::Media::SolidColorBrush(Colour(look == 1 ? 96 : 64, 255, 255, 255)));  // faint white
+        } else {  // the background
+            wux::Media::AcrylicBrush brush;  // Windows' own frosted-glass paint
+            brush.BackgroundSource(wux::Media::AcrylicBackgroundSource::HostBackdrop);  // blur what is behind the taskbar
+            brush.TintColor(look == 1 ? Colour(255, 255, 255, 255) : Colour(255, 221, 230, 240));  // white, or icy white
+            brush.TintOpacity(look == 1 ? 0.03 : 0.25);  // how strong the colour is
+            brush.TintLuminosityOpacity(look == 1 ? 0.08 : 0.5);  // how milky it is
+            brush.FallbackColor(Colour(230, 32, 32, 32));  // used when Windows turns effects off
+            shape.Fill(brush);  // paint it
+        }  // end of choice
+    } catch (winrt::hresult_error const& error) {  // something failed
+        Log(L"paint error " + std::wstring(error.message()));  // note what
+    }  // end of try
+}  // end of Paint
 
 // the object Windows creates inside Explorer
 struct Tap : winrt::implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2, winrt::non_agile> {
     winrt::com_ptr<IXamlDiagnostics> diagnostics;  // turns an element's number into the real element
     winrt::com_ptr<IVisualTreeService3> tree;      // tells us which elements exist
     std::mutex lock;                               // guards the list below
-    std::vector<Painted> painted;                  // everything we changed
+    std::vector<Piece> pieces;                     // every taskbar piece we found
 
     HRESULT __stdcall SetSite(IUnknown* site) noexcept override {  // Windows gives us its debugging object
         if (!site) return S_OK;  // nothing given: nothing to do
@@ -68,43 +108,47 @@ struct Tap : winrt::implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2
         return diagnostics->QueryInterface(id, result);  // forward the question
     }  // end of GetSite
 
-    void Run() {  // the life of one test
-        HANDLE stop = CreateEventW(nullptr, TRUE, FALSE, L"Local\\IsletTaskbarTapStop");  // a signal to stop early
-        ResetEvent(stop);  // make sure it starts unset
+    void Run() {  // the helper's whole life inside Explorer
+        CreateMutexW(nullptr, FALSE, L"Local\\IsletTaskbarTapAlive");  // a flag: "already loaded", so Islet does not load it twice
         HRESULT hr = tree->AdviseVisualTreeChange(this);  // report every element, now and later
         Log(L"watching, result " + std::to_wstring(hr));  // note whether it worked
-        WaitForSingleObject(stop, 15000);  // wait for the signal, at most 15 seconds
-        tree->UnadviseVisualTreeChange(this);  // stop watching
-        Restore();  // put the old look back
-        CloseHandle(stop);  // done with the signal
+        int shown = WantedLook();  // the look new pieces already got
+        for (;;) {  // forever
+            Sleep(500);  // twice a second (costs next to nothing)
+            int look = WantedLook();  // what does Islet want?
+            if (look == shown) continue;  // no change
+            shown = look;  // remember it
+            Repaint(look);  // change every piece
+        }  // end of loop
     }  // end of Run
 
-    void Restore() {  // give every rectangle its old paint again
+    void Repaint(int look) {  // give every piece the new look
         std::lock_guard<std::mutex> guard(lock);  // hold the lock until the function ends
-        for (auto& item : painted) {  // go through everything we changed
-            auto shape = item.shape.get();  // is the rectangle still there?
-            if (!shape) continue;  // no: nothing to restore
-            auto old = item.old;  // copy the old paint for the other thread
-            shape.Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [shape, old] {  // on its thread
-                if (old == wux::DependencyProperty::UnsetValue()) shape.ClearValue(wux::Shapes::Shape::FillProperty());  // had none of its own
-                else shape.SetValue(wux::Shapes::Shape::FillProperty(), old);  // had one: set it again
-                Log(L"restored");  // note it
-            });  // end of the job
+        for (auto& piece : pieces) {  // go through the list
+            auto shape = piece.shape.get();  // is the rectangle still there?
+            if (!shape) continue;  // no: skip it
+            Piece copy = piece;  // a copy for the other thread
+            shape.Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [shape, copy, look] { Paint(shape, copy, look); });  // on its thread
         }  // end of loop
-        painted.clear();  // forget the list
-    }  // end of Restore
+        Log(L"look " + std::to_wstring(look));  // note it
+    }  // end of Repaint
 
     HRESULT __stdcall OnVisualTreeChange(ParentChildRelation, VisualElement element, VisualMutationType change) noexcept override {  // one element appeared or left
-        if (change != Add || !element.Name || wcscmp(element.Name, L"BackgroundFill") != 0) return S_OK;  // only new background elements
+        if (change != Add || !element.Name) return S_OK;  // only new, named elements
+        bool line = wcscmp(element.Name, L"BackgroundStroke") == 0;  // the edge line?
+        if (!line && wcscmp(element.Name, L"BackgroundFill") != 0) return S_OK;  // neither line nor background
         try {  // never let an error reach Explorer
             winrt::Windows::Foundation::IInspectable object;  // the real element goes here
             winrt::check_hresult(diagnostics->GetIInspectableFromHandle(element.Handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(object))));  // number to element
             auto shape = object.try_as<wux::Shapes::Shape>();  // is it a shape that can be painted?
             if (!shape) return S_OK;  // no: leave it
-            std::lock_guard<std::mutex> guard(lock);  // hold the lock while changing the list
-            painted.push_back({winrt::make_weak(shape), shape.ReadLocalValue(wux::Shapes::Shape::FillProperty())});  // remember the old paint
-            shape.Fill(wux::Media::SolidColorBrush(winrt::Windows::UI::ColorHelper::FromArgb(200, 40, 110, 200)));  // paint it blue
-            Log(L"painted " + std::wstring(element.Type ? element.Type : L"?"));  // note it
+            Piece piece{winrt::make_weak(shape), shape.ReadLocalValue(wux::Shapes::Shape::FillProperty()), line};  // remember it
+            {  // only while adding to the list
+                std::lock_guard<std::mutex> guard(lock);  // hold the lock
+                pieces.push_back(piece);  // add it
+            }  // lock released
+            int look = WantedLook();  // what does Islet want?
+            if (look) Paint(shape, piece, look);  // paint the new piece straight away
         } catch (winrt::hresult_error const& error) {  // something failed
             Log(L"error " + std::wstring(error.message()));  // note what
         }  // end of try

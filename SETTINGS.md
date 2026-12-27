@@ -212,3 +212,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - Tray > Widget layouts: Chill, Focus, My layout; load one or save the desktop into it.
 - Desktop widgets: Snap widgets into line (On default): edit mode lines widgets up with each other and the screen middle.
 - Islet taskbar (Off default) and Taskbar look: Glass / Transparent / Frost.
+- Desktop widgets page: Windows taskbar look (Off / Glass / Frost).
