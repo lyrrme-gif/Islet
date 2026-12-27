@@ -62,7 +62,7 @@ function glassy(): void {
   const tick = () => {
     const now = new Date(), html = widget.html(now); // the time and the words
     if (html !== words) card.innerHTML = words = html; // words changed
-    if (now.getMinutes() !== minute) { minute = now.getMinutes(); glass.shape((c) => widget.paint(c, now), kind === "time" || kind === "stack" ? 11 : 24, kind === "time" || kind === "stack" ? 0.3 : 0); } // shapes changed
+    if (now.getMinutes() !== minute) { minute = now.getMinutes(); glass.shape((c) => widget.paint(c, now), kind === "time" || kind === "stack" ? 11 : 24); } // shapes changed
   };
   tick();
   window.setInterval(tick, 1000);
