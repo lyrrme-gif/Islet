@@ -84,3 +84,12 @@ body.bar #card { display: flex; align-items: center; gap: 12px; padding: 0 20px;
 .bar button.front::after { content: ""; position: absolute; left: 13px; right: 13px; bottom: 1px; height: 3px; border-radius: 2px; background: #fff; filter: drop-shadow(0 0 0.5px #fff); }
 .bar button canvas { filter: drop-shadow(0 0 0.5px #0006); } /* a soft edge around each icon */
 .bar time { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.bar button.tray { width: auto; display: flex; align-items: center; gap: 8px; padding: 0 8px; }
+.bar button.tray svg { width: 18px; height: 18px; filter: drop-shadow(0 0 0.5px #fff); }
+/* The preview above the taskbar (desktop/peek.ts) */
+body.peek #card { display: flex; gap: 8px; padding: 8px; height: 100%; box-sizing: border-box; border-radius: 18px; background: #16161cf2; }
+.peek button { width: 216px; padding: 4px; border: 0; border-radius: 12px; background: none; color: #fff; font: 12px "Segoe UI", sans-serif; cursor: pointer; }
+.peek button:hover { background: #ffffff22; }
+.peek span { display: block; margin-bottom: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.peek canvas { position: static; width: 208px; height: 120px; } /* static: not the glass rule */

@@ -1,6 +1,10 @@
 // taskbar.rs: the ISLET TASKBAR. Its window (page: desktop.html#taskbar), the list of open apps, and what a click on one does.
 use std::{collections::HashMap, sync::Mutex}; // a safe cache of app icons
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder}; // the app and how to build a window
+use windows::Win32::Foundation::RECT; // a window's place
+use windows::Win32::Graphics::Gdi::{CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, SelectObject, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS}; // a picture in memory
+use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS}; // ask a window to draw itself
+use windows::Win32::UI::WindowsAndMessaging::GetWindowRect; // where a window is
 use windows::core::{BOOL, PWSTR}; // Windows' yes/no and text
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM}; // handles and the extra value of a callback
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED}; // is a window secretly hidden?
@@ -113,5 +117,64 @@ pub fn taskbar_start() {
     unsafe {
         keybd_event(VK_LWIN.0 as u8, 0, KEYBD_EVENT_FLAGS(0), 0);
         keybd_event(VK_LWIN.0 as u8, 0, KEYEVENTF_KEYUP, 0);
+    }
+}
+
+// The Wi-Fi / sound / battery button: press Windows + A, which opens Windows' own quick settings panel.
+#[tauri::command]
+pub fn taskbar_quick() {
+    unsafe {
+        for (key, flag) in [(VK_LWIN.0 as u8, KEYBD_EVENT_FLAGS(0)), (b'A', KEYBD_EVENT_FLAGS(0)), (b'A', KEYEVENTF_KEYUP), (VK_LWIN.0 as u8, KEYEVENTF_KEYUP)] { keybd_event(key, 0, flag, 0); } // down, down, up, up
+    }
+}
+
+// Open the little preview window above the bar (place and size in page units), or close it.
+#[tauri::command]
+pub async fn taskbar_peek(app: AppHandle, place: Option<(f64, f64, f64, f64)>) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("desk-peek") { window.destroy().map_err(|e| e.to_string())?; }
+    let Some((x, y, width, height)) = place else { return Ok(()) };
+    let window = WebviewWindowBuilder::new(&app, "desk-peek", WebviewUrl::App("desktop.html#peek".into()))
+        .title("Islet preview").position(x, y).inner_size(width, height)
+        .decorations(false).transparent(true).shadow(false).resizable(false).skip_taskbar(true).focused(false).always_on_top(true)
+        .build().map_err(|e| e.to_string())?;
+    if let Ok(hwnd) = window.hwnd() {
+        unsafe {
+            let hwnd = HWND(hwnd.0 as _);
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, GetWindowLongPtrW(hwnd, GWL_EXSTYLE) | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize); // never takes the focus
+        }
+    }
+    Ok(())
+}
+
+// A picture of one app window, as a BMP file (nothing for a minimized window: Windows does not draw it).
+#[tauri::command]
+pub async fn taskbar_thumb(id: isize) -> Result<tauri::ipc::Response, String> {
+    let hwnd = HWND(id as _);
+    unsafe {
+        let mut area = RECT::default(); // the window's size
+        GetWindowRect(hwnd, &mut area).map_err(|e| e.to_string())?;
+        let (width, height) = (area.right - area.left, area.bottom - area.top);
+        if IsIconic(hwnd).as_bool() || width <= 0 || height <= 0 { return Err("no picture".into()); }
+        let info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: 40, biWidth: width, biHeight: -height, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() }; // 32 bit, top row first
+        let dc = CreateCompatibleDC(None); // a drawing surface in memory
+        let mut dots = std::ptr::null_mut(); // will point at the picture's dots
+        let bitmap = match CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut dots, None, 0) {
+            Ok(bitmap) => bitmap,
+            Err(e) => { let _ = DeleteDC(dc); return Err(e.to_string()); }
+        };
+        let old = SelectObject(dc, bitmap.into()); // draw into our picture
+        let ok = PrintWindow(hwnd, dc, PRINT_WINDOW_FLAGS(2)).as_bool(); // 2 = the full content
+        let size = (width * height * 4) as usize; // bytes of dots
+        let mut out = Vec::with_capacity(54 + size); // header + dots
+        out.extend(b"BM"); // the BMP file header
+        out.extend((54 + size as u32).to_le_bytes());
+        out.extend([0u8; 4]);
+        out.extend(54u32.to_le_bytes());
+        out.extend(std::slice::from_raw_parts(&info.bmiHeader as *const _ as *const u8, 40)); // the picture header
+        out.extend_from_slice(std::slice::from_raw_parts(dots as *const u8, size));
+        SelectObject(dc, old); // tidy up
+        let _ = DeleteObject(bitmap.into());
+        let _ = DeleteDC(dc);
+        if ok { Ok(tauri::ipc::Response::new(out)) } else { Err("no picture".into()) }
     }
 }
