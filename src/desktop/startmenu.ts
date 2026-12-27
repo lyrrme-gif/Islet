@@ -1,4 +1,4 @@
-// Islet's Start menu: pinned apps, all apps, search and power.
+// Islet's Start menu: pinned apps, folders, all apps and power.
 import { invoke } from "@tauri-apps/api/core"; // call Rust
 import { listen } from "@tauri-apps/api/event"; // hear Rust
 import { getCurrentWindow } from "@tauri-apps/api/window"; // this window
@@ -27,11 +27,13 @@ type App = [name: string, path: string]; // one installed app
 let apps: App[] = []; // every app
 const icons = new Map<string, Promise<string | null>>(); // icons already asked for
 const byId = (id: string) => document.getElementById(id)!; // find an element
-const search = byId("search") as HTMLInputElement; // the search box
 
 type Pin = string | string[]; // one pinned app, or a folder of them
 let byList = false; // "All" shown as a list instead of categories
 let dragged = -1; // the pin being dragged
+let leaving = ""; // the app being dragged out of an open folder
+let from = new DOMRect(); // where the open folder's button is, so it can grow from there and shrink back
+const EASE = "cubic-bezier(0.22, 1, 0.36, 1)"; // the island's speed curve: fast, then slower
 
 // Guess a category from the app's name.
 const KINDS: [string, RegExp][] = [
@@ -49,6 +51,66 @@ function pins(): Pin[] {
 function save(list: Pin[]): void {
   try { localStorage.setItem("islet-start-pins", JSON.stringify(list)); } catch { /* not saved */ }
   draw();
+}
+
+// The pins whose apps still exist (folder numbers count in this list).
+const shownPins = () => pins().filter((pin) => known([pin].flat()).length);
+
+// Change one folder: "put" says what takes its place in the pins. Then the folder closes.
+function change(index: number, put: (folder: string[]) => Pin[]): void {
+  const list = shownPins();
+  list.splice(index, 1, ...put([list[index]].flat()));
+  closeFolder();
+  save(list);
+}
+// What is left of a folder without one app: still a folder, a single app, or nothing.
+const without = (folder: string[], path: string): Pin[] => {
+  const rest = folder.filter((p) => p !== path);
+  return rest.length > 1 ? [rest] : rest;
+};
+const takeOut = (index: number, path: string) => change(index, (folder) => [...without(folder, path), path]); // the app sits next to its old folder
+
+// Our own small right-click menu at the cursor.
+function choices(event: MouseEvent, items: [string, () => void][]): void {
+  const box = byId("context");
+  box.replaceChildren(...items.map(([label, run]) => {
+    const button = document.createElement("button");
+    button.textContent = label;
+    button.onclick = () => { box.hidden = true; run(); };
+    return button;
+  }));
+  box.hidden = false;
+  box.style.left = `${Math.min(event.clientX, innerWidth - box.offsetWidth - 8)}px`; // stay inside the window
+  box.style.top = `${Math.min(event.clientY, innerHeight - box.offsetHeight - 8)}px`;
+}
+
+// The open folder's box, moved and shrunk onto its button.
+function atButton(box: HTMLElement): string {
+  const to = box.getBoundingClientRect();
+  const x = from.x + from.width / 2 - to.x - to.width / 2; // how far the button is, sideways
+  const y = from.y + from.height / 2 - to.y - to.height / 2; // and up or down
+  return `translate(${x}px, ${y}px) scale(${from.width / to.width})`;
+}
+// Open the folder: it grows out of the clicked button.
+function showFolder(button: HTMLElement, items: HTMLElement[]): void {
+  const shade = byId("folder");
+  const box = shade.firstElementChild as HTMLElement;
+  shade.getAnimations({ subtree: true }).forEach((a) => a.cancel()); // stop a closing one
+  from = button.getBoundingClientRect();
+  box.replaceChildren(...items);
+  shade.hidden = false;
+  shade.animate([{ backgroundColor: "transparent" }, {}], { duration: 260, easing: EASE }); // the dimming fades in
+  box.animate([{ transform: atButton(box), opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260, easing: EASE });
+}
+// Close it the other way round.
+function closeFolder(): void {
+  const shade = byId("folder");
+  const box = shade.firstElementChild as HTMLElement;
+  if (shade.hidden || box.getAnimations().some((a) => a.id === "close")) return; // nothing to close
+  shade.animate([{}, { backgroundColor: "transparent" }], { duration: 180, fill: "forwards" });
+  const shrink = box.animate([{ transform: "none", opacity: 1 }, { transform: atButton(box), opacity: 0 }], { duration: 180, easing: "ease-in", fill: "forwards" });
+  shrink.id = "close";
+  shrink.onfinish = () => { shade.hidden = true; shade.getAnimations({ subtree: true }).forEach((a) => a.cancel()); };
 }
 
 // Start an app (or open a place) and close the menu.
@@ -76,7 +138,7 @@ function tile([name, path]: App): HTMLButtonElement {
   button.oncontextmenu = () => {
     const list = pins();
     const has = list.some((pin) => [pin].flat().includes(path));
-    byId("folder").hidden = true;
+    byId("folder").hidden = true; // no animation: the menu is redrawn
     save(has ? list.map((pin) => (Array.isArray(pin) ? pin.filter((p) => p !== path) : pin === path ? [] : pin)).filter((pin) => pin.length) : [...list, path]);
   };
   return button;
@@ -85,8 +147,8 @@ function tile([name, path]: App): HTMLButtonElement {
 // The apps behind some paths.
 const known = (paths: string[]) => paths.flatMap((path) => apps.filter((app) => app[1] === path));
 
-// A button showing the first four icons, opening all of them.
-function group(list: App[]): HTMLButtonElement {
+// A button showing the first four icons, opening all of them. "index" is its place in the pins (-1 = a category).
+function group(list: App[], index = -1): HTMLButtonElement {
   const button = document.createElement("button");
   button.className = "app";
   button.title = list.map((app) => app[0]).join(", ");
@@ -94,16 +156,28 @@ function group(list: App[]): HTMLButtonElement {
   mini.className = "mini";
   mini.append(...list.slice(0, 4).map((app) => icon(app[1])));
   button.append(mini);
-  button.onclick = () => {
-    byId("folder").firstElementChild!.replaceChildren(...list.map(tile));
-    byId("folder").hidden = false;
-  };
+  button.onclick = () => showFolder(button, list.map((app) => {
+    const inside = tile(app);
+    if (index < 0) return inside; // a category: nothing to take out
+    inside.draggable = true; // drag it outside the box to take it out
+    inside.ondragstart = () => (leaving = app[1]);
+    inside.ondragend = () => (leaving = "");
+    inside.oncontextmenu = (event) => choices(event, [
+      ["Take out of folder", () => takeOut(index, app[1])],
+      ["Unpin", () => change(index, (folder) => without(folder, app[1]))],
+    ]);
+    return inside;
+  }));
   return button;
 }
 
 // A pinned button that can be dragged onto another one to make a folder.
 function pinned(pin: Pin, index: number, list: Pin[]): HTMLButtonElement {
-  const button = Array.isArray(pin) ? group(known(pin)) : tile(known([pin])[0]);
+  const button = Array.isArray(pin) ? group(known(pin), index) : tile(known([pin])[0]);
+  if (Array.isArray(pin)) button.oncontextmenu = (event) => choices(event, [
+    ["Ungroup", () => change(index, (folder) => folder)], // the apps stay pinned, one by one
+    ["Remove folder", () => change(index, () => [])], // unpins them all
+  ]);
   button.draggable = true;
   button.ondragstart = () => (dragged = index);
   button.ondragover = (event) => event.preventDefault(); // allow the drop
@@ -116,19 +190,15 @@ function pinned(pin: Pin, index: number, list: Pin[]): HTMLButtonElement {
   return button;
 }
 
-// Fill the menu from the search text.
+// Fill the menu.
 function draw(): void {
-  const text = search.value.trim().toLowerCase();
-  const shown = pins().filter((pin) => known([pin].flat()).length); // skip apps that are gone
-  byId("pins").hidden = byId("head").hidden = !!text;
+  const shown = shownPins(); // skip apps that are gone
   byId("pins").replaceChildren(...shown.map((pin, i) => pinned(pin, i, shown)));
   byId("view").textContent = `View: ${byList ? "List" : "Category"}`;
   const all = byId("all");
-  all.style.height = text ? "auto" : "";
-  all.style.flex = text ? "1" : "";
-  if (text || byList) {
+  if (byList) {
     all.className = "grid";
-    all.replaceChildren(...apps.filter(([name]) => name.toLowerCase().includes(text)).map(tile));
+    all.replaceChildren(...apps.map(tile));
     return;
   }
   all.className = "tiles";
@@ -148,8 +218,7 @@ function draw(): void {
 
 // Each time the menu opens: a fresh list.
 async function refresh(): Promise<void> {
-  search.value = "";
-  byId("folder").hidden = byId("menu").hidden = true;
+  byId("folder").hidden = byId("menu").hidden = byId("context").hidden = true;
   const list = await invoke<App[]>("list_apps");
   apps = list.filter(([name]) => !/documentation|readme|read me|elamigos|application verifier|website|help$/i.test(name)); // not real apps
   // A list left in a file replaces the pins once; its apps (Store apps, Steam links) join the list.
@@ -173,17 +242,21 @@ async function refresh(): Promise<void> {
     }
   } catch { /* no pins then */ }
   draw();
-  search.focus();
 }
 
 document.addEventListener("contextmenu", (event) => event.preventDefault()); // no browser menu
-search.oninput = draw;
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") getCurrentWindow().hide().catch(console.warn); // close
-  if (event.key === "Enter" && search.value.trim()) byId("all").querySelector("button")?.click(); // first result
 });
 byId("view").onclick = () => { byList = !byList; draw(); };
-byId("folder").onclick = (event) => { if (event.target === byId("folder")) byId("folder").hidden = true; }; // click outside the box
+byId("folder").onclick = (event) => { if (event.target === byId("folder")) closeFolder(); }; // click outside the box
+byId("folder").ondragover = (event) => event.preventDefault(); // allow the drop
+byId("folder").ondrop = (event) => {
+  if (!leaving || event.target !== byId("folder")) return; // only a drop outside the box
+  const index = shownPins().findIndex((pin) => Array.isArray(pin) && pin.includes(leaving));
+  if (index >= 0) takeOut(index, leaving);
+};
+document.addEventListener("pointerdown", (event) => { if (!byId("context").contains(event.target as Node)) byId("context").hidden = true; }); // click elsewhere closes the right-click menu
 byId("power").onclick = () => (byId("menu").hidden = !byId("menu").hidden);
 document.querySelectorAll<HTMLButtonElement>("[data-open]").forEach((button) => (button.onclick = () => open(button.dataset.open!)));
 document.querySelectorAll<HTMLButtonElement>("[data-power]").forEach((button) => (button.onclick = () => invoke("start_power", { action: button.dataset.power }))); // the menu itself is the second click
