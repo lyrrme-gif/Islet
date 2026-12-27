@@ -8,7 +8,7 @@ import { GLASSY } from "./shapes"; // the glass widgets
 import { SKINS } from "./rainmeter"; // the see-through skins
 
 // Width and height of each widget's window (the same numbers as deskwidgets.rs).
-const SIZES: Record<string, [number, number]> = { clock: [240, 290], music: [360, 160], system: [280, 140], time: [420, 260], stack: [220, 420], calendar: [280, 300], date: [170, 190], week: [420, 110], orb: [220, 220], weather: [240, 180], battery: [200, 210], todo: [280, 320], notes: [260, 240], progress: [300, 180], focus: [220, 250], day: [660, 240], words: [300, 260], halo: [260, 260], visualizer: [660, 200] };
+const SIZES: Record<string, [number, number]> = { clock: [240, 290], music: [360, 230], system: [280, 140], time: [420, 260], stack: [220, 420], calendar: [280, 300], date: [170, 190], week: [420, 110], orb: [220, 220], weather: [240, 180], battery: [200, 210], todo: [280, 320], notes: [260, 240], progress: [300, 180], focus: [220, 250], day: [660, 240], words: [300, 260], halo: [260, 260], visualizer: [660, 200] };
 const card = document.getElementById("card")!; // the panel
 document.body.className = "gallery"; // its look
 card.innerHTML = '<header><h2>Widgets <small>drag one to the desktop</small></h2><button class="close" aria-label="Close">\u2715</button></header><ul></ul>';

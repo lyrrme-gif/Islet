@@ -12,7 +12,7 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
     // Size and first place (from the right edge of the main screen) of each kind.
     let (width, height, top, right) = match kind.as_str() {
         "clock" => (240.0, 290.0, 90.0, 30.0),
-        "music" => (360.0, 160.0, 400.0, 30.0),
+        "music" => (360.0, 230.0, 400.0, 30.0),
         "system" => (280.0, 140.0, 560.0, 30.0),
         "time" => (420.0, 260.0, 60.0, 420.0),
         "stack" => (220.0, 420.0, 60.0, 870.0),

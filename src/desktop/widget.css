@@ -66,6 +66,7 @@ progress::-webkit-progress-value { background: linear-gradient(to right, #7fe3ff
 .grip { position: fixed; right: 4px; bottom: 4px; width: 26px; height: 26px; box-sizing: border-box; border: 5px solid #ffffffb3; border-top: 0; border-left: 0; border-bottom-right-radius: 24px; cursor: nwse-resize; opacity: 0; transition: opacity 0.15s; touch-action: none; } body:hover .grip { opacity: 1; }/* Edit mode (tray menu): outside it nothing can be moved, resized or removed */
 html:not(.edit) .tools, html:not(.edit) .grip { display: none; } html.edit .tools, html.edit .grip { opacity: 1; } html:not(.edit) body:not(.gallery) #card { cursor: default; }
 /* The music widget is the island's own (musicwidget.css); here it only fills the glass card */
-#card.music, .face.music.plate { padding: 0; } .music .wmus { height: 100%; text-align: left; }
+#card.music, .face.music.plate { padding: 0; } .music .wmus { height: 144px; flex: none; text-align: left; }
+.music .lyrics { padding: 0 16px 10px; text-align: center; } .lyrics b, .lyrics span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .lyrics b { font-size: 17px; line-height: 30px; } .lyrics span { font-size: 13px; opacity: 0.55; min-height: 20px; } /* two lines of lyrics under the player */
 /* The wave: 140 px of room above its bottom line and 20 px below */
 .visualizer #notch { position: relative; height: 100%; } .visualizer canvas { position: absolute; left: 0; bottom: 0; width: 100%; height: 160px; }
