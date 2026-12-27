@@ -35,7 +35,7 @@ static wuc::CompositionPath Swollen(float w, float h, float rise, Water const& w
     pen->BeginFigure({r, top}, D2D1_FIGURE_BEGIN_FILLED);  // start after the top left corner
     if (water.power > 0.002f) {  // there is a swell to draw
         float centre = water.x - left;  // where it is on this piece
-        for (float x = r + 3; x < w - r; x += 3) {  // walk along the top in small steps
+        for (float x = (std::max)(r + 3, centre - 150); x < (std::min)(w - r, centre + 150); x += 3) {  // walk along the top near the cursor
             float away = (x - centre) / 45;  // how far from the cursor
             float ends = (std::min)(1.0f, (std::min)(x - r, w - r - x) / 16);  // flatten near the corners
             pen->AddLine({x, top - rise * water.power * ends * std::exp(-away * away)});  // a smooth hill

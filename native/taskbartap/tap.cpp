@@ -92,10 +92,13 @@ static void Cover(wux::FrameworkElement const& part, wux::Shapes::Shape const& b
 }  // end of Cover
 
 // work out where the rounded pieces go
-static std::vector<Box> Layout(wux::Shapes::Shape const& back, Parts const& apps, Parts const& trays) {
+static std::vector<Box> Layout(wux::Shapes::Shape const& back, Parts const& apps, Parts const& trays, bool full) {
     float width = static_cast<float>(back.ActualWidth()), height = static_cast<float>(back.ActualHeight());  // size of the bar
     if (width < 1 || height < 1) return {};  // not shown yet
     if (width < 600) return {{0, 0, width, height}};  // a small pop-up background: one piece
+    float top = height >= 56 ? 10.0f : 4.0f;  // the room for the water: more on a taller taskbar
+    float deep = height - top - 2;  // how tall the glass is
+    if (full) return {{4, top, width - 8, deep}};  // water on: one bar from end to end, so it can swell anywhere
     std::vector<Box> boxes;  // the answer
     for (auto const* list : {&apps, &trays}) {  // first the apps, then the tray
         float left = width, right = 0;  // nothing found yet
@@ -109,10 +112,10 @@ static std::vector<Box> Layout(wux::Shapes::Shape const& back, Parts const& apps
         }  // end of elements
         if (right > left) {  // something was found
             float x = (std::max)(4.0f, left - 14), end = (std::min)(width - 4, right + 14);  // a little space around
-            boxes.push_back({x, 4, end - x, height - 6});  // one floating piece, with room above for the water edge
+            boxes.push_back({x, top, end - x, deep});  // one floating piece, with room above for the water edge
         }  // end of if
     }  // end of lists
-    if (boxes.empty()) boxes.push_back({8, 4, width - 16, height - 6});  // nothing found: one long rounded bar
+    if (boxes.empty()) boxes.push_back({8, top, width - 16, deep});  // nothing found: one long rounded bar
     return boxes;  // done
 }  // end of Layout
 
@@ -156,7 +159,7 @@ static bool Update(Piece& piece, Frame const& frame, Parts const& apps, Parts co
         bool fresh = piece.look != look;  // a new look?
         if (fresh || frame.relayout) {  // time to measure the bar again
             Space(apps, true);  // room between the buttons (new apps too)
-            auto boxes = piece.line ? std::vector<Box>{} : Layout(shape, apps, trays);  // where the pieces go (the line has none)
+            auto boxes = piece.line ? std::vector<Box>{} : Layout(shape, apps, trays, frame.water);  // where the pieces go (the line has none)
             if (fresh || !Same(boxes, piece.boxes)) shape.Fill(wux::Media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));  // hide Windows' own paint
             fresh = fresh || boxes.size() != piece.boxes.size();  // a different number of pieces
             piece.boxes = boxes;  // the new goal
