@@ -1,1 +1,1 @@
-{ "identifier": "desktop-widgets", "description": "The desktop widgets may drag and place their own window.", "windows": ["desk-*"], "permissions": ["core:default", "core:window:allow-start-dragging", "core:window:allow-set-position"] }
+{ "identifier": "desktop-widgets", "description": "The desktop widgets may drag and place their own window.", "windows": ["desk-*"], "permissions": ["core:default", "core:window:allow-start-dragging", "core:window:allow-set-position", "core:window:allow-set-size", "core:webview:allow-set-webview-zoom"] }
