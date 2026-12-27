@@ -2,10 +2,11 @@ import { listen } from "@tauri-apps/api/event"; // Rust messages
 import { createLine } from "../tabs/musicLine"; // the island's time line
 import { getSetting } from "../settingsStore"; // the chosen line style
 import { lyricsView } from "./lyrics"; // the moving lyrics
+import { isAppOff, isBrowser } from "../musicList"; // which apps are browsers or switched off
 import { coverPalette, FALLBACK } from "../tabs/coverColour"; // the cover's colours
 // live.ts: the widgets with moving data or buttons. Each one fills the card and keeps itself fresh.
 import { invoke } from "@tauri-apps/api/core"; // Rust commands
-type Session = { app: string; title: string; artist: string; status: string; current: boolean; positionMs?: number; position_ms: number; duration_ms: number; updated_at: number; rate: number }; // one player
+type Session = { app: string; title: string; artist: string; status: string; current: boolean; kind?: string; positionMs?: number; position_ms: number; duration_ms: number; updated_at: number; rate: number }; // one player
 
 // Run now and then every "ms".
 const every = (ms: number, run: () => void) => { run(); window.setInterval(run, ms); };
@@ -44,7 +45,8 @@ export const LIVE: Record<string, (card: HTMLElement) => void> = {
     every(1000, async () => {
       const snap = await invoke<{ sessions: Session[]; arts: Record<string, [string, string]> }>("media_snapshot").catch(() => null); // ask
       if (!snap) return; // keep what is shown
-      song = snap.sessions.find((s) => s.status === "playing" && s.title) ?? snap.sessions.find((s) => s.current && s.title); // playing first
+      const players = snap.sessions.filter((s) => s.title && !isBrowser(s.app) && !isAppOff(s.app) && !(getSetting("musicOnly") === "on" && s.kind === "video")); // music players only: never a browser
+      song = players.find((s) => s.status === "playing") ?? players.find((s) => s.current) ?? players.find((s) => s.status === "paused"); // playing first
       const key = song?.title ? `${song.title}|${song.artist}` : ""; // a new song: ask for its words
       if (key !== asked) { asked = key; lines = []; wait = true; if (song && key) void invoke("lyrics_get", { key, title: song.title, artist: song.artist, album: (song as { album?: string }).album ?? "", durationMs: Math.round(song.duration_ms) }); }
       const shared = JSON.parse(localStorage.getItem("islet-lyrics") ?? "null") as { key: string; lines: typeof lines } | null; // the words the island has
