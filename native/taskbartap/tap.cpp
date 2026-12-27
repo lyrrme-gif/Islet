@@ -108,13 +108,27 @@ static std::vector<Box> Layout(wux::Shapes::Shape const& back, Parts const& apps
                 if (auto child = wux::Media::VisualTreeHelper::GetChild(part, i).try_as<wux::FrameworkElement>()) Cover(child, back, left, right);  // cover it
         }  // end of elements
         if (right > left) {  // something was found
-            float x = (std::max)(4.0f, left - 8), end = (std::min)(width - 4, right + 8);  // a little space around
-            boxes.push_back({x, 7, end - x, height - 11});  // one floating piece, with room above for the water edge
+            float x = (std::max)(4.0f, left - 14), end = (std::min)(width - 4, right + 14);  // a little space around
+            boxes.push_back({x, 4, end - x, height - 6});  // one floating piece, with room above for the water edge
         }  // end of if
     }  // end of lists
-    if (boxes.empty()) boxes.push_back({8, 7, width - 16, height - 11});  // nothing found: one long rounded bar
+    if (boxes.empty()) boxes.push_back({8, 4, width - 16, height - 6});  // nothing found: one long rounded bar
     return boxes;  // done
 }  // end of Layout
+
+// give each app button some room on both sides, or give Windows' own spacing back
+static void Space(Parts const& apps, bool wide) {
+    for (auto const& weak : apps) {  // each row of app buttons
+        auto row = weak.get();  // still alive?
+        if (!row) continue;  // no
+        int count = wux::Media::VisualTreeHelper::GetChildrenCount(row);  // how many buttons
+        for (int i = 0; i < count; i++)  // each button
+            if (auto button = wux::Media::VisualTreeHelper::GetChild(row, i).try_as<wux::FrameworkElement>()) {  // as an element
+                if (!wide) button.ClearValue(wux::FrameworkElement::MarginProperty());  // back to normal
+                else if (button.Margin().Left != 3) button.Margin({3, 0, 3, 0});  // a little air left and right
+            }  // end of button
+    }  // end of rows
+}  // end of Space
 
 // move "value" a part of the way to "goal"; says whether it changed
 static bool Ease(float& value, float goal, float part, float close) {
@@ -132,6 +146,7 @@ static bool Update(Piece& piece, Frame const& frame, Parts const& apps, Parts co
         int look = frame.look;  // the wanted look
         if (look != 1 && look != 2) {  // off
             if (!piece.look) return false;  // never touched
+            Space(apps, false);  // the buttons sit as before
             wux::Hosting::ElementCompositionPreview::SetElementChildVisual(shape, nullptr);  // remove our pieces
             if (piece.old == wux::DependencyProperty::UnsetValue()) shape.ClearValue(property);  // had no paint of its own
             else shape.SetValue(property, piece.old);  // had one: set it again
@@ -140,6 +155,7 @@ static bool Update(Piece& piece, Frame const& frame, Parts const& apps, Parts co
         }  // end of off
         bool fresh = piece.look != look;  // a new look?
         if (fresh || frame.relayout) {  // time to measure the bar again
+            Space(apps, true);  // room between the buttons (new apps too)
             auto boxes = piece.line ? std::vector<Box>{} : Layout(shape, apps, trays);  // where the pieces go (the line has none)
             if (fresh || !Same(boxes, piece.boxes)) shape.Fill(wux::Media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));  // hide Windows' own paint
             fresh = fresh || boxes.size() != piece.boxes.size();  // a different number of pieces

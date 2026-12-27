@@ -28,7 +28,7 @@ static wuc::CompositionPath Swollen(float w, float h, float rise, Water const& w
     winrt::check_hresult(Shapes()->CreatePathGeometry(outline->path.put()));  // an empty outline
     winrt::com_ptr<ID2D1GeometrySink> pen;  // the pen that draws it
     winrt::check_hresult(outline->path->Open(pen.put()));  // start drawing
-    float r = (std::min)({14.0f, w / 2, h / 2}), top = rise, bottom = rise + h;  // corner size, top and bottom
+    float r = (std::min)({16.0f, w / 2, h / 2}), top = rise, bottom = rise + h;  // corner size, top and bottom
     auto corner = [&](float x, float y) {  // a quarter circle to (x, y)
         pen->AddArc(D2D1::ArcSegment({x, y}, {r, r}, 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));  // draw it
     };  // end of corner
