@@ -1,11 +1,11 @@
 import { invoke } from "@tauri-apps/api/core"; // Rust commands
-// widget.ts: draws one desktop widget (clock, music or system), lets you drag it, and remembers where you put it.
+// widget.ts: draws one desktop widget (music, wave or day), lets you drag it, and remembers where you put it.
 import { currentMonitor, cursorPosition, getCurrentWindow, PhysicalPosition } from "@tauri-apps/api/window"; // this window
 import { CATALOG } from "./catalog"; // every widget
 import { LIVE } from "./live"; // the moving widgets
 import { setSetting } from "../settingsStore"; // switch a widget off
 import { makeGlass } from "./glass"; // the liquid glass
-import { GLASSY, card as glassCard } from "./shapes"; // the glass widgets
+import { card as glassCard } from "./shapes"; // the glass card's shape
 import { addHandle } from "./size"; // resize by the corner
 import { SKINS } from "./rainmeter"; // the see-through skins
 
@@ -67,45 +67,8 @@ if (kind === "visualizer") card.addEventListener("pointerdown", async (down) => 
   };
 });
 
-// The settings are shared with the island window through the browser storage.
-function setting(id: string): string {
-  try { return String(JSON.parse(localStorage.getItem("islet-settings") ?? "{}")[id] ?? ""); } catch { return ""; } // read one value, empty when missing or broken
-}
-
-// ---- Clock: a classic round face, or big thin digits ----
-function clock(): void {
-  const ticks = Array.from({ length: 60 }, (_, i) => `<line class="${i % 5 ? "tick" : "hour-tick"}" x1="100" y1="${i % 5 ? 12 : 10}" x2="100" y2="${i % 5 ? 15 : 19}" transform="rotate(${i * 6} 100 100)"/>`).join(""); // the marks
-  const numbers = [["XII", 100, 38], ["III", 166, 106], ["VI", 100, 174], ["IX", 34, 106]].map(([n, x, y]) => `<text x="${x}" y="${y}">${n}</text>`).join(""); // Roman numbers
-  card.innerHTML = `<svg viewBox="0 0 200 200"><circle class="face" cx="100" cy="100" r="96"/>${ticks}${numbers}<line class="h" x1="100" y1="108" x2="100" y2="52"/><line class="m" x1="100" y1="112" x2="100" y2="30"/><line class="s" x1="100" y1="120" x2="100" y2="24"/><circle class="pin" cx="100" cy="100" r="4"/></svg><strong></strong><span></span>`;
-  const hand = (name: string, degrees: number) => card.querySelector(`.${name}`)!.setAttribute("transform", `rotate(${degrees} 100 100)`); // turn a hand
-  const tick = () => { // runs every second
-    const now = new Date(); // the time now
-    card.dataset.style = setting("deskClockStyle") === "digital" ? "digital" : "classic"; // which look
-    hand("h", (now.getHours() % 12) * 30 + now.getMinutes() / 2); // hour hand
-    hand("m", now.getMinutes() * 6 + now.getSeconds() / 10); // minute hand
-    hand("s", now.getSeconds() * 6); // second hand
-    card.querySelector("strong")!.textContent = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); // digits
-    card.querySelector("span")!.textContent = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }); // date
-  };
-  tick(); // show it at once
-  window.setInterval(tick, 1000); // then every second
-}
-
-// ---- The glass widgets: redraw the shapes once a minute, the words only when they change ----
-function glassy(): void {
-  const widget = GLASSY[kind]; // which one
-  let minute = -1, words = ""; // what is shown now
-  const tick = () => {
-    const now = new Date(), html = widget.html(now); // the time and the words
-    if (html !== words) card.innerHTML = words = html; // words changed
-    if (now.getMinutes() !== minute) { minute = now.getMinutes(); glass!.shape((c) => widget.paint(c, now), kind === "time" || kind === "stack" ? 11 : 24); } // shapes changed
-  };
-  tick();
-  window.setInterval(tick, 1000);
-}
 if (kind in SKINS) SKINS[kind](card); // no card and no glass
-else if (kind in GLASSY) { document.body.className = "glassy"; glassy(); }
-else { glass!.shape(glassCard); if (kind === "clock") clock(); else LIVE[kind]?.(card); } // these sit on a glass card
+else { glass!.shape(glassCard); LIVE[kind]?.(card); } // the music widget sits on a glass card
 // The minus badge shown under the mouse: removes this widget.
 const tools = document.body.appendChild(document.createElement("nav"));
 tools.className = "tools";

@@ -4,11 +4,10 @@ import { cursorPosition, getCurrentWindow } from "@tauri-apps/api/window"; // th
 import { getSetting, setSetting } from "../settingsStore"; // the switches
 import { CATALOG } from "./catalog"; // every widget
 import { LIVE } from "./live"; // the moving widgets
-import { GLASSY } from "./shapes"; // the glass widgets
 import { SKINS } from "./rainmeter"; // the see-through skins
 
 // Width and height of each widget's window (the same numbers as deskwidgets.rs).
-const SIZES: Record<string, [number, number]> = { clock: [240, 290], music: [360, 230], system: [280, 140], time: [420, 260], stack: [220, 420], calendar: [280, 300], date: [170, 190], week: [420, 110], orb: [220, 220], weather: [240, 180], battery: [200, 210], todo: [280, 320], notes: [260, 240], progress: [300, 180], focus: [220, 250], day: [660, 240], words: [300, 260], halo: [260, 260], visualizer: [660, 200] };
+const SIZES: Record<string, [number, number]> = { music: [360, 230], day: [660, 240], visualizer: [660, 200] };
 const card = document.getElementById("card")!; // the panel
 document.body.className = "gallery"; // its look
 card.innerHTML = '<header><h2>Widgets <small>drag one to the desktop</small></h2><button class="close" aria-label="Close">\u2715</button></header><ul></ul>';
@@ -24,23 +23,8 @@ function preview(box: HTMLElement, kind: string): void {
   face.className = `face ${kind}`;
   face.style.cssText = `width:${w - 16}px;height:${h - 16}px;scale:${scale}`;
   if (kind in SKINS) return SKINS[kind](face); // see-through skin
-  const glass = GLASSY[kind];
-  if (!glass) { // a card widget
-    face.classList.add("plate");
-    if (kind === "clock") face.textContent = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); // its digits
-    else LIVE[kind]?.(face);
-    return;
-  }
-  face.innerHTML = glass.html(new Date()); // the words
-  face.style.padding = "22px";
-  const canvas = face.appendChild(document.createElement("canvas")); // the glass shapes, drawn as pale white
-  canvas.width = w * 2; canvas.height = h * 2; canvas.style.cssText = `position:absolute;left:-8px;top:-8px;width:${w}px;height:${h}px;opacity:0.4`;
-  const c = canvas.getContext("2d")!;
-  c.scale(2, 2); c.fillStyle = c.strokeStyle = "#fff";
-  const [ow, oh] = [window.innerWidth, window.innerHeight]; // the shapes measure the window: lend them the widget's size
-  Object.assign(window, { innerWidth: w, innerHeight: h });
-  glass.paint(c, new Date());
-  Object.assign(window, { innerWidth: ow, innerHeight: oh });
+  face.classList.add("plate"); // the music card
+  LIVE[kind]?.(face);
 }
 
 for (const [id, kind, name, about] of CATALOG) { // one tile per widget

@@ -9,8 +9,6 @@ const LETTERS: Record<string, string> = {
 };
 // A word as a drawing: each letter 26 steps after the one before.
 const spell = (word: string) => `<svg viewBox="-2 -2 ${word.length * 26 - 12} 18">${[...word].map((l, i) => `<path transform="translate(${i * 26} 0)" d="${LETTERS[l]}"/>`).join("")}</svg>`;
-const HOURS = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven"]; // hour names
-const PAST = ["o'clock", "five past", "ten past", "quarter past", "twenty past", "twenty five past", "half past", "twenty five to", "twenty to", "quarter to", "ten to", "five to"]; // one per 5 minutes
 // Run now and then every second.
 const each = (run: (now: Date) => void) => { run(new Date()); window.setInterval(() => run(new Date()), 1000); };
 
@@ -30,15 +28,5 @@ export const SKINS: Record<string, (card: HTMLElement) => void> = {
   day: (card) => each((now) => {
     card.innerHTML = `${spell(now.toLocaleDateString("en-GB", { weekday: "long" }).toUpperCase())}<b>${now.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }).toUpperCase()}.</b><span>- ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} -</span>`;
   }),
-  // The time said in words.
-  words: (card) => each((now) => {
-    const step = Math.round(now.getMinutes() / 5), hour = HOURS[(now.getHours() + (step > 6 ? 1 : 0)) % 12]; // nearest 5 minutes; "to" names the next hour
-    const phrase = PAST[step % 12]; // the words for the minutes
-    card.innerHTML = `<span>it is</span>${step % 12 ? `<span>${phrase}</span><b>${hour}</b>` : `<b>${hour}</b><span>${phrase}</span>`}`;
-  }),
-  // Three rings that fill: hours, minutes, seconds.
-  halo: (card) => each((now) => {
-    const ring = (r: number, part: number) => `<circle cx="60" cy="60" r="${r}" class="back"/><circle cx="60" cy="60" r="${r}" pathLength="100" stroke-dasharray="${part * 100} 100" transform="rotate(-90 60 60)"/>`; // faint ring + filled part
-    card.innerHTML = `<svg viewBox="0 0 120 120">${ring(56, now.getSeconds() / 60)}${ring(49, now.getMinutes() / 60)}${ring(42, (now.getHours() % 12) / 12)}<text x="60" y="67">${now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</text></svg>`;
-  }),
+
 };

@@ -14,24 +14,8 @@ use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_BOTTOM, SWP_NOA
 pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<(), String> {
     // Size and first place (from the right edge of the main screen) of each kind.
     let (width, height, top, right) = match kind.as_str() {
-        "clock" => (240.0, 290.0, 90.0, 30.0),
         "music" => (360.0, 230.0, 400.0, 30.0),
-        "system" => (280.0, 140.0, 560.0, 30.0),
-        "time" => (420.0, 260.0, 60.0, 420.0),
-        "stack" => (220.0, 420.0, 60.0, 870.0),
-        "calendar" => (280.0, 300.0, 340.0, 420.0),
-        "date" => (170.0, 190.0, 340.0, 720.0),
-        "week" => (420.0, 110.0, 660.0, 420.0),
-        "orb" => (220.0, 220.0, 500.0, 720.0),
-        "weather" => (240.0, 180.0, 90.0, 720.0),
-        "battery" => (200.0, 210.0, 560.0, 300.0),
-        "todo" => (280.0, 320.0, 340.0, 920.0),
-        "notes" => (260.0, 240.0, 480.0, 600.0),
-        "progress" => (300.0, 180.0, 200.0, 920.0),
-        "focus" => (220.0, 250.0, 200.0, 620.0),
         "day" => (660.0, 240.0, 80.0, 500.0),
-        "words" => (300.0, 260.0, 340.0, 620.0),
-        "halo" => (260.0, 260.0, 340.0, 320.0),
         "visualizer" => (660.0, 200.0, 620.0, 500.0),
         "done" => (120.0, 48.0, 60.0, 0.0),
         "gallery" => (760.0, 640.0, 120.0, 380.0), // starts below the Done button

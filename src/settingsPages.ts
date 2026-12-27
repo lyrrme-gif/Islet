@@ -10,7 +10,7 @@ export const PAGES: Page[] = [ // in sidebar order
   p("Island", "visibility", "Visibility", "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z", "When the island shows and when it gets out of the way."),
   p("Island", "idle", "Idle pill", "M7 8h10a4 4 0 0 1 0 8H7a4 4 0 0 1 0-8zM7 12h.01M11 12h6", "What the closed island shows."),
   p("Island", "wallpaper", "Wallpaper", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM10 9a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zM21 15l-5-5L5 21", "Live video wallpaper behind your icons."),
-  p("Island", "desktop", "Desktop widgets", "M3 4h8v8H3zM13 4h8v5h-8zM13 11h8v9h-8zM3 14h8v6H3z", "Clock, music and system widgets on your desktop."),
+  p("Island", "desktop", "Desktop widgets", "M3 4h8v8H3zM13 4h8v5h-8zM13 11h8v9h-8zM3 14h8v6H3z", "Music, wave and day widgets on your desktop."),
   p("Island", "shortcuts", "Shortcuts", "M13 2L3 14h9l-1 8 10-12h-9z", "Small buttons beside the closed island."),
   p("Island", "edge", "Edge docks", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 8v8M16 8v8", "Tall pills on the screen edges."),
   p("Activities", "popups", "Pop-ups", "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 0 0 3.4 0", "Volume, alerts, notifications and more."),

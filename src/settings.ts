@@ -285,7 +285,6 @@ export const SETTINGS: Setting[] = [
   // The Wallpaper tab (live video wallpaper behind the desktop icons, task 101).
   { id: "tabOn_wallpaper", section: "tabs", label: "Wallpaper tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Plays a video as your desktop wallpaper, behind the icons. Pick a folder of videos (mp4, webm, mov)." },
   ...CATALOG.map(([id, , label, help, on]): Setting => ({ id, section: "desktop", label, help, kind: "choice", default: on, options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] })), // one switch per widget
-  { id: "deskClockStyle", section: "desktop", label: "Clock style", kind: "choice", default: "classic", options: [{ value: "classic", label: "Classic" }, { value: "digital", label: "Digital" }] }, // its look
   // The folder the Wallpaper tab lists its videos from.
   { id: "wallpaperFolder", section: "wallpaper", label: "Videos folder", kind: "text", default: "", control: "folder", maxLength: 1000, help: "The Wallpaper tab shows the videos inside this folder." },
   // The folder the Wallpaper tab lists its pictures from (they become the normal Windows wallpaper). Empty = your Pictures\Wallpapers folder, or Pictures.

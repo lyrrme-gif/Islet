@@ -3,43 +3,11 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 body { padding: 8px; box-sizing: border-box; } /* room for the soft edge */
 #card { height: 100%; box-sizing: border-box; padding: 14px; cursor: move; position: relative; text-shadow: 0 1px 3px #0006; } /* the words over the glass */
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; } /* the glass */
-.clock { display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: "Cormorant Garamond", Constantia, Georgia, serif; } /* classic type */
-.clock svg { width: 180px; height: 180px; } /* the round face */
-.clock .face { fill: #f4ecd8; stroke: #b8975a; stroke-width: 6; } /* cream with a brass rim */
-.clock .tick { stroke: #6b6255; stroke-width: 1; } .clock .hour-tick { stroke: #221d16; stroke-width: 2.5; } /* the marks */
-.clock text { fill: #221d16; font-size: 17px; text-anchor: middle; } /* Roman numbers */
-.clock .h, .clock .m, .clock .s { stroke: #1a1611; stroke-linecap: round; } .clock .h { stroke-width: 5; } .clock .m { stroke-width: 3; } .clock .s { stroke: #a4372b; stroke-width: 1.4; } /* the hands */
-.clock .pin { fill: #b8975a; } /* the middle */
-.clock strong { display: none; font-size: 68px; font-weight: 400; line-height: 1.1; font-variant-numeric: tabular-nums; } /* digital time */
-.clock span { margin-top: 8px; font-size: 16px; opacity: 0.85; } /* the date */
-.clock[data-style="digital"] svg { display: none; } .clock[data-style="digital"] strong { display: block; } /* the digital look */
-.system { display: flex; flex-direction: column; justify-content: center; gap: 10px; } /* three rows */
-.system div { display: flex; justify-content: space-between; font-size: 13px; padding-bottom: 7px; background: linear-gradient(to right, #6ea8ff var(--part, 0%), #ffffff22 var(--part, 0%)) bottom / 100% 4px no-repeat; } /* a row with its bar */
-/* The new glass widgets */
-.glassy { padding: 0; } .glassy #card { padding: 22px; text-align: center; } /* the card fills the window */
-h1, h2 { margin: 0; font-weight: 600; } h1 { font-size: 21px; margin-top: -6px; } h2 { font-size: 16px; } /* headings */
-.month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 12px; } /* seven columns */
-.month i, .month b { font-style: normal; font-weight: 500; font-size: 13px; line-height: 28px; height: 28px; border-radius: 50%; } /* one cell */
-.month i { opacity: 0.65; } .month .today { background: #fff; color: #14141a; text-shadow: none; } /* weekday names, today */
-.date strong { display: block; font-size: 82px; font-weight: 300; line-height: 1.15; } /* the big number */
-.week .month { margin-top: 0; } /* the strip */
-.orb svg { position: fixed; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); stroke: #fff; stroke-linecap: round; } /* the hands */
+h2 { margin: 0; font-weight: 600; font-size: 16px; } /* headings */
 /* Corner buttons, shown under the mouse */
 .tools { position: fixed; top: 12px; right: 12px; display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s; } body:hover .tools, .tools:focus-within { opacity: 1; }
 .tools button { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #000a; color: #fff; font-size: 12px; line-height: 1; cursor: pointer; }
-/* Rings */
-figure { margin: 0; flex: 1; display: grid; justify-items: center; } figure svg { width: 64px; height: 64px; transform: rotate(-90deg); fill: none; stroke: #ffffff2e; stroke-width: 4; }
-figure .fill { stroke: #fff; stroke-linecap: round; } figure b { margin-top: -42px; height: 42px; font-size: 13px; } figcaption { font-size: 12px; opacity: 0.8; }
-.system { display: flex; flex-direction: row; align-items: center; gap: 6px; } .system div { display: block; background: none; }
-.battery, .weather, .focus { display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.battery figure { flex: none; } .battery figure svg, .focus figure svg { width: 110px; height: 110px; } .battery figure b, .focus figure b { margin-top: -68px; height: 68px; font-size: 21px; } .focus figure { flex: none; }
-.weather svg { width: 56px; height: 56px; } .weather strong { font-size: 44px; font-weight: 300; }
-progress { appearance: none; width: 100%; height: 5px; border: 0; } progress::-webkit-progress-bar { background: #ffffff2e; border-radius: 3px; } progress::-webkit-progress-value { background: #fff; border-radius: 3px; }
-.progress { display: flex; flex-direction: column; justify-content: center; gap: 12px; } .progress label { display: grid; grid-template-columns: 48px 1fr 38px; align-items: center; gap: 8px; font-size: 13px; }
-.todo ul { list-style: none; margin: 10px 0; padding: 0; height: 180px; overflow: hidden; } .todo li { font-size: 13px; line-height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .todo input[type="checkbox"] { margin: 0 8px 0 0; }
-.todo input:not([type]), textarea { width: 100%; box-sizing: border-box; border: 0; border-radius: 10px; background: #0004; color: #fff; padding: 8px 10px; font: inherit; font-size: 13px; user-select: text; }
-textarea { height: 100%; resize: none; padding-top: 22px; }
-.focus nav { display: flex; gap: 8px; margin-top: 8px; } .focus button, .gallery li button { border: 0; border-radius: 9px; background: #ffffff24; color: #fff; padding: 7px 14px; cursor: pointer; }
+.gallery li button { border: 0; border-radius: 9px; background: #ffffff24; color: #fff; padding: 7px 14px; cursor: pointer; }
 /* The gallery panel */
 .gallery #card { display: flex; flex-direction: column; background: #1c1c22; border-radius: 18px; text-shadow: none; cursor: default; }
 .gallery header { display: flex; justify-content: space-between; align-items: center; cursor: move; } .gallery .close { border: 0; background: none; color: #fff; font-size: 15px; cursor: pointer; }
@@ -47,23 +15,20 @@ textarea { height: 100%; resize: none; padding-top: 22px; }
 .gallery footer b, .gallery footer span { display: block; font-size: 13.5px; } .gallery footer span { font-size: 12px; opacity: 0.65; } .gallery li[data-on="false"] button { background: #2f6fed; }
 html:has(.gallery) { color-scheme: dark; } /* dark scrollbar */
 /* See-through skins */
-.day, .words, .halo { display: flex; flex-direction: column; align-items: center; justify-content: center; text-shadow: 0 1px 6px #0008; } /* centred, readable on any wallpaper */
+.day { display: flex; flex-direction: column; align-items: center; justify-content: center; text-shadow: 0 1px 6px #0008; } /* centred, readable on any wallpaper */
 .day svg { width: 100%; max-height: 90px; fill: none; stroke: #fff; stroke-width: 1.3; filter: drop-shadow(0 1px 4px #0008); } /* the thin letters */
 .day b { margin-top: 18px; font-size: 18px; letter-spacing: 3px; } .day span { margin-top: 14px; font-size: 16px; letter-spacing: 2px; } /* date, time */
-.words { font-size: 30px; font-weight: 300; line-height: 1.25; } .words b { font-size: 52px; font-weight: 700; } /* the hour is big */
-.halo svg { width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; filter: drop-shadow(0 1px 4px #0008); } .halo .back { opacity: 0.18; } .halo text { fill: #fff; stroke: none; font-size: 21px; text-anchor: middle; } /* rings */
 /* The gallery tiles */
 .gallery h2 small { font-size: 12px; font-weight: 400; opacity: 0.6; margin-left: 8px; }
 .gallery ul { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; align-content: start; gap: 10px; flex: 1; min-height: 0; } .gallery li { display: block; padding: 0; border: 0; border-radius: 14px; background: #ffffff0d; overflow: hidden; }
 .gallery .stage { height: 196px; position: relative; overflow: hidden; background: linear-gradient(135deg, #101c3a, #2b5fc4); cursor: grab; touch-action: none; } .gallery .stage.dragging { cursor: grabbing; outline: 2px dashed #fff; outline-offset: -4px; }
 .gallery .face { position: absolute; left: 50%; top: 50%; translate: -50% -50%; pointer-events: none; text-align: center; box-sizing: border-box; } .gallery .face.plate { padding: 14px; border-radius: 18px; background: #ffffff24; }
-.gallery .face.clock.plate { font-size: 56px; }
-.gallery footer { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; }/* Visualizer and app dock */
-figure .fill { stroke: #7fe3ff; filter: drop-shadow(0 0 3px #7fe3ff99); } .battery figure .fill { stroke: #6dffa8; filter: drop-shadow(0 0 3px #6dffa899); } .focus figure .fill { stroke: #ffb26b; filter: drop-shadow(0 0 3px #ffb26b99); } /* glowing rings */
-progress::-webkit-progress-value { background: linear-gradient(to right, #7fe3ff, #b69bff); } /* two-colour bars */
-.weather strong { font-size: 58px; line-height: 1.1; } .date strong { font-weight: 700; } /* bold numbers *//* Phone-style edit marks, shown in edit mode only: minus badge top left, curved handle bottom right */
+.gallery footer { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; }
+
+/* Phone-style edit marks, shown in edit mode only: minus badge top left, curved handle bottom right */
 .tools { left: 12px; justify-content: flex-end; } .tools button[title="Remove"] { order: -1; margin-right: auto; background: #8e8e93e6; font-size: 18px; }
-.grip { position: fixed; right: 4px; bottom: 4px; width: 26px; height: 26px; box-sizing: border-box; border: 5px solid #ffffffb3; border-top: 0; border-left: 0; border-bottom-right-radius: 24px; cursor: nwse-resize; opacity: 0; transition: opacity 0.15s; touch-action: none; } body:hover .grip { opacity: 1; }/* Edit mode (tray menu): outside it nothing can be moved, resized or removed */
+.grip { position: fixed; right: 4px; bottom: 4px; width: 26px; height: 26px; box-sizing: border-box; border: 5px solid #ffffffb3; border-top: 0; border-left: 0; border-bottom-right-radius: 24px; cursor: nwse-resize; opacity: 0; transition: opacity 0.15s; touch-action: none; } body:hover .grip { opacity: 1; }
+/* Edit mode (tray menu): outside it nothing can be moved, resized or removed */
 html:not(.edit) .tools, html:not(.edit) .grip { display: none; } html.edit .tools, html.edit .grip { opacity: 1; } html:not(.edit) body:not(.gallery) #card { cursor: default; }
 /* The music widget is the island's own (musicwidget.css); here it only fills the glass card */
 #card.music, .face.music.plate { padding: 0; } .music .wmus { height: 144px; flex: none; text-align: left; }
