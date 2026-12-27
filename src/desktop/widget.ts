@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core"; // Rust commands
 // widget.ts: draws one desktop widget (clock, music or system), lets you drag it, and remembers where you put it.
-import { currentMonitor, getCurrentWindow, PhysicalPosition } from "@tauri-apps/api/window"; // this window
+import { currentMonitor, cursorPosition, getCurrentWindow, PhysicalPosition } from "@tauri-apps/api/window"; // this window
 import { CATALOG } from "./catalog"; // every widget
 import { LIVE } from "./live"; // the moving widgets
 import { setSetting } from "../settingsStore"; // switch a widget off
@@ -43,7 +43,24 @@ async function keepPlace(): Promise<void> {
 void keepPlace(); // start it
 if (kind === "visualizer") window.setInterval(() => void invoke("desk_sink"), 1000); // stay behind the taskbar, whatever happens
 // Drag from anywhere except a button.
-card.addEventListener("mousedown", (e) => { if (e.button === 0 && document.documentElement.classList.contains("edit") && !(e.target as Element).closest("button, input, textarea, label")) { void glass?.shoot(); void own.startDragging(); } }); // one new picture per drag
+card.addEventListener("mousedown", (e) => { if (kind !== "visualizer" && e.button === 0 && document.documentElement.classList.contains("edit") && !(e.target as Element).closest("button, input, textarea, label")) { void glass?.shoot(); void own.startDragging(); } }); // one new picture per drag
+
+// The wave is moved by hand: during Windows' own window drag the mouse cannot go down past the taskbar.
+if (kind === "visualizer") card.addEventListener("pointerdown", async (down) => {
+  if (down.button !== 0 || !document.documentElement.classList.contains("edit")) return; // left button, edit mode only
+  card.setPointerCapture(down.pointerId); // keep hearing the mouse outside the window
+  let held = true, busy = false; // button still down, a move still running
+  card.onpointerup = card.onpointercancel = () => { held = false; card.onpointermove = null; }; // let go
+  const from = await cursorPosition(), at = await own.outerPosition(), size = await own.outerSize(), screen_ = await currentMonitor(); // where it all began
+  const lowest = screen_ ? screen_.position.y + screen_.size.height - Math.round(size.height * 0.7) : Infinity; // the wave's flat edge (140 of 200) stops at the screen's bottom
+  card.onpointermove = async () => {
+    if (busy || !held) return; // one move at a time
+    busy = true;
+    const now = await cursorPosition();
+    await own.setPosition(new PhysicalPosition(at.x + now.x - from.x, Math.min(lowest, at.y + now.y - from.y))); // follow the mouse
+    busy = false;
+  };
+});
 
 // The settings are shared with the island window through the browser storage.
 function setting(id: string): string {
