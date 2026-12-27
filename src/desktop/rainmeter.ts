@@ -1,3 +1,4 @@
+import { createWave } from "../tabs/musicWave"; // the Music tab's wave
 // rainmeter.ts: see-through widgets in the style of well known desktop skins (no card, no glass).
 import { listen } from "@tauri-apps/api/event"; // Rust messages
 // Our own thin capital letters, one list of pen strokes per letter, in a box 10 wide and 14 high (only the letters day names use).
@@ -14,15 +15,16 @@ const PAST = ["o'clock", "five past", "ten past", "quarter past", "twenty past",
 const each = (run: (now: Date) => void) => { run(new Date()); window.setInterval(() => run(new Date()), 1000); };
 
 export const SKINS: Record<string, (card: HTMLElement) => void> = {
-  // Bars that dance with whatever the speakers play (Rust sends the loudness of each pitch).
+  // The Music tab's own mountain wave (src/tabs/musicWave.ts), moved by whatever the speakers play.
   visualizer: (card) => {
-    card.innerHTML = Array.from({ length: 40 }, (_, i) => `<i style="height:${8 + 22 * Math.abs(Math.sin(i / 4))}%"></i>`).join(""); // a resting wave
-    const bars = [...card.querySelectorAll("i")]; // the bars
-    let loudest = -20; // the loudest pitch lately: bars are measured against it, so the volume setting does not matter
-    void listen<number[]>("audio-spectrum", ({ payload }) => { // decibels, one per pitch range
-      loudest = Math.max(loudest - 0.15, -45, ...payload); // follows the music down slowly
-      bars.forEach((bar, i) => { const level = Math.max(0, Math.min(1, ((payload[Math.floor((i * payload.length) / bars.length)] ?? -120) - loudest + 32) / 32)); bar.style.height = `${Math.max(3, level ** 1.8 * 100)}%`; }); // only the top 32 decibels show
-    }).catch(() => {});
+    card.innerHTML = '<div id="notch"><canvas></canvas></div>'; // the wave looks for a box called "notch" to stand in
+    const box = card.querySelector<HTMLElement>("#notch")!, canvas = box.querySelector("canvas")!;
+    box.getBoundingClientRect = () => { const c = canvas.getBoundingClientRect(); return new DOMRect(c.left, c.top, canvas.clientWidth, 64); }; // flat bottom edge 64 px down the canvas, even when shrunk
+    const draw = createWave(canvas);
+    let level = 0; // loudness, 0 to 1
+    void listen<number>("audio-level", ({ payload }) => { level = payload; }).catch(() => {});
+    const step = (time: number) => { requestAnimationFrame(step); draw({ time, playing: level > 0.005, level, palette: { a: [240, 190, 165], b: [242, 228, 182] } }); }; // warm sand colours
+    requestAnimationFrame(step);
   },
   // The huge spaced day name, the date and the time under it.
   day: (card) => each((now) => {

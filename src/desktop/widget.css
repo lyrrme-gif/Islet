@@ -59,7 +59,6 @@ html:has(.gallery) { color-scheme: dark; } /* dark scrollbar */
 .gallery .face { position: absolute; left: 50%; top: 50%; translate: -50% -50%; pointer-events: none; text-align: center; box-sizing: border-box; } .gallery .face.plate { padding: 14px; border-radius: 18px; background: #ffffff24; }
 .gallery .face.clock.plate { font-size: 56px; }
 .gallery footer { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; }/* Visualizer and app dock */
-.visualizer { display: flex; align-items: flex-end; gap: 4px; } .visualizer i { flex: 1; border-radius: 4px; background: linear-gradient(to top, #fff, #ffffff55); transition: height 80ms linear; } /* the bars */
 figure .fill { stroke: #7fe3ff; filter: drop-shadow(0 0 3px #7fe3ff99); } .battery figure .fill { stroke: #6dffa8; filter: drop-shadow(0 0 3px #6dffa899); } .focus figure .fill { stroke: #ffb26b; filter: drop-shadow(0 0 3px #ffb26b99); } /* glowing rings */
 progress::-webkit-progress-value { background: linear-gradient(to right, #7fe3ff, #b69bff); } /* two-colour bars */
 .weather strong { font-size: 58px; line-height: 1.1; } .date strong { font-weight: 700; } /* bold numbers *//* Phone-style edit marks, shown in edit mode only: minus badge top left, curved handle bottom right */
@@ -68,3 +67,5 @@ progress::-webkit-progress-value { background: linear-gradient(to right, #7fe3ff
 html:not(.edit) .tools, html:not(.edit) .grip { display: none; } html.edit .tools, html.edit .grip { opacity: 1; } html:not(.edit) body:not(.gallery) #card { cursor: default; }
 /* The music widget is the island's own (musicwidget.css); here it only fills the glass card */
 #card.music, .face.music.plate { padding: 0; } .music .wmus { height: 100%; text-align: left; }
+/* The wave: its canvas is 84 px high, stretched upward 2.3 times so the hills fill the widget */
+.visualizer #notch { position: relative; height: 100%; } .visualizer canvas { position: absolute; left: 0; bottom: 45px; width: 100%; height: 84px; scale: 1 2.3; transform-origin: center top; translate: 0 -63px; }

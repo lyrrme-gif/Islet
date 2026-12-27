@@ -1,6 +1,6 @@
 // catalog.ts: every desktop widget there is: [setting id, kind, name, what it shows, on at first].
 export const CATALOG: [string, string, string, string, "on" | "off"][] = [
-  ["deskVisualizer", "visualizer", "Visualizer", "Bars that move with the sound", "off"],
+  ["deskVisualizer", "visualizer", "Visualizer", "A wave that moves with the sound", "off"],
   ["deskDay", "day", "Day", "Huge spaced day name, date and time", "off"],
   ["deskWords", "words", "Word clock", "The time said in words", "off"],
   ["deskHalo", "halo", "Halo", "Rings for hours, minutes, seconds", "off"],
