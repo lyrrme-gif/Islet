@@ -20,7 +20,11 @@ export const SKINS: Record<string, (card: HTMLElement) => void> = {
   visualizer: (card) => {
     card.innerHTML = Array.from({ length: 40 }, (_, i) => `<i style="height:${8 + 22 * Math.abs(Math.sin(i / 4))}%"></i>`).join(""); // a resting wave
     const bars = [...card.querySelectorAll("i")]; // the bars
-    void listen<number[]>("audio-spectrum", ({ payload }) => bars.forEach((bar, i) => { bar.style.height = `${Math.max(3, Math.min(1, payload[Math.floor((i * payload.length) / bars.length)] ?? 0) * 100)}%`; })).catch(() => {}); // new heights
+    let loudest = -20; // the loudest pitch lately: bars are measured against it, so the volume setting does not matter
+    void listen<number[]>("audio-spectrum", ({ payload }) => { // decibels, one per pitch range
+      loudest = Math.max(loudest - 0.15, -45, ...payload); // follows the music down slowly
+      bars.forEach((bar, i) => { const level = Math.max(0, Math.min(1, ((payload[Math.floor((i * payload.length) / bars.length)] ?? -120) - loudest + 32) / 32)); bar.style.height = `${Math.max(3, level ** 1.8 * 100)}%`; }); // only the top 32 decibels show
+    }).catch(() => {});
   },
   // The apps of the left edge dock as a row of icons; a click opens one.
   apps: (card) => {

@@ -6,7 +6,7 @@ import { LIVE } from "./live"; // the moving widgets
 import { setSetting } from "../settingsStore"; // switch a widget off
 import { makeGlass } from "./glass"; // the liquid glass
 import { GLASSY, card as glassCard } from "./shapes"; // the glass widgets
-import { nextSize, sizeName } from "./size"; // S / M / L
+import { addHandle } from "./size"; // resize by the corner
 import { SKINS } from "./rainmeter"; // the see-through skins
 
 const kind = location.hash.slice(1); // which widget this is
@@ -75,9 +75,7 @@ else { glass!.shape(glassCard); if (kind === "clock") clock(); else LIVE[kind]?.
 // Two small buttons shown under the mouse: add another widget, remove this one.
 const tools = document.body.appendChild(document.createElement("nav"));
 tools.className = "tools";
-tools.innerHTML = '<button aria-label="Add widgets" title="Add widgets">+</button><button aria-label="Remove this widget" title="Remove">\u2715</button>';
+tools.innerHTML = '<button aria-label="Add widgets" title="Add widgets">+</button><button aria-label="Remove this widget" title="Remove">\u2212</button>';
 tools.children[0].addEventListener("click", () => void invoke("desktop_widget", { kind: "gallery", on: true })); // the gallery
 tools.children[1].addEventListener("click", () => { const row = CATALOG.find((r) => r[1] === kind); if (row) setSetting(row[0], "off"); }); // switch this one off
-const sizer = tools.insertBefore(document.createElement("button"), tools.firstChild); // the size button
-sizer.textContent = sizeName(); sizer.title = sizer.ariaLabel = "Change size";
-sizer.addEventListener("click", nextSize);
+addHandle(); // resize by the corner

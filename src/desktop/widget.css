@@ -72,4 +72,6 @@ html:has(.gallery) { color-scheme: dark; } /* dark scrollbar */
 figure .fill { stroke: #7fe3ff; filter: drop-shadow(0 0 3px #7fe3ff99); } .battery figure .fill { stroke: #6dffa8; filter: drop-shadow(0 0 3px #6dffa899); } .focus figure .fill { stroke: #ffb26b; filter: drop-shadow(0 0 3px #ffb26b99); } /* glowing rings */
 progress::-webkit-progress-value { background: linear-gradient(to right, #7fe3ff, #b69bff); } /* two-colour bars */
 .music .art { width: 112px; height: 112px; border-radius: 18px; box-shadow: 0 8px 20px #0007; } .music b { font-size: 17px; } /* a bigger cover */
-.weather strong { font-size: 58px; line-height: 1.1; } .date strong { font-weight: 700; } /* bold numbers */
+.weather strong { font-size: 58px; line-height: 1.1; } .date strong { font-weight: 700; } /* bold numbers *//* Phone-style edit marks, shown under the mouse: minus badge top left, curved handle bottom right */
+.tools { left: 12px; justify-content: flex-end; } .tools button[title="Remove"] { order: -1; margin-right: auto; background: #8e8e93e6; font-size: 18px; }
+.grip { position: fixed; right: 4px; bottom: 4px; width: 26px; height: 26px; box-sizing: border-box; border: 5px solid #ffffffb3; border-top: 0; border-left: 0; border-bottom-right-radius: 24px; cursor: nwse-resize; opacity: 0; transition: opacity 0.15s; touch-action: none; } body:hover .grip { opacity: 1; }
