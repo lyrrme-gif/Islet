@@ -6,6 +6,7 @@ import { LIVE } from "./live"; // the moving widgets
 import { setSetting } from "../settingsStore"; // switch a widget off
 import { makeGlass } from "./glass"; // the liquid glass
 import { GLASSY, card as glassCard } from "./shapes"; // the glass widgets
+import { SKINS } from "./rainmeter"; // the see-through skins
 
 const kind = location.hash.slice(1); // which widget this is
 const card = document.getElementById("card")!; // the visible card
@@ -67,7 +68,8 @@ function glassy(): void {
   tick();
   window.setInterval(tick, 1000);
 }
-if (kind in GLASSY) { document.body.className = "glassy"; glassy(); }
+if (kind in SKINS) SKINS[kind](card); // no card and no glass
+else if (kind in GLASSY) { document.body.className = "glassy"; glassy(); }
 else { glass.shape(glassCard); if (kind === "clock") clock(); else LIVE[kind]?.(card); } // these sit on a glass card
 // Two small buttons shown under the mouse: add another widget, remove this one.
 const tools = document.body.appendChild(document.createElement("nav"));

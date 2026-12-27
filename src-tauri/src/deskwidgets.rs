@@ -26,7 +26,10 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
         "notes" => (260.0, 240.0, 480.0, 600.0),
         "progress" => (300.0, 180.0, 200.0, 920.0),
         "focus" => (220.0, 250.0, 200.0, 620.0),
-        "gallery" => (420.0, 560.0, 100.0, 500.0),
+        "day" => (660.0, 240.0, 80.0, 500.0),
+        "words" => (300.0, 260.0, 340.0, 620.0),
+        "halo" => (260.0, 260.0, 340.0, 320.0),
+        "gallery" => (760.0, 640.0, 60.0, 380.0),
         _ => return Err("unknown widget".into()),
     };
     let label = format!("desk-{kind}"); // the window's name
