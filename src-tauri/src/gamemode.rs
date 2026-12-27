@@ -216,13 +216,6 @@ fn check_window(window: HWND) {
     }
     // The program's name.
     let exe = exe_of(pid);
-    // TEMPORARY log (task 146): which program came to the front and whether it is in the game list.
-    let listed = GAMES.lock().unwrap().as_ref().is_some_and(|games| games.contains_key(&exe));
-    // Open %TEMP%\islet-game.log for adding.
-    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(std::env::temp_dir().join("islet-game.log")) {
-        // One line: time, program, listed or not. An error is ignored.
-        let _ = std::io::Write::write_all(&mut file, format!("{} {exe} listed={listed}\n", now()).as_bytes());
-    }
     // Ask the brain, with the game list (an empty list until the page sends one).
     let step = {
         // The game list (lock it for a moment).

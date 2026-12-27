@@ -126,20 +126,6 @@ pub fn foreground_desktop() -> bool {
     ON_DESKTOP.load(Ordering::Relaxed)
 }
 
-// TEMPORARY (task 109): the page sends one line about the touch-hide; it is added to %TEMP%\islet-touch.log. Remove when the late hide is fixed.
-#[tauri::command]
-pub fn touch_log(line: String) {
-    // Needed to write text into a file.
-    use std::io::Write;
-    // The log file in the Temp folder (outside the project, so the dev server does not rebuild because of it).
-    let path = std::env::temp_dir().join("islet-touch.log");
-    // Open it for adding at the end (make it if it is not there).
-    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-        // Write the line. A failure is ignored.
-        let _ = writeln!(file, "{line}");
-    }
-}
-
 // The page calls this once at the start, to learn if an app is in full screen.
 #[tauri::command]
 pub fn foreground_fullscreen() -> bool {

@@ -11,14 +11,14 @@ import { SKIES, speedText, type TopApps } from "../engineTools/views";
 import { getSetting } from "../settingsStore";
 
 // One element with a class and some HTML of our own (never text from outside).
-function el(tag: string, cls: string, html = ""): HTMLElement {
+export function el(tag: string, cls: string, html = ""): HTMLElement {
   const made = document.createElement(tag);
   made.className = cls;
   made.innerHTML = html;
   return made;
 }
 // The three sizes all of these have, and a timer that only runs while Home is on screen.
-function widget(id: string, label: string, build: () => HTMLElement, every: number, beat: () => void): Widget {
+export function widget(id: string, label: string, build: () => HTMLElement, every: number, beat: () => void): Widget {
   let timer = 0;
   return {
     id,
