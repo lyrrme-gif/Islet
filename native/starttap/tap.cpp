@@ -26,6 +26,7 @@ namespace wux = winrt::Windows::UI::Xaml;  // short name
 
 static std::atomic<bool> waterOn{false};     // Islet wants the water edge
 static std::atomic<bool> animating{false};   // the water is moving: tick faster
+static constexpr float EDGE = 20, LID = 8;   // room for the swell at the sides and on top (more on top would cut the search bar)
 
 namespace winrt {  // answer yes for both versions of the callback
 template <> bool is_guid_of<IVisualTreeServiceCallback2>(guid const& id) noexcept {  // asked for one interface
@@ -64,6 +65,7 @@ struct Piece {
     bool folder = false;      // true = the box of an open folder
     bool icon = false;        // true = an app picture that we draw bigger
     bool watery = false;      // the background is drawn with the water edge
+    bool bar = false;         // true = a scrollbar: made see-through
     wuc::CompositionPathGeometry outline{nullptr};  // its outline, when watery
     Water water{};            // where the water swells and how much
     winrt::Windows::Foundation::IInspectable corner{nullptr}, edge{nullptr};  // its corners and outline from before
@@ -98,7 +100,7 @@ static void Draw(wux::FrameworkElement const& element, int look, Piece& piece) {
     piece.watery = waterOn; piece.outline = nullptr; piece.water = Water{};  // start calm
     if (piece.watery) {  // the outline pulls in a little, leaving room to swell
         piece.outline = compositor.CreatePathGeometry();  // a free shape
-        piece.outline.Path(Swollen(size.x - 2 * SIDE, size.y - SIDE, SIDE, piece.water, SIDE, 24));  // its calm form
+        piece.outline.Path(Swollen(size.x - 2 * EDGE, size.y - LID, LID, piece.water, EDGE, 24, EDGE, EDGE - 1, 55));  // its calm form
         root.Clip(compositor.CreateGeometricClip(piece.outline));  // cut everything else
     } else root.Clip(compositor.CreateGeometricClip(round));  // cut everything else
     wux::Hosting::ElementCompositionPreview::SetElementChildVisual(element, root);  // show it
@@ -116,14 +118,14 @@ static void Flow(Piece& piece) {
     float y = window.PointerPosition().Y - window.Bounds().Y - at.Y;  // same, downward
     float dx = (std::max)({-x, x - w, 0.0f}), dy = (std::max)({-y, y - h, 0.0f});  // how far outside
     float away = dx > 0 || dy > 0 ? std::sqrt(dx * dx + dy * dy) : (std::min)({x, w - x, y, h - y});  // distance to the edge
-    float want = away < 45 ? 1 - away / 45 : 0;  // stronger when closer
+    float want = away < 80 ? 1 - away / 80 : 0;  // stronger when closer
     Water& water = piece.water;  // short name
     if (want == 0 && water.power == 0) return;  // calm: nothing to do
     if (water.power == 0) { water.x = x; water.y = y; }  // a new swell starts right there
     if (want > 0) { water.x += (x - water.x) * 0.25f; water.y += (y - water.y) * 0.25f; }  // glide after the cursor
     water.power += (want - water.power) * 0.2f;  // rise and sink softly
     if (want == 0 && water.power < 0.01f) water.power = 0;  // settled
-    piece.outline.Path(Swollen(w - 2 * SIDE, h - SIDE, SIDE, water, SIDE, 24));  // the new outline
+    piece.outline.Path(Swollen(w - 2 * EDGE, h - LID, LID, water, EDGE, 24, EDGE, EDGE - 1, 55));  // the new outline
     animating = true;  // keep ticking fast
 }  // end of Flow
 
@@ -150,6 +152,11 @@ static void Update(Piece& piece, int look) {
         piece.look = look;  // remember
         return;
     }  // end of icon
+    if (piece.bar) {  // a scrollbar: invisible, the mouse wheel still scrolls
+        if (look) { element.Opacity(0); element.IsHitTestVisible(false); piece.look = look; }  // hide
+        else if (piece.look) { element.ClearValue(wux::UIElement::OpacityProperty()); element.ClearValue(wux::UIElement::IsHitTestVisibleProperty()); piece.look = 0; }  // show again
+        return;
+    }  // end of scrollbar
     auto border = element.try_as<wux::Controls::Border>();  // the background is a Border
     if (piece.folder) {  // an open folder: the dark rounded box of Islet's menu
         using B = wux::Controls::Border;  // short name
@@ -260,12 +267,13 @@ struct Tap : winrt::implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2
         bool folder = modalRoot && relation.Parent == modalRoot && !*element.Name && element.Type && wcscmp(element.Type, L"Windows.UI.Xaml.Controls.Border") == 0;  // its box
         bool background = wcscmp(element.Name, L"AcrylicBorder") == 0;  // the background
         bool hide = wcscmp(element.Name, L"AcrylicOverlay") == 0 || wcscmp(element.Name, L"StartDropShadow") == 0 || wcscmp(element.Name, L"DisplayName") == 0 || wcscmp(element.Name, L"FolderLabels") == 0;  // extra layer, shadow, app names, folder title
+        bool bar = element.Type && wcscmp(element.Type, L"Windows.UI.Xaml.Controls.Primitives.ScrollBar") == 0;  // the slider at the side
         if (InSearch()) {  // the search window has its own names, and only its background changes
             background = wcscmp(element.Name, L"AppBorder") == 0;  // its background
             hide = wcscmp(element.Name, L"LayerBorder") == 0 || wcscmp(element.Name, L"AccentAppBorder") == 0 || wcscmp(element.Name, L"AccentLayerBorder") == 0 || wcscmp(element.Name, L"dropshadow") == 0;  // layers on top and the shadow
             folder = icon = false;  // nothing else
         }  // end of search
-        if (!background && !hide && !folder && !icon) return S_OK;  // nothing we care about
+        if (!background && !hide && !folder && !icon && !bar) return S_OK;  // nothing we care about
         try {  // never let an error reach the menu
             winrt::Windows::Foundation::IInspectable object;  // the real element
             winrt::check_hresult(diagnostics->GetIInspectableFromHandle(element.Handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(object))));  // number to element
@@ -274,6 +282,7 @@ struct Tap : winrt::implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2
                 auto piece = std::make_shared<Piece>(Piece{winrt::make_weak(part), background});  // remember it
                 piece->folder = folder;  // which kind
                 piece->icon = icon;  // or a picture
+                piece->bar = bar;  // or a scrollbar
                 pieces.push_back(piece);  // in the list
                 part.Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::High, [piece, look = current.load()] {  // at once, so nothing flashes
                     try { Update(*piece, look); } catch (winrt::hresult_error const&) {}  // never let an error reach the menu

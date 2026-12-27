@@ -51,7 +51,7 @@ static std::vector<Dot> Around(float w, float h, float r) {
 }  // end of Around
 
 // the outline of a piece, pushed outward like water where the cursor is near. "left" and "top" = where the piece is on the bar.
-static wuc::CompositionPath Swollen(float w, float h, float rise, Water const& water, float left, float radius = 16.0f) {
+static wuc::CompositionPath Swollen(float w, float h, float rise, Water const& water, float left, float radius = 16.0f, float side = SIDE, float strength = 9, float spread = 30) {
     auto outline = winrt::make_self<Outline>();  // the wrapper
     winrt::check_hresult(Shapes()->CreatePathGeometry(outline->path.put()));  // an empty outline
     winrt::com_ptr<ID2D1GeometrySink> pen;  // the pen that draws it
@@ -63,11 +63,11 @@ static wuc::CompositionPath Swollen(float w, float h, float rise, Water const& w
     for (auto const& d : dots) closest = (std::min)(closest, gap(d));  // look at every point
     bool first = true;  // the first point starts the shape
     for (auto const& d : dots) {  // each point
-        float near1 = std::exp(-(gap(d) - closest) / (30.0f * 30.0f));  // 1 at the closest point, fading smoothly around it
+        float near1 = std::exp(-(gap(d) - closest) / (spread * spread));  // 1 at the closest point, fading smoothly around it
         float up = (std::max)(0.0f, -d.ny);  // how much this point belongs to the top
-        float push = water.power * near1 * (9 * (1 - up) + (std::min)(rise, 7.0f) * up);  // how far outward (on top: only the free room)
+        float push = water.power * near1 * (strength * (1 - up) + (std::min)(rise, strength - 2) * up);  // how far outward (on top: only the free room)
         float dip = 0;  // the top does not sink: the glass stays taller than the icons
-        D2D1_POINT_2F point{SIDE + d.x + d.nx * push, rise + d.y + d.ny * push + dip};  // the new place
+        D2D1_POINT_2F point{side + d.x + d.nx * push, rise + d.y + d.ny * push + dip};  // the new place
         if (first) pen->BeginFigure(point, D2D1_FIGURE_BEGIN_FILLED);  // start there
         else pen->AddLine(point);  // or draw to it
         first = false;  // started
