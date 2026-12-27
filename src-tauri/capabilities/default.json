@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Lets the island window and the settings window use Tauri's basic features (listening to events like the tray's look switch). Explained in NOTES.md.",
-  "windows": ["main", "settings"],
+  "windows": ["main", "settings", "startmenu"],
   "permissions": ["core:default"]
 }

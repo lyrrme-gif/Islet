@@ -39,6 +39,7 @@ export default defineConfig({
         settings: resolve(import.meta.dirname, "settings.html"),
         // One desktop widget (src/desktop/).
         desktop: resolve(import.meta.dirname, "desktop.html"),
+        startmenu: resolve(import.meta.dirname, "startmenu.html"), // the Start menu
         // The live wallpaper page (a muted video behind the desktop icons, see wallpaper.html and src-tauri/src/wallpaper.rs).
         wallpaper: resolve(import.meta.dirname, "wallpaper.html"),
       },

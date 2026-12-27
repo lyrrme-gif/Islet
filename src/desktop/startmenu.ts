@@ -1,0 +1,86 @@
+// Islet's Start menu: pinned apps, all apps, search and power.
+import { invoke } from "@tauri-apps/api/core"; // call Rust
+import { listen } from "@tauri-apps/api/event"; // hear Rust
+import { getCurrentWindow } from "@tauri-apps/api/window"; // this window
+
+type App = [name: string, path: string]; // one installed app
+let apps: App[] = []; // every app
+const icons = new Map<string, Promise<string | null>>(); // icons already asked for
+const byId = (id: string) => document.getElementById(id)!; // find an element
+const search = byId("search") as HTMLInputElement; // the search box
+
+// The pinned paths, saved on this PC.
+function pins(): string[] {
+  try { return JSON.parse(localStorage.getItem("islet-start-pins") ?? "[]"); } catch { return []; } // broken or blocked = none
+}
+
+// Start an app and close the menu.
+function open(target: string): void {
+  invoke("shortcut_open", { target }).catch(console.warn);
+  getCurrentWindow().hide().catch(console.warn);
+}
+
+// One app button. Right click pins or unpins it.
+function tile([name, path]: App): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.className = "app";
+  button.title = name;
+  const picture = document.createElement("img");
+  picture.alt = "";
+  const label = document.createElement("span");
+  label.textContent = name;
+  button.append(picture, label);
+  if (!icons.has(path)) icons.set(path, invoke<string | null>("shortcut_icon", { target: path }).catch(() => null)); // ask once
+  icons.get(path)!.then((url) => { if (url) picture.src = url; });
+  button.onclick = () => open(path);
+  button.oncontextmenu = () => {
+    const list = pins();
+    const next = list.includes(path) ? list.filter((p) => p !== path) : [...list, path];
+    try { localStorage.setItem("islet-start-pins", JSON.stringify(next)); } catch { /* not saved */ }
+    draw();
+  };
+  return button;
+}
+
+// Fill both lists from the search text.
+function draw(): void {
+  const text = search.value.trim().toLowerCase();
+  const found = apps.filter(([name]) => name.toLowerCase().includes(text));
+  const pinned = text ? [] : pins().flatMap((path) => apps.filter((app) => app[1] === path));
+  byId("pins").replaceChildren(...pinned.map(tile));
+  byId("all").replaceChildren(...found.map(tile));
+  byId("pinTitle").hidden = byId("pins").hidden = pinned.length === 0;
+  byId("allTitle").textContent = text ? "Results" : "All (right-click an app to pin it)";
+}
+
+// Each time the menu opens: look, name, a fresh list.
+async function refresh(): Promise<void> {
+  search.value = "";
+  apps = await invoke<App[]>("list_apps");
+  draw();
+  document.querySelector("main")!.scrollTop = 0;
+  search.focus();
+}
+
+document.addEventListener("contextmenu", (event) => event.preventDefault()); // no browser menu
+search.oninput = draw;
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") getCurrentWindow().hide().catch(console.warn); // close
+  if (event.key === "Enter" && search.value.trim()) byId("all").querySelector("button")?.click(); // first result
+});
+document.querySelectorAll<HTMLButtonElement>("[data-open]").forEach((button) => (button.onclick = () => open(button.dataset.open!)));
+// Power buttons ask once more: the first click arms, the second does it.
+document.querySelectorAll<HTMLButtonElement>("[data-power]").forEach((button) => {
+  const words = button.textContent;
+  button.onclick = () => {
+    if (button.textContent !== words) return void invoke("start_power", { action: button.dataset.power });
+    button.textContent = "Sure?";
+    setTimeout(() => (button.textContent = words), 3000);
+  };
+});
+listen<[string, string]>("start-open", (event) => {
+  document.body.dataset.look = event.payload[0];
+  byId("user").textContent = event.payload[1];
+  refresh();
+});
+refresh();

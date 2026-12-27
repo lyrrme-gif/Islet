@@ -1,0 +1,102 @@
+// Islet's own Start menu: its window, and the Windows key that opens it.
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering}; // values shared between threads
+use std::sync::OnceLock; // set once, read anywhere
+use tauri::{window::{Effect, EffectsBuilder}, AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM}; // the numbers Windows hands a hook
+use windows::Win32::UI::Input::KeyboardAndMouse::*; // sending key presses
+use windows::Win32::UI::WindowsAndMessaging::*; // the keyboard hook
+
+static LOOK: AtomicU8 = AtomicU8::new(0); // 0 = off, 1 = glass, 2 = frost
+static APP: OnceLock<AppHandle> = OnceLock::new(); // the running app, for the hook
+static HELD: AtomicBool = AtomicBool::new(false); // the Windows key is down
+static ALONE: AtomicBool = AtomicBool::new(false); // no other key was pressed with it
+
+// The setting changed: remember it and start the key hook the first time it is on.
+#[tauri::command]
+pub fn start_look(app: AppHandle, look: String) {
+    let number = match look.as_str() { "glass" => 1, "frost" => 2, _ => 0 };
+    LOOK.store(number, Ordering::SeqCst);
+    if number == 0 { if let Some(w) = app.get_webview_window("startmenu") { let _ = w.hide(); } return; }
+    if APP.set(app).is_err() { return; } // the hook already runs
+    std::thread::spawn(|| unsafe {
+        if SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook), None, 0).is_err() { return; }
+        let mut message = MSG::default(); // a hook needs a message loop on its thread
+        while GetMessageW(&mut message, None, 0, 0).as_bool() {}
+    });
+}
+
+// One key press or release, as data for SendInput.
+fn key(code: u16, up: bool) -> INPUT {
+    let flags = if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) };
+    INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(code), dwFlags: flags, ..Default::default() } } }
+}
+
+// Windows calls this for every key.
+unsafe extern "system" fn hook(code: i32, what: WPARAM, data: LPARAM) -> LRESULT {
+    if code >= 0 {
+        let info = &*(data.0 as *const KBDLLHOOKSTRUCT); // which key
+        let injected = info.flags.0 & 0x10 != 0; // made by a program, not by hand
+        let win = info.vkCode == VK_LWIN.0 as u32 || info.vkCode == VK_RWIN.0 as u32;
+        let down = what.0 as u32 == WM_KEYDOWN || what.0 as u32 == WM_SYSKEYDOWN;
+        if !injected {
+            if win && down {
+                if !HELD.swap(true, Ordering::SeqCst) { ALONE.store(true, Ordering::SeqCst); }
+            } else if down {
+                ALONE.store(false, Ordering::SeqCst); // a shortcut like Win+E
+            } else if win {
+                HELD.store(false, Ordering::SeqCst);
+                if ALONE.swap(false, Ordering::SeqCst) && LOOK.load(Ordering::SeqCst) > 0 {
+                    // An unused key first, so Windows does not open its own menu, then the release we held back.
+                    SendInput(&[key(0xE8, false), key(0xE8, true), key(info.vkCode as u16, true)], std::mem::size_of::<INPUT>() as i32);
+                    std::thread::spawn(toggle); // a hook must answer fast
+                    return LRESULT(1);
+                }
+            }
+        }
+    }
+    CallNextHookEx(None, code, what, data)
+}
+
+// Open the menu, or close it when it is showing.
+fn toggle() {
+    let Some(app) = APP.get() else { return };
+    let window = match app.get_webview_window("startmenu") {
+        Some(w) => w,
+        None => {
+            let built = WebviewWindowBuilder::new(app, "startmenu", WebviewUrl::App("startmenu.html".into()))
+                .title("Islet Start").inner_size(640.0, 640.0).decorations(false).resizable(false)
+                .transparent(true).shadow(true).always_on_top(true).skip_taskbar(true).visible(false)
+                .effects(EffectsBuilder::new().effect(Effect::Acrylic).build()) // Windows' own blur
+                .build();
+            let Ok(w) = built else { return };
+            let copy = w.clone();
+            w.on_window_event(move |event| { if let WindowEvent::Focused(false) = event { let _ = copy.hide(); } }); // click elsewhere = close
+            std::thread::sleep(std::time::Duration::from_millis(600)); // let the page load the first time
+            w
+        }
+    };
+    if window.is_visible().unwrap_or(false) { let _ = window.hide(); return; }
+    // Bottom middle of the main screen, just above the taskbar.
+    if let (Ok(Some(screen)), Ok(size)) = (window.primary_monitor(), window.outer_size()) {
+        let area = screen.work_area();
+        let x = area.position.x + (area.size.width as i32 - size.width as i32) / 2;
+        let y = area.position.y + area.size.height as i32 - size.height as i32 - 12;
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+    }
+    let _ = window.show();
+    let _ = window.set_focus();
+    let look = if LOOK.load(Ordering::SeqCst) == 2 { "frost" } else { "glass" };
+    let _ = window.emit("start-open", (look, std::env::var("USERNAME").unwrap_or_default()));
+}
+
+// The power buttons.
+#[tauri::command]
+pub fn start_power(action: String) {
+    let (program, words): (&str, &[&str]) = match action.as_str() {
+        "sleep" => ("rundll32", &["powrprof.dll,SetSuspendState", "0,1,0"]),
+        "restart" => ("shutdown", &["/r", "/t", "0"]),
+        "shutdown" => ("shutdown", &["/s", "/t", "0"]),
+        _ => return,
+    };
+    let _ = std::process::Command::new(program).args(words).spawn();
+}
