@@ -36,6 +36,16 @@ async function place(): Promise<void> {
   await glass.shoot();
 }
 
+// An icon shrunk smoothly to exactly the screen dots it covers, so it has no rough edges.
+function picture(source: string): HTMLCanvasElement {
+  const out = document.createElement("canvas"), side = Math.round(26 * devicePixelRatio); // 26 = the button minus its padding
+  out.width = out.height = side;
+  const image = new Image();
+  image.onload = () => void createImageBitmap(image, { resizeWidth: side, resizeHeight: side, resizeQuality: "high" }).then((small) => out.getContext("2d")!.drawImage(small, 0, 0));
+  image.src = source;
+  return out;
+}
+
 let shown = ""; // what the bar shows now
 const order: number[] = []; // windows stay where they first appeared
 async function refresh(): Promise<void> {
@@ -51,7 +61,7 @@ async function refresh(): Promise<void> {
       const button = document.createElement("button");
       button.title = w.title; button.setAttribute("aria-label", w.title); // text from another app: never as HTML
       button.classList.toggle("front", w.front);
-      if (w.icon) { const img = document.createElement("img"); img.src = w.icon; img.alt = ""; button.append(img); } else button.textContent = w.title.slice(0, 1);
+      if (w.icon) button.append(picture(w.icon)); else button.textContent = w.title.slice(0, 1);
       button.onclick = () => void invoke("taskbar_activate", { id: w.id }).then(refresh);
       return button;
     }));

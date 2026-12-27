@@ -1,4 +1,4 @@
-﻿// icon.rs: finds the real ICON of an app (the little picture Windows shows for it) and gives it back as a PNG "data URL" (a picture written as text, which a web page can show directly). Notifications use it so the island shows Discord's own icon instead of a letter. Windows only. This follows what Lyra does (app_icons.py): ask the Windows shell for the app's 48 pixel icon, then recover the see-through parts by drawing the icon once on black and once on white.
+// icon.rs: finds the real ICON of an app (the little picture Windows shows for it) and gives it back as a PNG "data URL" (a picture written as text, which a web page can show directly). Notifications use it so the island shows Discord's own icon instead of a letter. Windows only. This follows what Lyra does (app_icons.py): ask the Windows shell for the app's 48 pixel icon, then recover the see-through parts by drawing the icon once on black and once on white.
 
 // "Path" is a file location; we check whether an app id is really a file.
 use std::path::Path;
@@ -14,7 +14,7 @@ use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
 use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, COINIT_APARTMENTTHREADED};
 use windows::Win32::UI::Controls::IImageList;
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
-use windows::Win32::UI::Shell::{SHGetFileInfoW, SHGetImageList, SHParseDisplayName, SHFILEINFOW, SHGFI_ICON, SHGFI_PIDL, SHGFI_SYSICONINDEX, SHIL_EXTRALARGE};
+use windows::Win32::UI::Shell::{SHGetFileInfoW, SHGetImageList, SHParseDisplayName, SHFILEINFOW, SHGFI_ICON, SHGFI_PIDL, SHGFI_SYSICONINDEX, SHIL_EXTRALARGE, SHIL_JUMBO};
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, DrawIconEx, DI_NORMAL, HICON};
 
 // The side of the picture we make, in pixels (48 is the shell's "extra large" icon, sharp enough for the island even at 150 percent scaling).
@@ -68,7 +68,7 @@ fn shell_icon(app_id: &str) -> Option<(HICON, i32)> {
 }
 
 // Draw the icon on a background of one plain colour and give back the pixels (blue, green, red, unused; 4 bytes per pixel). "fill" is the background byte (0 = black, 255 = white).
-fn render(hicon: HICON, fill: u8) -> Option<Vec<u8>> {
+fn render(hicon: HICON, fill: u8, side: i32) -> Option<Vec<u8>> {
     // Everything below talks to Windows directly.
     unsafe {
         // The screen's drawing surface, only used as a template.
@@ -76,7 +76,7 @@ fn render(hicon: HICON, fill: u8) -> Option<Vec<u8>> {
         // A private drawing surface in memory.
         let memory = CreateCompatibleDC(Some(screen));
         // Describe the picture we want: 48 x 48, 32 bits per pixel. A NEGATIVE height means "top row first".
-        let info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: SIZE, biHeight: -SIZE, biPlanes: 1, biBitCount: 32, biCompression: BI_RGB.0, ..Default::default() }, ..Default::default() };
+        let info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: side, biHeight: -side, biPlanes: 1, biBitCount: 32, biCompression: BI_RGB.0, ..Default::default() }, ..Default::default() };
         // Where Windows tells us the pixels live.
         let mut bits: *mut c_void = std::ptr::null_mut();
         // Make the picture ("DIB section"): its pixels are memory we can read and write directly.
@@ -88,11 +88,11 @@ fn render(hicon: HICON, fill: u8) -> Option<Vec<u8>> {
             // Put the picture into our private surface (and remember what was there before).
             let old = SelectObject(memory, bitmap.into());
             // The pixels as a list of bytes (48 x 48 x 4).
-            let pixels = std::slice::from_raw_parts_mut(bits as *mut u8, (SIZE * SIZE * 4) as usize);
+            let pixels = std::slice::from_raw_parts_mut(bits as *mut u8, (side * side * 4) as usize);
             // Paint the whole background with the plain colour.
             pixels.fill(fill);
             // Draw the icon on top, at full size, in the normal way.
-            let _ = DrawIconEx(memory, 0, 0, hicon, SIZE, SIZE, 0, None, DI_NORMAL);
+            let _ = DrawIconEx(memory, 0, 0, hicon, side, side, 0, None, DI_NORMAL);
             // Make sure Windows finished drawing before we read.
             let _ = GdiFlush();
             // Keep a copy of the pixels.
@@ -110,16 +110,16 @@ fn render(hicon: HICON, fill: u8) -> Option<Vec<u8>> {
 }
 
 // Turn an icon into a PNG with real see-through parts. Drawing on a normal picture loses the transparency, so we draw twice (on black and on white): where the two drawings differ, the icon is see-through.
-fn icon_to_png(hicon: HICON) -> Option<Vec<u8>> {
+fn icon_to_png(hicon: HICON, side: i32) -> Option<Vec<u8>> {
     // The icon on black and on white.
-    let on_black = render(hicon, 0)?;
-    let on_white = render(hicon, 255)?;
+    let on_black = render(hicon, 0, side)?;
+    let on_white = render(hicon, 255, side)?;
     // The finished pixels: red, green, blue, see-through (4 bytes per pixel).
-    let mut rgba = vec![0u8; (SIZE * SIZE * 4) as usize];
+    let mut rgba = vec![0u8; (side * side * 4) as usize];
     // The strongest see-through value we found (0 means the picture is empty).
     let mut strongest = 0u8;
     // Go through the picture pixel by pixel.
-    for pixel in 0..(SIZE * SIZE) as usize {
+    for pixel in 0..(side * side) as usize {
         // Where this pixel starts in the byte lists.
         let at = pixel * 4;
         // How much the white drawing is brighter than the black one, averaged over blue, green and red. 0 = solid, 255 = completely see-through.
@@ -137,6 +137,10 @@ fn icon_to_png(hicon: HICON) -> Option<Vec<u8>> {
         // Remember the strongest one.
         strongest = strongest.max(rgba[at + 3]);
     }
+    // A program without a 256 picture gets its small icon in the top left corner of the big square: that is useless, the caller then takes the 48 one.
+    if side > 64 && !(0..(side * side) as usize).any(|p| rgba[p * 4 + 3] > 8 && (p % side as usize > 64 || p / side as usize > 64)) {
+        return None;
+    }
     // A completely empty picture is useless.
     if strongest == 0 {
         return None;
@@ -145,7 +149,7 @@ fn icon_to_png(hicon: HICON) -> Option<Vec<u8>> {
     let mut png_bytes: Vec<u8> = Vec::new();
     {
         // The PNG writer: 48 x 48, red-green-blue-see-through, 8 bits each.
-        let mut encoder = png::Encoder::new(&mut png_bytes, SIZE as u32, SIZE as u32);
+        let mut encoder = png::Encoder::new(&mut png_bytes, side as u32, side as u32);
         encoder.set_color(png::ColorType::Rgba);
         encoder.set_depth(png::BitDepth::Eight);
         // Write the header, then the pixels.
@@ -163,7 +167,7 @@ pub fn icon_data_url(app_id: &str) -> Option<String> {
     // The sharper 48 pixel version from the shell's big picture list (None if that fails).
     let big = unsafe { SHGetImageList::<IImageList>(SHIL_EXTRALARGE as i32).ok().and_then(|list| list.GetIcon(index, 0).ok()) };
     // Use the big icon when we have it, else the small one.
-    let png_bytes = big.and_then(icon_to_png).or_else(|| icon_to_png(small));
+    let png_bytes = big.and_then(|icon| icon_to_png(icon, SIZE)).or_else(|| icon_to_png(small, SIZE));
     // Give both icons back to Windows (they are ours to destroy).
     unsafe {
         let _ = DestroyIcon(small);
@@ -173,6 +177,28 @@ pub fn icon_data_url(app_id: &str) -> Option<String> {
     }
     // Turn the PNG into text a web page can show.
     Some(format!("data:image/png;base64,{}", STANDARD.encode(png_bytes?)))
+}
+
+// The sharpest icon Windows has (256 pixels), for the taskbar; the 48 one when there is no big one.
+pub fn icon_data_url_large(app_id: &str) -> Option<String> {
+    // Ask the shell for the app's number in its picture lists.
+    let (small, index) = shell_icon(app_id)?;
+    // The 256 pixel list ("jumbo").
+    let huge = unsafe { SHGetImageList::<IImageList>(SHIL_JUMBO as i32).ok().and_then(|list| list.GetIcon(index, 0).ok()) };
+    // Turn it into a PNG (None when this program has no real big picture).
+    let png_bytes = huge.and_then(|icon| icon_to_png(icon, 256));
+    // Give the icons back to Windows.
+    unsafe {
+        let _ = DestroyIcon(small);
+        if let Some(huge) = huge {
+            let _ = DestroyIcon(huge);
+        }
+    }
+    // The big one, or else the normal one.
+    match png_bytes {
+        Some(bytes) => Some(format!("data:image/png;base64,{}", STANDARD.encode(bytes))),
+        None => icon_data_url(app_id),
+    }
 }
 
 // Tests. Run with: cargo test icon -- --ignored --nocapture

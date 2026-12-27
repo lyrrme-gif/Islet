@@ -14,6 +14,8 @@ pub struct OpenWindow { id: isize, title: String, path: String, icon: Option<Str
 // Show or remove the bar.
 #[tauri::command]
 pub async fn taskbar_show(app: AppHandle, on: bool) -> Result<(), String> {
+    static ONE: Mutex<()> = Mutex::new(()); // one call at a time, or two quick calls each build a bar
+    let _turn = ONE.lock().unwrap_or_else(|e| e.into_inner()); // held until this call ends
     if let Some(window) = app.get_webview_window("desk-taskbar") {
         if !on { window.destroy().map_err(|e| e.to_string())?; }
         return Ok(());
@@ -80,8 +82,11 @@ pub async fn taskbar_windows() -> Vec<OpenWindow> {
         let mut text = [0u16; 260];
         let length = unsafe { GetWindowTextW(hwnd, &mut text) };
         if length <= 0 { return None; } // no title: not something to switch to
+        let mut owner = 0; // the program number behind this window
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&mut owner)); }
+        if owner == std::process::id() && &text[..length as usize] != "Islet settings".encode_utf16().collect::<Vec<u16>>().as_slice() { return None; } // our own widgets and island are not apps
         let path = unsafe { program(hwnd) };
-        let icon = icons.entry(path.clone()).or_insert_with(|| crate::icon::icon_data_url(&path)).clone();
+        let icon = icons.entry(path.clone()).or_insert_with(|| crate::icon::icon_data_url_large(&path)).clone();
         Some(OpenWindow { id: hwnd.0 as isize, title: String::from_utf16_lossy(&text[..length as usize]), path, icon, front: hwnd == front })
     }).collect()
 }
