@@ -41,6 +41,21 @@ async function keepPlace(): Promise<void> {
   await glass?.shoot(); // the first picture
 }
 void keepPlace(); // start it
+// The glass follows the wallpaper: picture after picture while a live one moves, else only when the wallpaper changes.
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+async function followWallpaper(): Promise<void> {
+  let seen = ""; // the desktop as last looked at
+  for (;;) {
+    const now = await invoke<string>("desk_wall").catch(() => seen);
+    if (now === "live") { await glass!.shoot(); await pause(100); } // about 8 pictures a second
+    else {
+      if (seen && now !== seen) { await glass!.shoot(); await pause(1500); await glass!.shoot(); } // Windows fades to the new one: look again after
+      await pause(1000);
+    }
+    seen = now;
+  }
+}
+if (glass) void followWallpaper();
 // Any change of size: redraw the glass to fit and keep taking pictures, so the background is never behind.
 let frame = 0; // one redraw per screen frame is enough
 window.addEventListener("resize", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { glass?.fit(); void glass?.shoot(); }); });

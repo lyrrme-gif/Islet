@@ -116,9 +116,21 @@ pub fn desk_sink(window: tauri::WebviewWindow) {
     }
 }
 
-// One picture of the desktop (wallpaper and icons, never the apps) for the glass: 8 bytes of top-left corner, then a BMP.
+// What the desktop looks like right now, as a short text: "live" while a live wallpaper moves, else the time Windows last wrote the wallpaper picture.
 #[tauri::command]
-pub async fn desk_picture() -> Result<tauri::ipc::Response, String> {
+pub fn desk_wall(app: AppHandle) -> String {
+    if crate::wallpaper::moving(&app) {
+        return "live".into();
+    }
+    // Windows keeps a copy of the current wallpaper here and rewrites it on every change.
+    let copy = std::path::PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(r"Microsoft\Windows\Themes\TranscodedWallpaper");
+    std::fs::metadata(copy).and_then(|m| m.modified()).map(|t| format!("{t:?}")).unwrap_or_default()
+}
+
+// One picture of the desktop (wallpaper and icons, never the apps) for the glass: 8 bytes of top-left corner, then a BMP.
+// Only the part around the asking widget is sent, so taking many pictures stays light.
+#[tauri::command]
+pub async fn desk_picture(window: tauri::WebviewWindow) -> Result<tauri::ipc::Response, String> {
     unsafe {
         let desktop = FindWindowW(w!("Progman"), PCWSTR::null()).map_err(|e| e.to_string())?; // the desktop window
         let mut area = RECT::default(); // where it is and how big
@@ -133,16 +145,32 @@ pub async fn desk_picture() -> Result<tauri::ipc::Response, String> {
         };
         let old = SelectObject(dc, bitmap.into()); // draw into our picture
         let ok = PrintWindow(desktop, dc, PRINT_WINDOW_FLAGS(2)).as_bool(); // 2 = the full content
-        let size = (width * height * 4) as usize; // bytes of dots
+        // The widget's own place, with room around it for a drag that is still going.
+        let mut own = RECT::default();
+        if let Ok(hwnd) = window.hwnd() {
+            let _ = GetWindowRect(HWND(hwnd.0 as _), &mut own);
+        }
+        let room = 200; // screen dots on every side
+        let left = (own.left - room - area.left).clamp(0, width - 1);
+        let right = (own.right + room - area.left).clamp(left + 1, width);
+        let top = (own.top - room - area.top).clamp(0, height - 1);
+        let bottom = (own.bottom + room - area.top).clamp(top + 1, height);
+        let mut part = info.bmiHeader; // the header of the cut-out picture
+        part.biWidth = right - left;
+        part.biHeight = top - bottom; // negative: top row first
+        let size = ((right - left) * (bottom - top) * 4) as usize; // bytes of dots
         let mut out = Vec::with_capacity(62 + size); // corner + header + dots
-        out.extend(area.left.to_le_bytes());
-        out.extend(area.top.to_le_bytes());
+        out.extend((area.left + left).to_le_bytes());
+        out.extend((area.top + top).to_le_bytes());
         out.extend(b"BM"); // the BMP file header
         out.extend((54 + size as u32).to_le_bytes());
         out.extend([0u8; 4]);
         out.extend(54u32.to_le_bytes());
-        out.extend(std::slice::from_raw_parts(&info.bmiHeader as *const _ as *const u8, 40)); // the picture header
-        out.extend(std::slice::from_raw_parts(dots as *const u8, size)); // the dots
+        out.extend(std::slice::from_raw_parts(&part as *const _ as *const u8, 40)); // the picture header
+        let all = std::slice::from_raw_parts(dots as *const u8, (width * height * 4) as usize); // the whole desktop
+        for row in top..bottom {
+            out.extend_from_slice(&all[((row * width + left) * 4) as usize..((row * width + right) * 4) as usize]); // one row of the cut-out
+        }
         SelectObject(dc, old); // tidy up
         let _ = DeleteObject(bitmap.into());
         let _ = DeleteDC(dc);
