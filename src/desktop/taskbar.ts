@@ -35,7 +35,7 @@ async function status(): Promise<void> {
 void status();
 window.setInterval(() => void status(), 4000);
 
-let closing = 0, opening = 0; // waiting times for the preview
+let closing = 0, opening = 0, open = false; // waiting times for the preview, is it showing?
 // Show the preview above one app button (after a short rest on it).
 function peek(button: HTMLElement, windows: Win[], menu?: object): void {
   clearTimeout(closing); clearTimeout(opening);
@@ -43,14 +43,17 @@ function peek(button: HTMLElement, windows: Win[], menu?: object): void {
     localStorage.setItem("islet-peek-menu", JSON.stringify(menu ?? null));
     localStorage.setItem("islet-peek", JSON.stringify(windows.map((w) => ({ id: w.id, title: w.title }))));
     const at = await own.outerPosition(), r = devicePixelRatio, box = button.getBoundingClientRect();
-    const wide = Math.max(1, windows.length) * 224 + 16, x = Math.max(8, at.x / r + box.left + box.width / 2 - wide / 2);
-    await invoke("taskbar_peek", { place: [x, at.y / r - 164, wide, 168] });
-  }, menu ? 0 : 350);
+    localStorage.setItem("islet-peek-stamp", String(Date.now())); // tell the preview to redraw
+    const wide = Math.max(1, windows.length) * 224 + 8, x = Math.max(8, at.x / r + box.left + box.width / 2 - wide / 2);
+    const high = menu ? 56 : 168;
+    await invoke("taskbar_peek", { place: [x, at.y / r - high + 4, wide, high], ids: menu ? [] : windows.map((w) => w.id) });
+    open = true;
+  }, menu || open ? 0 : 400); // already open: switch at once, as Windows does
 }
 // Close it, unless the cursor went onto it.
 function unpeek(): void {
   clearTimeout(opening);
-  closing = window.setTimeout(() => { if (localStorage.getItem("islet-peek-over") !== "1") void invoke("taskbar_peek", { place: null }); }, 400);
+  closing = window.setTimeout(() => { if (localStorage.getItem("islet-peek-over") !== "1") { void invoke("taskbar_peek", { place: null, ids: [] }); open = false; } }, 200);
 }
 localStorage.setItem("islet-peek-over", "0");
 

@@ -89,9 +89,10 @@ body.bar #card { display: flex; align-items: center; gap: 12px; padding: 0 20px;
 .bar button.tray svg { width: 18px; height: 18px; filter: drop-shadow(0 0 0.5px #fff); }
 /* The preview above the taskbar (desktop/peek.ts) */
 body.peek #card { display: flex; gap: 8px; padding: 8px; height: 100%; box-sizing: border-box; border-radius: 18px; background: #16161cf2; }
-.peek button { width: 216px; padding: 4px; border: 0; border-radius: 12px; background: none; color: #fff; font: 12px "Segoe UI", sans-serif; cursor: pointer; }
+.peek button { position: relative; flex: 1; min-width: 0; padding: 4px 8px; border: 0; border-radius: 10px; background: none; color: #fff; font: 12px "Segoe UI", sans-serif; cursor: pointer; }
 .peek button:hover { background: #ffffff22; }
-.peek span { display: block; margin-bottom: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.peek canvas { position: static; width: 208px; height: 120px; } /* static: not the glass rule */
+.peek span { position: absolute; left: 8px; right: 28px; top: 6px; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.peek i { position: absolute; right: 4px; top: 3px; width: 20px; height: 20px; line-height: 20px; border-radius: 6px; font-style: normal; }
+.peek i:hover { background: #e81123; }
 .bar button:not(.tray) { width: var(--button); height: var(--button); }
 .bar button.open:not(.front)::after { content: ""; position: absolute; left: 45%; right: 45%; bottom: 1px; height: 3px; border-radius: 2px; background: #fff9; filter: drop-shadow(0 0 0.5px #fff); } /* a dot: running */

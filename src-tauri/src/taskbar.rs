@@ -4,13 +4,15 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder}; // the app an
 use windows::core::{Interface, PCWSTR}; // ask an object for another of its faces
 use windows::Win32::System::Com::{CoCreateInstance, IPersistFile, CLSCTX_INPROC_SERVER, STGM_READ}; // load a shortcut file
 use windows::Win32::UI::Shell::{IShellLinkW, ShellLink}; // read a shortcut
+use std::os::windows::process::CommandExt; // start a program without a console
+use windows::Win32::Foundation::WPARAM; // a message's first value
+use windows::Win32::Graphics::Dwm::{DwmQueryThumbnailSourceSize, DwmRegisterThumbnail, DwmUnregisterThumbnail, DwmUpdateThumbnailProperties, DWM_THUMBNAIL_PROPERTIES, DWM_TNP_RECTDESTINATION, DWM_TNP_VISIBLE}; // live thumbnails
+use windows::Win32::System::Threading::{WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE}; // wait for a program to end
+use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE}; // close a window
 use windows::core::w; // fixed Windows text
 use windows::Win32::UI::Shell::{SHAppBarMessage, ABE_BOTTOM, ABM_GETSTATE, ABM_NEW, ABM_REMOVE, ABM_SETPOS, ABM_SETSTATE, ABS_AUTOHIDE, APPBARDATA}; // taskbar-like bars
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SW_HIDE, SW_SHOWNA}; // find and show windows
 use windows::Win32::Foundation::RECT; // a window's place
-use windows::Win32::Graphics::Gdi::{CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, SelectObject, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS}; // a picture in memory
-use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS}; // ask a window to draw itself
-use windows::Win32::UI::WindowsAndMessaging::GetWindowRect; // where a window is
 use windows::core::{BOOL, PWSTR}; // Windows' yes/no and text
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM}; // handles and the extra value of a callback
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED}; // is a window secretly hidden?
@@ -136,55 +138,71 @@ pub fn taskbar_quick() {
     }
 }
 
-// Open the little preview window above the bar (place and size in page units), or close it.
+// The preview above the bar: one window kept ready (hidden), with Windows' own LIVE thumbnails on it, as its taskbar does.
 #[tauri::command]
-pub async fn taskbar_peek(app: AppHandle, place: Option<(f64, f64, f64, f64)>) -> Result<(), String> {
-    if let Some(window) = app.get_webview_window("desk-peek") { window.destroy().map_err(|e| e.to_string())?; }
-    let Some((x, y, width, height)) = place else { return Ok(()) };
-    let window = WebviewWindowBuilder::new(&app, "desk-peek", WebviewUrl::App("desktop.html#peek".into()))
-        .title("Islet preview").position(x, y).inner_size(width, height)
-        .decorations(false).transparent(true).shadow(false).resizable(false).skip_taskbar(true).focused(false).always_on_top(true)
-        .build().map_err(|e| e.to_string())?;
-    if let Ok(hwnd) = window.hwnd() {
+pub async fn taskbar_peek(app: AppHandle, place: Option<(f64, f64, f64, f64)>, ids: Vec<isize>) -> Result<(), String> {
+    static SHOWN: Mutex<Vec<isize>> = Mutex::new(Vec::new()); // the thumbnails on screen now
+    let mut shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
+    for thumb in shown.drain(..) { unsafe { let _ = DwmUnregisterThumbnail(thumb); } }
+    let existing = app.get_webview_window("desk-peek");
+    let Some((x, y, width, height)) = place else {
+        if let Some(window) = existing { window.hide().map_err(|e| e.to_string())?; }
+        return Ok(());
+    };
+    let window = match existing {
+        Some(window) => window,
+        None => WebviewWindowBuilder::new(&app, "desk-peek", WebviewUrl::App("desktop.html#peek".into()))
+            .title("Islet preview").decorations(false).transparent(true).shadow(false).resizable(false).skip_taskbar(true).focused(false).visible(false).always_on_top(true)
+            .build().map_err(|e| e.to_string())?,
+    };
+    let hwnd = HWND(window.hwnd().map_err(|e| e.to_string())?.0 as _);
+    unsafe { SetWindowLongPtrW(hwnd, GWL_EXSTYLE, GetWindowLongPtrW(hwnd, GWL_EXSTYLE) | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize); } // never takes the focus
+    window.set_position(tauri::LogicalPosition::new(x, y)).map_err(|e| e.to_string())?;
+    window.set_size(tauri::LogicalSize::new(width, height)).map_err(|e| e.to_string())?;
+    window.show().map_err(|e| e.to_string())?;
+    let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    for (i, id) in ids.into_iter().enumerate() {
         unsafe {
-            let hwnd = HWND(hwnd.0 as _);
-            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, GetWindowLongPtrW(hwnd, GWL_EXSTYLE) | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize); // never takes the focus
+            let Ok(thumb) = DwmRegisterThumbnail(hwnd, HWND(id as _)) else { continue };
+            shown.push(thumb);
+            let Ok(full) = DwmQueryThumbnailSourceSize(thumb) else { continue };
+            // The box under the title of tile i (same numbers as widget.css), with the window's proportions kept.
+            let (left, top, wide, high) = ((16.0 + i as f64 * 224.0) * scale, 36.0 * scale, 208.0 * scale, 120.0 * scale);
+            let fit = (wide / full.cx.max(1) as f64).min(high / full.cy.max(1) as f64);
+            let (w, h) = (full.cx as f64 * fit, full.cy as f64 * fit);
+            let (l, t) = (left + (wide - w) / 2.0, top + (high - h) / 2.0);
+            let look = DWM_THUMBNAIL_PROPERTIES { dwFlags: DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE, rcDestination: RECT { left: l as i32, top: t as i32, right: (l + w) as i32, bottom: (t + h) as i32 }, fVisible: true.into(), ..Default::default() };
+            let _ = DwmUpdateThumbnailProperties(thumb, &look);
         }
     }
     Ok(())
 }
 
-// A picture of one app window, as a BMP file (nothing for a minimized window: Windows does not draw it).
+// The X on a preview: ask that window to close, as its own X would.
 #[tauri::command]
-pub async fn taskbar_thumb(id: isize) -> Result<tauri::ipc::Response, String> {
-    let hwnd = HWND(id as _);
+pub fn taskbar_close(id: isize) {
+    unsafe { let _ = PostMessageW(Some(HWND(id as _)), WM_CLOSE, WPARAM(0), LPARAM(0)); }
+}
+
+// A second, windowless Islet that only waits for the first one to end (crash and force close too), then gives the Windows taskbar back.
+fn watch() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let Ok(exe) = std::env::current_exe() else { return };
+        // Through "cmd start": then it is not Islet's child and is not closed together with it.
+        let _ = std::process::Command::new("cmd").args(["/C", "start", "", "/B"]).arg(exe).args(["--restore-taskbar", &std::process::id().to_string()]).creation_flags(0x0800_0000).spawn(); // no console window
+    });
+}
+
+// What that second Islet does.
+pub fn restore_after(pid: u32) {
     unsafe {
-        let mut area = RECT::default(); // the window's size
-        GetWindowRect(hwnd, &mut area).map_err(|e| e.to_string())?;
-        let (width, height) = (area.right - area.left, area.bottom - area.top);
-        if IsIconic(hwnd).as_bool() || width <= 0 || height <= 0 { return Err("no picture".into()); }
-        let info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: 40, biWidth: width, biHeight: -height, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() }; // 32 bit, top row first
-        let dc = CreateCompatibleDC(None); // a drawing surface in memory
-        let mut dots = std::ptr::null_mut(); // will point at the picture's dots
-        let bitmap = match CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut dots, None, 0) {
-            Ok(bitmap) => bitmap,
-            Err(e) => { let _ = DeleteDC(dc); return Err(e.to_string()); }
-        };
-        let old = SelectObject(dc, bitmap.into()); // draw into our picture
-        let ok = PrintWindow(hwnd, dc, PRINT_WINDOW_FLAGS(2)).as_bool(); // 2 = the full content
-        let size = (width * height * 4) as usize; // bytes of dots
-        let mut out = Vec::with_capacity(54 + size); // header + dots
-        out.extend(b"BM"); // the BMP file header
-        out.extend((54 + size as u32).to_le_bytes());
-        out.extend([0u8; 4]);
-        out.extend(54u32.to_le_bytes());
-        out.extend(std::slice::from_raw_parts(&info.bmiHeader as *const _ as *const u8, 40)); // the picture header
-        out.extend_from_slice(std::slice::from_raw_parts(dots as *const u8, size));
-        SelectObject(dc, old); // tidy up
-        let _ = DeleteObject(bitmap.into());
-        let _ = DeleteDC(dc);
-        if ok { Ok(tauri::ipc::Response::new(out)) } else { Err("no picture".into()) }
+        if let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
+            WaitForSingleObject(process, INFINITE); // sleeps until Islet ends
+            let _ = CloseHandle(process);
+        }
     }
+    give_back(None);
 }
 #[derive(serde::Serialize)]
 pub struct Pin { name: String, open: String, path: String, icon: Option<String> } // open = what to start, path = its program
@@ -226,6 +244,7 @@ fn bar_data() -> APPBARDATA { APPBARDATA { cbSize: size_of::<APPBARDATA>() as u3
 
 // Hide the Windows taskbar (auto-hide frees its space, then its window is hidden) and reserve that space for our bar.
 fn take_place(window: &tauri::WebviewWindow) {
+    watch(); // the safety net
     let Ok(tray) = (unsafe { FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) }) else { return };
     let (Ok(hwnd), Ok(Some(screen)), Ok(scale)) = (window.hwnd(), window.primary_monitor(), window.scale_factor()) else { return };
     unsafe {
