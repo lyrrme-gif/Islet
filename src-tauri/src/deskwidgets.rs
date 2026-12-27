@@ -178,6 +178,18 @@ pub async fn desk_picture(window: tauri::WebviewWindow) -> Result<tauri::ipc::Re
     }
 }
 
+// Is the widget hidden behind a maximised window on its own screen? Then nobody sees it and it may rest.
+#[tauri::command]
+pub fn desk_covered(window: tauri::WebviewWindow) -> bool {
+    use windows::Win32::Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONEAREST}; // which screen a window is on
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsZoomed}; // the front window, and "is it maximised?"
+    let Ok(own) = window.hwnd() else { return false }; // no window number: say it is visible
+    unsafe {
+        let front = GetForegroundWindow(); // the window you are using
+        IsZoomed(front).as_bool() && MonitorFromWindow(front, MONITOR_DEFAULTTONEAREST) == MonitorFromWindow(HWND(own.0 as _), MONITOR_DEFAULTTONEAREST) // maximised, on our screen
+    }
+}
+
 // The Done button: untick the tray line and tell the pages that editing is over.
 #[tauri::command]
 pub fn desk_edit_done(app: AppHandle, tick: tauri::State<tauri::menu::CheckMenuItem<tauri::Wry>>) {

@@ -45,10 +45,12 @@ async function keepPlace(): Promise<void> {
 void keepPlace(); // start it
 // The glass follows the wallpaper: picture after picture while a live one moves (the "Live glass" switch), else only when the wallpaper changes.
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+let covered = false; // is a maximised window over this widget?
 async function followWallpaper(): Promise<void> {
   let seen = ""; // the desktop as last looked at
   const film = kind === "music" ? makeFilm(glass!) : null; // only the music widget plays the video (for now)
   for (;;) {
+    if (covered) { film?.stop(); await pause(500); continue; } // nobody sees the glass: no pictures, no video
     const now = await invoke<string>("desk_wall").catch(() => seen);
     const live = now.startsWith("live") && getSetting("deskGlassLive") === "on"; // should the glass move?
     const smooth = live && getSetting("deskGlassVideo") === "on"; // the user chose video over pictures
@@ -73,14 +75,18 @@ async function followCursor(): Promise<void> {
   }
 }
 if (glass) void followCursor();
-// The wave's "Desktop only": hidden while an app is in front, like the island. Edit mode always shows it, so it can be moved.
+// Resting: every widget rests behind a maximised window. The wave's "Desktop only": hidden while an app is in front, like the island. Edit mode always shows it, so it can be moved.
 async function followFront(): Promise<void> {
   let onDesktop = await invoke<boolean>("foreground_desktop").catch(() => true); // what is in front now
   await listen<boolean>("foreground-desktop", ({ payload }) => { onDesktop = payload; }); // and every change
-  const apply = () => { document.body.style.visibility = getSetting("waveVisibility") === "desktop" && !onDesktop && !document.documentElement.classList.contains("edit") ? "hidden" : ""; };
-  apply(); window.setInterval(apply, 150); // also picks up the setting and edit mode
+  const apply = async () => {
+    covered = await invoke<boolean>("desk_covered").catch(() => false); // behind a maximised window?
+    const away = kind === "visualizer" && getSetting("waveVisibility") === "desktop" && !onDesktop && !document.documentElement.classList.contains("edit"); // the wave's "Desktop only"
+    document.body.style.visibility = covered || away ? "hidden" : ""; // hidden things are not painted
+  };
+  window.setInterval(() => void apply(), 200); // also picks up the setting and edit mode
 }
-if (kind === "visualizer") void followFront();
+void followFront();
 // Any change of size: redraw the glass to fit and keep taking pictures, so the background is never behind.
 let frame = 0; // one redraw per screen frame is enough
 window.addEventListener("resize", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { glass?.fit(); void glass?.shoot(); }); });
