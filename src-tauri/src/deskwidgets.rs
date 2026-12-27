@@ -29,6 +29,8 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
         "day" => (660.0, 240.0, 80.0, 500.0),
         "words" => (300.0, 260.0, 340.0, 620.0),
         "halo" => (260.0, 260.0, 340.0, 320.0),
+        "visualizer" => (660.0, 200.0, 620.0, 500.0),
+        "apps" => (520.0, 100.0, 760.0, 500.0),
         "gallery" => (760.0, 640.0, 60.0, 380.0),
         _ => return Err("unknown widget".into()),
     };

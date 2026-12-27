@@ -1,6 +1,7 @@
 // boot.ts: the island window opens and closes the desktop widgets as the switches in Settings > Desktop widgets say.
 import { invoke } from "@tauri-apps/api/core"; // Rust commands
 import { CATALOG } from "./catalog"; // every widget
+import { audioWatch } from "../audioWatch"; // the sound feed switch
 import { getSetting, onSettingChange } from "../settingsStore"; // the settings
 
 // Setting id of each widget's switch.
@@ -8,6 +9,7 @@ const SWITCHES: Record<string, string> = Object.fromEntries(CATALOG.map((r) => [
 
 // Show or remove one widget, as its switch says.
 function apply(id: string): void {
+  if (id === "deskVisualizer") audioWatch("desk", getSetting(id) === "on"); // Rust reads the sound only while the bars are out
   invoke("desktop_widget", { kind: SWITCHES[id], on: getSetting(id) === "on" }).catch((e) => console.warn("desktop widget", e));
 }
 

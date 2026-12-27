@@ -1,4 +1,7 @@
 // rainmeter.ts: see-through widgets in the style of well known desktop skins (no card, no glass).
+import { invoke } from "@tauri-apps/api/core"; // Rust commands
+import { listen } from "@tauri-apps/api/event"; // Rust messages
+import { loadItems } from "../edgeItems"; // the dock's app list
 // Our own thin capital letters, one list of pen strokes per letter, in a box 10 wide and 14 high (only the letters day names use).
 const LETTERS: Record<string, string> = {
   A: "M0 14L5 0L10 14", D: "M0 3V14H4C13 14 13 0 4 0H0", E: "M10 0H0M0 7H8M0 14H10", F: "M10 0H0M0 6V14", H: "M0 0V14M10 3V14M0 7H10", // A D E F H
@@ -13,6 +16,28 @@ const PAST = ["o'clock", "five past", "ten past", "quarter past", "twenty past",
 const each = (run: (now: Date) => void) => { run(new Date()); window.setInterval(() => run(new Date()), 1000); };
 
 export const SKINS: Record<string, (card: HTMLElement) => void> = {
+  // Bars that dance with whatever the speakers play (Rust sends the loudness of each pitch).
+  visualizer: (card) => {
+    card.innerHTML = Array.from({ length: 40 }, (_, i) => `<i style="height:${8 + 22 * Math.abs(Math.sin(i / 4))}%"></i>`).join(""); // a resting wave
+    const bars = [...card.querySelectorAll("i")]; // the bars
+    void listen<number[]>("audio-spectrum", ({ payload }) => bars.forEach((bar, i) => { bar.style.height = `${Math.max(3, Math.min(1, payload[Math.floor((i * payload.length) / bars.length)] ?? 0) * 100)}%`; })).catch(() => {}); // new heights
+  },
+  // The apps of the left edge dock as a row of icons; a click opens one.
+  apps: (card) => {
+    let shown = ""; // the list on screen
+    each(() => {
+      const items = loadItems("left").flatMap((item) => (item.kind === "app" ? [item] : [])); // apps only
+      if (JSON.stringify(items) === shown) return; // nothing changed
+      shown = JSON.stringify(items);
+      card.textContent = items.length ? "" : "Add apps in Settings > Edge docks"; // empty hint
+      for (const item of items) {
+        const button = card.appendChild(document.createElement("button")); // one app
+        button.title = item.label; button.textContent = (item.label[0] ?? "?").toUpperCase(); // a letter until the icon comes
+        button.onclick = () => void invoke("shortcut_open", { target: item.target });
+        void invoke<string | null>("shortcut_icon", { target: item.target }).then((url) => { if (url) button.innerHTML = `<img alt="" draggable="false" src="${url}">`; }).catch(() => {}); // the real icon
+      }
+    });
+  },
   // The huge spaced day name, the date and the time under it.
   day: (card) => each((now) => {
     card.innerHTML = `${spell(now.toLocaleDateString("en-GB", { weekday: "long" }).toUpperCase())}<b>${now.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }).toUpperCase()}.</b><span>- ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} -</span>`;
