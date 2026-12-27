@@ -5,6 +5,6 @@ export const CATALOG: [string, string, string, string, "on" | "off"][] = [
   ["deskPrayer", "prayer", "Prayer", "Next prayer, countdown and the five times", "off"],
   ["deskMusic", "music", "Music", "Cover, progress and buttons", "on"],
 ];
-// The looks a widget can have: [value, name]. "clear" (no card) is only for the two that started that way.
-export const STYLES: [string, string][] = [["black", "Black"], ["glass", "Glass"], ["frost", "Frost"], ["clear", "Clear"]];
-export const CLEAR = ["day", "visualizer"]; // the widgets that can go without a card
+// The looks of the card widgets: [value, name]. Each is a tab in the widget gallery.
+export const STYLES: [string, string][] = [["black", "Black"], ["glass", "Glass"], ["frost", "Frost"]];
+export const PLAIN = ["day", "visualizer"]; // these have only their own look: no card, no choice

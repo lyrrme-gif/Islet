@@ -18,7 +18,7 @@ const own = getCurrentWindow(); // this window
 const PLACE = `islet-desk-${kind}`; // where its place is saved
 const canvas = document.body.insertBefore(document.createElement("canvas"), card); // the glass sits behind
 canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio; // sharp on scaled screens
-const style = String(getSetting(`deskStyle_${kind}`)); // black, glass, frost or clear
+const style = String(getSetting(`deskStyle_${kind}`) ?? "plain"); // black, glass or frost; "plain" for the widgets without a choice
 document.documentElement.classList.add(`style-${style}`); // widget.css draws the black card
 const glass = style === "glass" || style === "frost" ? makeGlass(canvas, style === "frost") : null; // only glass looks use the desktop picture
 onSettingChange((id) => { if (id === `deskStyle_${kind}`) location.reload(); }); // another look: draw again from the start

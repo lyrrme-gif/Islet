@@ -2,7 +2,7 @@
 import { invoke } from "@tauri-apps/api/core"; // Rust commands
 import { cursorPosition, getCurrentWindow } from "@tauri-apps/api/window"; // this window and the mouse on the screen
 import { getSetting, setSetting } from "../settingsStore"; // the switches
-import { CATALOG, CLEAR, STYLES } from "./catalog"; // every widget
+import { CATALOG, PLAIN, STYLES } from "./catalog"; // every widget
 import { LIVE } from "./live"; // the moving widgets
 import { SKINS } from "./rainmeter"; // the see-through skins
 
@@ -38,16 +38,29 @@ function preview(box: HTMLElement, kind: string, style: string): void {
 }
 
 const shows: (() => void)[] = []; // every tile's button, to refresh them together
-for (const [style, title] of STYLES) { // one section per look
-  list.appendChild(document.createElement("h3")).textContent = title;
-  for (const [id, kind, name, about] of CATALOG) { // one tile per widget
-  if (style === "clear" && !CLEAR.includes(kind)) continue; // this one always has a card
+// The tabs: one per look. A click shows the card widgets in that look; the plain ones stay under "Default".
+const tabs = card.insertBefore(document.createElement("div"), list);
+tabs.className = "looks";
+function pick(style: string): void {
+  list.querySelectorAll<HTMLElement>("li[data-look]").forEach((li) => { li.hidden = li.dataset.look !== "plain" && li.dataset.look !== style; });
+  tabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.look === style)));
+}
+for (const [style, title] of STYLES) {
+  const tab = tabs.appendChild(document.createElement("button"));
+  tab.textContent = title; tab.dataset.look = style; tab.onclick = () => pick(style);
+}
+// Every tile: the card widgets once per look, then the plain ones once.
+const plain = CATALOG.filter((r) => PLAIN.includes(r[1])), cards = CATALOG.filter((r) => !PLAIN.includes(r[1]));
+const tiles = [...STYLES.flatMap(([style]) => cards.map((row) => [style, row] as const)), ...plain.map((row) => ["plain", row] as const)];
+for (const [style, [id, kind, name, about]] of tiles) {
+  if (style === "plain" && kind === plain[0][1]) list.appendChild(document.createElement("h3")).textContent = "Default";
   const look = `deskStyle_${kind}`; // its look setting
   const tile = list.appendChild(document.createElement("li"));
+  tile.dataset.look = style;
   tile.innerHTML = `<div class="stage"></div><footer><div><b>${name}</b><span>${about}</span></div><button></button></footer>`;
   const stage = tile.querySelector<HTMLElement>(".stage")!, button = tile.querySelector("button")!;
   preview(stage, kind, style);
-  const mine = () => getSetting(id) === "on" && getSetting(look) === style; // is this very tile on the desktop?
+  const mine = () => getSetting(id) === "on" && (style === "plain" || getSetting(look) === style); // is this very tile on the desktop?
   const show = () => { button.textContent = mine() ? "Remove" : getSetting(id) === "on" ? "Use this" : "Add"; tile.dataset.on = String(mine()); };
   shows.push(show);
   button.onclick = () => { if (mine()) setSetting(id, "off"); else { setSetting(look, style); setSetting(id, "on"); } shows.forEach((f) => f()); }; // the island window hears this and opens or closes it
@@ -72,5 +85,5 @@ for (const [style, title] of STYLES) { // one section per look
     shows.forEach((f) => f());
   };
   stage.onpointercancel = () => stage.classList.remove("dragging");
-  }
 }
+pick("glass"); // the tab shown first

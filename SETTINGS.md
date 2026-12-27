@@ -207,4 +207,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - Desktop widgets > Smooth live glass (deskGlassVideo): On (default) | Off; also in the widget menu. Island > Glass over a live wallpaper (islandGlassVideo): Pictures (default) | Video (Glass and Frost, only while the desktop shows).
 - Desktop widgets > Wave visibility (waveVisibility): Desktop only (default) | Always shown; also in the widget menu. The wave moves only for music players, never browser sound alone.
 
-- Desktop widgets: a look for each widget (Black / Glass / Frost, Day and Visualizer also Clear), picked by its section in the widget gallery. New Prayer widget (uses Weather: city and Prayer times country).
+- Desktop widgets: a look for each widget (Black / Glass / Frost tabs in the widget gallery; Day and Visualizer have one default look). New Prayer widget (uses Weather: city and Prayer times country).

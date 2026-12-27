@@ -63,3 +63,7 @@ html.style-black body:not(.gallery)::before { content: ""; position: fixed; inse
 .pray header span { font-size: 13px; opacity: 0.7; } .pray header em { font-size: 15px; font-weight: 600; }
 .pray ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; text-align: center; }
 .pray li { padding: 8px 0; border-radius: 14px; } .pray li.next { background: #ffffff2e; } .pray li span { display: block; font-size: 12px; opacity: 0.75; } .pray li b { font-size: 16px; }
+/* The look tabs under the gallery's header */
+.looks { display: flex; gap: 4px; margin-top: 10px; padding: 4px; border-radius: 12px; background: #ffffff0d; }
+.looks button { flex: 1; border: 0; border-radius: 9px; padding: 7px; background: none; color: #fff; font: 600 13px "Segoe UI", sans-serif; cursor: pointer; } .looks button[aria-pressed="true"] { background: #ffffff2e; }
+.gallery #card > ul > li[hidden] { display: none; }
