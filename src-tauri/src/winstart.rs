@@ -60,8 +60,9 @@ fn load(pid: u32) -> Result<(), String> {
     let beside = std::env::current_exe().ok().map(|exe| exe.with_file_name("islet_start_tap.dll")); // next to islet.exe
     let project = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../native/starttap/out/islet_start_tap.dll")); // in the project
     let from = beside.into_iter().chain([project]).find(|path| path.is_file()).ok_or("islet_start_tap.dll not found: run native/starttap/build.cmd")?;
-    let size = from.metadata().map_err(|e| e.to_string())?.len(); // to name one copy per build
-    let to = format!(r"{FOLDER}\start-tap-{size}.dll"); // the copy the menu loads
+    let info = from.metadata().map_err(|e| e.to_string())?; // its size and date
+    let stamp = info.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs()); // date as a number
+    let to = format!(r"{FOLDER}\start-tap-{stamp}-{}.dll", info.len()); // one copy per build: the copy the menu loads
     if !std::path::Path::new(&to).is_file() { std::fs::copy(&from, &to).map_err(|e| e.to_string())?; } // copy it once
     crate::winbar::attach(pid, &to, TAP_ID) // the same "attach" call as the taskbar
 }

@@ -11,7 +11,9 @@
 #include <winrt/Windows.UI.Xaml.h>           // screen elements
 #include <winrt/Windows.UI.Xaml.Controls.h>  // Border, the menu's background
 #include <winrt/Windows.UI.Xaml.Media.h>     // brushes
+#include <atomic>   // a number two threads can share
 #include <cstdio>   // reading the look file
+#include <memory>   // shared pointers
 #include <mutex>    // a lock for the list
 #include <string>   // text
 #include <thread>   // a second thread
@@ -46,7 +48,9 @@ static int Wanted() {
 // one element we change, and what it was before
 struct Piece {
     winrt::weak_ref<wux::FrameworkElement> element;  // weak: does not keep it alive
-    bool background = false;  // true = the menu's background, false = something to hide
+    bool background = false;  // true = the menu's background, false = something to hide (or the folder box)
+    bool folder = false;      // true = the box of an open folder
+    winrt::Windows::Foundation::IInspectable corner{nullptr}, edge{nullptr};  // its corners and outline from before
     int look = 0;             // the look it has now
     winrt::Windows::Foundation::IInspectable old{nullptr};  // its own setting from before
     winrt::Windows::Foundation::IInspectable line{nullptr};  // and its own outline
@@ -84,6 +88,25 @@ static void Update(Piece& piece, int look) {
     auto element = piece.element.get();  // still there?
     if (!element) return;  // no
     auto border = element.try_as<wux::Controls::Border>();  // the background is a Border
+    if (piece.folder) {  // an open folder: the dark rounded box of Islet's menu
+        using B = wux::Controls::Border;  // short name
+        if (!border || (!look && !piece.look)) return;  // nothing to do
+        wux::DependencyProperty properties[] = {B::BackgroundProperty(), B::CornerRadiusProperty(), B::BorderThicknessProperty()};  // what we change
+        winrt::Windows::Foundation::IInspectable* before[] = {&piece.old, &piece.corner, &piece.edge};  // where the old values go
+        for (int i = 0; i < 3; i++) {  // each one
+            if (!piece.look) *before[i] = element.ReadLocalValue(properties[i]);  // remember it once
+            if (look) continue;  // setting comes below
+            if (*before[i] == wux::DependencyProperty::UnsetValue()) element.ClearValue(properties[i]);  // had none of its own
+            else element.SetValue(properties[i], *before[i]);  // put it back
+        }  // end of each
+        if (look) {  // on
+            border.Background(wux::Media::SolidColorBrush(winrt::Windows::UI::Color{235, 20, 22, 30}));  // dark, a little see-through
+            border.CornerRadius({20, 20, 20, 20});  // round
+            border.BorderThickness({0, 0, 0, 0});  // no outline
+        }  // end of on
+        piece.look = look;  // remember
+        return;
+    }  // end of folder
     if (piece.background && !border) return;  // not what we expect
     auto property = piece.background ? wux::Controls::Border::BackgroundProperty() : wux::UIElement::VisibilityProperty();  // what we change
     if (!look) {  // off
@@ -117,6 +140,8 @@ struct Tap : winrt::implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2
     winrt::com_ptr<IVisualTreeService3> tree;      // tells us which elements exist
     std::mutex lock;                               // guards the list
     std::vector<std::shared_ptr<Piece>> pieces;    // the elements we change
+    InstanceHandle modal = 0, modalRoot = 0;       // the folder pop-up and its first grid
+    std::atomic<int> current{0};                   // the look in use now
 
     HRESULT __stdcall SetSite(IUnknown* site) noexcept override {  // Windows gives us its debugging object
         if (!site) return S_OK;  // nothing given
@@ -133,12 +158,13 @@ struct Tap : winrt::implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2
         FILE* file = nullptr; _wfopen_s(&file, ALIVE_FILE, L"w");  // say "I am loaded"
         if (file) { fwprintf(file, L"%lu", GetCurrentProcessId()); fclose(file); }  // in which process
         tree->AdviseVisualTreeChange(this);  // report every element
-        int look = 0;  // the look in use
+        int look = 0;  // the look in use (also kept in "current")
         for (;;) {  // forever
             int wanted = Wanted();  // ask again
-            if (wanted >= 0) look = wanted;  // a clear answer
+            if (wanted >= 0) current = look = wanted;  // a clear answer
             {  // hold the lock for this round
                 std::lock_guard<std::mutex> guard(lock);
+                std::erase_if(pieces, [](auto const& piece) { return !piece->element.get(); });  // forget closed things
                 for (auto const& piece : pieces) {  // each element
                     auto element = piece->element.get();  // still there?
                     if (!element) continue;  // no
@@ -151,17 +177,25 @@ struct Tap : winrt::implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2
         }  // end of forever
     }  // end of Run
 
-    HRESULT __stdcall OnVisualTreeChange(ParentChildRelation, VisualElement element, VisualMutationType change) noexcept override {  // one element
-        if (change != Add || !element.Name) return S_OK;  // only new, named ones
+    HRESULT __stdcall OnVisualTreeChange(ParentChildRelation relation, VisualElement element, VisualMutationType change) noexcept override {  // one element
+        if (change != Add || !element.Name) return S_OK;  // only new ones
+        if (element.Type && wcscmp(element.Type, L"StartMenu.FolderModal") == 0) modal = element.Handle;  // the folder pop-up
+        if (modal && relation.Parent == modal && wcscmp(element.Name, L"Root") == 0) modalRoot = element.Handle;  // its grid
+        bool folder = modalRoot && relation.Parent == modalRoot && !*element.Name && element.Type && wcscmp(element.Type, L"Windows.UI.Xaml.Controls.Border") == 0;  // its box
         bool background = wcscmp(element.Name, L"AcrylicBorder") == 0;  // the background
-        bool hide = wcscmp(element.Name, L"AcrylicOverlay") == 0 || wcscmp(element.Name, L"StartDropShadow") == 0 || wcscmp(element.Name, L"SearchBoxToggleButton") == 0;  // extra layer, shadow, search bar
-        if (!background && !hide) return S_OK;  // nothing we care about
+        bool hide = wcscmp(element.Name, L"AcrylicOverlay") == 0 || wcscmp(element.Name, L"StartDropShadow") == 0 || wcscmp(element.Name, L"SearchBoxToggleButton") == 0 || wcscmp(element.Name, L"DisplayName") == 0 || wcscmp(element.Name, L"FolderLabels") == 0;  // extra layer, shadow, search bar, app names, folder title
+        if (!background && !hide && !folder) return S_OK;  // nothing we care about
         try {  // never let an error reach the menu
             winrt::Windows::Foundation::IInspectable object;  // the real element
             winrt::check_hresult(diagnostics->GetIInspectableFromHandle(element.Handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(object))));  // number to element
             if (auto part = object.try_as<wux::FrameworkElement>()) {  // as an element
                 std::lock_guard<std::mutex> guard(lock);  // hold the lock
-                pieces.push_back(std::make_shared<Piece>(Piece{winrt::make_weak(part), background}));  // remember it
+                auto piece = std::make_shared<Piece>(Piece{winrt::make_weak(part), background});  // remember it
+                piece->folder = folder;  // which kind
+                pieces.push_back(piece);  // in the list
+                part.Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::High, [piece, look = current.load()] {  // at once, so nothing flashes
+                    try { Update(*piece, look); } catch (winrt::hresult_error const&) {}  // never let an error reach the menu
+                });  // end of the job
             }  // end of element
         } catch (winrt::hresult_error const&) {}  // skip it
         return S_OK;  // fine
