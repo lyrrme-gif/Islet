@@ -3,6 +3,26 @@ import { invoke } from "@tauri-apps/api/core"; // call Rust
 import { listen } from "@tauri-apps/api/event"; // hear Rust
 import { getCurrentWindow } from "@tauri-apps/api/window"; // this window
 
+import { makeGlass } from "./glass"; // the island's glass
+
+// One canvas and glass drawer per look, made when first needed.
+const panes: Record<string, { canvas: HTMLCanvasElement; glass: ReturnType<typeof makeGlass> }> = {};
+
+// Draw the island's glass over the screenshot taken just before the menu opened.
+async function paintGlass(look: string): Promise<void> {
+  if (!panes[look]) {
+    const canvas = document.body.appendChild(document.createElement("canvas"));
+    panes[look] = { canvas, glass: makeGlass(canvas, look === "frost", false, "start_picture") };
+  }
+  for (const [name, pane] of Object.entries(panes)) pane.canvas.hidden = name !== look; // show only this look
+  const { glass } = panes[look];
+  const at = await getCurrentWindow().outerPosition(); // where the window is on the screen
+  glass.move(at.x, at.y);
+  await glass.shoot();
+  glass.fit(); // full size
+  glass.shape((c) => { c.beginPath(); c.roundRect(0, 0, innerWidth, innerHeight, 8); c.fill(); }); // the whole window, Windows' corners
+}
+
 type App = [name: string, path: string]; // one installed app
 let apps: App[] = []; // every app
 const icons = new Map<string, Promise<string | null>>(); // icons already asked for
@@ -88,7 +108,7 @@ document.querySelectorAll<HTMLButtonElement>("[data-power]").forEach((button) =>
   };
 });
 listen<[string, string]>("start-open", (event) => {
-  document.body.dataset.look = event.payload[0];
+  paintGlass(event.payload[0]).catch(console.warn);
   byId("user").textContent = event.payload[1];
   refresh();
 });

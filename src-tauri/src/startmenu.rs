@@ -1,7 +1,7 @@
 // Islet's own Start menu: its window, and the Windows key that opens it.
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering}; // values shared between threads
 use std::sync::OnceLock; // set once, read anywhere
-use tauri::{window::{Effect, EffectsBuilder}, AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM}; // the numbers Windows hands a hook
 use windows::Win32::UI::Input::KeyboardAndMouse::*; // sending key presses
 use windows::Win32::UI::WindowsAndMessaging::*; // the keyboard hook
@@ -66,7 +66,7 @@ fn toggle() {
             let built = WebviewWindowBuilder::new(app, "startmenu", WebviewUrl::App("startmenu.html".into()))
                 .title("Islet Start").inner_size(640.0, 640.0).decorations(false).resizable(false)
                 .transparent(true).shadow(true).always_on_top(true).skip_taskbar(true).visible(false)
-                .effects(EffectsBuilder::new().effect(Effect::Acrylic).build()) // Windows' own blur
+
                 .build();
             let Ok(w) = built else { return };
             let copy = w.clone();
@@ -83,6 +83,7 @@ fn toggle() {
         let y = area.position.y + area.size.height as i32 - size.height as i32 - 12;
         let _ = window.set_position(PhysicalPosition::new(x, y));
     }
+    if let (Ok(at), Ok(size)) = (window.outer_position(), window.outer_size()) { *SHOT.lock().unwrap() = shot(at.x, at.y, size.width as i32, size.height as i32); } // picture first, while still hidden
     let _ = window.show();
     let _ = window.set_focus();
     let look = if LOOK.load(Ordering::SeqCst) == 2 { "frost" } else { "glass" };
@@ -99,4 +100,44 @@ pub fn start_power(action: String) {
         _ => return,
     };
     let _ = std::process::Command::new(program).args(words).spawn();
+}
+
+static SHOT: std::sync::Mutex<Vec<u8>> = std::sync::Mutex::new(Vec::new()); // the newest screenshot
+
+// The screen where the menu will be (and a little around it), as 8 bytes of corner followed by a BMP.
+fn shot(x: i32, y: i32, w: i32, h: i32) -> Vec<u8> {
+    use windows::Win32::Graphics::Gdi::*; // Windows' drawing functions
+    let (left, top, w, h) = (x - 60, y - 60, w + 120, h + 120); // room for the bend at the rim
+    unsafe {
+        let info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: 40, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() }; // 32 bit, top row first
+        let screen = GetDC(None); // the whole screen
+        let dc = CreateCompatibleDC(Some(screen)); // a drawing surface in memory
+        let mut dots = std::ptr::null_mut(); // will point at the picture's dots
+        let mut out = Vec::new();
+        if let Ok(bitmap) = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut dots, None, 0) {
+            let old = SelectObject(dc, bitmap.into());
+            if BitBlt(dc, 0, 0, w, h, Some(screen), left, top, SRCCOPY | CAPTUREBLT).is_ok() { // copy, see-through windows too
+                let size = (w * h * 4) as usize;
+                out.extend(left.to_le_bytes());
+                out.extend(top.to_le_bytes());
+                out.extend(b"BM"); // the BMP file header
+                out.extend((54 + size as u32).to_le_bytes());
+                out.extend([0u8; 4]);
+                out.extend(54u32.to_le_bytes());
+                out.extend(std::slice::from_raw_parts(&info.bmiHeader as *const _ as *const u8, 40));
+                out.extend_from_slice(std::slice::from_raw_parts(dots as *const u8, size));
+            }
+            SelectObject(dc, old);
+            let _ = DeleteObject(bitmap.into());
+        }
+        let _ = DeleteDC(dc);
+        ReleaseDC(None, screen);
+        out
+    }
+}
+
+// The page fetches the screenshot.
+#[tauri::command]
+pub fn start_picture() -> tauri::ipc::Response {
+    tauri::ipc::Response::new(SHOT.lock().unwrap().clone())
 }

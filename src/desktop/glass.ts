@@ -72,7 +72,7 @@ function field(alpha: Uint8ClampedArray, w: number, h: number, ratio: number): U
 }
 
 // Make the glass on one canvas. "shape" draws the white shapes, "move" says where the window is, "shoot" takes a new picture.
-export function makeGlass(canvas: HTMLCanvasElement, frosted = false, clear = false) {
+export function makeGlass(canvas: HTMLCanvasElement, frosted = false, clear = false, source = "desk_picture") {
   const gl = canvas.getContext("webgl", { premultipliedAlpha: true, preserveDrawingBuffer: true })!; // the graphics card
   const program = gl.createProgram()!; // the two small programs together
   for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, PIXEL]] as const) { // build both
@@ -155,7 +155,7 @@ export function makeGlass(canvas: HTMLCanvasElement, frosted = false, clear = fa
       do {
       again = false;
       try {
-        const bytes = await invoke<ArrayBuffer>("desk_picture"); // 8 bytes of corner, then a BMP picture
+        const bytes = await invoke<ArrayBuffer>(source); // 8 bytes of corner, then a BMP picture
         origin = [...new Int32Array(bytes, 0, 2)]; // the desktop's corner
         const bitmap = await createImageBitmap(new Blob([bytes.slice(8)], { type: "image/bmp" })); // read the picture
         put(0, bitmap); gl.uniform2f(uniform("picSize"), bitmap.width, bitmap.height); bitmap.close(); // upload it
