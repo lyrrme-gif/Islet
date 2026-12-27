@@ -69,7 +69,8 @@ async function place(): Promise<void> {
   width = want;
   const screen_ = await currentMonitor();
   if (!screen_) return;
-  const scale = screen_.scaleFactor, area = screen_.workArea, wide = align === "full" ? area.size.width / scale : Math.min(want, area.size.width / scale);
+  const scale = screen_.scaleFactor, area = getSetting("taskbarHideWindows") === "on" ? { position: screen_.position, size: screen_.size } : screen_.workArea, // in the Windows bar's place, or above it
+    wide = align === "full" ? area.size.width / scale : Math.min(want, area.size.width / scale);
   await own.setSize(new LogicalSize(wide, 76));
   const x = align === "left" ? area.position.x : Math.round(area.position.x + (area.size.width - wide * scale) / 2), y = Math.round(area.position.y + area.size.height - 76 * scale);
   await own.setPosition(new PhysicalPosition(x, y));

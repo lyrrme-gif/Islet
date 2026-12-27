@@ -4,6 +4,9 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder}; // the app an
 use windows::core::{Interface, PCWSTR}; // ask an object for another of its faces
 use windows::Win32::System::Com::{CoCreateInstance, IPersistFile, CLSCTX_INPROC_SERVER, STGM_READ}; // load a shortcut file
 use windows::Win32::UI::Shell::{IShellLinkW, ShellLink}; // read a shortcut
+use windows::core::w; // fixed Windows text
+use windows::Win32::UI::Shell::{SHAppBarMessage, ABE_BOTTOM, ABM_GETSTATE, ABM_NEW, ABM_REMOVE, ABM_SETPOS, ABM_SETSTATE, ABS_AUTOHIDE, APPBARDATA}; // taskbar-like bars
+use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SW_HIDE, SW_SHOWNA}; // find and show windows
 use windows::Win32::Foundation::RECT; // a window's place
 use windows::Win32::Graphics::Gdi::{CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, SelectObject, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS}; // a picture in memory
 use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS}; // ask a window to draw itself
@@ -20,14 +23,15 @@ pub struct OpenWindow { id: isize, title: String, path: String, icon: Option<Str
 
 // Show or remove the bar.
 #[tauri::command]
-pub async fn taskbar_show(app: AppHandle, on: bool) -> Result<(), String> {
+pub async fn taskbar_show(app: AppHandle, on: bool, hide: bool) -> Result<(), String> {
     static ONE: Mutex<()> = Mutex::new(()); // one call at a time, or two quick calls each build a bar
     let _turn = ONE.lock().unwrap_or_else(|e| e.into_inner()); // held until this call ends
     if let Some(window) = app.get_webview_window("desk-taskbar") {
+        if on && hide { take_place(&window); } else { give_back(Some(&window)); }
         if !on { window.destroy().map_err(|e| e.to_string())?; }
         return Ok(());
     }
-    if !on { return Ok(()); }
+    if !on { give_back(None); return Ok(()); } // also after a crash left it hidden
     let window = WebviewWindowBuilder::new(&app, "desk-taskbar", WebviewUrl::App("desktop.html#taskbar".into()))
         .title("Islet taskbar")
         .disable_drag_drop_handler() // or Windows swallows the dragging of icons inside the page
@@ -213,5 +217,54 @@ fn target(link: &str) -> String {
         let mut text = [0u16; 520];
         if shortcut.GetPath(&mut text, std::ptr::null_mut(), 0).is_err() { return String::new(); }
         String::from_utf16_lossy(&text[..text.iter().position(|&c| c == 0).unwrap_or(0)])
+    }
+}
+// Where we remember how the Windows taskbar was set before we hid it (the file exists only while we hide it).
+fn marker() -> String { std::env::var("APPDATA").unwrap_or_default() + r"\Islet\taskbar-state" }
+
+fn bar_data() -> APPBARDATA { APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, ..Default::default() } } // an empty question for Windows
+
+// Hide the Windows taskbar (auto-hide frees its space, then its window is hidden) and reserve that space for our bar.
+fn take_place(window: &tauri::WebviewWindow) {
+    let Ok(tray) = (unsafe { FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) }) else { return };
+    let (Ok(hwnd), Ok(Some(screen)), Ok(scale)) = (window.hwnd(), window.primary_monitor(), window.scale_factor()) else { return };
+    unsafe {
+        let mut data = bar_data();
+        data.hWnd = tray;
+        let state = SHAppBarMessage(ABM_GETSTATE, &mut data);
+        if !std::path::Path::new(&marker()).exists() && std::fs::write(marker(), state.to_string()).is_err() { return; } // no note, no hiding
+        if state as u32 & ABS_AUTOHIDE == 0 {
+            data.lParam = LPARAM((state as u32 | ABS_AUTOHIDE) as isize);
+            SHAppBarMessage(ABM_SETSTATE, &mut data);
+        }
+        let _ = ShowWindow(tray, SW_HIDE);
+        let mut own = bar_data();
+        own.hWnd = HWND(hwnd.0 as _);
+        own.uCallbackMessage = 0x8001; // messages we do not need
+        if SHAppBarMessage(ABM_NEW, &mut own) != 0 { // 0 = already registered
+            let (width, height) = (screen.size().width as i32, screen.size().height as i32);
+            own.uEdge = ABE_BOTTOM;
+            own.rc = RECT { left: 0, top: height - (76.0 * scale) as i32, right: width, bottom: height }; // the bar's strip
+            SHAppBarMessage(ABM_SETPOS, &mut own);
+        }
+    }
+}
+
+// Put the Windows taskbar back as it was. Does nothing when we never hid it.
+pub fn give_back(window: Option<&tauri::WebviewWindow>) {
+    unsafe {
+        if let Some(Ok(hwnd)) = window.map(|w| w.hwnd()) {
+            let mut own = bar_data();
+            own.hWnd = HWND(hwnd.0 as _);
+            SHAppBarMessage(ABM_REMOVE, &mut own); // free our strip
+        }
+        let Ok(state) = std::fs::read_to_string(marker()) else { return };
+        let Ok(tray) = FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) else { return };
+        let mut data = bar_data();
+        data.hWnd = tray;
+        data.lParam = LPARAM(state.trim().parse().unwrap_or(0));
+        SHAppBarMessage(ABM_SETSTATE, &mut data);
+        let _ = ShowWindow(tray, SW_SHOWNA);
+        let _ = std::fs::remove_file(marker());
     }
 }

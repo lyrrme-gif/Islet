@@ -556,7 +556,7 @@ fn main() {
                     "theme-glass" => { let _ = app.emit("theme-changed", "glass"); }
                     "theme-frost" => { let _ = app.emit("theme-changed", "frost"); }
                     // "Quit": close the whole app.
-                    "quit" => app.exit(0),
+                    "quit" => { taskbar::give_back(app.get_webview_window("desk-taskbar").as_ref()); app.exit(0) } // the Windows taskbar comes back first
                     // Any other id: do nothing.
                     _ => {}
                 })
