@@ -22,7 +22,7 @@ export function initDesktopWidgets(): void {
   void listen<string>("desk-layout", ({ payload }) => onLayout(payload)).catch(() => {}); // the tray's "Widget layouts"
   const all = () => Object.keys(SWITCHES).forEach(apply); // every widget
   all(); // open them now
-  const bar = () => void invoke("taskbar_show", { on: getSetting("taskbarOn") === "on", hide: getSetting("taskbarHideWindows") === "on" }).catch((e) => console.warn("taskbar", e)); // the Islet taskbar
+  const bar = () => void invoke("taskbar_show", { on: false, hide: false } /* switched off: the user went back to the Windows taskbar */).catch((e) => console.warn("taskbar", e)); // the Islet taskbar
   bar();
   window.setInterval(bar, 3000);
   onSettingChange((id) => { if (id === "taskbarOn" || id === "taskbarHideWindows") bar(); });
