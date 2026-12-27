@@ -32,6 +32,9 @@ winreg = "0.56.0"
 # png writes a small PNG picture (an app's icon) and base64 turns the picture into text, so the page can show it straight from the notification message.
 png = "0.18"
 base64 = "0.23"
+# sha2 and getrandom: the fingerprint and the random text for Discord's sign-in without a secret (discord.rs, PKCE).
+sha2 = "0.11"
+getrandom = "0.3"
 # ureq makes web calls (HTTPS) from Rust. lyrics.rs uses it to ask the lyrics services (LRCLIB, later NetEase, Apple, Kugou). Small and simple: one call waits for its answer, which is fine because lyrics are searched on their own thread.
 ureq = "2"
 # unicode-normalization splits an accented letter into the letter and its accent (Ã© -> e + Â´). lyrics.rs uses it to compare song names: "Titi Me PreguntÃ³" and "Titi Me Pregunto" are the same song.

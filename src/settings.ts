@@ -222,10 +222,8 @@ export const SETTINGS: Setting[] = [
   { id: "discordPill", section: "discord", label: "Voice pill", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "While you are in a Discord voice channel the island shows who is there (green ring = speaking, dim = muted)." },
   // Show the mute / deafen / leave buttons when the cursor is on the Discord pill.
   { id: "discordButtons", section: "discord", label: "Hover buttons", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "With the cursor on the voice pill, the channel name makes room for mute, deafen and leave buttons." },
-  // The Discord application id (the long number of your free developer app at discord.com/developers). Empty = the Discord pill stays off.
-  { id: "discordClientId", section: "discord", label: "Application (client) ID", kind: "text", default: "", help: "From your free Discord developer app (discord.com/developers > your app > General Information). Add the redirect http://localhost under OAuth2." },
-  // The secret of the same app. Saved on this PC only, in the same place as the other settings.
-  { id: "discordClientSecret", section: "discord", label: "Client secret", kind: "text", default: "", help: "From OAuth2 > Client secret. Keep it private: it is saved on this PC only." },
+  // The Discord application id (the long number of your free developer app at discord.com/developers). Filled in by default (an app ID is not a secret); empty = the Discord pill stays off.
+  { id: "discordClientId", section: "discord", label: "Application (client) ID", kind: "text", default: "1577041298769322197", help: "Already filled in with Islet's own Discord app: just click Authorize in Discord. To use your own app, put its ID here, add the redirect http://localhost under OAuth2 and turn on Public Client." },
   // ---- Music section ----
   // Switch the music pill on or off.
   { id: "musicPill", section: "music", label: "Music pill", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "While an app plays something the island shows the album picture, the song and a small wave. Works with every app that shows up in the Windows media controls." },

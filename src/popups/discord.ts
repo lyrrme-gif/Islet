@@ -302,13 +302,12 @@ function refresh(): void {
   updateActivity("discord");
 }
 
-// Ask Rust to start the service, using the two texts from Settings > Discord. Rust ignores the call while an id is missing or the service already runs.
+// Ask Rust to start the service, using the app id from Settings > Discord. Rust ignores the call while an id is missing or the service already runs.
 function start(): void {
-  // The application id and the secret the user pasted.
+  // The application id (filled in by default).
   const clientId = String(getSetting("discordClientId") ?? "");
-  const clientSecret = String(getSetting("discordClientSecret") ?? "");
   // Call Rust. The ".catch" keeps a plain browser tab (no Rust there) from showing an error.
-  invoke("discord_start", { clientId, clientSecret }).catch(() => {});
+  invoke("discord_start", { clientId }).catch(() => {});
 }
 
 // Show the pill with made-up people, for the console test (no Discord needed).
@@ -372,8 +371,8 @@ export function initDiscord(): void {
   }).catch(() => {});
   // A setting changed (in the settings window or by reset).
   onSettingChange((id) => {
-    // The two Discord texts: try to start again (does nothing when it already runs).
-    if (id === "discordClientId" || id === "discordClientSecret") start();
+    // The app id: try to start again (does nothing when it already runs).
+    if (id === "discordClientId") start();
     // The on / off switch: show or hide the pill.
     if (id === "discordPill") refresh();
     // The buttons switch was turned off while they show: put the channel name back.

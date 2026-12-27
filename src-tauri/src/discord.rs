@@ -29,6 +29,26 @@ const REDIRECT: &str = "http://localhost";
 
 // ---- Pure helpers (no pipe, no network): these are what the tests check. ----
 
+// PKCE, part 1: the "challenge" is the fingerprint (SHA-256) of our secret one-time text, written in web-safe base64. Discord gets it first.
+pub fn pkce_challenge(verifier: &str) -> String {
+    // The fingerprint maker and the base64 writer.
+    use base64::Engine;
+    use sha2::Digest;
+    // Fingerprint the text, then write the bytes as web-safe letters without "=" at the end.
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(sha2::Sha256::digest(verifier.as_bytes()))
+}
+
+// PKCE, part 2: the "verifier" is a fresh random text for every Allow click. Only this PC knows it, so a stolen code is useless to others.
+fn pkce_verifier() -> Result<String, String> {
+    // The base64 writer.
+    use base64::Engine;
+    // 32 random bytes from Windows.
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).map_err(|e| e.to_string())?;
+    // As 43 web-safe letters.
+    Ok(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes))
+}
+
 // Make text safe inside a web form body: letters, digits and - _ . ~ stay, everything else becomes %XX.
 pub fn percent_encode(text: &str) -> String {
     // The finished text.
@@ -244,7 +264,7 @@ fn token_path() -> Option<std::path::PathBuf> {
     Some(dir.join("discord_token.json"))
 }
 
-// Ask Discord's web address for a token. "body" is the form text. We use PowerShell (it is on every Windows PC, no extra library). The body travels in an environment variable, never on the command line, so the secret is not visible in the process list.
+// Ask Discord's web address for a token. "body" is the form text. We use PowerShell (it is on every Windows PC, no extra library). The body travels in an environment variable, never on the command line, so the codes are not visible in the process list.
 fn token_request(body: &str) -> Result<Value, String> {
     // Needed to hide the PowerShell window.
     use std::os::windows::process::CommandExt;
@@ -257,7 +277,7 @@ fn token_request(body: &str) -> Result<Value, String> {
         .creation_flags(0x0800_0000)
         .output()
         .map_err(|e| e.to_string())?;
-    // A failed request: report what PowerShell said (it never contains the secret).
+    // A failed request: report what PowerShell said (it never contains our codes).
     if !output.status.success() {
         return Err(format!("token request failed: {}", String::from_utf8_lossy(&output.stderr).trim()));
     }
@@ -280,7 +300,7 @@ fn save_token(answer: &Value) -> Result<String, String> {
 }
 
 // Log in: try the saved token, then a refresh, then the full Allow click. After this the pipe is allowed to ask for voice information.
-fn log_in(pipe: &mut File, pending: &mut Vec<u8>, client_id: &str, secret: &str) -> Result<(), String> {
+fn log_in(pipe: &mut File, pending: &mut Vec<u8>, client_id: &str) -> Result<(), String> {
     // The saved tokens (if any).
     let saved: Option<Value> = token_path().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str(&t).ok());
     // Step 1: the saved access token.
@@ -295,7 +315,7 @@ fn log_in(pipe: &mut File, pending: &mut Vec<u8>, client_id: &str, secret: &str)
     // Step 2: the refresh token gives a new access token.
     if let Some(refresh) = saved.as_ref().and_then(|s| s.get("refresh_token")).and_then(Value::as_str).filter(|r| !r.is_empty()) {
         // The form body.
-        let body = format!("grant_type=refresh_token&refresh_token={}&client_id={}&client_secret={}", percent_encode(refresh), percent_encode(client_id), percent_encode(secret));
+        let body = format!("grant_type=refresh_token&refresh_token={}&client_id={}", percent_encode(refresh), percent_encode(client_id)); // no secret: the app is a "Public Client"
         // Ask; on success save and authenticate with the new token.
         if let Ok(answer) = token_request(&body) {
             if let Ok(access) = save_token(&answer) {
@@ -307,13 +327,15 @@ fn log_in(pipe: &mut File, pending: &mut Vec<u8>, client_id: &str, secret: &str)
         }
     }
     // Step 3: ask Discord to show the Allow window. This waits until you click (can take a while).
-    let nonce = send_cmd("AUTHORIZE", json!({ "client_id": client_id, "scopes": SCOPES }), None)?;
+    // A new PKCE pair for this click.
+    let verifier = pkce_verifier()?;
+    let nonce = send_cmd("AUTHORIZE", json!({ "client_id": client_id, "scopes": SCOPES, "code_challenge": pkce_challenge(&verifier), "code_challenge_method": "S256" }), None)?;
     // Discord answers with a one-time code.
     let answer = await_answer(pipe, pending, nonce)?;
     // The code.
     let code = answer["data"]["code"].as_str().ok_or("no code from Discord (Allow was not clicked?)")?;
     // Swap the code for a token.
-    let body = format!("grant_type=authorization_code&code={}&client_id={}&client_secret={}&redirect_uri={}", percent_encode(code), percent_encode(client_id), percent_encode(secret), percent_encode(REDIRECT));
+    let body = format!("grant_type=authorization_code&code={}&client_id={}&code_verifier={}&redirect_uri={}", percent_encode(code), percent_encode(client_id), percent_encode(&verifier), percent_encode(REDIRECT)); // the verifier proves the code is ours
     // Ask Discord's web address.
     let token = token_request(&body)?;
     // Save it for next time.
@@ -359,7 +381,7 @@ fn follow_channel(old: &Option<String>, voice: &mut Voice) -> Result<(), String>
 }
 
 // One whole connection: connect, log in, subscribe, then handle frames until the pipe breaks. Returns the reason it ended.
-fn session(app: &AppHandle, client_id: &str, secret: &str) -> String {
+fn session(app: &AppHandle, client_id: &str) -> String {
     // Open the pipe (Discord must be running).
     let Some(mut pipe) = open_pipe() else { return "Discord is not running".to_string() };
     // A copy of the pipe for writing from other threads.
@@ -374,7 +396,7 @@ fn session(app: &AppHandle, client_id: &str, secret: &str) -> String {
         return e;
     }
     // Log in (may wait for the Allow click).
-    if let Err(e) = log_in(&mut pipe, &mut pending, client_id, secret) {
+    if let Err(e) = log_in(&mut pipe, &mut pending, client_id) {
         return e;
     }
     // Subscribe to the events that exist for the whole connection.
@@ -469,11 +491,11 @@ pub fn discord_command(action: String) -> Result<(), String> {
     }
 }
 
-// Start the service. The page calls this with the two texts from Settings > Discord. Does nothing when the id is not digits or the service already runs (a changed id needs an app restart, said in the settings help).
+// Start the service. The page calls this with the app id from Settings > Discord. Does nothing when the id is not digits or the service already runs (a changed id needs an app restart, said in the settings help).
 #[tauri::command]
-pub fn discord_start(app: AppHandle, client_id: String, client_secret: String) {
-    // No usable id or secret yet: stay off.
-    if !crate::discordrpc::valid_client_id(&client_id) || client_secret.is_empty() {
+pub fn discord_start(app: AppHandle, client_id: String) {
+    // No usable id: stay off.
+    if !crate::discordrpc::valid_client_id(&client_id) {
         return;
     }
     // Only one service thread; swap() sets the flag and tells us what it was before.
@@ -483,7 +505,7 @@ pub fn discord_start(app: AppHandle, client_id: String, client_secret: String) {
     // The service runs on its own thread so it never blocks the island.
     std::thread::spawn(move || loop {
         // One whole connection; it returns the reason it ended.
-        let reason = session(&app, &client_id, &client_secret);
+        let reason = session(&app, &client_id);
         // The pipe is dead now: forget the writer and tell the page.
         *WRITER.lock().unwrap_or_else(|e| e.into_inner()) = None;
         publish_offline(&app, &reason);
@@ -496,6 +518,12 @@ pub fn discord_start(app: AppHandle, client_id: String, client_secret: String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A text and its fingerprint as Windows itself works it out (web-safe base64, no "=").
+    #[test]
+    fn pkce_challenge_matches_the_standard() {
+        assert_eq!(pkce_challenge("islet-pkce-test-text-0123456789-abcdefghijk"), "-1RMpI2J1mtn3cHAqQ8yAqG8qJjqfvocDj2L7zyGYO4");
+    }
 
     // Special characters are encoded, safe ones stay.
     #[test]
