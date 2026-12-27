@@ -22,6 +22,8 @@ pub fn start_look(app: AppHandle, look: String) {
     std::thread::spawn(|| unsafe {
         if let Err(e) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook), None, 0) { note(&format!("key hook failed: {e}")); return; }
         note("key hook on");
+        if let Err(e) = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse), None, 0) { note(&format!("mouse hook failed: {e}")); }
+        std::thread::spawn(|| find_button()); // where the Start button is
         let mut message = MSG::default(); // a hook needs a message loop on its thread
         while GetMessageW(&mut message, None, 0, 0).as_bool() {}
     });
@@ -30,7 +32,7 @@ pub fn start_look(app: AppHandle, look: String) {
 // A short diary in %APPDATA%\Islet\startmenu.log: only what the menu does, never what is typed.
 fn note(text: &str) {
     use std::io::Write; // writing to a file
-    let path = std::env::var("APPDATA").unwrap_or_default() + r"\Islet\startmenu.log";
+    let path = r"C:\Users\Public\islet-startmenu.log" /* a place every program sees the same */;
     let fresh = std::fs::metadata(&path).map(|m| m.len() > 20_000).unwrap_or(false); // too long: start again
     if let Ok(mut file) = std::fs::OpenOptions::new().create(true).write(true).append(!fresh).truncate(fresh).open(&path) {
         let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|t| t.as_secs()).unwrap_or(0);
@@ -171,4 +173,65 @@ pub fn start_user() -> (String, String) {
     let file = read(&format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\AccountPicture\Users\{sid}"), "Image96");
     let picture = std::fs::read(file).map(|bytes| format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))).unwrap_or_default();
     (name, picture)
+}
+
+static BUTTON: std::sync::Mutex<[i32; 4]> = std::sync::Mutex::new([0; 4]); // the taskbar's Start button: left, top, right, bottom
+static SWALLOW: AtomicBool = AtomicBool::new(false); // the release of a click we took
+
+// Ask Windows where the Start button is, again and again (it moves as apps open).
+fn find_button() {
+    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
+    use windows::Win32::System::Variant::VARIANT;
+    use windows::Win32::UI::Accessibility::*; // the "screen reader" view of the screen
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let Ok(ui) = CoCreateInstance::<_, IUIAutomation>(&CUIAutomation, None, CLSCTX_INPROC_SERVER) else { return };
+        let mut said = false;
+        loop {
+            let found = (|| -> windows::core::Result<[i32; 4]> {
+                let bar = FindWindowW(windows::core::w!("Shell_TrayWnd"), windows::core::PCWSTR::null())?; // the taskbar
+                let wanted = ui.CreatePropertyCondition(UIA_AutomationIdPropertyId, &VARIANT::from("StartButton"))?;
+                let r = ui.ElementFromHandle(bar)?.FindFirst(TreeScope_Descendants, &wanted)?.CurrentBoundingRectangle()?;
+                Ok([r.left, r.top, r.right, r.bottom])
+            })();
+            if !said { note(&format!("Start button: {found:?}")); said = true; }
+            *BUTTON.lock().unwrap() = found.unwrap_or([0; 4]);
+            std::thread::sleep(std::time::Duration::from_secs(1));
+        }
+    }
+}
+
+// Windows calls this for every mouse event: a left click on the Start button opens our menu instead.
+unsafe extern "system" fn mouse(code: i32, what: WPARAM, data: LPARAM) -> LRESULT {
+    let kind = what.0 as u32;
+    if code >= 0 && kind == WM_LBUTTONDOWN && LOOK.load(Ordering::SeqCst) > 0 {
+        let at = (*(data.0 as *const MSLLHOOKSTRUCT)).pt;
+        let [left, top, right, bottom] = *BUTTON.lock().unwrap();
+        let mut class = [0u16; 32]; // what is really under the cursor (a full-screen app may cover the taskbar)
+        let length = GetClassNameW(GetAncestor(WindowFromPoint(at), GA_ROOT), &mut class).max(0) as usize;
+        if at.x >= left && at.x < right && at.y >= top && at.y < bottom && String::from_utf16_lossy(&class[..length]) == "Shell_TrayWnd" {
+            SWALLOW.store(true, Ordering::SeqCst);
+            SendInput(&[key(0xE8, false), key(0xE8, true)], std::mem::size_of::<INPUT>() as i32); // lets our window take the front
+            std::thread::spawn(toggle);
+            return LRESULT(1);
+        }
+    }
+    if code >= 0 && kind == WM_LBUTTONUP && SWALLOW.swap(false, Ordering::SeqCst) { return LRESULT(1); }
+    CallNextHookEx(None, code, what, data)
+}
+
+// The sharp (256 pixel) icon of an app, so it is never blown up on screen.
+#[tauri::command(async)]
+pub fn start_icon(target: String) -> Option<String> {
+    crate::icon::init_com(); // the icon lookup needs it on this thread
+    crate::icon::icon_data_url_large(target.trim_start_matches(r"shell:AppsFolder\"))
+}
+
+// A one-time list of pins and folders left in a file (empty when there is none). The file is renamed once read.
+#[tauri::command]
+pub fn start_seed() -> String {
+    let path = r"C:\Users\Public\islet-start-pins.json";
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    if !text.is_empty() { let _ = std::fs::rename(path, format!("{path}.done")); }
+    text
 }

@@ -61,7 +61,7 @@ function open(target: string): void {
 function icon(path: string): HTMLImageElement {
   const picture = document.createElement("img");
   picture.alt = "";
-  if (!icons.has(path)) icons.set(path, invoke<string | null>("shortcut_icon", { target: path }).catch(() => null)); // ask once
+  if (!icons.has(path)) icons.set(path, invoke<string | null>("start_icon", { target: path }).catch(() => null)); // ask once
   icons.get(path)!.then((url) => { if (url) picture.src = url; });
   return picture;
 }
@@ -152,6 +152,18 @@ async function refresh(): Promise<void> {
   byId("folder").hidden = byId("menu").hidden = true;
   const list = await invoke<App[]>("list_apps");
   apps = list.filter(([name]) => !/documentation|readme|read me|elamigos|application verifier|website|help$/i.test(name)); // not real apps
+  // A list left in a file replaces the pins once; its apps (Store apps, Steam links) join the list.
+  try {
+    const seed = await invoke<string>("start_seed");
+    if (seed) {
+      const { pins: wanted, extra } = JSON.parse(seed) as { pins: Pin[]; extra: App[] };
+      localStorage.setItem("islet-start-pins", JSON.stringify(wanted));
+      localStorage.setItem("islet-start-extra", JSON.stringify(extra));
+    }
+    const extra = JSON.parse(localStorage.getItem("islet-start-extra") ?? "[]") as App[];
+    const names = new Set(extra.map((app) => app[0].toLowerCase()));
+    apps = [...apps.filter((app) => !names.has(app[0].toLowerCase())), ...extra].sort((a, b) => a[0].localeCompare(b[0]));
+  } catch (error) { console.warn("start pins", error); }
   // First time only: start with the same apps as the Windows taskbar.
   try {
     if (localStorage.getItem("islet-start-pins") === null) {
