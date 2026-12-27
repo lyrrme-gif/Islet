@@ -31,11 +31,16 @@ export const LIVE: Record<string, (card: HTMLElement) => void> = {
     box.querySelectorAll<HTMLElement>("button").forEach((b) => b.addEventListener("click", () => send(b.dataset.do!)));
     const line = box.querySelector<HTMLElement>(".wmus-line")!, draw = createLine(line.querySelector("canvas")!); // the island's time line
     line.addEventListener("click", (e) => { const r = line.getBoundingClientRect(); if (song?.duration_ms && !document.documentElement.classList.contains("edit")) send("seek", Math.round(((e.clientX - r.left) / r.width) * song.duration_ms)); }); // jump there
+    let seen = "", moved = 0; // what the last frame showed, and when that last changed
     const step = (time: number) => { // every screen frame
       requestAnimationFrame(step);
       const playing = song?.status === "playing", passed = playing ? (Date.now() - song!.updated_at) * song!.rate : 0;
       const size = document.documentElement.dataset.size ?? "big"; // small, medium or big (size.ts)
       if (box.dataset.size !== size) box.dataset.size = size; // musicwidget.css shows the right parts
+      if (document.body.style.visibility === "hidden") return; // behind a maximised window: draw nothing
+      const now = [song?.title, playing, song?.position_ms, lines.length, wait, size, card.clientWidth, card.clientHeight, getSetting("tabMusicLine"), getSetting("musicLyricStyle")].join("|"); // everything that changes the picture
+      if (now !== seen) { seen = now; moved = time; } // something is different: draw again
+      if (!playing && time - moved > 2000) return; // paused and settled: the last picture stays on screen
       const message = !song ? "" : lines.length ? "" : wait ? "Looking for lyrics..." : "No synced lyrics";
       if (size === "big") lyrics(lines, song ? song.position_ms + passed : 0, message, song?.title ?? ""); // the Music tab's animation
       const coverOn = getSetting("tabMusicWaveColour") === "cover"; // the glow takes the cover's colour, as on the Music tab

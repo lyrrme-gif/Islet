@@ -30,7 +30,8 @@ export const SKINS: Record<string, (card: HTMLElement) => void> = {
       music = !!snap?.sessions.some((s) => s.status === "playing" && !isBrowser(s.app) && !isAppOff(s.app) && !(getSetting("musicOnly") === "on" && s.kind === "video")); // browsers never count
     };
     void ask(); window.setInterval(() => void ask(), 1000); // look once a second
-    const step = (time: number) => { requestAnimationFrame(step); if (document.body.style.visibility === "hidden") return; /* hidden inside an app: draw nothing */ const loud = music ? level : 0; /* browser sound alone leaves the wave flat */ draw({ time, playing: loud > 0.005, level: loud, palette: { a: [255, 255, 255], b: [255, 255, 255] } }); }; // always white
+    let loudAt = 0, drawn = ""; // when the wave last moved, and the size it was drawn at
+    const step = (time: number) => { requestAnimationFrame(step); if (document.body.style.visibility === "hidden") return; /* hidden inside an app: draw nothing */ const loud = music ? level : 0; /* browser sound alone leaves the wave flat */ const size = `${canvas.clientWidth}x${canvas.clientHeight}`; if (loud > 0.005) loudAt = time; if (time - loudAt > 2000 && size === drawn) return; /* flat and settled: keep the last picture */ drawn = size; draw({ time, playing: loud > 0.005, level: loud, palette: { a: [255, 255, 255], b: [255, 255, 255] } }); }; // always white
     requestAnimationFrame(step);
   },
   // The huge spaced day name, the date and the time under it.
