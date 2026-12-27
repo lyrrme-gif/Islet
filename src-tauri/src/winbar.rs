@@ -72,17 +72,22 @@ fn load() -> Result<(), String> {
     let _ = std::fs::create_dir_all(&folder); // make sure it exists
     let to = folder.join(format!("taskbar-tap-{stamp}-{}.dll", info.len())); // one copy per build
     if !to.is_file() { std::fs::copy(&from, &to).map_err(|e| e.to_string())?; } // copy it once
-    let path = wide(&to.to_string_lossy()); // as Windows text
     let bar = unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }.map_err(|e| e.to_string())?; // the taskbar window
     let mut pid = 0u32; // the number of the program that owns it
     unsafe { GetWindowThreadProcessId(bar, Some(&mut pid)) }; // ask Windows
+    attach(pid, &to.to_string_lossy(), TAP_ID)
+}
+
+// Ask Windows to load a helper DLL into a program that draws with XAML (also used for the Start menu).
+pub(crate) fn attach(pid: u32, dll: &str, id: GUID) -> Result<(), String> {
+    let path = wide(dll); // as Windows text
     let library = unsafe { LoadLibraryW(w!("Windows.UI.Xaml.dll")) }.map_err(|e| e.to_string())?; // the XAML library
     let found = unsafe { GetProcAddress(library, s!("InitializeXamlDiagnosticsEx")) }.ok_or("attach call missing")?; // the call in it
-    let attach: Attach = unsafe { std::mem::transmute(found) }; // tell Rust what kind of function it is
+    let call: Attach = unsafe { std::mem::transmute(found) }; // tell Rust what kind of function it is
     let mut result = HRESULT::from_win32(1168); // start as "that name is taken" (ERROR_NOT_FOUND)
     for number in 1..=100 { // try connection names one by one
         let name = wide(&format!("VisualDiagConnection{number}")); // Windows expects names like this
-        result = unsafe { attach(PCWSTR(name.as_ptr()), pid, PCWSTR::null(), PCWSTR(path.as_ptr()), TAP_ID, PCWSTR::null()) }; // try to load
+        result = unsafe { call(PCWSTR(name.as_ptr()), pid, PCWSTR::null(), PCWSTR(path.as_ptr()), id, PCWSTR::null()) }; // try to load
         if result != HRESULT::from_win32(1168) { break; } // done, or a different problem
     }
     result.ok().map_err(|e| e.to_string()) // 0 = worked

@@ -174,7 +174,7 @@ function applySetting(id: string): void {
   // Windows taskbar look (off / glass / frost): Rust tells the helper inside Explorer.
   else if (id === "winBarLook" || id === "winBarWater") invoke("winbar_look", { look: getSetting("winBarLook"), water: getSetting("winBarWater") !== "off" }).catch(() => {});
   // Islet Start menu (off / glass / frost).
-  else if (id === "startLook") invoke("start_look", { look: getSetting("startLook") }).catch(() => {});
+  else if (id === "startLook") invoke("winstart_look", { look: getSetting("startLook") }).catch(() => {});
   // WhatsApp (task 147): tell Rust to start or stop the helper. A failure shows in Settings > WhatsApp.
   else if (id === "whatsappEnabled") invoke("whatsapp_set_enabled", { on: getSetting("whatsappEnabled") === "on" }).catch(() => {});
   // The island shadow (black theme): write on / off on the page's top element as data-shadow, style.css draws the shadow from it.
