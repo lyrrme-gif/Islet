@@ -2,6 +2,7 @@
 import { invoke } from "@tauri-apps/api/core"; // Rust commands
 import { listen } from "@tauri-apps/api/event"; // Rust messages
 import { CATALOG } from "./catalog"; // every widget
+import { onLayout } from "./layouts"; // saved desktop setups
 import { audioWatch } from "../audioWatch"; // the sound feed switch
 import { getSetting, onSettingChange } from "../settingsStore"; // the settings
 
@@ -18,6 +19,7 @@ function apply(id: string): void {
 export function initDesktopWidgets(): void {
   localStorage.setItem("islet-desk-edit", "0"); // edit mode is off at every start
   void listen<boolean>("desk-edit", ({ payload }) => { localStorage.setItem("islet-desk-edit", payload ? "1" : "0"); void invoke("desktop_widget", { kind: "done", on: payload }); }).catch(() => {}); // the tray tick
+  void listen<string>("desk-layout", ({ payload }) => onLayout(payload)).catch(() => {}); // the tray's "Widget layouts"
   const all = () => Object.keys(SWITCHES).forEach(apply); // every widget
   all(); // open them now
   window.setInterval(all, 3000); // bring one back if Explorer restarted and destroyed it

@@ -505,6 +505,11 @@ fn main() {
             let edit_item = CheckMenuItem::with_id(app, "edit-widgets", "Edit desktop widgets", true, false, None::<&str>)?;
             let edit_tick = edit_item.clone(); // read inside the menu handler
             app.manage(edit_item.clone()); // the Done button unticks it
+            // "Widget layouts": put a saved desktop setup up, or save the desktop as one (src/desktop/layouts.ts).
+            let layout_lines = [("load-chill", "Chill"), ("load-focus", "Focus"), ("load-mine", "My layout"), ("save-chill", "Save desktop as Chill"), ("save-focus", "Save desktop as Focus"), ("save-mine", "Save desktop as My layout")]
+                .map(|(id, text)| MenuItem::with_id(app, format!("layout-{id}"), text, true, None::<&str>));
+            let [chill, focus, mine, keep_chill, keep_focus, keep_mine] = layout_lines;
+            let layouts_menu = tauri::menu::Submenu::with_items(app, "Widget layouts", true, &[&chill?, &focus?, &mine?, &PredefinedMenuItem::separator(app)?, &keep_chill?, &keep_focus?, &keep_mine?])?;
             // The line that switches the island to the attached look (flat on the top edge).
             let attached_item = MenuItem::with_id(app, "look-attached", "Attached look", true, None::<&str>)?;
             // The line that switches the island to the floating look (a small gap below the top edge).
@@ -522,7 +527,7 @@ fn main() {
             // The line that closes the whole app.
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             // Put the lines together into one menu, in the order they should appear.
-            let menu = Menu::with_items(app, &[&settings_item, &widgets_item, &edit_item, &attached_item, &floating_item, &separator, &theme_default_item, &theme_glass_item, &theme_frost_item, &separator_two, &quit_item])?;
+            let menu = Menu::with_items(app, &[&settings_item, &widgets_item, &edit_item, &layouts_menu, &attached_item, &floating_item, &separator, &theme_default_item, &theme_glass_item, &theme_frost_item, &separator_two, &quit_item])?;
             // Build the tray icon (the little icon next to the Windows clock).
             TrayIconBuilder::new()
                 // Use the same icon as the window (from the icons folder in tauri.conf.json).
@@ -540,6 +545,7 @@ fn main() {
                     // "Attached look": send the message "look-changed" with the word "attached" to the pages. The island page will listen to it in a later step.
                     "edit-widgets" => { let _ = app.emit("desk-edit", edit_tick.is_checked().unwrap_or(false)); }
                     // (look lines)
+                    id if id.starts_with("layout-") => { let _ = app.emit("desk-layout", id); }
                     "look-attached" => { let _ = app.emit("look-changed", "attached"); }
                     // "Floating look": same message with the word "floating".
                     "look-floating" => { let _ = app.emit("look-changed", "floating"); }
