@@ -50,6 +50,7 @@ struct Piece {
     winrt::weak_ref<wux::FrameworkElement> element;  // weak: does not keep it alive
     bool background = false;  // true = the menu's background, false = something to hide (or the folder box)
     bool folder = false;      // true = the box of an open folder
+    bool icon = false;        // true = an app picture that we draw bigger
     winrt::Windows::Foundation::IInspectable corner{nullptr}, edge{nullptr};  // its corners and outline from before
     int look = 0;             // the look it has now
     winrt::Windows::Foundation::IInspectable old{nullptr};  // its own setting from before
@@ -87,6 +88,25 @@ static void Draw(wux::FrameworkElement const& element, int look) {
 static void Update(Piece& piece, int look) {
     auto element = piece.element.get();  // still there?
     if (!element) return;  // no
+    if (piece.icon) {  // an app picture: draw it bigger around its own middle
+        auto property = wux::UIElement::RenderTransformProperty();  // the zoom setting
+        if (!look) {  // off
+            if (!piece.look) return;  // never touched
+            if (piece.old == wux::DependencyProperty::UnsetValue()) element.ClearValue(property);  // had none of its own
+            else element.SetValue(property, piece.old);  // put it back
+            piece.look = 0;  // done
+            return;
+        }  // end of off
+        double width = element.ActualWidth();  // its size on screen
+        if (width < 12 || width > 56) return;  // not shown yet, or not an icon
+        if (!piece.look) piece.old = element.ReadLocalValue(property);  // remember it once
+        float zoom = width >= 24 ? 1.35f : 1.15f;  // the small pictures inside a folder grow less, so they do not overlap
+        wux::Media::ScaleTransform scale; scale.ScaleX(zoom); scale.ScaleY(zoom);  // same both ways
+        scale.CenterX(width / 2); scale.CenterY(element.ActualHeight() / 2);  // grow from the middle
+        element.RenderTransform(scale);  // use it
+        piece.look = look;  // remember
+        return;
+    }  // end of icon
     auto border = element.try_as<wux::Controls::Border>();  // the background is a Border
     if (piece.folder) {  // an open folder: the dark rounded box of Islet's menu
         using B = wux::Controls::Border;  // short name
@@ -178,13 +198,15 @@ struct Tap : winrt::implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2
     }  // end of Run
 
     HRESULT __stdcall OnVisualTreeChange(ParentChildRelation relation, VisualElement element, VisualMutationType change) noexcept override {  // one element
-        if (change != Add || !element.Name) return S_OK;  // only new ones
+        if (change != Add) return S_OK;  // only new ones
+        if (!element.Name) element.Name = const_cast<BSTR>(L"");  // no name: treat as empty
+        bool icon = element.Type && wcscmp(element.Type, L"Windows.UI.Xaml.Controls.Image") == 0;  // an app picture
         if (element.Type && wcscmp(element.Type, L"StartMenu.FolderModal") == 0) modal = element.Handle;  // the folder pop-up
         if (modal && relation.Parent == modal && wcscmp(element.Name, L"Root") == 0) modalRoot = element.Handle;  // its grid
         bool folder = modalRoot && relation.Parent == modalRoot && !*element.Name && element.Type && wcscmp(element.Type, L"Windows.UI.Xaml.Controls.Border") == 0;  // its box
         bool background = wcscmp(element.Name, L"AcrylicBorder") == 0;  // the background
-        bool hide = wcscmp(element.Name, L"AcrylicOverlay") == 0 || wcscmp(element.Name, L"StartDropShadow") == 0 || wcscmp(element.Name, L"SearchBoxToggleButton") == 0 || wcscmp(element.Name, L"DisplayName") == 0 || wcscmp(element.Name, L"FolderLabels") == 0;  // extra layer, shadow, search bar, app names, folder title
-        if (!background && !hide && !folder) return S_OK;  // nothing we care about
+        bool hide = wcscmp(element.Name, L"AcrylicOverlay") == 0 || wcscmp(element.Name, L"StartDropShadow") == 0 || wcscmp(element.Name, L"DisplayName") == 0 || wcscmp(element.Name, L"FolderLabels") == 0;  // extra layer, shadow, app names, folder title
+        if (!background && !hide && !folder && !icon) return S_OK;  // nothing we care about
         try {  // never let an error reach the menu
             winrt::Windows::Foundation::IInspectable object;  // the real element
             winrt::check_hresult(diagnostics->GetIInspectableFromHandle(element.Handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(object))));  // number to element
@@ -192,6 +214,7 @@ struct Tap : winrt::implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2
                 std::lock_guard<std::mutex> guard(lock);  // hold the lock
                 auto piece = std::make_shared<Piece>(Piece{winrt::make_weak(part), background});  // remember it
                 piece->folder = folder;  // which kind
+                piece->icon = icon;  // or a picture
                 pieces.push_back(piece);  // in the list
                 part.Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::High, [piece, look = current.load()] {  // at once, so nothing flashes
                     try { Update(*piece, look); } catch (winrt::hresult_error const&) {}  // never let an error reach the menu
