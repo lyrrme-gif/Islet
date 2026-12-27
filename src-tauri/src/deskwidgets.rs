@@ -1,5 +1,5 @@
 // deskwidgets.rs: the DESKTOP WIDGETS. Each one is its own small see-through window that stays at the bottom, on the wallpaper (page: desktop.html#<kind>).
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder}; // the app, and how to build a window
+use tauri::{menu::CheckMenuItem, AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder}; // the app, its tray tick, messages, and how to build a window
 use windows::core::{w, PCWSTR}; // wide text for Windows
 use windows::Win32::Foundation::{HWND, RECT}; // a window's number and place
 use windows::Win32::Graphics::Gdi::{CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, SelectObject, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS}; // a picture in memory
@@ -32,7 +32,7 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
         "halo" => (260.0, 260.0, 340.0, 320.0),
         "visualizer" => (660.0, 200.0, 620.0, 500.0),
         "done" => (120.0, 48.0, 60.0, 0.0),
-        "gallery" => (760.0, 640.0, 60.0, 380.0),
+        "gallery" => (760.0, 640.0, 120.0, 380.0), // starts below the Done button
         _ => return Err("unknown widget".into()),
     };
     let label = format!("desk-{kind}"); // the window's name
@@ -69,6 +69,10 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
         .always_on_top(kind == "done") // Done is always reachable
         .build()
         .map_err(|e| e.to_string())?;
+    // While the gallery is open the widgets are in edit mode.
+    if kind == "gallery" {
+        edit_while_open(&app, &window);
+    }
     // Owned by the desktop: "Show desktop" (Win + D) then leaves it where it is.
     if let (Ok(hwnd), false) = (window.hwnd(), kind == "gallery" || kind == "done") {
         unsafe {
@@ -78,6 +82,24 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
         }
     }
     Ok(())
+}
+
+// Turn edit mode on for as long as this gallery window lives. If it was already on, leave it on afterwards.
+fn edit_while_open(app: &AppHandle, gallery: &tauri::WebviewWindow) {
+    let tick = app.state::<CheckMenuItem<tauri::Wry>>().inner().clone(); // the tray line "Edit desktop widgets"
+    if tick.is_checked().unwrap_or(false) {
+        return; // the user had edit mode on: closing the gallery must not end it
+    }
+    let _ = tick.set_checked(true); // the tray shows the same state
+    let _ = app.emit("desk-edit", true); // the island page unlocks the widgets and shows Done
+    let app = app.clone(); // kept for later
+    gallery.on_window_event(move |event| {
+        // Gone by any road (the X, Alt+F4): lock the widgets again.
+        if let tauri::WindowEvent::Destroyed = event {
+            let _ = tick.set_checked(false);
+            let _ = app.emit("desk-edit", false);
+        }
+    });
 }
 
 // Send the calling widget to the very back, so the taskbar and every app are drawn over it.
