@@ -1,4 +1,4 @@
-// alerts.ts: the ALERT POP-UPS. The island tells you things on its own: a prayer coming and its time, a calendar event, rain on the way, a PC that is nearly full, a full battery. One box for all of them; each kind has its own colour and its own switch in Settings > Pop-ups.
+// alerts.ts: the ALERT POP-UPS. The island tells you things on its own: a prayer coming and its time, a calendar event, rain on the way, a PC that is nearly full, a full battery. One box for all of them; each kind has its own picture and its own switch in Settings > Pop-ups.
 import { invoke } from "@tauri-apps/api/core";
 import { registerActivity, showActivity, heldPill } from "../activities";
 import { getSetting } from "../settingsStore";
@@ -20,16 +20,13 @@ const ICONS: Record<Kind, string> = {
 // The box, built once; the activity manager puts it in the island.
 const box = document.createElement("div");
 box.id = "alert-popup";
-box.innerHTML = `<i><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></i><div><small></small><b></b></div><span></span>`;
+box.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><b></b><span></span>`;
 const icon = box.querySelector("path")!;
 const titleEl = box.querySelector("b")!;
-const labelEl = box.querySelector("small")!; // the small label over the title
-// The label of each kind.
-const LABELS: Record<Kind, string> = { prayer: "Prayer", event: "Calendar", rain: "Weather", pc: "System", battery: "Battery" };
 const stateEl = box.querySelector("span")!;
 const waitingPill = heldPill("Alert");
 // priority 32: above a to-do reminder. waits: a stronger pop-up only delays it.
-registerActivity({ id: "alert", priority: 32, waits: true, held: () => waitingPill, ms: 8000, element: box, size: () => ({ width: 340, height: 62 }) });
+registerActivity({ id: "alert", priority: 32, waits: true, held: () => waitingPill, ms: 8000, element: box, size: () => ({ width: 272, height: 46 }) });
 
 // Several alerts at once show one after the other.
 const queue: Alert[] = [];
@@ -40,7 +37,6 @@ function next(): void {
   if (!a) return;
   box.dataset.kind = a.kind;
   icon.setAttribute("d", ICONS[a.kind]);
-  labelEl.textContent = LABELS[a.kind];
   titleEl.textContent = a.title;
   stateEl.textContent = a.state;
   const ms = Number(getSetting("alertSeconds")) * 1000;

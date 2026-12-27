@@ -1,14 +1,5 @@
-/* ALERT POP-UPS (alerts.ts): an app-style icon, a small label over the words, and when. Calm: no glow. */
-#notch > #alert-popup { gap: 12px; padding: 0 20px 0 13px; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; } /* the row */
-#alert-popup { --tone: #5e5ce6; } /* prayer colour, and the default */
-#alert-popup[data-kind="event"] { --tone: #0a84ff; } /* calendar blue */
-#alert-popup[data-kind="rain"] { --tone: #32ade6; } /* sky blue */
-#alert-popup[data-kind="pc"] { --tone: #ff9f0a; } /* warning orange */
-#alert-popup[data-kind="battery"] { --tone: #30d158; } /* battery green */
-#alert-popup i { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: linear-gradient(to bottom, color-mix(in srgb, var(--tone), #fff 18%), var(--tone)); } /* the icon tile, like an app icon */
-#alert-popup svg { width: 24px; height: 24px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px #fff); } /* the white picture */
-#alert-popup div { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; line-height: 1.25; } /* label over title */
-#alert-popup small { font-size: 11.5px; color: #8e8e93; } /* the small grey label */
-#alert-popup b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14.5px; font-weight: 600; color: #fff; } /* the words */
-#alert-popup span { flex: none; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--tone); } /* when, or how much */
-#alert-popup[data-kind="prayer"] span { color: #8e8cff; } /* a lighter indigo, readable on black */
+/* ALERT POP-UPS (alerts.ts): the same plain look as the power and Bluetooth pop-ups: a small white picture, the words, and when. */
+#notch > #alert-popup { gap: 15px; padding: 0 20px 0 16px; color: #fff; } /* the row */
+#alert-popup svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px currentColor); } /* the picture */
+#alert-popup b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; font: 600 16px/1.2 system-ui, "Segoe UI", sans-serif; } /* the words */
+#alert-popup span { flex: none; font: 600 16px/1.2 system-ui, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; } /* when, or how much */
