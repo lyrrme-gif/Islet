@@ -12,12 +12,16 @@
 #include <winrt/Windows.UI.Xaml.Shapes.h>  // the Rectangle that is the taskbar background
 #include <cstdio>   // writing the log file
 #include <mutex>    // a lock, so two threads do not change the list at once
+#include <algorithm>  // smallest and biggest
+#include <cmath>    // distance between numbers
+#include <memory>   // shared pointers
 #include <string>   // text
 #include <thread>   // a second thread
 #include <vector>   // a list
 
 namespace wux = winrt::Windows::UI::Xaml;  // short name for the XAML part
 #include "blur.h"  // our blur brush
+#include "skin.h"  // the rounded pieces
 
 // let "do you support this interface?" answer yes for both versions of the callback
 namespace winrt {  // add to the winrt library
@@ -57,40 +61,87 @@ static int WantedLook() {  // read it now
 // an ARGB colour (see-through amount, red, green, blue)
 static winrt::Windows::UI::Color Colour(uint8_t a, uint8_t r, uint8_t g, uint8_t b) { return {a, r, g, b}; }
 
-// one taskbar piece we know about, with what it looked like before
+// one background rectangle of the taskbar, and what we did to it
 struct Piece {
     winrt::weak_ref<wux::Shapes::Shape> shape;  // the rectangle (weak: does not keep it alive)
     winrt::Windows::Foundation::IInspectable old{nullptr};  // its own paint from before
-    bool line = false;  // true = the thin top edge line, false = the background
+    bool line = false;       // true = the thin top edge line
+    int look = 0;            // the look it has now (0 = untouched)
+    std::vector<Box> boxes;  // the rounded pieces drawn now
 };
 
-// paint one piece with a look (must run on the taskbar's own thread)
-static void Paint(wux::Shapes::Shape const& shape, Piece const& piece, int look) {  // shape, what we know, wanted look
+using Parts = std::vector<winrt::weak_ref<wux::FrameworkElement>>;  // a list of screen elements
+
+// grow "left" and "right" to cover one element, measured from the background rectangle
+static void Cover(wux::FrameworkElement const& part, wux::Shapes::Shape const& back, float& left, float& right) {
+    if (part.Visibility() != wux::Visibility::Visible || part.ActualWidth() < 1) return;  // not on screen
+    auto at = part.TransformToVisual(back).TransformPoint({0, 0});  // where its left edge is
+    float x = at.X, end = x + static_cast<float>(part.ActualWidth());  // left and right edge
+    if (x < -1 || end > back.ActualWidth() + 1) return;  // parked outside the screen
+    left = (std::min)(left, x);  // widen to the left
+    right = (std::max)(right, end);  // and to the right
+}  // end of Cover
+
+// work out where the rounded pieces go
+static std::vector<Box> Layout(wux::Shapes::Shape const& back, Parts const& apps, Parts const& trays) {
+    float width = static_cast<float>(back.ActualWidth()), height = static_cast<float>(back.ActualHeight());  // size of the bar
+    if (width < 1 || height < 1) return {};  // not shown yet
+    if (width < 600) return {{0, 0, width, height}};  // a small pop-up background: one piece
+    std::vector<Box> boxes;  // the answer
+    for (auto const* list : {&apps, &trays}) {  // first the apps, then the tray
+        float left = width, right = 0;  // nothing found yet
+        for (auto const& weak : *list) {  // each known element
+            auto part = weak.get();  // still alive?
+            if (!part || part.XamlRoot() != back.XamlRoot()) continue;  // gone, or on another screen
+            if (list == &trays) { Cover(part, back, left, right); continue; }  // the tray is one block
+            int count = wux::Media::VisualTreeHelper::GetChildrenCount(part);  // the app buttons
+            for (int i = 0; i < count; i++)  // each button
+                if (auto child = wux::Media::VisualTreeHelper::GetChild(part, i).try_as<wux::FrameworkElement>()) Cover(child, back, left, right);  // cover it
+        }  // end of elements
+        if (right > left) {  // something was found
+            float x = (std::max)(4.0f, left - 8), end = (std::min)(width - 4, right + 8);  // a little space around
+            boxes.push_back({x, 4, end - x, height - 8});  // one floating piece
+        }  // end of if
+    }  // end of lists
+    if (boxes.empty()) boxes.push_back({8, 4, width - 16, height - 8});  // nothing found: one long rounded bar
+    return boxes;  // done
+}  // end of Layout
+
+// bring one rectangle up to date (must run on the taskbar's own thread)
+static void Update(Piece& piece, int look, Parts const& apps, Parts const& trays) {
     try {  // never let an error reach Explorer
+        auto shape = piece.shape.get();  // still there?
+        if (!shape) return;  // no
         auto property = wux::Shapes::Shape::FillProperty();  // the "what am I filled with" setting
-        if (look != 1 && look != 2) {  // off: put the old paint back
-            if (piece.old == wux::DependencyProperty::UnsetValue()) shape.ClearValue(property);  // had none of its own
+        if (look != 1 && look != 2) {  // off
+            if (!piece.look) return;  // never touched
+            wux::Hosting::ElementCompositionPreview::SetElementChildVisual(shape, nullptr);  // remove our pieces
+            if (piece.old == wux::DependencyProperty::UnsetValue()) shape.ClearValue(property);  // had no paint of its own
             else shape.SetValue(property, piece.old);  // had one: set it again
-        } else if (piece.line) {  // the thin edge line
-            shape.Fill(wux::Media::SolidColorBrush(Colour(look == 1 ? 96 : 64, 255, 255, 255)));  // faint white
-        } else {  // the background
-            auto engine = wux::Hosting::ElementCompositionPreview::GetElementVisual(shape).Compositor();  // the drawing engine
-            auto brush = look == 1  // which look?
-                ? winrt::make<Blur>(engine, 3.0f, 0.06f, 1.0f, 1.0f, 1.0f)  // glass: light blur, a touch of white
-                : winrt::make<Blur>(engine, 24.0f, 0.30f, 0.87f, 0.90f, 0.94f);  // frost: heavy blur, icy white
-            shape.Fill(brush);  // paint it
-        }  // end of choice
+            piece.look = 0; piece.boxes.clear();  // forget
+            return;  // done
+        }  // end of off
+        auto boxes = piece.line ? std::vector<Box>{} : Layout(shape, apps, trays);  // where the pieces go (the line has none)
+        if (piece.look == look && Same(boxes, piece.boxes)) return;  // nothing changed
+        shape.Fill(wux::Media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));  // hide Windows' own paint
+        if (!piece.line) {  // the background gets our pieces
+            auto compositor = wux::Hosting::ElementCompositionPreview::GetElementVisual(shape).Compositor();  // the drawing engine
+            wux::Hosting::ElementCompositionPreview::SetElementChildVisual(shape, Draw(compositor, boxes, look));  // show them
+            for (auto const& box : boxes) Log(L"piece x=" + std::to_wstring((int)box.x) + L" w=" + std::to_wstring((int)box.w));  // note them
+        }  // end of if
+        piece.look = look; piece.boxes = boxes;  // remember what is on screen
     } catch (winrt::hresult_error const& error) {  // something failed
         Log(L"paint error " + std::wstring(error.message()));  // note what
     }  // end of try
-}  // end of Paint
+}  // end of Update
 
 // the object Windows creates inside Explorer
 struct Tap : winrt::implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2, winrt::non_agile> {
     winrt::com_ptr<IXamlDiagnostics> diagnostics;  // turns an element's number into the real element
     winrt::com_ptr<IVisualTreeService3> tree;      // tells us which elements exist
-    std::mutex lock;                               // guards the list below
-    std::vector<Piece> pieces;                     // every taskbar piece we found
+    std::mutex lock;                               // guards the lists below
+    std::vector<std::shared_ptr<Piece>> pieces;    // every background we found
+    Parts apps, trays;                             // the app button row and the tray
 
     HRESULT __stdcall SetSite(IUnknown* site) noexcept override {  // Windows gives us its debugging object
         if (!site) return S_OK;  // nothing given: nothing to do
@@ -111,43 +162,38 @@ struct Tap : winrt::implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2
         CreateMutexW(nullptr, FALSE, L"Local\\IsletTaskbarTapAlive");  // a flag: "already loaded", so Islet does not load it twice
         HRESULT hr = tree->AdviseVisualTreeChange(this);  // report every element, now and later
         Log(L"watching, result " + std::to_wstring(hr));  // note whether it worked
-        int shown = WantedLook();  // the look new pieces already got
         for (;;) {  // forever
-            Sleep(500);  // twice a second (costs next to nothing)
+            Sleep(250);  // four times a second: follow apps opening and closing
             int look = WantedLook();  // what does Islet want?
-            if (look == shown) continue;  // no change
-            shown = look;  // remember it
-            Repaint(look);  // change every piece
-        }  // end of loop
+            std::lock_guard<std::mutex> guard(lock);  // hold the lock for this round
+            for (auto const& piece : pieces) {  // each background
+                auto shape = piece->shape.get();  // still there?
+                if (!shape) continue;  // no
+                winrt::com_ptr<Tap> self; self.copy_from(this);  // keep ourselves alive for the job
+                shape.Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Low, [self, piece, look] {  // on its thread
+                    std::lock_guard<std::mutex> inner(self->lock);  // the lists must not change meanwhile
+                    Update(*piece, look, self->apps, self->trays);  // bring it up to date
+                });  // end of the job
+            }  // end of loop
+        }  // end of forever
     }  // end of Run
-
-    void Repaint(int look) {  // give every piece the new look
-        std::lock_guard<std::mutex> guard(lock);  // hold the lock until the function ends
-        for (auto& piece : pieces) {  // go through the list
-            auto shape = piece.shape.get();  // is the rectangle still there?
-            if (!shape) continue;  // no: skip it
-            Piece copy = piece;  // a copy for the other thread
-            shape.Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [shape, copy, look] { Paint(shape, copy, look); });  // on its thread
-        }  // end of loop
-        Log(L"look " + std::to_wstring(look));  // note it
-    }  // end of Repaint
 
     HRESULT __stdcall OnVisualTreeChange(ParentChildRelation, VisualElement element, VisualMutationType change) noexcept override {  // one element appeared or left
         if (change != Add || !element.Name) return S_OK;  // only new, named elements
         bool line = wcscmp(element.Name, L"BackgroundStroke") == 0;  // the edge line?
-        if (!line && wcscmp(element.Name, L"BackgroundFill") != 0) return S_OK;  // neither line nor background
+        bool back = wcscmp(element.Name, L"BackgroundFill") == 0;  // the background?
+        bool row = wcscmp(element.Name, L"TaskbarFrameRepeater") == 0;  // the row of app buttons?
+        bool tray = wcscmp(element.Name, L"SystemTrayFrameGrid") == 0;  // the tray?
+        if (!line && !back && !row && !tray) return S_OK;  // nothing we care about
         try {  // never let an error reach Explorer
             winrt::Windows::Foundation::IInspectable object;  // the real element goes here
             winrt::check_hresult(diagnostics->GetIInspectableFromHandle(element.Handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(object))));  // number to element
-            auto shape = object.try_as<wux::Shapes::Shape>();  // is it a shape that can be painted?
-            if (!shape) return S_OK;  // no: leave it
-            Piece piece{winrt::make_weak(shape), shape.ReadLocalValue(wux::Shapes::Shape::FillProperty()), line};  // remember it
-            {  // only while adding to the list
-                std::lock_guard<std::mutex> guard(lock);  // hold the lock
-                pieces.push_back(piece);  // add it
-            }  // lock released
-            int look = WantedLook();  // what does Islet want?
-            if (look) Paint(shape, piece, look);  // paint the new piece straight away
+            std::lock_guard<std::mutex> guard(lock);  // hold the lock
+            if (row || tray) {  // remember where apps and tray are
+                if (auto part = object.try_as<wux::FrameworkElement>()) (row ? apps : trays).push_back(winrt::make_weak(part));  // add it
+            } else if (auto shape = object.try_as<wux::Shapes::Shape>()) {  // a rectangle to paint
+                pieces.push_back(std::make_shared<Piece>(Piece{winrt::make_weak(shape), shape.ReadLocalValue(wux::Shapes::Shape::FillProperty()), line}));  // add it
+            }  // end of choice
         } catch (winrt::hresult_error const& error) {  // something failed
             Log(L"error " + std::wstring(error.message()));  // note what
         }  // end of try
