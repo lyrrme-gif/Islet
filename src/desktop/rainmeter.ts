@@ -19,11 +19,11 @@ export const SKINS: Record<string, (card: HTMLElement) => void> = {
   visualizer: (card) => {
     card.innerHTML = '<div id="notch"><canvas></canvas></div>'; // the wave looks for a box called "notch" to stand in
     const box = card.querySelector<HTMLElement>("#notch")!, canvas = box.querySelector("canvas")!;
-    box.getBoundingClientRect = () => { const c = canvas.getBoundingClientRect(); return new DOMRect(c.left, c.top, canvas.clientWidth, 64); }; // flat bottom edge 64 px down the canvas, even when shrunk
-    const draw = createWave(canvas);
+    box.getBoundingClientRect = () => { const c = canvas.getBoundingClientRect(); return new DOMRect(c.left, c.top, canvas.clientWidth, 140); }; // flat bottom edge 140 px down the canvas, even when shrunk
+    const draw = createWave(canvas, 2.3); // taller hills than on the island
     let level = 0; // loudness, 0 to 1
     void listen<number>("audio-level", ({ payload }) => { level = payload; }).catch(() => {});
-    const step = (time: number) => { requestAnimationFrame(step); draw({ time, playing: level > 0.005, level, palette: { a: [240, 190, 165], b: [242, 228, 182] } }); }; // warm sand colours
+    const step = (time: number) => { requestAnimationFrame(step); draw({ time, playing: level > 0.005, level, palette: { a: [255, 255, 255], b: [255, 255, 255] } }); }; // always white
     requestAnimationFrame(step);
   },
   // The huge spaced day name, the date and the time under it.

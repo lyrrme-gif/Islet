@@ -8,7 +8,7 @@ import { glassSwell, SWELL_PX, SWELL_SPREAD } from "../glass/glass"; // where th
 import type { Palette } from "./coverColour"; // the two cover colours
 
 const HILL = 36; // the tallest hill can reach this many pixels above the bottom edge
-const CANVAS_H = 64; // the canvas is taller than the hills: the extra room is for the water, so a peak is never cut flat at the top
+const CANVAS_H = 140; // the canvas is taller than the hills: the extra room is for the water, so a peak is never cut flat at the top
 const EXTRA = 20; // extra canvas room BELOW the bottom edge, for the swelling glass edge (it swells at most 16 px)
 const STEP = 2; // the outline is measured every 2 pixels, so the curve looks smooth and not like straight pieces
 const FLOOR = 0.6; // the wave is never thinner than this (pixels) on the flat part, so the line never vanishes in a calm moment
@@ -56,7 +56,8 @@ const mix = (c: number[], k: number): number[] => [c[0] + (255 - c[0]) * k, c[1]
 const unit = (v: number): number => Math.min(1, Math.max(0, v)); // keep a number inside 0..1
 
 // Makes the drawing function for one canvas. The returned function is called on every frame.
-export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => void {
+export function createWave(canvas: HTMLCanvasElement, tall = 1): (input: WaveInput) => void {
+  const high = HILL * tall; // the tallest hill of this canvas (the desktop widget asks for taller ones)
   const ctx = canvas.getContext("2d")!; // the pen
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)"); // true when the person wants no motion (then the water ignores the mouse and the show has no beat effects)
   let width = 0; // the width the canvas was last sized for, in CSS pixels
@@ -133,11 +134,11 @@ export function createWave(canvas: HTMLCanvasElement): (input: WaveInput) => voi
       const u = Math.min(i * STEP, w) / w; // position across, 0 (left) to 1 (right)
       const envelope = Math.pow(Math.sin(Math.PI * inner(Math.min(i * STEP, w))), 1.3); // 0 over both rounded corners and tall in the middle, so the wave never pokes out of (or gets sliced by) the island's rounded corners
       const s = 0.5 * Math.sin(u * 7 + phase) + 0.3 * Math.sin(u * 13 - phase * 1.3 + 1.7) + 0.2 * Math.sin(u * 3 + phase * 0.7 + 0.5); // three slow sine waves added: the hills (between -1 and 1)
-      hill[i] = HILL * envelope * (0.1 + 0.9 * amp * Math.pow(unit(0.5 + 0.9 * s), 1.4)); // the hill height here, always a little above the edge (the sines rarely add up to their full height, so they are stretched by 0.9 and the power 1.4 makes the peaks stand out and the valleys deeper)
+      hill[i] = high * envelope * (0.1 + 0.9 * amp * Math.pow(unit(0.5 + 0.9 * s), 1.4)); // the hill height here, always a little above the edge (the sines rarely add up to their full height, so they are stretched by 0.9 and the power 1.4 makes the peaks stand out and the valleys deeper)
       const sM = 0.5 * Math.sin(u * 5 - phase2 + 2.1) + 0.3 * Math.sin(u * 11 + phase2 * 1.4) + 0.2 * Math.sin(u * 2.5 - phase2 * 0.6 + 4); // the middle layer: other lengths, other direction, so it slides against the front one
       const sB = 0.5 * Math.sin(u * 3.5 + phase2 * 0.8 + 0.7) + 0.3 * Math.sin(u * 8 - phase2 * 1.1 + 3.1) + 0.2 * Math.sin(u * 1.8 + phase2 * 0.5); // the back layer: long, lazy hills
-      hillM[i] = HILL * 1.12 * envelope * (0.12 + 0.88 * amp * Math.pow(unit(0.5 + 0.9 * sM), 1.4)); // a bit taller than the front
-      hillB[i] = HILL * 1.3 * envelope * (0.14 + 0.86 * amp * Math.pow(unit(0.5 + 0.9 * sB), 1.3)); // the tallest, mostly behind
+      hillM[i] = high * 1.12 * envelope * (0.12 + 0.88 * amp * Math.pow(unit(0.5 + 0.9 * sM), 1.4)); // a bit taller than the front
+      hillB[i] = high * 1.3 * envelope * (0.14 + 0.86 * amp * Math.pow(unit(0.5 + 0.9 * sB), 1.3)); // the tallest, mostly behind
     }
 
     // ---- the beat: the sound jumps above its own average ----
