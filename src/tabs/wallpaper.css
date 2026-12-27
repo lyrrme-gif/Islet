@@ -316,3 +316,4 @@
 .wp-fit[hidden] { display: none; }
 .wp-fit button { border: 0; border-radius: 12px; padding: 5px 9px; background: none; color: #fff; font: inherit; font-size: 11px; opacity: 0.7; cursor: pointer; }
 .wp-fit button[data-on="true"] { background: rgb(255 255 255 / 0.2); opacity: 1; }
+.wp-screens { align-self: flex-start; margin-top: 4px; } /* the screen choice row */

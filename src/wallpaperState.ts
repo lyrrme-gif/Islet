@@ -48,6 +48,31 @@ function save(): void {
   }
 }
 
+// Which video was chosen for which screen: "all" for every screen, "own" for screens with their own choice ("" = none there).
+export type ScreenPlan = { all: string; own: Record<string, string> };
+const PLAN_KEY = "islet-wallpaper-screens";
+
+// The saved plan (nothing saved or broken = null).
+export function getPlan(): ScreenPlan | null {
+  try {
+    const plan = JSON.parse(localStorage.getItem(PLAN_KEY) ?? "null") as ScreenPlan | null;
+    return plan && typeof plan.all === "string" && typeof plan.own === "object" ? plan : null;
+  } catch {
+    return null;
+  }
+}
+
+// Remember a choice. screen = null: every screen (the single choices are forgotten).
+export function setPlan(screen: number | null, path: string): void {
+  const plan = getPlan() ?? { all: live, own: {} };
+  const next: ScreenPlan = screen === null ? { all: path, own: {} } : { all: plan.all, own: { ...plan.own, [screen]: path } };
+  try {
+    localStorage.setItem(PLAN_KEY, JSON.stringify(next));
+  } catch {
+    // Storage blocked: not remembered.
+  }
+}
+
 // The path of the live video that plays right now (empty = none). Only kept while the app runs: a restarted app has no live window until wallpaperBoot.ts starts one.
 let live = "";
 

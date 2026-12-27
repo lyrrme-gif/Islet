@@ -76,6 +76,7 @@
       if (path) {
         // Tauri's asset address on Windows is http://asset.localhost/ followed by the path with special characters turned into %xx codes.
         video.src = "http://asset.localhost/" + encodeURIComponent(path);
+        video.dataset.path = path;
       }
 
       // The name under which the tab saves the fit chosen for each video (same as in src/wallpaperState.ts).
@@ -83,6 +84,9 @@
 
       // wallpaper.rs calls this to change the video while the window stays. When the new file has loaded, "loadeddata" applies the settings and the pause rules again.
       window.__setPath = function (next) {
+        // Already playing it: do not start it again.
+        if (video.dataset.path === next) return;
+        video.dataset.path = next;
         video.src = "http://asset.localhost/" + encodeURIComponent(next);
       };
 
@@ -132,7 +136,7 @@
         const speed = Number(s.wallpaperSpeed) > 0 ? Number(s.wallpaperSpeed) : 1;
         video.playbackRate = speed;
         // Sound: only when the setting says "off" for mute. Everything else (also nothing saved) keeps the video silent.
-        if (s.wallpaperMute === "off") {
+        if (s.wallpaperMute === "off" && window.__WALLPAPER_MAIN__ !== false) { // only the main screen has sound
           // Ask for sound, then play again. Windows may refuse sound before the user clicked something; then go back to silent so the video keeps playing.
           video.muted = false;
           video.play().catch(function () { video.muted = true; });
@@ -308,6 +312,7 @@
       // Apply once now, and again when the video has loaded (the speed is reset by some players when a new file loads).
       // Tell the desktop music widget where the video is, so it can play the same picture behind its glass.
       function tellClock() {
+        if (window.__WALLPAPER_MAIN__ === false) return; // the widgets are on the main screen: only its video counts
         const clock = { time: video.currentTime, at: Date.now(), playing: !video.paused, rate: video.playbackRate, fit: video.style.objectFit || "contain", blur: Number(readSettings().wallpaperBlur) || 0, dim: Number(dim.style.opacity) || 0, scene: sceneOn, app: state.app === true }; // everything the widget needs to draw the same
         localStorage.setItem("islet-wallpaper-clock", JSON.stringify(clock)); // the widget pages share this storage
       }

@@ -5,7 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 // Read the settings.
 import { getSetting } from "./settingsStore";
 // The remembered last wallpaper, and the place that says which live video plays.
-import { getLast, setLast, setLive } from "./wallpaperState";
+import { getLast, setLive, getPlan } from "./wallpaperState";
 
 // One file of a folder list, as wallpaper.rs sends it (only the path matters here).
 type WallFile = { path: string };
@@ -18,20 +18,24 @@ export async function initWallpaperBoot(): Promise<void> {
   const last = getLast();
   // Only a live video is started again (a picture wallpaper is kept by Windows itself).
   if (last.kind !== "video" || !last.path) return;
-  // Reading the folder and starting the window can fail, so guard it. A failure just means: no live wallpaper this time.
-  try {
+  // What goes where (a save from before the screen choice has no plan: the last video was on every screen).
+  const plan = getPlan() ?? { all: last.path, own: {} };
+  // Start one choice. Reading the folder and starting the window can fail; a failure just means no live wallpaper there this time.
+  const begin = async (path: string, screen: number | null): Promise<void> => {
     // The folder the video lives in (everything before the last slash).
-    const folder = last.path.replace(/[\\/][^\\/]*$/, "");
-    // Ask Rust for the videos of that folder.
+    const folder = path.replace(/[\\/][^\\/]*$/, "");
     const files = await invoke<WallFile[]>("wallpaper_list", { folder, kind: "video" });
-    // The video is gone (moved or deleted): forget it and stay with the normal wallpaper.
-    if (!files.some((file) => file.path.toLowerCase() === last.path.toLowerCase())) {
-      setLast("none", "");
-      return;
+    // The video is gone (moved or deleted): leave the normal wallpaper.
+    if (!files.some((file) => file.path.toLowerCase() === path.toLowerCase())) return;
+    await invoke("wallpaper_start", { path, screen });
+    setLive(path);
+  };
+  try {
+    if (plan.all) await begin(plan.all, null);
+    for (const [screen, path] of Object.entries(plan.own)) {
+      if (path) await begin(path, Number(screen));
+      else await invoke("wallpaper_stop", { screen: Number(screen) });
     }
-    // Start the live wallpaper, and remember that it plays.
-    await invoke("wallpaper_start", { path: last.path });
-    setLive(last.path);
   } catch {
     // Could not start: leave everything as it is.
   }

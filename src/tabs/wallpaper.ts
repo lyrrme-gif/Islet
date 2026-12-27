@@ -14,7 +14,7 @@ import { invoke } from "@tauri-apps/api/core";
 // Read and write one setting (the videos folder).
 import { getSetting, setSetting, onSettingChange } from "../settingsStore";
 // What the tab remembers: the live video that plays, the last wallpaper used, and the favourites.
-import { getLive, setLive, getLast, setLast, isFavourite, toggleFavourite, getFit, setFit, type VideoFit } from "../wallpaperState";
+import { getLive, setLive, getLast, setLast, isFavourite, toggleFavourite, getFit, setFit, getPlan, setPlan, type VideoFit } from "../wallpaperState";
 
 // One video, as wallpaper.rs sends it.
 type WallFile = { name: string; path: string; size: number };
@@ -41,6 +41,15 @@ let videosBtn: HTMLButtonElement;
 let picturesBtn: HTMLButtonElement;
 // The picture that was set as the Windows wallpaper from this tab (empty = none). It is only kept while the app runs.
 let currentPic = "";
+// Which screen a click changes: null = all of them, else the screen's number.
+let screen: number | null = null;
+// The video chosen for that screen ("" = none).
+function shownHere(): string {
+  const plan = getPlan();
+  if (!plan || getLive() === "") return getLive();
+  return screen === null ? plan.all : plan.own[screen] ?? plan.all;
+}
+
 // The video that is playing as the wallpaper right now (empty = none). It is only kept while the app runs.
 let current = "";
 // The list now on screen, as a short text, so an unchanged list is not drawn again.
@@ -107,19 +116,19 @@ function folder(): string {
 // Mark the lit picture (the playing video, or the picture set last), and enable or disable the stop button.
 function paintCurrent(): void {
   // Take over what the rest of the app knows: the live video that plays now (the app may have started it at launch) and the last picture set.
-  current = getLive();
+  current = shownHere();
   currentPic = getLast().kind === "picture" ? getLast().path : "";
   // Which path counts as "lit" in the shown section.
   const lit = section === "video" ? current : currentPic;
   // Every picture is lit when its path is that one.
   for (const tile of grid.querySelectorAll<HTMLElement>(".wp-tile")) tile.dataset.on = String(lit !== "" && tile.dataset.path === lit);
   // The fit buttons: only for a playing video; the one in use is lit.
-  const fitRow = page.querySelector<HTMLElement>(".wp-fit")!;
+  const fitRow = page.querySelector<HTMLElement>(".wp-fit:not(.wp-screens)")!;
   fitRow.hidden = section !== "video" || current === "";
   const fit = getFit(current) ?? String(getSetting("wallpaperDefaultFit") ?? "fit");
   for (const button of fitRow.querySelectorAll<HTMLButtonElement>("button")) button.dataset.on = String(button.dataset.fit === fit);
   // The stop button only works while a live video plays (it never touches a normal picture wallpaper).
-  stopBtn.disabled = current === "";
+  stopBtn.disabled = screen === null ? getLive() === "" : current === "";
   // The switch buttons: the one of the shown section is lit.
   videosBtn.dataset.on = String(section === "video");
   picturesBtn.dataset.on = String(section === "picture");
@@ -271,7 +280,8 @@ async function refresh(): Promise<void> {
 async function apply(file: WallFile): Promise<void> {
   // Ask Rust to open the wallpaper window with this file.
   try {
-    await invoke("wallpaper_start", { path: file.path });
+    await invoke("wallpaper_start", { path: file.path, screen });
+    setPlan(screen, file.path);
     // It works: remember it (for the next start too) and light its picture.
     setLive(file.path);
     setLast("video", file.path);
@@ -291,6 +301,7 @@ async function applyPicture(file: WallFile): Promise<void> {
     // No live video plays any more; this picture is the wallpaper now (remembered, so the next start does not bring a video back).
     setLive("");
     setLast("picture", file.path);
+    setPlan(null, "");
     current = "";
     currentPic = file.path;
     paintCurrent();
@@ -337,11 +348,14 @@ async function restoreLockScreen(): Promise<void> {
 // Stop the live wallpaper (the normal picture of Windows shows again).
 async function stop(): Promise<void> {
   // Ask Rust to close the wallpaper window.
-  await invoke("wallpaper_stop").catch(() => {});
-  // Nothing plays any more (remembered, so the next start stays with the normal wallpaper).
-  setLive("");
-  setLast("none", "");
-  current = "";
+  await invoke("wallpaper_stop", { screen }).catch(() => {});
+  setPlan(screen, "");
+  // Nothing plays anywhere any more (remembered, so the next start stays with the normal wallpaper).
+  const plan = getPlan();
+  if (!plan || (!plan.all && !Object.values(plan.own).some(Boolean))) {
+    setLive("");
+    setLast("none", "");
+  }
   paintCurrent();
 }
 
@@ -377,6 +391,27 @@ function pick(move: "prev" | "next" | "random"): void {
   grid.querySelector<HTMLElement>(`[data-path="${CSS.escape(file.path)}"]`)?.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
 }
 
+// The buttons "All screens / Screen 1 / Screen 2 ...": only with two screens or more, and only for videos.
+async function paintScreens(): Promise<void> {
+  const row = page.querySelector<HTMLElement>(".wp-screens")!;
+  const screens = await invoke<unknown[]>("screen_list").catch(() => []);
+  if (screen !== null && screen >= screens.length) screen = null; // that screen was unplugged
+  row.hidden = screens.length < 2 || section !== "video";
+  row.textContent = "";
+  for (const value of [null, ...screens.map((_, i) => i)]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = value === null ? "All screens" : `Screen ${value + 1}`;
+    button.dataset.on = String(value === screen);
+    button.addEventListener("click", () => {
+      screen = value;
+      void paintScreens();
+      paintCurrent();
+    });
+    row.appendChild(button);
+  }
+}
+
 // Show the other section (Videos or Pictures): remember it, clear the old list and read the new folder.
 function switchTo(next: Section): void {
   // Same section: nothing to do.
@@ -391,6 +426,7 @@ function switchTo(next: Section): void {
   grid.textContent = "";
   // Light the right switch button.
   paintCurrent();
+  void paintScreens();
   // Read the new section's folder.
   void refresh();
 }
@@ -443,6 +479,7 @@ export const wallpaperTab: Tab = {
         <button class="wp-restore" type="button" title="Put the old lock screen picture back" hidden></button>
         <button class="wp-stop" type="button" title="Stop the live wallpaper"></button>
       </div>
+      <div class="wp-fit wp-screens" title="Which screen a click changes" hidden></div>
       <div class="wp-note"></div>
       <div class="wp-grid"></div>`;
     // Find the parts (a missing one is a mistake in the code above, so say it loudly).
@@ -538,6 +575,7 @@ export const wallpaperTab: Tab = {
     if (on) {
       void refresh();
       void refreshRestore();
+      void paintScreens();
     }
   },
 };
