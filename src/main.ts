@@ -45,6 +45,8 @@ import { initWifi, showWifi } from "./popups/wifi";
 import { initTodoReminder, testTodoReminder } from "./popups/todoreminder";
 // Bring in the alert pop-ups.
 import { initAlerts, testAlert } from "./popups/alerts";
+// Bring in the desktop widgets' switches.
+import { initDesktopWidgets } from "./desktop/boot";
 // Bring in the startup animation.
 import { initIntro, playIntro } from "./popups/intro";
 // Bring in the drag-a-file-onto-the-pill helper: it opens the island on the Clipboard tab while a file is dragged over the pill.
@@ -270,6 +272,8 @@ initWifi();
 initTodoReminder();
 // Start the alert pop-ups (prayers, events, rain, PC, battery).
 initAlerts();
+// Open the desktop widgets that are switched on.
+initDesktopWidgets();
 // The startup animation (handwritten name) and its console test notch.intro().
 initIntro();
 // Start the drag-a-file-onto-the-pill helper (after the tabs exist, it only reacts to dragging, so it can start here).

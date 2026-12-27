@@ -1,0 +1,22 @@
+/* The desktop widgets (desktop.html). One see-through window holds one card. */
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; color: #fff; } /* only the card shows */
+body { padding: 8px; box-sizing: border-box; } /* room for the soft edge */
+#card { height: 100%; box-sizing: border-box; padding: 14px; border-radius: 22px; background: rgba(16, 16, 20, 0.72); box-shadow: 0 0 0 1px #ffffff1f inset, 0 2px 8px #00000059; cursor: move; } /* the glass card */
+.clock { display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: "Cormorant Garamond", Constantia, Georgia, serif; } /* classic type */
+.clock svg { width: 180px; height: 180px; } /* the round face */
+.clock .face { fill: #f4ecd8; stroke: #b8975a; stroke-width: 6; } /* cream with a brass rim */
+.clock .tick { stroke: #6b6255; stroke-width: 1; } .clock .hour-tick { stroke: #221d16; stroke-width: 2.5; } /* the marks */
+.clock text { fill: #221d16; font-size: 17px; text-anchor: middle; } /* Roman numbers */
+.clock .h, .clock .m, .clock .s { stroke: #1a1611; stroke-linecap: round; } .clock .h { stroke-width: 5; } .clock .m { stroke-width: 3; } .clock .s { stroke: #a4372b; stroke-width: 1.4; } /* the hands */
+.clock .pin { fill: #b8975a; } /* the middle */
+.clock strong { display: none; font-size: 68px; font-weight: 400; line-height: 1.1; font-variant-numeric: tabular-nums; } /* digital time */
+.clock span { margin-top: 8px; font-size: 16px; opacity: 0.85; } /* the date */
+.clock[data-style="digital"] svg { display: none; } .clock[data-style="digital"] strong { display: block; } /* the digital look */
+.music { display: flex; gap: 14px; align-items: center; } /* cover, then words */
+.music .art { flex: none; width: 96px; height: 96px; border-radius: 14px; background: #2c2c34 center / cover; display: grid; place-items: center; font-style: normal; font-size: 30px; } /* the cover */
+.music div { flex: 1; min-width: 0; } .music b, .music span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* long names are cut */
+.music b { font-size: 15px; } .music span { font-size: 12.5px; color: #a8a8b0; min-height: 17px; } /* title and artist */
+.music nav { display: flex; gap: 8px; margin-top: 10px; } /* the buttons */
+.music button { width: 40px; height: 30px; border: 0; border-radius: 9px; background: #ffffff1a; color: #fff; font-size: 14px; cursor: pointer; } .music button:hover { background: #ffffff33; } /* one button */
+.system { display: flex; flex-direction: column; justify-content: center; gap: 10px; } /* three rows */
+.system div { display: flex; justify-content: space-between; font-size: 13px; padding-bottom: 7px; background: linear-gradient(to right, #6ea8ff var(--part, 0%), #ffffff22 var(--part, 0%)) bottom / 100% 4px no-repeat; } /* a row with its bar */

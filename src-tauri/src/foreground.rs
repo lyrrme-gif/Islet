@@ -80,6 +80,10 @@ fn look(app: &AppHandle) -> Option<(bool, bool)> {
         GetWindowThreadProcessId(hwnd, Some(&mut pid));
         // One of our own windows (the island window after a click, the settings window): keep the old answer, so clicking the island never counts as "left the app".
         if pid == std::process::id() {
+            // A desktop widget was clicked: the user is on the desktop.
+            if app.webview_windows().iter().any(|(label, w)| label.starts_with("desk-") && w.hwnd().is_ok_and(|h| h.0 as isize == hwnd.0 as isize)) {
+                return Some((true, false));
+            }
             return when_unsure();
         }
         // A minimized or hidden window can stay "in front" after a click on its taskbar button: nothing of it is on screen, so this is the desktop.

@@ -201,4 +201,5 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - Wallpaper has its own page: folders, look, sound, and when it pauses (now also: full screen On by default, focused app Off by default).
 - Settings window: grouped pages with icons, search, a live island preview, picture tiles for Look and Theme.
 - Settings previews run your real island: scene buttons per page, and the island reacts to your mouse.
+- Desktop widgets (page Desktop widgets): Clock (deskClock On), Clock style (deskClockStyle Classic | Digital), Music (deskMusic On), System (deskSystem On). Code: src/desktop/, src-tauri/src/deskwidgets.rs.
 - Home widgets (Edit on Home to add): Next up, Disk, Today (src/home/morewidgets.ts + .css). No settings.
