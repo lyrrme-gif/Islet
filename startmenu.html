@@ -3,29 +3,43 @@
 <html lang="en"><head><meta charset="UTF-8" />
 <style>
   * { box-sizing: border-box; margin: 0; user-select: none; } /* sizes include padding */
-  body { height: 100vh; display: flex; flex-direction: column; color: #fff; font: 13px "Segoe UI", sans-serif; overflow: hidden; text-shadow: 0 0 3px rgba(0,0,0,.7); } /* words stay readable on glass */
+  body { height: 100vh; display: flex; flex-direction: column; color: #fff; font: 13px "Segoe UI", sans-serif; border-radius: 24px; overflow: hidden; text-shadow: 0 0 3px rgba(0,0,0,.7); } /* round corners */
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; } /* the glass, behind everything */
-  input { margin: 20px 28px 8px; padding: 10px 14px; border: 0; border-radius: 10px; background: rgba(255,255,255,.08); color: #fff; font: inherit; outline: 0; } /* search */
-  main { flex: 1; overflow-y: auto; padding: 0 20px; } /* the scrolling list */
-  main::-webkit-scrollbar { width: 6px; } /* thin scrollbar */
-  main::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 3px; } /* soft and see-through */
-  h2 { font-size: 13px; margin: 14px 10px 8px; } /* section names */
-  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; } /* six a row */
-  button { border: 0; background: none; color: inherit; font: inherit; border-radius: 8px; cursor: pointer; } /* plain buttons */
-  button:hover { background: rgba(255,255,255,.12); } /* under the cursor */
-  .app { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 2px; min-width: 0; } /* one app */
-  .app img { width: 36px; height: 36px; filter: drop-shadow(0 0 .5px rgba(0,0,0,.4)); } /* soft edge */
-  .app span { width: 100%; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } /* long names */
-  footer { display: flex; gap: 4px; padding: 10px 28px; align-items: center; } /* bottom row */
-  footer button { padding: 8px 10px; } /* roomy */
+  input { margin: 22px 40px 14px; padding: 9px 14px; border: 0; border-radius: 10px; background: rgba(255,255,255,.08); color: #fff; font: inherit; outline: 0; } /* search */
+  button { border: 0; background: none; color: inherit; font: inherit; border-radius: 10px; cursor: pointer; } /* plain buttons */
+  button:hover { background: rgba(255,255,255,.14); } /* under the cursor */
+  [hidden] { display: none !important; } /* hidden stays hidden */
+  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px 6px; align-content: start; justify-items: center; } /* six a row */
+  #pins { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 40px; } /* pinned apps */
+  .app { width: 72px; height: 72px; display: grid; place-items: center; } /* icon only */
+  .app img { width: 46px; height: 46px; pointer-events: none; filter: drop-shadow(0 0 .5px rgba(0,0,0,.4)); } /* soft edge */
+  .mini { display: grid; grid-template-columns: 24px 24px; gap: 3px; } /* four small icons */
+  .mini img { width: 24px; height: 24px; } /* small icon */
+  #head { display: flex; justify-content: space-between; align-items: center; padding: 6px 44px; } /* "All" and the view switch */
+  #head button { padding: 4px 8px; } /* roomy */
+  #all { height: 190px; overflow-y: auto; padding: 4px 40px 10px; } /* all apps */
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; } /* category tiles */
+  .tile { height: 100px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: rgba(255,255,255,.07); } /* one category */
+  ::-webkit-scrollbar { width: 6px; } /* thin scrollbar */
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 3px; } /* soft */
+  #folder { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.35); } /* an open folder */
+  #folder .grid { width: 460px; max-height: 420px; overflow-y: auto; grid-template-columns: repeat(4, 1fr); padding: 24px; border-radius: 20px; background: rgba(20,22,30,.92); } /* its box */
+  footer { position: relative; display: flex; align-items: center; gap: 6px; padding: 12px 40px 16px; } /* bottom row */
+  footer > button { font: 17px "Segoe Fluent Icons", "Segoe MDL2 Assets"; width: 40px; height: 40px; } /* icon buttons */
+  #face { width: 38px; height: 38px; border-radius: 50%; margin-right: 8px; } /* account picture */
   #user { margin-right: auto; } /* name on the left */
+  #menu { position: absolute; right: 30px; bottom: 62px; display: flex; flex-direction: column; padding: 6px; border-radius: 12px; background: rgba(20,22,30,.95); } /* power choices */
+  #menu button { padding: 8px 18px; text-align: left; } /* one choice */
 </style></head>
 <body>
-  <input id="search" placeholder="Search" autocomplete="off" />
-  <main><h2 id="pinTitle">Pinned</h2><div id="pins" class="grid"></div><h2 id="allTitle">All</h2><div id="all" class="grid"></div></main>
-  <footer><span id="user"></span>
-    <button data-open="shell:Downloads">Downloads</button><button data-open="explorer">Files</button><button data-open="ms-settings:">Settings</button>
-    <button data-power="sleep">Sleep</button><button data-power="restart">Restart</button><button data-power="shutdown">Shut down</button>
+  <input id="search" placeholder="&#128269;  Search" autocomplete="off" />
+  <div id="pins" class="grid"></div>
+  <div id="head"><b id="allTitle">All</b><button id="view"></button></div>
+  <main id="all"></main>
+  <div id="folder" hidden><div class="grid"></div></div>
+  <footer><img id="face" alt="" /><span id="user"></span>
+    <button data-open="shell:Downloads" title="Downloads">&#xE896;</button><button data-open="explorer" title="Files">&#xE8B7;</button><button data-open="ms-settings:" title="Settings">&#xE713;</button><button id="power" title="Power">&#xE7E8;</button>
+    <div id="menu" hidden><button data-power="sleep">Sleep</button><button data-power="restart">Restart</button><button data-power="shutdown">Shut down</button></div>
   </footer>
   <script type="module" src="/src/desktop/startmenu.ts"></script>
 </body></html>

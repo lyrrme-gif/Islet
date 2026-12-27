@@ -20,7 +20,7 @@ async function paintGlass(look: string): Promise<void> {
   glass.move(at.x, at.y);
   await glass.shoot();
   glass.fit(); // full size
-  glass.shape((c) => { c.beginPath(); c.roundRect(0, 0, innerWidth, innerHeight, 8); c.fill(); }); // the whole window, Windows' corners
+  glass.shape((c) => { c.beginPath(); c.roundRect(0, 0, innerWidth, innerHeight, 24); c.fill(); }); // the whole window, round corners
 }
 
 type App = [name: string, path: string]; // one installed app
@@ -29,53 +29,127 @@ const icons = new Map<string, Promise<string | null>>(); // icons already asked 
 const byId = (id: string) => document.getElementById(id)!; // find an element
 const search = byId("search") as HTMLInputElement; // the search box
 
-// The pinned paths, saved on this PC.
-function pins(): string[] {
+type Pin = string | string[]; // one pinned app, or a folder of them
+let byList = false; // "All" shown as a list instead of categories
+let dragged = -1; // the pin being dragged
+
+// Guess a category from the app's name.
+const KINDS: [string, RegExp][] = [
+  ["Games", /steam|epic|game|fc ?\d|slayer|knight|spider|funkin|minecraft|riot|valorant|ubisoft|ea |roblox|animania/i],
+  ["Developer", /code|git|python|node|rust|studio|terminal|powershell|command|cmd|android|docker/i],
+  ["Social", /discord|whatsapp|telegram|teams|zoom|messenger|outlook|mail/i],
+  ["Media", /spotify|vlc|media|obs|photo|paint|camera|music|video|capcut/i],
+  ["Web", /brave|chrome|edge|firefox|opera/i],
+  ["Office", /word|excel|powerpoint|onenote|office|notepad|pdf/i],
+];
+
+function pins(): Pin[] {
   try { return JSON.parse(localStorage.getItem("islet-start-pins") ?? "[]"); } catch { return []; } // broken or blocked = none
 }
+function save(list: Pin[]): void {
+  try { localStorage.setItem("islet-start-pins", JSON.stringify(list)); } catch { /* not saved */ }
+  draw();
+}
 
-// Start an app and close the menu.
+// Start an app (or open a place) and close the menu.
 function open(target: string): void {
   invoke("shortcut_open", { target }).catch(console.warn);
   getCurrentWindow().hide().catch(console.warn);
 }
 
-// One app button. Right click pins or unpins it.
+// The picture of one app.
+function icon(path: string): HTMLImageElement {
+  const picture = document.createElement("img");
+  picture.alt = "";
+  if (!icons.has(path)) icons.set(path, invoke<string | null>("shortcut_icon", { target: path }).catch(() => null)); // ask once
+  icons.get(path)!.then((url) => { if (url) picture.src = url; });
+  return picture;
+}
+
+// One app button: icon only, the name shows as a tip. Right click pins or unpins.
 function tile([name, path]: App): HTMLButtonElement {
   const button = document.createElement("button");
   button.className = "app";
   button.title = name;
-  const picture = document.createElement("img");
-  picture.alt = "";
-  const label = document.createElement("span");
-  label.textContent = name;
-  button.append(picture, label);
-  if (!icons.has(path)) icons.set(path, invoke<string | null>("shortcut_icon", { target: path }).catch(() => null)); // ask once
-  icons.get(path)!.then((url) => { if (url) picture.src = url; });
+  button.append(icon(path));
   button.onclick = () => open(path);
   button.oncontextmenu = () => {
     const list = pins();
-    const next = list.includes(path) ? list.filter((p) => p !== path) : [...list, path];
-    try { localStorage.setItem("islet-start-pins", JSON.stringify(next)); } catch { /* not saved */ }
-    draw();
+    const has = list.some((pin) => [pin].flat().includes(path));
+    byId("folder").hidden = true;
+    save(has ? list.map((pin) => (Array.isArray(pin) ? pin.filter((p) => p !== path) : pin === path ? [] : pin)).filter((pin) => pin.length) : [...list, path]);
   };
   return button;
 }
 
-// Fill both lists from the search text.
-function draw(): void {
-  const text = search.value.trim().toLowerCase();
-  const found = apps.filter(([name]) => name.toLowerCase().includes(text));
-  const pinned = text ? [] : pins().flatMap((path) => apps.filter((app) => app[1] === path));
-  byId("pins").replaceChildren(...pinned.map(tile));
-  byId("all").replaceChildren(...found.map(tile));
-  byId("pinTitle").hidden = byId("pins").hidden = pinned.length === 0;
-  byId("allTitle").textContent = text ? "Results" : "All (right-click an app to pin it)";
+// The apps behind some paths.
+const known = (paths: string[]) => paths.flatMap((path) => apps.filter((app) => app[1] === path));
+
+// A button showing the first four icons, opening all of them.
+function group(list: App[]): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.className = "app";
+  button.title = list.map((app) => app[0]).join(", ");
+  const mini = document.createElement("span");
+  mini.className = "mini";
+  mini.append(...list.slice(0, 4).map((app) => icon(app[1])));
+  button.append(mini);
+  button.onclick = () => {
+    byId("folder").firstElementChild!.replaceChildren(...list.map(tile));
+    byId("folder").hidden = false;
+  };
+  return button;
 }
 
-// Each time the menu opens: look, name, a fresh list.
+// A pinned button that can be dragged onto another one to make a folder.
+function pinned(pin: Pin, index: number, list: Pin[]): HTMLButtonElement {
+  const button = Array.isArray(pin) ? group(known(pin)) : tile(known([pin])[0]);
+  button.draggable = true;
+  button.ondragstart = () => (dragged = index);
+  button.ondragover = (event) => event.preventDefault(); // allow the drop
+  button.ondrop = () => {
+    if (dragged < 0 || dragged === index) return;
+    const both = [list[index], list[dragged]].flat();
+    save(list.map((old, i) => (i === index ? both : old)).filter((_, i) => i !== dragged));
+    dragged = -1;
+  };
+  return button;
+}
+
+// Fill the menu from the search text.
+function draw(): void {
+  const text = search.value.trim().toLowerCase();
+  const shown = pins().filter((pin) => known([pin].flat()).length); // skip apps that are gone
+  byId("pins").hidden = byId("head").hidden = !!text;
+  byId("pins").replaceChildren(...shown.map((pin, i) => pinned(pin, i, shown)));
+  byId("view").textContent = `View: ${byList ? "List" : "Category"}`;
+  const all = byId("all");
+  all.style.height = text ? "auto" : "";
+  all.style.flex = text ? "1" : "";
+  if (text || byList) {
+    all.className = "grid";
+    all.replaceChildren(...apps.filter(([name]) => name.toLowerCase().includes(text)).map(tile));
+    return;
+  }
+  all.className = "tiles";
+  const sorted = new Map<string, App[]>();
+  for (const app of apps) {
+    const kind = KINDS.find(([, words]) => words.test(app[0]))?.[0] ?? "Other";
+    sorted.set(kind, [...(sorted.get(kind) ?? []), app]);
+  }
+  all.replaceChildren(...[...sorted].map(([kind, list]) => {
+    const box = group(list);
+    box.className = "tile";
+    box.title = kind;
+    box.append(kind); // the category's name
+    return box;
+  }));
+}
+
+// Each time the menu opens: a fresh list.
 async function refresh(): Promise<void> {
   search.value = "";
+  byId("folder").hidden = byId("menu").hidden = true;
   const list = await invoke<App[]>("list_apps");
   apps = list.filter(([name]) => !/documentation|readme|read me|elamigos|application verifier|website|help$/i.test(name)); // not real apps
   // First time only: start with the same apps as the Windows taskbar.
@@ -87,7 +161,6 @@ async function refresh(): Promise<void> {
     }
   } catch { /* no pins then */ }
   draw();
-  document.querySelector("main")!.scrollTop = 0;
   search.focus();
 }
 
@@ -97,19 +170,18 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") getCurrentWindow().hide().catch(console.warn); // close
   if (event.key === "Enter" && search.value.trim()) byId("all").querySelector("button")?.click(); // first result
 });
+byId("view").onclick = () => { byList = !byList; draw(); };
+byId("folder").onclick = (event) => { if (event.target === byId("folder")) byId("folder").hidden = true; }; // click outside the box
+byId("power").onclick = () => (byId("menu").hidden = !byId("menu").hidden);
 document.querySelectorAll<HTMLButtonElement>("[data-open]").forEach((button) => (button.onclick = () => open(button.dataset.open!)));
-// Power buttons ask once more: the first click arms, the second does it.
-document.querySelectorAll<HTMLButtonElement>("[data-power]").forEach((button) => {
-  const words = button.textContent;
-  button.onclick = () => {
-    if (button.textContent !== words) return void invoke("start_power", { action: button.dataset.power });
-    button.textContent = "Sure?";
-    setTimeout(() => (button.textContent = words), 3000);
-  };
+document.querySelectorAll<HTMLButtonElement>("[data-power]").forEach((button) => (button.onclick = () => invoke("start_power", { action: button.dataset.power }))); // the menu itself is the second click
+invoke<[string, string]>("start_user").then(([name, picture]) => {
+  byId("user").textContent = name;
+  (byId("face") as HTMLImageElement).src = picture;
+  byId("face").hidden = !picture;
 });
 listen<[string, string]>("start-open", (event) => {
   paintGlass(event.payload[0]).catch(console.warn);
-  byId("user").textContent = event.payload[1];
   refresh();
 });
 refresh();

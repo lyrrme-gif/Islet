@@ -65,7 +65,7 @@ fn toggle() {
         None => {
             let built = WebviewWindowBuilder::new(app, "startmenu", WebviewUrl::App("startmenu.html".into()))
                 .title("Islet Start").inner_size(640.0, 640.0).decorations(false).resizable(false)
-                .transparent(true).shadow(true).always_on_top(true).skip_taskbar(true).visible(false)
+                .transparent(true).shadow(false).disable_drag_drop_handler() /* lets the page drag icons */.always_on_top(true).skip_taskbar(true).visible(false)
 
                 .build();
             let Ok(w) = built else { return };
@@ -140,4 +140,19 @@ fn shot(x: i32, y: i32, w: i32, h: i32) -> Vec<u8> {
 #[tauri::command]
 pub fn start_picture() -> tauri::ipc::Response {
     tauri::ipc::Response::new(SHOT.lock().unwrap().clone())
+}
+// The account's full name and picture (as a data address), as the sign-in screen knows them.
+#[tauri::command]
+pub fn start_user() -> (String, String) {
+    use base64::Engine; // turns bytes into text
+    use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey}; // the registry
+    let root = RegKey::predef(HKEY_LOCAL_MACHINE);
+    let read = |key: &str, value: &str| root.open_subkey(key).and_then(|k| k.get_value::<String, _>(value)).unwrap_or_default(); // missing = empty
+    let logon = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\LogonUI";
+    let mut name = read(logon, "LastLoggedOnDisplayName");
+    if name.is_empty() { name = std::env::var("USERNAME").unwrap_or_default(); }
+    let sid = read(logon, "LastLoggedOnUserSID"); // the account's number
+    let file = read(&format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\AccountPicture\Users\{sid}"), "Image96");
+    let picture = std::fs::read(file).map(|bytes| format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))).unwrap_or_default();
+    (name, picture)
 }
