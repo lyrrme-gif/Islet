@@ -495,7 +495,7 @@ function renderPage(): void {
   rows.replaceChildren();
   syncers = [];
   // The real island on top (not while searching, and not where it would show nothing about the page).
-  showStage(rows, search || page.id === "visibility" || page.id === "wallpaper" ? "" : page.id);
+  showStage(rows, search || page.id === "visibility" || page.id === "wallpaper" || page.id === "windows" ? "" : page.id);
   // Searching: just the matching rows from every page.
   if (search) {
     const card = make("div", "card");
