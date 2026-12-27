@@ -6,13 +6,15 @@ use windows::Win32::Foundation::CloseHandle; // closing things
 use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS}; // the list of running programs
 
 static LOOK: AtomicI32 = AtomicI32::new(0); // 0 = off, 1 = glass, 2 = frost
+static WATER: AtomicI32 = AtomicI32::new(0); // 1 = water edge on
 static START: Once = Once::new(); // the worker thread starts once
 const FOLDER: &str = r"C:\Users\Public\Islet"; // a folder both Islet and the Start menu (a locked-down program) can reach
 const TAP_ID: windows::core::GUID = windows::core::GUID::from_u128(0x2b9e4c11_7a0d_4f63_8c21_1d9a44e05b37); // same id as in tap.cpp
 
 // The page calls this with the setting's value.
 #[tauri::command]
-pub fn winstart_look(look: String) {
+pub fn winstart_look(look: String, water: bool) {
+    WATER.store(water as i32, Ordering::SeqCst); // remember the water choice
     let number = match look.as_str() { "glass" => 1, "frost" => 2, _ => 0 }; // word to number
     LOOK.store(number, Ordering::SeqCst); // remember it
     if number != 0 { START.call_once(|| { std::thread::spawn(work); }); } // start the worker the first time it is needed
@@ -25,7 +27,7 @@ fn work() {
     let mut hosts = [("StartMenuExperienceHost.exe", "start-alive.txt", 0), ("SearchHost.exe", "search-alive.txt", 0)]; // program, its "loaded" file, ticks before the next try
     loop {
         let look = LOOK.load(Ordering::SeqCst); // the wanted look
-        let _ = std::fs::write(format!(r"{FOLDER}\start-look.txt"), look.to_string()); // tell the helper
+        let _ = std::fs::write(format!(r"{FOLDER}\start-look.txt"), format!("{look}{}", WATER.load(Ordering::SeqCst))); // tell the helper: look, then water
         for (program, note, wait) in hosts.iter_mut() {
             if *wait > 0 { *wait -= 1; } // count down
             else if look != 0 {

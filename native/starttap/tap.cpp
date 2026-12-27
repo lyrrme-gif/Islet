@@ -12,6 +12,7 @@
 #include <winrt/Windows.UI.Xaml.Controls.h>  // Border, the menu's background
 #include <winrt/Windows.UI.Xaml.Media.h>     // brushes
 #include <atomic>   // a number two threads can share
+#include <cmath>    // distances and curves for the water
 #include <cstdio>   // reading the look file
 #include <memory>   // shared pointers
 #include <mutex>    // a lock for the list
@@ -21,6 +22,10 @@
 
 namespace wux = winrt::Windows::UI::Xaml;  // short name
 #include "../taskbartap/blur.h"  // the same blur brush as the taskbar
+#include "../taskbartap/swell.h"  // the same water edge as the taskbar
+
+static std::atomic<bool> waterOn{false};     // Islet wants the water edge
+static std::atomic<bool> animating{false};   // the water is moving: tick faster
 
 namespace winrt {  // answer yes for both versions of the callback
 template <> bool is_guid_of<IVisualTreeServiceCallback2>(guid const& id) noexcept {  // asked for one interface
@@ -47,7 +52,8 @@ static int Wanted() {
     if (ticks(now) > ticks(info.ftLastWriteTime) + 40000000ULL) return 0;  // older than 4 seconds
     FILE* file = nullptr; _wfopen_s(&file, LOOK_FILE, L"r");  // open it
     if (!file) return -1;  // busy this instant: keep what we have
-    int look = fgetc(file) - '0'; fclose(file);  // one digit
+    int look = fgetc(file) - '0'; int water = fgetc(file); fclose(file);  // the look digit, then the water digit
+    waterOn = water == '1';  // water wanted?
     return look == 1 || look == 2 ? look : look == 0 ? 0 : -1;  // anything else: keep
 }  // end of Wanted
 
@@ -57,6 +63,9 @@ struct Piece {
     bool background = false;  // true = the menu's background, false = something to hide (or the folder box)
     bool folder = false;      // true = the box of an open folder
     bool icon = false;        // true = an app picture that we draw bigger
+    bool watery = false;      // the background is drawn with the water edge
+    wuc::CompositionPathGeometry outline{nullptr};  // its outline, when watery
+    Water water{};            // where the water swells and how much
     winrt::Windows::Foundation::IInspectable corner{nullptr}, edge{nullptr};  // its corners and outline from before
     int look = 0;             // the look it has now
     winrt::Windows::Foundation::IInspectable old{nullptr};  // its own setting from before
@@ -74,7 +83,7 @@ static wuc::CompositionBrush Shade(wuc::Compositor const& compositor, int look) 
 }  // end of Shade
 
 // draw our background inside the menu's background element, with round corners
-static void Draw(wux::FrameworkElement const& element, int look) {
+static void Draw(wux::FrameworkElement const& element, int look, Piece& piece) {
     auto compositor = wux::Hosting::ElementCompositionPreview::GetElementVisual(element).Compositor();  // the drawing engine
     winrt::Windows::Foundation::Numerics::float2 size{static_cast<float>(element.ActualWidth()), static_cast<float>(element.ActualHeight())};  // its size
     auto root = compositor.CreateContainerVisual();  // holds both layers
@@ -86,9 +95,37 @@ static void Draw(wux::FrameworkElement const& element, int look) {
     }  // end of layers
     auto round = compositor.CreateRoundedRectangleGeometry();  // the shape to keep
     round.Size(size); round.CornerRadius({24, 24});  // Islet's round corners
-    root.Clip(compositor.CreateGeometricClip(round));  // cut everything else
+    piece.watery = waterOn; piece.outline = nullptr; piece.water = Water{};  // start calm
+    if (piece.watery) {  // the outline pulls in a little, leaving room to swell
+        piece.outline = compositor.CreatePathGeometry();  // a free shape
+        piece.outline.Path(Swollen(size.x - 2 * SIDE, size.y - SIDE, SIDE, piece.water, SIDE, 24));  // its calm form
+        root.Clip(compositor.CreateGeometricClip(piece.outline));  // cut everything else
+    } else root.Clip(compositor.CreateGeometricClip(round));  // cut everything else
     wux::Hosting::ElementCompositionPreview::SetElementChildVisual(element, root);  // show it
 }  // end of Draw
+
+// one step of the water: swell toward the cursor when it is near an edge (menu's own thread)
+static void Flow(Piece& piece) {
+    auto element = piece.element.get();  // still there?
+    if (!element || !piece.watery || !piece.outline || !piece.look) return;  // no water here
+    auto window = winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread();  // the menu's window
+    if (!window || !window.Visible()) return;  // closed: nothing to draw
+    float w = static_cast<float>(element.ActualWidth()), h = static_cast<float>(element.ActualHeight());  // size
+    auto at = element.TransformToVisual(nullptr).TransformPoint({0, 0});  // place inside the window
+    float x = window.PointerPosition().X - window.Bounds().X - at.X;  // cursor, measured from the element
+    float y = window.PointerPosition().Y - window.Bounds().Y - at.Y;  // same, downward
+    float dx = (std::max)({-x, x - w, 0.0f}), dy = (std::max)({-y, y - h, 0.0f});  // how far outside
+    float away = dx > 0 || dy > 0 ? std::sqrt(dx * dx + dy * dy) : (std::min)({x, w - x, y, h - y});  // distance to the edge
+    float want = away < 45 ? 1 - away / 45 : 0;  // stronger when closer
+    Water& water = piece.water;  // short name
+    if (want == 0 && water.power == 0) return;  // calm: nothing to do
+    if (water.power == 0) { water.x = x; water.y = y; }  // a new swell starts right there
+    if (want > 0) { water.x += (x - water.x) * 0.25f; water.y += (y - water.y) * 0.25f; }  // glide after the cursor
+    water.power += (want - water.power) * 0.2f;  // rise and sink softly
+    if (want == 0 && water.power < 0.01f) water.power = 0;  // settled
+    piece.outline.Path(Swollen(w - 2 * SIDE, h - SIDE, SIDE, water, SIDE, 24));  // the new outline
+    animating = true;  // keep ticking fast
+}  // end of Flow
 
 // put the wanted look on one element, or take it off (must run on the menu's thread)
 static void Update(Piece& piece, int look) {
@@ -152,10 +189,10 @@ static void Update(Piece& piece, int look) {
     if (!piece.background) element.Visibility(wux::Visibility::Collapsed);  // hide: search bar, extra layer, shadow
     else if (element.ActualWidth() > 1) {  // on screen
         auto ours = wux::Hosting::ElementCompositionPreview::GetElementChildVisual(element);  // our layers, if drawn
-        if (piece.look != look || !ours || ours.Size().x != static_cast<float>(element.ActualWidth()) || ours.Size().y != static_cast<float>(element.ActualHeight())) {  // new look or new size
+        if (piece.look != look || piece.watery != waterOn || !ours || ours.Size().x != static_cast<float>(element.ActualWidth()) || ours.Size().y != static_cast<float>(element.ActualHeight())) {  // new look or new size
             border.Background(wux::Media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));  // hide Windows' own paint
             border.BorderBrush(wux::Media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));  // no square-ish outline around the round corners
-            Draw(element, look);  // ours instead
+            Draw(element, look, piece);  // ours instead
         }  // end of redraw
     } else return;  // not shown yet: try again later
     piece.look = look;  // remember
@@ -185,10 +222,21 @@ struct Tap : winrt::implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2
         if (file) { fwprintf(file, L"%lu", GetCurrentProcessId()); fclose(file); }  // in which process
         tree->AdviseVisualTreeChange(this);  // report every element
         int look = 0;  // the look in use (also kept in "current")
+        ULONGLONG next = 0;  // when the next full round is due
         for (;;) {  // forever
             int wanted = Wanted();  // ask again
             if (wanted >= 0) current = look = wanted;  // a clear answer
-            {  // hold the lock for this round
+            if (look && waterOn) {  // move the water
+                std::lock_guard<std::mutex> guard(lock);
+                for (auto const& piece : pieces) {  // only the backgrounds
+                    auto element = piece->background ? piece->element.get() : nullptr;  // still there?
+                    if (element) element.Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Low, [piece] {  // on its thread
+                        try { Flow(*piece); } catch (winrt::hresult_error const&) {}  // never let an error reach the menu
+                    });  // end of the job
+                }  // end of loop
+            }  // end of water
+            if (GetTickCount64() >= next) {  // the full round, about three times a second
+                next = GetTickCount64() + 300;  // the one after
                 std::lock_guard<std::mutex> guard(lock);
                 std::erase_if(pieces, [](auto const& piece) { return !piece->element.get(); });  // forget closed things
                 for (auto const& piece : pieces) {  // each element
@@ -199,7 +247,7 @@ struct Tap : winrt::implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2
                     });  // end of the job
                 }  // end of loop
             }  // end of lock
-            Sleep(300);  // about three times a second
+            Sleep(animating.exchange(false) ? 16 : 100);  // 60 a second while the water moves
         }  // end of forever
     }  // end of Run
 

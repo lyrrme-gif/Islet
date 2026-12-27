@@ -51,12 +51,12 @@ static std::vector<Dot> Around(float w, float h, float r) {
 }  // end of Around
 
 // the outline of a piece, pushed outward like water where the cursor is near. "left" and "top" = where the piece is on the bar.
-static wuc::CompositionPath Swollen(float w, float h, float rise, Water const& water, float left) {
+static wuc::CompositionPath Swollen(float w, float h, float rise, Water const& water, float left, float radius = 16.0f) {
     auto outline = winrt::make_self<Outline>();  // the wrapper
     winrt::check_hresult(Shapes()->CreatePathGeometry(outline->path.put()));  // an empty outline
     winrt::com_ptr<ID2D1GeometrySink> pen;  // the pen that draws it
     winrt::check_hresult(outline->path->Open(pen.put()));  // start drawing
-    auto dots = Around(w, h, (std::min)({16.0f, w / 2, h / 2}));  // the calm outline
+    auto dots = Around(w, h, (std::min)({radius, w / 2, h / 2}));  // the calm outline
     float cx = water.x - left, cy = water.y - rise;  // the cursor, measured from the piece
     auto gap = [&](Dot const& d) { return (d.x - cx) * (d.x - cx) + (d.y - cy) * (d.y - cy); };  // distance to it, squared
     float closest = 1e12f;  // the smallest distance found
