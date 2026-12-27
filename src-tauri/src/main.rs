@@ -262,7 +262,8 @@ fn set_island_screen(window: tauri::WebviewWindow, index: i32) -> Result<(), Str
         // Top-left corner onto the screen's top-left corner.
         window.set_position(position).map_err(|e| e.to_string())?;
         // As big as the whole screen.
-        window.set_size(size).map_err(|e| e.to_string())?;
+        // 1 dot shorter than the screen: a window that covers the screen exactly is treated as "full screen" by Windows and the graphics driver, which can hide everything else, cursor included.
+        window.set_size(tauri::PhysicalSize::new(size.width, size.height - 1)).map_err(|e| e.to_string())?;
     }
     // Done.
     Ok(())
@@ -297,7 +298,8 @@ fn main() {
                 // The whole screen's size in real dots (width and height together).
                 let screen_size = *monitor.size();
                 // Make the window exactly as big as the whole screen, so the island can grow later and we never have to change the window size again.
-                window.set_size(screen_size)?;
+                // 1 dot shorter than the screen, for the same reason as in set_island_screen above.
+                window.set_size(tauri::PhysicalSize::new(screen_size.width, screen_size.height - 1))?;
                 // Put the window's top-left corner on the screen's top-left corner, so it covers everything.
                 window.set_position(screen_position)?;
             }
