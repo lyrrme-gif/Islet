@@ -1,4 +1,4 @@
-// Islet's look on the real Windows Start menu: loads our helper (native/starttap) into it and tells it the look.
+// Islet's look on the real Windows Start menu and search window: loads our helper (native/starttap) into it and tells it the look.
 use std::os::windows::process::CommandExt; // "run without a console window"
 use std::sync::atomic::{AtomicI32, Ordering}; // a number two threads can share safely
 use std::sync::Once; // "do this only one time"
@@ -22,24 +22,26 @@ pub fn winstart_look(look: String) {
 fn work() {
     let _ = std::fs::create_dir_all(FOLDER); // the shared folder
     let _ = std::process::Command::new("icacls").args([FOLDER, "/grant", "*S-1-15-2-1:(OI)(CI)(M)"]).creation_flags(0x0800_0000).status(); // let Store-style programs use it
-    let mut wait = 0; // ticks left before the next loading try
+    let mut hosts = [("StartMenuExperienceHost.exe", "start-alive.txt", 0), ("SearchHost.exe", "search-alive.txt", 0)]; // program, its "loaded" file, ticks before the next try
     loop {
         let look = LOOK.load(Ordering::SeqCst); // the wanted look
         let _ = std::fs::write(format!(r"{FOLDER}\start-look.txt"), look.to_string()); // tell the helper
-        if wait > 0 { wait -= 1; } // count down
-        else if look != 0 {
-            let alive = std::fs::read_to_string(format!(r"{FOLDER}\start-alive.txt")).ok().and_then(|t| t.trim().parse::<u32>().ok()); // who has the helper
-            if let Some(pid) = menu_process().filter(|&pid| alive != Some(pid)) { // the menu is running without it
-                if let Err(error) = load(pid) { eprintln!("winstart: {error}"); } // load it
-                wait = 10; // give it 10 seconds before trying again
+        for (program, note, wait) in hosts.iter_mut() {
+            if *wait > 0 { *wait -= 1; } // count down
+            else if look != 0 {
+                let alive = std::fs::read_to_string(format!(r"{FOLDER}\{note}")).ok().and_then(|t| t.trim().parse::<u32>().ok()); // who has the helper
+                if let Some(pid) = process(program).filter(|&pid| alive != Some(pid)) { // it is running without it
+                    if let Err(error) = load(pid) { eprintln!("winstart: {error}"); } // load it
+                    *wait = 10; // give it 10 seconds before trying again
+                }
             }
         }
         std::thread::sleep(std::time::Duration::from_secs(1)); // once a second
     }
 }
 
-// The number of the running Start menu program.
-fn menu_process() -> Option<u32> {
+// The number of a running program, found by its file name.
+fn process(program: &str) -> Option<u32> {
     unsafe {
         let list = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?; // a photo of the running programs
         let mut entry = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() }; // one row
@@ -47,7 +49,7 @@ fn menu_process() -> Option<u32> {
         let mut more = Process32FirstW(list, &mut entry).is_ok(); // the first row
         while more && found.is_none() {
             let name = String::from_utf16_lossy(&entry.szExeFile); // its file name
-            if name.trim_end_matches('\0').eq_ignore_ascii_case("StartMenuExperienceHost.exe") { found = Some(entry.th32ProcessID); }
+            if name.trim_end_matches('\0').eq_ignore_ascii_case(program) { found = Some(entry.th32ProcessID); }
             more = Process32NextW(list, &mut entry).is_ok(); // next row
         }
         let _ = CloseHandle(list); // done with the photo

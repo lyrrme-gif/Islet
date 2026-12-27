@@ -32,6 +32,12 @@ static constexpr GUID TAP_ID = {0x2b9e4c11, 0x7a0d, 0x4f63, {0x8c, 0x21, 0x1d, 0
 static const wchar_t* LOOK_FILE = L"C:\\Users\\Public\\Islet\\start-look.txt";   // Islet writes the wanted look here
 static const wchar_t* ALIVE_FILE = L"C:\\Users\\Public\\Islet\\start-alive.txt"; // we write our process number here
 
+// true when we were loaded into the Windows search window instead of the Start menu
+static bool InSearch() {
+    wchar_t exe[MAX_PATH]{}; GetModuleFileNameW(nullptr, exe, MAX_PATH);  // the program we are in
+    return wcsstr(exe, L"SearchHost") != nullptr;  // is it the search one?
+}  // end of InSearch
+
 // 0 = off, 1 = glass, 2 = frost. A file Islet has not touched for 4 seconds means Islet is closed.
 static int Wanted() {
     WIN32_FILE_ATTRIBUTE_DATA info{};  // the file's details
@@ -175,7 +181,7 @@ struct Tap : winrt::implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2
     HRESULT __stdcall GetSite(REFIID id, void** result) noexcept override { return diagnostics->QueryInterface(id, result); }  // hand it back
 
     void Run() {  // follow what Islet asks
-        FILE* file = nullptr; _wfopen_s(&file, ALIVE_FILE, L"w");  // say "I am loaded"
+        FILE* file = nullptr; _wfopen_s(&file, InSearch() ? L"C:\\Users\\Public\\Islet\\search-alive.txt" : ALIVE_FILE, L"w");  // say "I am loaded"
         if (file) { fwprintf(file, L"%lu", GetCurrentProcessId()); fclose(file); }  // in which process
         tree->AdviseVisualTreeChange(this);  // report every element
         int look = 0;  // the look in use (also kept in "current")
@@ -206,6 +212,11 @@ struct Tap : winrt::implements<Tap, IObjectWithSite, IVisualTreeServiceCallback2
         bool folder = modalRoot && relation.Parent == modalRoot && !*element.Name && element.Type && wcscmp(element.Type, L"Windows.UI.Xaml.Controls.Border") == 0;  // its box
         bool background = wcscmp(element.Name, L"AcrylicBorder") == 0;  // the background
         bool hide = wcscmp(element.Name, L"AcrylicOverlay") == 0 || wcscmp(element.Name, L"StartDropShadow") == 0 || wcscmp(element.Name, L"DisplayName") == 0 || wcscmp(element.Name, L"FolderLabels") == 0;  // extra layer, shadow, app names, folder title
+        if (InSearch()) {  // the search window has its own names, and only its background changes
+            background = wcscmp(element.Name, L"AppBorder") == 0;  // its background
+            hide = wcscmp(element.Name, L"LayerBorder") == 0 || wcscmp(element.Name, L"AccentAppBorder") == 0 || wcscmp(element.Name, L"AccentLayerBorder") == 0 || wcscmp(element.Name, L"dropshadow") == 0;  // layers on top and the shadow
+            folder = icon = false;  // nothing else
+        }  // end of search
         if (!background && !hide && !folder && !icon) return S_OK;  // nothing we care about
         try {  // never let an error reach the menu
             winrt::Windows::Foundation::IInspectable object;  // the real element
