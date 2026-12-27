@@ -30,6 +30,7 @@ pub async fn taskbar_show(app: AppHandle, on: bool) -> Result<(), String> {
     if !on { return Ok(()); }
     let window = WebviewWindowBuilder::new(&app, "desk-taskbar", WebviewUrl::App("desktop.html#taskbar".into()))
         .title("Islet taskbar")
+        .disable_drag_drop_handler() // or Windows swallows the dragging of icons inside the page
         .inner_size(400.0, 76.0) // the page widens it to fit its buttons
         .decorations(false)
         .transparent(true)
