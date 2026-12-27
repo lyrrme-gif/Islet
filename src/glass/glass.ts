@@ -322,6 +322,11 @@ let bulgeX = 0;
 let bulgeY = 0;
 let bulgeK = 0;
 let lastFrame = 0;
+let lastGeo = ""; // the island and dock boxes of the last frame
+let movingUntil = 0; // until this time the island counts as moving
+let lastUpload = 0; // when the last wallpaper picture reached the graphics card
+let picW = 0; // width of that picture
+let picH = 0; // height of that picture
 // How far outside the island (CSS pixels) the cursor still makes the glass swell.
 const BULGE_REACH = 56;
 // How far the island's edge swells out toward the cursor at most (CSS pixels) and how wide that swell is (the "16.0" and "40.0" inside sdBent in the shader above: keep them the same). musicWave.ts uses them so the white wave follows the swelling edge.
@@ -504,6 +509,9 @@ async function loadPicture(): Promise<void> {
         gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
         hasPicture = true;
+        picW = width; // remember the picture's width
+        picH = height; // remember the picture's height
+        lastUpload = performance.now(); // remember when it arrived
         // A new picture: the glass must be drawn again.
         pictureDirty = true;
       }
@@ -512,14 +520,20 @@ async function loadPicture(): Promise<void> {
     // Not inside the app (plain browser) or Rust is not ready: keep the old picture.
   }
   fetching = false;
-  // Another picture came in while we were busy: fetch again.
-  if (wantPicture) void loadPicture();
 }
 
 // One animation frame: ease the cursor swell, then draw the island (shape, swell, bend) on the canvas.
 function frame(now: number): void {
   loopId = requestAnimationFrame(frame);
   if (!gl || !wrapper || !active || !shapePath || !islandEl) return;
+  const box = islandEl.getBoundingClientRect(); // where the island is now
+  const dockBox = document.getElementById("dock")?.getBoundingClientRect(); // where the dock is now
+  const geo = `${box.width},${box.height},${box.top},${dockBox?.top},${dockBox?.width}`; // both as one text
+  if (geo !== lastGeo) movingUntil = now + 100; // something moved: it counts as moving for a moment
+  lastGeo = geo; // remember for the next frame
+  const fits = picW === canvas!.width && picH === canvas!.height; // the old picture still matches the strip
+  const hold = fits && now < movingUntil && now - lastUpload < 600; // while moving, keep the old picture (0.6 s at most) so the animation gets the whole frame
+  if (wantPicture && !hold) void loadPicture(); // otherwise fetch the newest picture
   // Hide the glass until the first picture arrived.
   wrapper.style.visibility = hasPicture ? "visible" : "hidden";
   if (!hasPicture) return;
@@ -642,7 +656,6 @@ export function setGlassTheme(theme: "default" | GlassTheme): void {
   invoke("glass_set_enabled", { on: true }).catch(() => {});
   listen("glass:frame", () => {
     wantPicture = true;
-    void loadPicture();
   })
     .then((stop) => {
       // If the theme was switched off while we were waiting, stop at once.

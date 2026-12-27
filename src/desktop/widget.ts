@@ -47,7 +47,7 @@ async function followWallpaper(): Promise<void> {
   let seen = ""; // the desktop as last looked at
   for (;;) {
     const now = await invoke<string>("desk_wall").catch(() => seen);
-    if (now.startsWith("live") && getSetting("deskGlassLive") === "on") { const began = performance.now(); await glass!.shoot(); await pause(Math.max(0, 16 - (performance.now() - began))); } // up to 60 a second, as fast as Windows hands over the pictures
+    if (now.startsWith("live") && getSetting("deskGlassLive") === "on") { const began = performance.now(); await glass!.shoot(); await pause(Math.max(0, 100 - (performance.now() - began))); } // at most 10 a second: every shot makes Windows redraw the desktop, which slowed the island
     else {
       if (seen && now !== seen) { await glass!.shoot(); await pause(1500); await glass!.shoot(); } // Windows fades to the new one: look again after
       await pause(1000);
