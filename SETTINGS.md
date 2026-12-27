@@ -205,3 +205,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - Home widgets (Edit on Home to add): Next up, Disk, Today (src/home/morewidgets.ts + .css). No settings.
 
 - Desktop widgets > Smooth live glass (deskGlassVideo): On (default) | Off; also in the widget menu. Island > Glass over a live wallpaper (islandGlassVideo): Pictures (default) | Video (Glass and Frost, only while the desktop shows).
+- Desktop widgets > Wave visibility (waveVisibility): Desktop only (default) | Always shown; also in the widget menu. The wave moves only for music players, never browser sound alone.

@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core"; // Rust commands
+import { listen } from "@tauri-apps/api/event"; // Rust messages
 // widget.ts: draws one desktop widget (music, wave or day), lets you drag it, and remembers where you put it.
 import { currentMonitor, cursorPosition, getCurrentWindow, PhysicalPosition } from "@tauri-apps/api/window"; // this window
 import { CATALOG } from "./catalog"; // every widget
@@ -72,6 +73,14 @@ async function followCursor(): Promise<void> {
   }
 }
 if (glass) void followCursor();
+// The wave's "Desktop only": hidden while an app is in front, like the island. Edit mode always shows it, so it can be moved.
+async function followFront(): Promise<void> {
+  let onDesktop = await invoke<boolean>("foreground_desktop").catch(() => true); // what is in front now
+  await listen<boolean>("foreground-desktop", ({ payload }) => { onDesktop = payload; }); // and every change
+  const apply = () => { document.body.style.visibility = getSetting("waveVisibility") === "desktop" && !onDesktop && !document.documentElement.classList.contains("edit") ? "hidden" : ""; };
+  apply(); window.setInterval(apply, 150); // also picks up the setting and edit mode
+}
+if (kind === "visualizer") void followFront();
 // Any change of size: redraw the glass to fit and keep taking pictures, so the background is never behind.
 let frame = 0; // one redraw per screen frame is enough
 window.addEventListener("resize", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { glass?.fit(); void glass?.shoot(); }); });

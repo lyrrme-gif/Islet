@@ -1,6 +1,9 @@
 import { createWave } from "../tabs/musicWave"; // the Music tab's wave
 // rainmeter.ts: see-through widgets in the style of well known desktop skins (no card, no glass).
 import { listen } from "@tauri-apps/api/event"; // Rust messages
+import { invoke } from "@tauri-apps/api/core"; // Rust commands
+import { isAppOff, isBrowser } from "../musicList"; // which apps are browsers or switched off
+import { getSetting } from "../settingsStore"; // the "Music only" switch
 // Our own thin capital letters, one list of pen strokes per letter, in a box 10 wide and 14 high (only the letters day names use).
 const LETTERS: Record<string, string> = {
   A: "M0 14L5 0L10 14", D: "M0 3V14H4C13 14 13 0 4 0H0", E: "M10 0H0M0 7H8M0 14H10", F: "M10 0H0M0 6V14", H: "M0 0V14M10 3V14M0 7H10", // A D E F H
@@ -21,7 +24,13 @@ export const SKINS: Record<string, (card: HTMLElement) => void> = {
     const draw = createWave(canvas, 2.3); // taller hills than on the island
     let level = 0; // loudness, 0 to 1
     void listen<number>("audio-level", ({ payload }) => { level = payload; }).catch(() => {});
-    const step = (time: number) => { requestAnimationFrame(step); draw({ time, playing: level > 0.005, level, palette: { a: [255, 255, 255], b: [255, 255, 255] } }); }; // always white
+    let music = false; // is a music player (not a browser) playing?
+    const ask = async () => { // the same rule as the music widget
+      const snap = await invoke<{ sessions: { app: string; status: string; kind?: string }[] }>("media_snapshot").catch(() => null); // who plays
+      music = !!snap?.sessions.some((s) => s.status === "playing" && !isBrowser(s.app) && !isAppOff(s.app) && !(getSetting("musicOnly") === "on" && s.kind === "video")); // browsers never count
+    };
+    void ask(); window.setInterval(() => void ask(), 1000); // look once a second
+    const step = (time: number) => { requestAnimationFrame(step); const loud = music ? level : 0; /* browser sound alone leaves the wave flat */ draw({ time, playing: loud > 0.005, level: loud, palette: { a: [255, 255, 255], b: [255, 255, 255] } }); }; // always white
     requestAnimationFrame(step);
   },
   // The huge spaced day name, the date and the time under it.

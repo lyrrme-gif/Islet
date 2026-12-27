@@ -10,7 +10,7 @@ import { SKINS } from "./rainmeter"; // the see-through skins
 const SIZES: Record<string, [number, number]> = { music: [360, 230], day: [660, 240], visualizer: [660, 200] };
 const card = document.getElementById("card")!; // the panel
 document.body.className = "gallery"; // its look
-card.innerHTML = '<header><h2>Widgets <small>drag one to the desktop</small></h2><label title="Off: the glass takes one picture of a live wallpaper instead of following it. Lighter on the PC."><input type="checkbox" class="live"> Glass follows live wallpaper</label><label title="On: the music widget plays the wallpaper video behind its glass. Smoother, but more work for the graphics chip."><input type="checkbox" class="video"> Smooth live glass (video)</label><label title="The glass edge swells toward the cursor like water."><input type="checkbox" class="water"> Water edge</label><button class="close" aria-label="Close">\u2715</button></header><ul></ul>';
+card.innerHTML = '<header><h2>Widgets <small>drag one to the desktop</small></h2><label title="Off: the glass takes one picture of a live wallpaper instead of following it. Lighter on the PC."><input type="checkbox" class="live"> Glass follows live wallpaper</label><label title="On: the music widget plays the wallpaper video behind its glass. Smoother, but more work for the graphics chip."><input type="checkbox" class="video"> Smooth live glass (video)</label><label title="Hide the wave while an app is in front."><input type="checkbox" class="wave"> Wave on desktop only</label><label title="The glass edge swells toward the cursor like water."><input type="checkbox" class="water"> Water edge</label><button class="close" aria-label="Close">\u2715</button></header><ul></ul>';
 card.querySelector("header")!.addEventListener("mousedown", (e) => { if (!(e.target as Element).closest("button, label")) void getCurrentWindow().startDragging(); }); // move it by the top
 card.querySelector<HTMLElement>(".close")!.onclick = () => void invoke("desktop_widget", { kind: "gallery", on: false }); // close
 const live = card.querySelector<HTMLInputElement>(".live")!; // the "Live glass" switch
@@ -19,6 +19,9 @@ live.onchange = () => setSetting("deskGlassLive", live.checked ? "on" : "off"); 
 const video = card.querySelector<HTMLInputElement>(".video")!; // the video / pictures switch
 video.checked = getSetting("deskGlassVideo") === "on";
 video.onchange = () => setSetting("deskGlassVideo", video.checked ? "on" : "off"); // the widgets hear this at once
+const wave = card.querySelector<HTMLInputElement>(".wave")!; // the wave's "Desktop only" switch
+wave.checked = getSetting("waveVisibility") === "desktop";
+wave.onchange = () => setSetting("waveVisibility", wave.checked ? "desktop" : "always"); // the wave hears this at once
 const water = card.querySelector<HTMLInputElement>(".water")!; // the water edge switch
 water.checked = getSetting("deskGlassWater") === "on";
 water.onchange = () => setSetting("deskGlassWater", water.checked ? "on" : "off"); // the widgets hear this at once
