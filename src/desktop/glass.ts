@@ -6,12 +6,24 @@ const VERTEX = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); 
 const PIXEL = `precision mediump float;
 uniform sampler2D pic, mask, field; uniform vec2 size, at, picSize; uniform float ratio, edge; // pictures, window size and place, screen scale, rim width
 vec3 look(vec2 p) { return texture2D(pic, (at + p) / picSize).rgb; } // one dot of the desktop picture
+uniform vec3 swell; // the water edge: the cursor's place in this window + how strong (0 = off)
+// Distance to the card's border (below 0 inside), pushed out toward the cursor like water. Same card as shapes.ts: 10 from each side, corners 28.
+float card(vec2 p) {
+  vec2 q = abs(p - size * 0.5) - (size * 0.5 - 38.0 * ratio);
+  float away = length(p - swell.xy) / (40.0 * ratio); // how far from the cursor
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 28.0 * ratio - swell.z * 8.0 * ratio * exp(-0.5 * away * away);
+}
 void main(){
   vec2 px = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), uv = px / size; // this dot, counted from the top
   float alpha = texture2D(mask, uv).a; // 1 inside the glass
   vec3 f = texture2D(field, uv).rgb; // distance to the border + the way out
   float d = -f.r * 32.0; // page pixels, negative inside
   vec2 g = f.gb * 2.0 - 1.0; // points out of the shape
+  if (swell.z > 0.0) { // the water edge: the shape is worked out here, so it can bulge
+    float s = card(px);
+    alpha = clamp(0.5 - s, 0.0, 1.0); d = s / ratio; // a soft edge, never pixelated
+    g = normalize(vec2(card(px + vec2(1.0, 0.0)) - card(px - vec2(1.0, 0.0)), card(px + vec2(0.0, 1.0)) - card(px - vec2(0.0, 1.0))) + 0.00001);
+  }
   float lens = pow(smoothstep(-edge, 0.0, d), 1.5); // the curved border
   vec2 p = px - g * lens * 18.0 * ratio; // bend the picture inward near the edge
   vec3 sum = look(p); // a little blur: two rings of looks, 3 pixels wide
@@ -78,6 +90,7 @@ export function makeGlass(canvas: HTMLCanvasElement) {
   const put = (i: number, source: TexImageSource) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, textures[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source); }; // upload
   let origin = [0, 0], place = [0, 0], ready = false, busy = false, again = false; // desktop corner, window corner, picture there?, taking one?, one more wanted?
   let last: { paint: (c: CanvasRenderingContext2D) => void; edge: number } | undefined; // the newest shapes, to redraw at a new size
+  let bx = 0, by = 0, strong = 0; // the water edge: where it swells and how much
   const draw = () => {
     if (!ready) return; // no picture yet
     gl.viewport(0, 0, canvas.width, canvas.height); // the whole canvas
@@ -101,6 +114,18 @@ export function makeGlass(canvas: HTMLCanvasElement) {
     fit(): void {
       canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio;
       if (last) this.shape(last.paint, last.edge);
+    },
+    // The cursor, in screen dots (null = water off): ease the swell toward it. Says whether the water is busy.
+    pointer(at: { x: number; y: number } | null): boolean {
+      const r = devicePixelRatio, x = at ? at.x - place[0] : 0, y = at ? at.y - place[1] : 0; // inside this window
+      const out = at ? Math.hypot(Math.max(10 * r - x, 0, x - canvas.width + 10 * r), Math.max(10 * r - y, 0, y - canvas.height + 10 * r)) : Infinity; // how far outside the card
+      const want = Math.max(0, 1 - out / (56 * r)); // full on the card, gone 56 away (as on the island)
+      if (strong < 0.01 && want > 0) { bx = x; by = y; } // starts right under the cursor
+      const before = [bx, by, strong].join();
+      strong += (want - strong) * 0.3; if (strong < 0.003 && want === 0) strong = 0; // follows with a little delay
+      if (strong > 0) { bx += (x - bx) * 0.45; by += (y - by) * 0.45; }
+      if ([bx, by, strong].join() !== before) { gl.uniform3f(uniform("swell"), bx, by, strong); draw(); } // only when it changed
+      return strong > 0;
     },
     // The window moved: slide the picture at once.
     move(x: number, y: number): void { place = [x, y]; draw(); },

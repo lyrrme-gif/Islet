@@ -56,6 +56,15 @@ async function followWallpaper(): Promise<void> {
   }
 }
 if (glass) void followWallpaper();
+// The water edge (a switch in the widget menu): the glass swells toward the cursor. Looks often while it moves, rarely when the cursor is away.
+async function followCursor(): Promise<void> {
+  for (;;) {
+    const on = getSetting("deskGlassWater") === "on";
+    const busy = glass!.pointer(on ? await cursorPosition().catch(() => null) : null);
+    await pause(busy ? 33 : on ? 120 : 500);
+  }
+}
+if (glass) void followCursor();
 // Any change of size: redraw the glass to fit and keep taking pictures, so the background is never behind.
 let frame = 0; // one redraw per screen frame is enough
 window.addEventListener("resize", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { glass?.fit(); void glass?.shoot(); }); });

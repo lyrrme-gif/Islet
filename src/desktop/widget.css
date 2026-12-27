@@ -49,3 +49,4 @@ html[data-size="small"] .music .lyrics, html[data-size="medium"] .music .lyrics 
 /* A widget is being held: the menu fades away, but its window keeps hearing the mouse */
 body.gallery { transition: opacity 0.12s; } body.gallery.held { opacity: 0; }
 .gallery header label { margin-left: auto; margin-right: 16px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; } .gallery header input { margin: 0; accent-color: #2f6fed; } /* the "Live glass" switch */
+.gallery header label ~ label { margin-left: 0; }
