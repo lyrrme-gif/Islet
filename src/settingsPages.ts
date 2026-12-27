@@ -1,4 +1,4 @@
-﻿// settingsPages.ts: the PAGES of the settings window: which pages exist, under which heading, with which icon and words, and which setting goes on which page. It changes no values.
+// settingsPages.ts: the PAGES of the settings window: which pages exist, under which heading, with which icon and words, and which setting goes on which page. It changes no values.
 import { SETTINGS, type Setting } from "./settings"; // every setting
 
 export type Page = { id: string; head: string; label: string; about: string; icon: string }; // one sidebar entry (icon = lines on a 24 x 24 grid)
@@ -13,6 +13,7 @@ export const PAGES: Page[] = [ // in sidebar order
   p("Island", "desktop", "Desktop widgets", "M3 4h8v8H3zM13 4h8v5h-8zM13 11h8v9h-8zM3 14h8v6H3z", "Music, wave and day widgets on your desktop."),
   p("Island", "shortcuts", "Shortcuts", "M13 2L3 14h9l-1 8 10-12h-9z", "Small buttons beside the closed island."),
   p("Island", "edge", "Edge docks", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 8v8M16 8v8", "Tall pills on the screen edges."),
+  p("Windows", "windows", "Customisation", "M3 4h18v16H3zM3 16h18M7 18h.01", "The Islet look on your real taskbar and Start menu."), // taskbar and Start menu
   p("Activities", "popups", "Pop-ups", "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 0 0 3.4 0", "Volume, alerts, notifications and more."),
   p("Activities", "music", "Music", "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z", "The music pill, the Music tab and lyrics."),
   p("Activities", "gamemode", "Game mode", "M6 11h4M8 9v4M15 12h.01M18 10h.01M17.3 5H6.7a4 4 0 0 0-4 3.6L2 16a3 3 0 0 0 5.1 2.1L9 16h6l1.9 2.1A3 3 0 0 0 22 16l-.7-7.4a4 4 0 0 0-4-3.6z", "The pill shown while you play."),
@@ -31,6 +32,7 @@ export const PAGES: Page[] = [ // in sidebar order
 
 const MOVES: [string, RegExp, string][] = [ // [old section, ids, new page]: everything else stays on its section's page
   ["island", /^(islandVisibility|islandFullscreenHide|islandAppHide|islandHoldSeconds|islandScreen|autoClose)/, "visibility"],
+  ["desktop", /^(winBarLook|winBarWater|startLook)$/, "windows"],
   ["tabs", /^(dropOpen|clipboard)/, "clipboard"],
   ["tabs", /^(timer|pomodoro)/, "timer"],
   ["tabs", /^(obs|record)/, "record"],
