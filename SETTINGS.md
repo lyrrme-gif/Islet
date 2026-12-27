@@ -203,3 +203,5 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - Settings previews run your real island: scene buttons per page, and the island reacts to your mouse.
 - Desktop widgets (page Desktop widgets): Clock (deskClock On), Clock style (deskClockStyle Classic | Digital), Music (deskMusic On), System (deskSystem On). Liquid glass ones: Time (deskTime On), Tall hour (deskStack Off), Calendar (deskCalendar On), Date, Week, Round clock (deskDate / deskWeek / deskOrb Off). Also Weather, Battery, To-do, Sticky note, Progress, Focus timer (Off). Add / remove: gallery (tray > Desktop widgets, or the + on a widget) and the X on a widget. Code: src/desktop/, src-tauri/src/deskwidgets.rs.
 - Home widgets (Edit on Home to add): Next up, Disk, Today (src/home/morewidgets.ts + .css). No settings.
+
+- Desktop widgets > Smooth live glass (deskGlassVideo): On (default) | Off; also in the widget menu. Island > Glass over a live wallpaper (islandGlassVideo): Pictures (default) | Video (Glass and Frost, only while the desktop shows).

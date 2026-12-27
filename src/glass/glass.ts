@@ -28,7 +28,7 @@ const FRAGMENT = `
 precision mediump float;
 varying vec2 uv;
 // The desktop picture (blue and red are swapped, we fix that below).
-uniform sampler2D tex;
+uniform sampler2D tex; uniform float rgb;
 // The canvas size in CSS pixels (the same area as the captured rectangle).
 uniform vec2 size;
 // The island box: its centre x, its top y, its width, its height (CSS pixels).
@@ -107,7 +107,7 @@ float sdBent(vec2 p) {
 
 // One plain look at the desktop picture at a spot given in 0..1 picture units, with blue / red fixed (used by the dock and the lens below).
 vec3 lookB(vec2 at) {
-  return texture2D(tex, clamp(at, 0.0, 1.0)).bgr;
+  vec4 t = texture2D(tex, clamp(at, 0.0, 1.0)); return mix(t.bgr, t.rgb, rgb);
 }
 
 // Distance from a point to a capsule (a bar with half-circle ends): c = its centre, hs = half its width and half its height. Negative inside.
@@ -213,7 +213,7 @@ vec3 lensColor(vec2 p, float d) {
 
 // One look at the desktop picture, with blue / red fixed.
 vec3 look(vec2 at) {
-  return texture2D(tex, clamp(at, 0.0, 1.0)).bgr;
+  vec4 t = texture2D(tex, clamp(at, 0.0, 1.0)); return mix(t.bgr, t.rgb, rgb);
 }
 
 void main() {
@@ -342,6 +342,8 @@ export function glassSwell(): { x: number; y: number; k: number } | null {
 
 // The black theme's water edge (task 50, blackSwell.ts), so the wave can follow it there too.
 import { demoSwell, dockNeck, dockTintNow, WASH_GLASS } from "./blackSwell"; // (dockNeck: the drop neck's numbers for the shader; dockTintNow + WASH_GLASS: the Music tab's colour wash on the dock, task 131)
+import { drawWallpaper, makeFilm } from "../desktop/film"; // the live wallpaper video behind the glass
+import { getSetting as choice } from "../settingsStore"; // the user's choice
 // Make one shader (a program part) from its text, or null when it fails to compile.
 function compile(type: number, source: string): WebGLShader | null {
   const shader = gl!.createShader(type)!;
@@ -392,7 +394,7 @@ function build(): boolean {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  for (const name of ["tex", "size", "box", "shape", "bul", "frost", "dock", "lens", "dk", "brA", "brW", "tintA", "tintB"]) slot[name] = gl.getUniformLocation(program, name);
+  for (const name of ["tex", "size", "box", "shape", "bul", "frost", "dock", "lens", "dk", "brA", "brW", "tintA", "tintB", "rgb"]) slot[name] = gl.getUniformLocation(program, name);
   gl.uniform1i(slot.tex, 0);
   return true;
 }
@@ -505,9 +507,10 @@ async function loadPicture(): Promise<void> {
       const width = Number(response.headers.get("X-Width"));
       const height = Number(response.headers.get("X-Height"));
       const bytes = new Uint8Array(await response.arrayBuffer());
-      if (width > 0 && height > 0 && bytes.length === width * height * 4) {
+      if (!filming && width > 0 && height > 0 && bytes.length === width * height * 4) {
         gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+        gl.uniform1f(slot.rgb, 0); // screen pictures come blue-first
         hasPicture = true;
         picW = width; // remember the picture's width
         picH = height; // remember the picture's height
@@ -520,6 +523,37 @@ async function loadPicture(): Promise<void> {
     // Not inside the app (plain browser) or Rust is not ready: keep the old picture.
   }
   fetching = false;
+}
+
+// The other way to follow a live wallpaper: play its video behind the glass (the "Glass over a live wallpaper" setting).
+let filming = false; // is the video the picture right now?
+let filmTimer = 0; // keeps the video in step
+const patch = document.createElement("canvas"); // where a video frame is cut to size
+const islandFilm = makeFilm({
+  film(video, look) {
+    if (!gl || !active) return; // the glass theme is off
+    if (!filming) { filming = true; invoke("glass_set_enabled", { on: false }).catch(() => {}); } // stop photographing the screen
+    const dpr = window.devicePixelRatio || 1; // screen dots per CSS pixel
+    patch.width = Math.round(regionW * dpr); patch.height = Math.round(regionH * dpr); // the same strip the pictures cover
+    drawWallpaper(patch, video, look, Math.round(((window.innerWidth - regionW) / 2) * dpr), 0); // the wallpaper behind that strip
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, patch); // upload it
+    gl.uniform1f(slot.rgb, 1); // canvas colours are already the right way round
+    picW = canvas!.width; picH = canvas!.height; hasPicture = true; pictureDirty = true; // draw it on the next frame
+  },
+  unfilm() {
+    if (!filming) return; // already on pictures
+    filming = false;
+    if (active && !copyPaused) invoke("glass_set_enabled", { on: true }).catch(() => {}); // photograph the screen again
+  },
+});
+// Four times a second: use the video when the user chose it, a live wallpaper moves, the desktop shows and the island is on the main screen.
+async function followVideo(): Promise<void> {
+  const wanted = choice("islandGlassVideo") === "video" && document.documentElement.dataset.away !== "true" && window.screenX === 0 && window.screenY === 0;
+  const now = wanted ? await invoke<string>("desk_wall").catch(() => "") : ""; // "live <video>" while one moves
+  if (!active) return; // switched off while we asked
+  if (now.startsWith("live ")) islandFilm.follow(now.slice(5), false); // false: never over an app, the video cannot show it
+  else islandFilm.stop();
 }
 
 // One animation frame: ease the cursor swell, then draw the island (shape, swell, bend) on the canvas.
@@ -629,6 +663,8 @@ export function setGlassTheme(theme: "default" | GlassTheme): void {
   if (theme === "default") {
     // Stop everything and tell Rust to stop copying the screen.
     active = null;
+    window.clearInterval(filmTimer); // stop following the video
+    islandFilm.stop(); // and stop decoding it
     cancelAnimationFrame(loopId);
     loopId = 0;
     unlisten?.();
@@ -674,6 +710,7 @@ export function setGlassTheme(theme: "default" | GlassTheme): void {
     .catch(() => {});
   window.addEventListener("resize", onResize);
   loopId = requestAnimationFrame(frame);
+  filmTimer = window.setInterval(() => void followVideo(), 250); // video or pictures
 }
 
 // While the island is away (full screen, "Desktop only") nobody sees the glass: stop copying the screen, so a game keeps its speed (task 112).
@@ -686,5 +723,5 @@ window.addEventListener("notch-reshaped", () => {
   // Remember it.
   copyPaused = away;
   // Tell Rust to stop or start the copying.
-  invoke("glass_set_enabled", { on: !away }).catch(() => {});
+  invoke("glass_set_enabled", { on: !away && !filming }).catch(() => {});
 });

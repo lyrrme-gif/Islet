@@ -1,5 +1,6 @@
 // glass.ts: LIQUID GLASS. It bends and frosts a still picture of the desktop inside any white shape ("the mask").
 import { invoke } from "@tauri-apps/api/core"; // Rust commands
+import { drawWallpaper } from "./film"; // paints the wallpaper video onto a patch
 
 const VERTEX = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }"; // one triangle over the whole window
 // The colour of every dot: the SAME glass as the island's Glass theme (src/glass/glass.ts): keep the numbers the same.
@@ -131,19 +132,10 @@ export function makeGlass(canvas: HTMLCanvasElement) {
     // The window moved: slide the picture at once.
     move(x: number, y: number): void { place = [x, y]; draw(); },
     // Use a video frame as the picture: paint the part of the wallpaper behind this window, the same way the wallpaper shows it.
-    film(video: HTMLVideoElement, fit: string, blur: number, dim: number): void {
+    film(video: HTMLVideoElement, look: Parameters<typeof drawWallpaper>[2]): void {
       const room = 40, left = place[0] - room, top = place[1] - room; // a little more than the window, for the bend at the rim
       patch.width = canvas.width + room * 2; patch.height = canvas.height + room * 2; // setting the size also wipes it
-      const c = patch.getContext("2d")!; // the brush
-      const sw = screen.width * devicePixelRatio, sh = screen.height * devicePixelRatio; // the screen the wallpaper fills
-      const sx = sw / video.videoWidth, sy = sh / video.videoHeight; // how much the video is stretched each way
-      const same = fit === "cover" ? Math.max(sx, sy) : Math.min(sx, sy); // fill the screen, or fit inside it
-      const zoom = 1 + blur * 0.01; // the wallpaper grows a little when blurred
-      const w = video.videoWidth * (fit === "fill" ? sx : same) * zoom, h = video.videoHeight * (fit === "fill" ? sy : same) * zoom; // the video's size on screen
-      c.fillStyle = "#000"; c.fillRect(0, 0, patch.width, patch.height); // black bars where the video does not reach
-      if (blur > 0) c.filter = `blur(${blur * devicePixelRatio}px)`; // the same blur as the wallpaper
-      c.drawImage(video, (sw - w) / 2 - left, (sh - h) / 2 - top, w, h); // only the part behind us lands on the patch
-      c.filter = "none"; c.fillStyle = `rgba(0,0,0,${dim})`; c.fillRect(0, 0, patch.width, patch.height); // the same dimming
+      drawWallpaper(patch, video, look, left, top); // the wallpaper behind us
       put(0, patch); gl.uniform2f(uniform("picSize"), patch.width, patch.height); // upload it
       origin = [left, top]; filming = true; ready = true; draw(); // show
     },

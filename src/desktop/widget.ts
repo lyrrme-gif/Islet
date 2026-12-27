@@ -50,7 +50,9 @@ async function followWallpaper(): Promise<void> {
   for (;;) {
     const now = await invoke<string>("desk_wall").catch(() => seen);
     const live = now.startsWith("live") && getSetting("deskGlassLive") === "on"; // should the glass move?
-    if (live && film?.follow(now.slice(5))) await pause(250); // the video draws itself: just keep it in step
+    const smooth = live && getSetting("deskGlassVideo") === "on"; // the user chose video over pictures
+    if (!smooth) film?.stop(); // pictures chosen: let the video go
+    if (smooth && film?.follow(now.slice(5))) await pause(250); // the video draws itself: just keep it in step
     else if (live) { const began = performance.now(); await glass!.shoot(); await pause(Math.max(0, 16 - (performance.now() - began))); } // as fast as Windows hands over the pictures, up to 60 a second (user wants it as smooth as possible)
     else {
       film?.stop(); // no live wallpaper: let the video go
