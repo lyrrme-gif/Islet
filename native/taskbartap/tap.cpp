@@ -17,6 +17,7 @@
 #include <vector>   // a list
 
 namespace wux = winrt::Windows::UI::Xaml;  // short name for the XAML part
+#include "blur.h"  // our blur brush
 
 // let "do you support this interface?" answer yes for both versions of the callback
 namespace winrt {  // add to the winrt library
@@ -73,12 +74,10 @@ static void Paint(wux::Shapes::Shape const& shape, Piece const& piece, int look)
         } else if (piece.line) {  // the thin edge line
             shape.Fill(wux::Media::SolidColorBrush(Colour(look == 1 ? 96 : 64, 255, 255, 255)));  // faint white
         } else {  // the background
-            wux::Media::AcrylicBrush brush;  // Windows' own frosted-glass paint
-            brush.BackgroundSource(wux::Media::AcrylicBackgroundSource::HostBackdrop);  // blur what is behind the taskbar
-            brush.TintColor(look == 1 ? Colour(255, 255, 255, 255) : Colour(255, 221, 230, 240));  // white, or icy white
-            brush.TintOpacity(look == 1 ? 0.03 : 0.25);  // how strong the colour is
-            brush.TintLuminosityOpacity(look == 1 ? 0.08 : 0.5);  // how milky it is
-            brush.FallbackColor(Colour(230, 32, 32, 32));  // used when Windows turns effects off
+            auto engine = wux::Hosting::ElementCompositionPreview::GetElementVisual(shape).Compositor();  // the drawing engine
+            auto brush = look == 1  // which look?
+                ? winrt::make<Blur>(engine, 3.0f, 0.06f, 1.0f, 1.0f, 1.0f)  // glass: light blur, a touch of white
+                : winrt::make<Blur>(engine, 24.0f, 0.30f, 0.87f, 0.90f, 0.94f);  // frost: heavy blur, icy white
             shape.Fill(brush);  // paint it
         }  // end of choice
     } catch (winrt::hresult_error const& error) {  // something failed
