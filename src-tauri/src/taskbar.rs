@@ -268,3 +268,6 @@ pub fn give_back(window: Option<&tauri::WebviewWindow>) {
         let _ = std::fs::remove_file(marker());
     }
 }
+// Right click on the Start button: Islet's settings (its tray icon is hidden together with the Windows taskbar).
+#[tauri::command]
+pub async fn taskbar_settings(app: AppHandle) { crate::open_settings(&app); }

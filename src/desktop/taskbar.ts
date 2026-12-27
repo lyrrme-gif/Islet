@@ -18,6 +18,7 @@ glass.shape(shape);
 
 card.innerHTML = '<button class="start" title="Start" aria-label="Start"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M2 2h7.500v7.500H2zM10.500 2H18v7.500h-7.500zM2 10.500h7.500V18H2zM10.500 10.500H18V18h-7.500z"/></svg></button><div class="apps"></div><button class="tray" title="Wi-Fi, sound, battery"></button><time></time>';
 card.querySelector<HTMLElement>(".start")!.onclick = () => void invoke("taskbar_start");
+card.oncontextmenu = (e) => { e.preventDefault(); if (!(e.target as Element).closest(".apps")) void invoke("taskbar_settings"); }; // right click beside the apps: Islet's settings
 const tray = card.querySelector<HTMLElement>(".tray")!;
 tray.onclick = () => void invoke("taskbar_quick"); // Windows' own panel
 const line = (path: string) => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`; // one thin icon
