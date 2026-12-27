@@ -509,6 +509,7 @@ export function initMusic(): void {
   listen<Lyrics>("lyrics", (event) => {
     if (event.payload.key !== lyricsKey) return;
     lyricLines = event.payload.lines;
+    if (lyricLines.length) localStorage.setItem("islet-lyrics", JSON.stringify({ key: lyricsKey, lines: lyricLines })); // a copy for the desktop music widget
     // After an error, ask again next time this song is shown.
     if (event.payload.error) lyricsKey = "";
     else refresh();

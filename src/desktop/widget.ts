@@ -1,5 +1,5 @@
 // widget.ts: draws one desktop widget (clock, music or system), lets you drag it, and remembers where you put it.
-import { getCurrentWindow, PhysicalPosition } from "@tauri-apps/api/window"; // this window
+import { currentMonitor, getCurrentWindow, PhysicalPosition } from "@tauri-apps/api/window"; // this window
 import { CATALOG } from "./catalog"; // every widget
 import { LIVE } from "./live"; // the moving widgets
 import { setSetting } from "../settingsStore"; // switch a widget off
@@ -17,13 +17,23 @@ const canvas = document.body.insertBefore(document.createElement("canvas"), card
 canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio; // sharp on scaled screens
 const glass = kind in SKINS ? null : makeGlass(canvas); // only glass widgets use the desktop picture
 
+// Never over the taskbar: if the bottom edge is below the free part of the screen, move up.
+async function keepAboveTaskbar(): Promise<void> {
+  const screen_ = await currentMonitor(), at = await own.outerPosition(), size = await own.outerSize(); // all in screen dots
+  if (!screen_) return; // no screen to compare with
+  const lowest = screen_.workArea.position.y + screen_.workArea.size.height - size.height; // the lowest allowed top edge
+  if (at.y > lowest) await own.setPosition(new PhysicalPosition(at.x, lowest)); // lift it
+}
+let settle = 0; // waits for a drag to stop
+
 // Put it back where it was left, then remember every move.
 async function keepPlace(): Promise<void> {
   try {
     const saved = JSON.parse(localStorage.getItem(PLACE) ?? "null") as { x: number; y: number } | null; // last place
     if (saved) await own.setPosition(new PhysicalPosition(saved.x, saved.y)); // go there
   } catch { /* a broken or missing place: stay at the start place */ }
-  await own.onMoved(({ payload }) => { glass?.move(payload.x, payload.y); localStorage.setItem(PLACE, JSON.stringify({ x: payload.x, y: payload.y })); }); // slide the glass, save the place
+  await own.onMoved(({ payload }) => { glass?.move(payload.x, payload.y); localStorage.setItem(PLACE, JSON.stringify({ x: payload.x, y: payload.y })); clearTimeout(settle); settle = window.setTimeout(() => void keepAboveTaskbar(), 300); }); // slide the glass, save the place, lift it off the taskbar
+  await keepAboveTaskbar(); // a place saved earlier may cover the taskbar
   const at = await own.innerPosition(); // where we are now
   glass?.move(at.x, at.y);
   await glass?.shoot(); // the first picture
