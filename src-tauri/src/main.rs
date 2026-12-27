@@ -355,10 +355,8 @@ fn main() {
             std::thread::spawn(move || {
                 // The last answer we gave the window ("ignore clicks" or "take clicks"). None = we have not told it anything yet.
                 let mut ignoring: Option<bool> = None;
-                // Was another window of ours (the settings window) in front in the last round?
-                let mut settings_front = false;
-                // The island window's own number, to tell it apart from our other windows.
-                let island_number = click_window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
+                // Was one of our windows (the island or settings) in front in the last round?
+                let mut ours_front = false;
                 // The last thing we told the page about the top edge: true = the cursor touches the middle of the top edge of the screen. We only send a message when this changes.
                 let mut edge_touching = false;
                 // The last cursor position we sent for the glass swell (so we only send when it moved).
@@ -475,18 +473,18 @@ fn main() {
                             }
                         }
                     }
-                    // Is the settings window in front? Ask Windows which window is in front: ours, but not the island itself.
+                    // Is one of our windows in front? Ask Windows who owns the front window. This counts the island too: it takes the focus when clicked.
                     let front_now = unsafe {
                         let front = windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow();
                         let mut owner: u32 = 0;
                         windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId(front, Some(&mut owner));
-                        owner == std::process::id() && front.0 as isize != island_number
+                        owner == std::process::id()
                     };
-                    // Set the see-through value again when clicks start / stop (just above) or the settings window comes to / leaves the front.
-                    if clicks_changed || front_now != settings_front {
-                        settings_front = front_now;
-                        // 254 while the window takes clicks (task 89: browsers freeze their video behind a solid cover) and while settings is in front (a solid full-screen window of the app in front can hide everything behind it). Otherwise 255, which costs no graphics power.
-                        if !want_ignore || settings_front {
+                    // Set the see-through value again when clicks start / stop (just above) or one of our windows comes to / leaves the front.
+                    if clicks_changed || front_now != ours_front {
+                        ours_front = front_now;
+                        // 254 while the window takes clicks (task 89: browsers freeze their video behind a solid cover) and while one of our windows is in front (a solid full-screen window of the app in front can hide everything behind it, cursor included). Otherwise 255, which costs no graphics power.
+                        if !want_ignore || ours_front {
                             keep_window_layered(&click_window);
                         } else {
                             settle_window_alpha(&click_window);
