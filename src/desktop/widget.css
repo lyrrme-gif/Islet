@@ -67,8 +67,13 @@ progress::-webkit-progress-value { background: linear-gradient(to right, #7fe3ff
 html:not(.edit) .tools, html:not(.edit) .grip { display: none; } html.edit .tools, html.edit .grip { opacity: 1; } html:not(.edit) body:not(.gallery) #card { cursor: default; }
 /* The music widget is the island's own (musicwidget.css); here it only fills the glass card */
 #card.music, .face.music.plate { padding: 0; } .music .wmus { height: 144px; flex: none; text-align: left; }
-.music .lyrics { padding: 0 16px; text-align: center; overflow: hidden; } /* the lyric lines */
-.lyrics p { margin: 0; height: 30px; line-height: 30px; font-size: 14px; opacity: 0.55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .lyrics p.now { font-size: 17px; font-weight: 700; opacity: 1; } /* the line sung now */
+/* The lyrics, with the Music tab's own numbers (tabs/music.css) */
+.music { display: flex; flex-direction: column; }
+.music .lyrics { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: 16px 16px 24px; font: 700 17px/1.25 system-ui, "Segoe UI", sans-serif; text-shadow: none; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 28px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 28px), transparent 100%); filter: drop-shadow(0 1px 7px rgba(0, 0, 0, 0.45)); } /* first and last lines melt away */
+.lyrics p { margin: 0 0 12px; opacity: 0.5; cursor: pointer; transition: opacity 0.3s, text-shadow 0.3s; } /* the other lines */
+.lyrics p.sung { opacity: 1; text-shadow: 0 0 14px color-mix(in srgb, var(--mt-accent, #fff) 35%, transparent); } .lyrics p.sung:has(span) { text-shadow: none; } /* the sung line */
+.lyrics p span { transition: opacity 0.15s, text-shadow 0.3s; } .lyrics p.sung span { opacity: 0.35; } .lyrics p.sung span.on { opacity: 1; } .lyrics[data-style="grow"] p.sung span:not(.on) { opacity: 0; } /* word by word */
+.lyrics p.sung span.now { text-shadow: 0 0 8px color-mix(in srgb, var(--mt-accent, #fff) 90%, transparent), 0 0 22px color-mix(in srgb, var(--mt-accent, #fff) 55%, transparent); } /* the newest word glows */
 html[data-size="small"] .music .lyrics, html[data-size="medium"] .music .lyrics { display: none; } /* lyrics are for the big one */
 .music .wmus[data-size="medium"] { height: 100%; } .music .wmus[data-size="small"] { height: 100%; padding: 10px; }
 .music .wmus[data-size="small"] .wmus-art { width: 100%; height: 100%; } /* only the cover */

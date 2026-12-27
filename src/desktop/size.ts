@@ -52,7 +52,7 @@ export function addHandle(): void {
 type Look = "small" | "medium" | "big";
 const LOOK = "islet-desk-music-look", TALL = "islet-desk-music-tall"; // where the choice is saved
 const savedLook = (): Look => { const s = localStorage.getItem(LOOK); return s === "small" || s === "medium" ? s : "big"; }; // big when nothing is saved
-const tallness = (h: number) => Math.max(230, Math.min(640, h || 230)); // the lowest and highest big widget
+const tallness = (h: number) => Math.max(280, Math.min(640, h || 280)); // the lowest and highest big widget
 const box = (look: Look, tall: number): [number, number] => look === "small" ? [170, 170] : look === "medium" ? [290, 180] : [360, tallness(tall)]; // window size of a look
 
 // Before the widget draws: the saved layout and its window size.
