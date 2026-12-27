@@ -1,10 +1,10 @@
-﻿// In the finished (release) program, do not open a black console window next to our island. While developing (debug) the console stays, so we can read messages.
+// In the finished (release) program, do not open a black console window next to our island. While developing (debug) the console stays, so we can read messages.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 // "Manager" lets us ask the app for its windows by name. "State" hands a command the shared box we keep for it. "Emitter" lets us send a message (an "event") to the pages. "AppHandle" is a pointer to the running app. "WebviewUrl" and "WebviewWindowBuilder" let us build a second window (the settings window) while the app runs.
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 // The pieces of the tray menu: the menu itself, one clickable line in it, and a thin separator line.
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 // The builder of the tray icon (the little icon next to the Windows clock).
 use tauri::tray::TrayIconBuilder;
 // "Mutex" is a lock: only one part of the program (the page's command OR the cursor thread) may touch the shared box at a time, so they never read half-written numbers.
@@ -501,6 +501,9 @@ fn main() {
             let settings_item = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
             // The line that opens the desktop widget gallery.
             let widgets_item = MenuItem::with_id(app, "widgets", "Desktop widgets", true, None::<&str>)?;
+            // The tick that lets the desktop widgets be moved, resized and removed.
+            let edit_item = CheckMenuItem::with_id(app, "edit-widgets", "Edit desktop widgets", true, false, None::<&str>)?;
+            let edit_tick = edit_item.clone(); // read inside the menu handler
             // The line that switches the island to the attached look (flat on the top edge).
             let attached_item = MenuItem::with_id(app, "look-attached", "Attached look", true, None::<&str>)?;
             // The line that switches the island to the floating look (a small gap below the top edge).
@@ -518,7 +521,7 @@ fn main() {
             // The line that closes the whole app.
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             // Put the lines together into one menu, in the order they should appear.
-            let menu = Menu::with_items(app, &[&settings_item, &widgets_item, &attached_item, &floating_item, &separator, &theme_default_item, &theme_glass_item, &theme_frost_item, &separator_two, &quit_item])?;
+            let menu = Menu::with_items(app, &[&settings_item, &widgets_item, &edit_item, &attached_item, &floating_item, &separator, &theme_default_item, &theme_glass_item, &theme_frost_item, &separator_two, &quit_item])?;
             // Build the tray icon (the little icon next to the Windows clock).
             TrayIconBuilder::new()
                 // Use the same icon as the window (from the icons folder in tauri.conf.json).
@@ -528,12 +531,14 @@ fn main() {
                 // Show our menu when the icon is clicked.
                 .menu(&menu)
                 // Run this code whenever a menu line is clicked. "event.id" tells which line it was.
-                .on_menu_event(|app, event| match event.id.as_ref() {
+                .on_menu_event(move |app, event| match event.id.as_ref() {
                     // "Settings": open (or bring forward) the settings window.
                     "settings" => open_settings(app),
                     // "Desktop widgets": open the gallery.
                     "widgets" => { let app = app.clone(); tauri::async_runtime::spawn(async move { let _ = deskwidgets::desktop_widget(app, "gallery".into(), true).await; }); }
                     // "Attached look": send the message "look-changed" with the word "attached" to the pages. The island page will listen to it in a later step.
+                    "edit-widgets" => { let _ = app.emit("desk-edit", edit_tick.is_checked().unwrap_or(false)); }
+                    // (look lines)
                     "look-attached" => { let _ = app.emit("look-changed", "attached"); }
                     // "Floating look": same message with the word "floating".
                     "look-floating" => { let _ = app.emit("look-changed", "floating"); }

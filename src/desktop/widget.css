@@ -67,11 +67,10 @@ html:has(.gallery) { color-scheme: dark; } /* dark scrollbar */
 .gallery .face.clock.plate { font-size: 56px; }
 .gallery footer { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; }/* Visualizer and app dock */
 .visualizer { display: flex; align-items: flex-end; gap: 4px; } .visualizer i { flex: 1; border-radius: 4px; background: linear-gradient(to top, #fff, #ffffff55); transition: height 80ms linear; } /* the bars */
-.apps { display: flex; justify-content: center; align-items: center; gap: 10px; border-radius: 22px; background: #0006; } /* a dark capsule */
-.apps button { width: 46px; height: 46px; border: 0; border-radius: 13px; background: #ffffff1a; color: #fff; font-size: 18px; cursor: pointer; transition: transform 0.15s; } .apps button:hover { transform: translateY(-5px) scale(1.12); } .apps img { width: 32px; height: 32px; } /* icons hop up *//* Richer card widgets: colour in the rings and bars, bigger pictures */
 figure .fill { stroke: #7fe3ff; filter: drop-shadow(0 0 3px #7fe3ff99); } .battery figure .fill { stroke: #6dffa8; filter: drop-shadow(0 0 3px #6dffa899); } .focus figure .fill { stroke: #ffb26b; filter: drop-shadow(0 0 3px #ffb26b99); } /* glowing rings */
 progress::-webkit-progress-value { background: linear-gradient(to right, #7fe3ff, #b69bff); } /* two-colour bars */
 .music .art { width: 112px; height: 112px; border-radius: 18px; box-shadow: 0 8px 20px #0007; } .music b { font-size: 17px; } /* a bigger cover */
-.weather strong { font-size: 58px; line-height: 1.1; } .date strong { font-weight: 700; } /* bold numbers *//* Phone-style edit marks, shown under the mouse: minus badge top left, curved handle bottom right */
+.weather strong { font-size: 58px; line-height: 1.1; } .date strong { font-weight: 700; } /* bold numbers *//* Phone-style edit marks, shown in edit mode only: minus badge top left, curved handle bottom right */
 .tools { left: 12px; justify-content: flex-end; } .tools button[title="Remove"] { order: -1; margin-right: auto; background: #8e8e93e6; font-size: 18px; }
-.grip { position: fixed; right: 4px; bottom: 4px; width: 26px; height: 26px; box-sizing: border-box; border: 5px solid #ffffffb3; border-top: 0; border-left: 0; border-bottom-right-radius: 24px; cursor: nwse-resize; opacity: 0; transition: opacity 0.15s; touch-action: none; } body:hover .grip { opacity: 1; }
+.grip { position: fixed; right: 4px; bottom: 4px; width: 26px; height: 26px; box-sizing: border-box; border: 5px solid #ffffffb3; border-top: 0; border-left: 0; border-bottom-right-radius: 24px; cursor: nwse-resize; opacity: 0; transition: opacity 0.15s; touch-action: none; } body:hover .grip { opacity: 1; }/* Edit mode (tray menu): outside it nothing can be moved, resized or removed */
+html:not(.edit) .tools, html:not(.edit) .grip { display: none; } html.edit .tools, html.edit .grip { opacity: 1; } html:not(.edit) body:not(.gallery) #card { cursor: default; }

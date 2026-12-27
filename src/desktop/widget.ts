@@ -30,7 +30,7 @@ async function keepPlace(): Promise<void> {
 }
 void keepPlace(); // start it
 // Drag from anywhere except a button.
-card.addEventListener("mousedown", (e) => { if (e.button === 0 && !(e.target as Element).closest("button, input, textarea, label")) { void glass?.shoot(); void own.startDragging(); } }); // one new picture per drag
+card.addEventListener("mousedown", (e) => { if (e.button === 0 && document.documentElement.classList.contains("edit") && !(e.target as Element).closest("button, input, textarea, label")) { void glass?.shoot(); void own.startDragging(); } }); // one new picture per drag
 
 // The settings are shared with the island window through the browser storage.
 function setting(id: string): string {
@@ -77,3 +77,6 @@ tools.className = "tools";
 tools.innerHTML = '<button aria-label="Remove this widget" title="Remove">\u2212</button>';
 tools.children[0].addEventListener("click", () => { const row = CATALOG.find((r) => r[1] === kind); if (row) setSetting(row[0], "off"); }); // switch this one off
 addHandle(); // resize by the corner
+// Edit mode is switched in the tray menu; the island page writes it into the shared browser storage.
+const editing = () => document.documentElement.classList.toggle("edit", localStorage.getItem("islet-desk-edit") === "1");
+editing(); window.addEventListener("storage", editing);

@@ -1,5 +1,6 @@
 // boot.ts: the island window opens and closes the desktop widgets as the switches in Settings > Desktop widgets say.
 import { invoke } from "@tauri-apps/api/core"; // Rust commands
+import { listen } from "@tauri-apps/api/event"; // Rust messages
 import { CATALOG } from "./catalog"; // every widget
 import { audioWatch } from "../audioWatch"; // the sound feed switch
 import { getSetting, onSettingChange } from "../settingsStore"; // the settings
@@ -15,6 +16,8 @@ function apply(id: string): void {
 
 // Called once from main.ts after the settings are loaded.
 export function initDesktopWidgets(): void {
+  localStorage.setItem("islet-desk-edit", "0"); // edit mode is off at every start
+  void listen<boolean>("desk-edit", ({ payload }) => localStorage.setItem("islet-desk-edit", payload ? "1" : "0")).catch(() => {}); // the tray tick
   const all = () => Object.keys(SWITCHES).forEach(apply); // every widget
   all(); // open them now
   window.setInterval(all, 3000); // bring one back if Explorer restarted and destroyed it
