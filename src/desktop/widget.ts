@@ -34,13 +34,16 @@ async function keepPlace(): Promise<void> {
     const saved = JSON.parse(localStorage.getItem(PLACE) ?? "null") as { x: number; y: number } | null; // last place
     if (saved) await own.setPosition(new PhysicalPosition(saved.x, saved.y)); // go there
   } catch { /* a broken or missing place: stay at the start place */ }
-  await own.onMoved(({ payload }) => { glass?.move(payload.x, payload.y); localStorage.setItem(PLACE, JSON.stringify({ x: payload.x, y: payload.y })); clearTimeout(settle); settle = window.setTimeout(() => void keepAboveTaskbar(), 300); }); // slide the glass, save the place, lift it off the taskbar
+  await own.onMoved(({ payload }) => { glass?.move(payload.x, payload.y); void glass?.shoot(); localStorage.setItem(PLACE, JSON.stringify({ x: payload.x, y: payload.y })); clearTimeout(settle); settle = window.setTimeout(() => void keepAboveTaskbar(), 300); }); // slide the glass, save the place, lift it off the taskbar
   await keepAboveTaskbar(); // a place saved earlier may cover the taskbar
   const at = await own.innerPosition(); // where we are now
   glass?.move(at.x, at.y);
   await glass?.shoot(); // the first picture
 }
 void keepPlace(); // start it
+// Any change of size: redraw the glass to fit and keep taking pictures, so the background is never behind.
+let frame = 0; // one redraw per screen frame is enough
+window.addEventListener("resize", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { glass?.fit(); void glass?.shoot(); }); });
 if (kind === "visualizer") window.setInterval(() => void invoke("desk_sink"), 1000); // stay behind the taskbar, whatever happens
 // Drag from anywhere except a button.
 card.addEventListener("mousedown", (e) => { if (kind !== "visualizer" && e.button === 0 && document.documentElement.classList.contains("edit") && !(e.target as Element).closest("button, input, textarea, label")) { void glass?.shoot(); void own.startDragging(); } }); // one new picture per drag

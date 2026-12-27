@@ -76,7 +76,8 @@ export function makeGlass(canvas: HTMLCanvasElement) {
     return texture;
   });
   const put = (i: number, source: TexImageSource) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, textures[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source); }; // upload
-  let origin = [0, 0], place = [0, 0], ready = false, busy = false; // desktop corner, window corner, picture there?, taking one?
+  let origin = [0, 0], place = [0, 0], ready = false, busy = false, again = false; // desktop corner, window corner, picture there?, taking one?, one more wanted?
+  let last: { paint: (c: CanvasRenderingContext2D) => void; edge: number } | undefined; // the newest shapes, to redraw at a new size
   const draw = () => {
     if (!ready) return; // no picture yet
     gl.viewport(0, 0, canvas.width, canvas.height); // the whole canvas
@@ -87,6 +88,7 @@ export function makeGlass(canvas: HTMLCanvasElement) {
   return {
     // New shapes (only when the content changes). "edge" = how wide the curved border is (the island's is 24).
     shape(paint: (c: CanvasRenderingContext2D) => void, edge = 24): void {
+      last = { paint, edge };
       const { width: w, height: h } = canvas, sharp = new OffscreenCanvas(w, h); // the drawing
       const c = sharp.getContext("2d", { willReadFrequently: true })! as unknown as CanvasRenderingContext2D; // we read it back
       c.scale(devicePixelRatio, devicePixelRatio); c.fillStyle = c.strokeStyle = "#fff"; paint(c); // the shapes, in page units
@@ -95,12 +97,19 @@ export function makeGlass(canvas: HTMLCanvasElement) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, field(c.getImageData(0, 0, w, h).data, w, h, devicePixelRatio));
       gl.uniform1f(uniform("edge"), edge); gl.uniform1f(uniform("ratio"), devicePixelRatio); draw(); // show
     },
-    // The window moved: slide the same picture, no new one.
+    // The window has a new size: stretch nothing, draw the shapes again to fit.
+    fit(): void {
+      canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio;
+      if (last) this.shape(last.paint, last.edge);
+    },
+    // The window moved: slide the picture at once.
     move(x: number, y: number): void { place = [x, y]; draw(); },
     // Take one picture of the desktop (wallpaper and icons, never the apps).
     async shoot(): Promise<void> {
-      if (busy) return; // one at a time
+      if (busy) { again = true; return; } // one at a time, and once more afterwards
       busy = true;
+      do {
+      again = false;
       try {
         const bytes = await invoke<ArrayBuffer>("desk_picture"); // 8 bytes of corner, then a BMP picture
         origin = [...new Int32Array(bytes, 0, 2)]; // the desktop's corner
@@ -108,6 +117,7 @@ export function makeGlass(canvas: HTMLCanvasElement) {
         put(0, bitmap); gl.uniform2f(uniform("picSize"), bitmap.width, bitmap.height); bitmap.close(); // upload it
         ready = true; draw(); // show
       } catch (e) { console.warn("desk picture", e); } // keep the old picture
+      } while (again); // something changed while we were busy: take a fresh one
       busy = false;
     },
   };

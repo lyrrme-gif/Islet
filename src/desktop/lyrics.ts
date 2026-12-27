@@ -6,7 +6,7 @@ export type Timed = { t: number; text: string; words?: { t: number; text: string
 
 // Fill "box" once; the function given back is called every screen frame.
 export function lyricsView(box: HTMLElement, seek: (ms: number) => void) {
-  let drawn = "", sung = -1, height = 0; // what is built, the line being sung, the box height it was centred in
+  let drawn = "", sung = -1, fitted = ""; // what is built, the line being sung, the box size it was centred in
   let shown: Timed[] = []; // the lines with their word times
   return (lines: Timed[], at: number, message: string, title: string): void => {
     const style = String(getSetting("musicLyricStyle")); // line, grow or the dim whole line
@@ -29,8 +29,8 @@ export function lyricsView(box: HTMLElement, seek: (ms: number) => void) {
     const before = sung;
     if (raw > sung || (raw < sung && at < (shown[sung]?.t ?? 0) - 800)) sung = raw; // forward at once, back only for a real seek
     const now = box.children[Math.max(sung, 0)] as HTMLElement | undefined; // before the first line, rest on it
-    if (now && (sung !== before || fresh || height !== box.clientHeight)) {
-      height = box.clientHeight;
+    if (now && (sung !== before || fresh || fitted !== `${box.clientWidth}x${box.clientHeight}`)) {
+      fitted = `${box.clientWidth}x${box.clientHeight}`;
       const old = box.querySelector(".sung");
       if (old && old !== box.children[sung]) { old.querySelectorAll("span").forEach((s) => { s.classList.add("on"); s.classList.remove("now"); }); old.classList.remove("sung"); } // it is over: it just fades
       if (sung >= 0 || !shown.length) now.classList.add("sung");

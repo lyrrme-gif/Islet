@@ -32,8 +32,8 @@ export function addHandle(): void {
     const own = getCurrentWindow(), view = getCurrentWebview(), base = JSON.parse(sessionStorage.getItem(key)!) as { w: number; h: number };
     const scale = await own.scaleFactor(), from = await cursorPosition(), start = FACTORS[saved()]; // where the drag began
     let f: number = start, busy = false, held = true;
-    grip.onpointermove = async () => {
-      if (busy || !held) return; // one change at a time
+    grip.onpointermove = async (move) => {
+      if (busy || !held || !(move.buttons & 1)) return; // one change at a time, button down
       busy = true;
       const now = await cursorPosition();
       f = Math.max(FACTORS.S, Math.min(FACTORS.L, start + (now.x - from.x) / scale / base.w)); // follow the mouse, between S and L
@@ -44,44 +44,44 @@ export function addHandle(): void {
       held = false;
       const near = (Object.keys(FACTORS) as Size[]).sort((a, b) => Math.abs(FACTORS[a] - f) - Math.abs(FACTORS[b] - f))[0];
       localStorage.setItem(key, near);
-      location.reload(); // draw again, sharp, at that size
+      void view.setZoom(FACTORS[near]).then(() => own.setSize(new LogicalSize(base.w * FACTORS[near], base.h * FACTORS[near]))); // snap, no reload
     };
   };
 }
 // ---- Music: small = the cover, medium = the player, big = player + lyrics, as tall as you drag it ----
 type Look = "small" | "medium" | "big";
-const LOOK = "islet-desk-music-look", TALL = "islet-desk-music-tall"; // where the choice is saved
+const LOOK = "islet-desk-music-look", TALL = "islet-desk-music-tall", WIDE = "islet-desk-music-wide"; // where the choice is saved
 const savedLook = (): Look => { const s = localStorage.getItem(LOOK); return s === "small" || s === "medium" ? s : "big"; }; // big when nothing is saved
 const tallness = (h: number) => Math.max(280, Math.min(640, h || 280)); // the lowest and highest big widget
-const box = (look: Look, tall: number): [number, number] => look === "small" ? [170, 170] : look === "medium" ? [290, 180] : [360, tallness(tall)]; // window size of a look
+const wideness = (w: number) => Math.max(360, Math.min(760, w || 360)); // the narrowest and widest big widget
+const box = (look: Look, tall: number, wide: number): [number, number] => look === "small" ? [170, 170] : look === "medium" ? [290, 180] : [wideness(wide), tallness(tall)]; // window size of a look
 
 // Before the widget draws: the saved layout and its window size.
 async function musicSize(): Promise<void> {
   const look = savedLook();
   document.documentElement.dataset.size = look; // live.ts and widget.css read it
   await getCurrentWebview().setZoom(1); // layouts are never zoomed
-  await getCurrentWindow().setSize(new LogicalSize(...box(look, Number(localStorage.getItem(TALL)))));
+  await getCurrentWindow().setSize(new LogicalSize(...box(look, Number(localStorage.getItem(TALL)), Number(localStorage.getItem(WIDE)))));
   await new Promise((done) => setTimeout(done, 150)); // let the page take its new size
 }
 
-// Drag the corner: the width picks the layout, the height adds lyric lines.
+// Drag the corner: the width picks the layout (and widens the big one), the height adds lyric lines.
 async function dragMusic(grip: HTMLElement, down: PointerEvent): Promise<void> {
   grip.setPointerCapture(down.pointerId); // keep hearing the mouse outside the window
-  let held = true, busy = false, look = savedLook(), tall = tallness(Number(localStorage.getItem(TALL)));
-  grip.onpointerup = grip.onpointercancel = () => { // let go: save and draw again, so the glass fits
+  let held = true, busy = false, look = savedLook(), tall = tallness(Number(localStorage.getItem(TALL))), broad = wideness(Number(localStorage.getItem(WIDE)));
+  grip.onpointerup = grip.onpointercancel = () => { // let go: save
     held = false;
-    localStorage.setItem(LOOK, look); localStorage.setItem(TALL, String(tall));
-    location.reload();
+    localStorage.setItem(LOOK, look); localStorage.setItem(TALL, String(tall)); localStorage.setItem(WIDE, String(broad));
   };
-  const own = getCurrentWindow(), scale = await own.scaleFactor(), from = await cursorPosition(), [w, h] = box(look, tall); // where it began
-  grip.onpointermove = async () => {
-    if (busy || !held) return; // one change at a time
+  const own = getCurrentWindow(), scale = await own.scaleFactor(), from = await cursorPosition(), [w, h] = box(look, tall, broad); // where it began
+  grip.onpointermove = async (move) => {
+    if (busy || !held || !(move.buttons & 1)) return; // one change at a time
     busy = true;
     const now = await cursorPosition(), wide = w + (now.x - from.x) / scale, high = h + (now.y - from.y) / scale; // the size asked for
     look = wide < 230 ? "small" : wide < 325 ? "medium" : "big";
-    if (look === "big") tall = tallness(Math.round(high));
+    if (look === "big") { tall = tallness(Math.round(high)); broad = wideness(Math.round(wide)); }
     document.documentElement.dataset.size = look; // the layout changes while dragging
-    await own.setSize(new LogicalSize(...box(look, tall)));
+    await own.setSize(new LogicalSize(...box(look, tall, broad)));
     busy = false;
   };
 }
