@@ -336,3 +336,11 @@ pub async fn taskbar_tray() -> Vec<TrayApp> {
     }
     list
 }
+// Right click on a tray icon: show the program in its folder, or end it (every copy, as Task Manager's "End task" does).
+#[tauri::command]
+pub async fn taskbar_tray_do(path: String, end: bool) -> Result<(), String> {
+    let file = path.rsplit('\\').next().unwrap_or("").to_string();
+    let done = if end { std::process::Command::new("taskkill").args(["/F", "/IM", &file]).creation_flags(0x0800_0000).spawn() }
+        else { std::process::Command::new("explorer").raw_arg(format!("/select,\"{path}\"")).spawn() };
+    done.map(|_| ()).map_err(|e| e.to_string())
+}

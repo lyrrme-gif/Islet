@@ -96,7 +96,7 @@ body.peek #card { display: flex; gap: 8px; padding: 8px; height: 100%; box-sizin
 .peek i:hover { background: #e81123; }
 .bar button:not(.tray) { width: var(--button); height: var(--button); }
 .bar button.open:not(.front)::after { content: ""; position: absolute; left: 45%; right: 45%; bottom: 1px; height: 3px; border-radius: 2px; background: #fff9; filter: drop-shadow(0 0 0.5px #fff); } /* a dot: running */
-.bar button.more { width: 28px; padding: 0; }
+.bar button.more:not(.tray) { width: 24px; padding: 0; border-radius: 8px; } /* a slim arrow, not a big tile */
 /* Islet's own panel (desktop/panel.ts): black like the island */
 body.panel #card { display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; height: 100%; box-sizing: border-box; padding: 14px; border-radius: 24px; background: #000; color: #fff; font: 12px "Segoe UI", sans-serif; overflow: hidden; }
 .panel nav { display: flex; gap: 6px; justify-content: center; }
@@ -108,6 +108,8 @@ body.panel #card { display: flex; flex-direction: column; justify-content: flex-
 .panel label { display: flex; align-items: center; gap: 10px; }
 .panel input { flex: 1; accent-color: #fff; }
 .panel footer { display: flex; justify-content: space-between; align-items: center; }
-.panel .tray-grid { flex-wrap: wrap; }
-.panel .tray-grid button { flex: none; width: 40px; height: 40px; padding: 10px; }
+.panel .tray-grid { display: grid; grid-template-columns: repeat(5, 36px); gap: 4px; }
+.panel .tray-grid button { width: 36px; height: 36px; padding: 8px; background: none; border-radius: 10px; }
+.panel .tray-grid button:hover { background: #ffffff26; }
+.panel .tray-grid + footer { justify-content: center; opacity: 0.6; white-space: nowrap; overflow: hidden; }
 .panel .tray-grid img { width: 20px; height: 20px; display: block; }

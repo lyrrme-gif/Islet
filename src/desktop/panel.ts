@@ -1,5 +1,6 @@
 // panel.ts: Islet's own panel above the taskbar, black like the island: quick controls, or the tray icons.
 import { invoke } from "@tauri-apps/api/core"; // Rust commands
+import { getCurrentWindow, LogicalSize, PhysicalPosition } from "@tauri-apps/api/window"; // this window
 
 const card = document.getElementById("card")!;
 document.body.className = "panel"; // its own styles
@@ -52,18 +53,39 @@ async function quick(): Promise<void> {
   card.append(foot);
 }
 
+// Make the window just as high as what is in it, keeping its bottom edge where it is.
+async function fit(): Promise<void> {
+  const own = getCurrentWindow(), scale = await own.scaleFactor(), at = await own.outerPosition(), was = await own.outerSize();
+  card.style.height = "auto";
+  const high = Math.ceil(card.offsetHeight);
+  await own.setSize(new LogicalSize(was.width / scale, high));
+  await own.setPosition(new PhysicalPosition(at.x, Math.round(at.y + was.height - high * scale)));
+}
+
 async function tray(): Promise<void> {
   const list = await invoke<{ name: string; path: string; icon: string }[]>("taskbar_tray");
-  const grid = make("nav");
+  const grid = make("nav"), name = make("footer", "Right-click for more");
   grid.className = "tray-grid";
   for (const app of list) {
     const b = make("button"), img = make("img") as HTMLImageElement;
-    img.src = app.icon; img.alt = app.name; b.title = app.name;
-    b.onclick = () => { close(); void invoke("shortcut_open", { target: app.path }).catch((e) => console.warn("tray", e)); };
+    img.src = app.icon; img.alt = app.name; b.setAttribute("aria-label", app.name);
+    const open = () => { close(); void invoke("shortcut_open", { target: app.path }).catch((e) => console.warn("tray", e)); };
+    b.onmouseenter = () => { name.textContent = app.name; };
+    b.onclick = open;
+    b.oncontextmenu = (e) => { e.preventDefault(); menu(app, open); };
     b.append(img);
     grid.append(b);
   }
-  card.replaceChildren(grid);
+  card.replaceChildren(grid, name);
+  await fit();
 }
 
+// The right click list of one tray icon.
+function menu(app: { name: string; path: string }, open: () => void): void {
+  const act = (end: boolean) => { close(); void invoke("taskbar_tray_do", { path: app.path, end }); };
+  const item = (text: string, run: () => void) => { const b = make("button", text); b.onclick = run; return b; };
+  const end = item("End task", () => { if (end.textContent === "End task") end.textContent = "Click again to end it"; else act(true); }); // two clicks: unsaved work is lost
+  card.replaceChildren(make("b", app.name), item("Open", open), item("Open file location", () => act(false)), end, item("Back", () => void tray()));
+  void fit();
+}
 void (localStorage.getItem("islet-panel") === "tray" ? tray() : quick()).catch((e) => console.warn("panel", e));
