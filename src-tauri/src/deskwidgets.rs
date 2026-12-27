@@ -5,6 +5,7 @@ use windows::Win32::Foundation::{HWND, RECT}; // a window's number and place
 use windows::Win32::Graphics::Gdi::{CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, SelectObject, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS}; // a picture in memory
 use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS}; // ask a window to draw itself
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowRect, IsWindow, SetWindowLongPtrW, GWLP_HWNDPARENT}; // find the desktop, check a window, set the owner
+use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE}; // change only the front-to-back order
 
 // Show or remove one widget. "async": windows must not be built inside a plain command.
 #[tauri::command]
@@ -77,6 +78,15 @@ pub async fn desktop_widget(app: AppHandle, kind: String, on: bool) -> Result<()
         }
     }
     Ok(())
+}
+
+// Send the calling widget to the very back, so the taskbar and every app are drawn over it.
+#[tauri::command]
+pub fn desk_sink(window: tauri::WebviewWindow) {
+    if let Ok(hwnd) = window.hwnd() { // this widget's window number
+        // Same place, same size, no focus: only the order changes.
+        let _ = unsafe { SetWindowPos(HWND(hwnd.0 as _), Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
+    }
 }
 
 // One picture of the desktop (wallpaper and icons, never the apps) for the glass: 8 bytes of top-left corner, then a BMP.

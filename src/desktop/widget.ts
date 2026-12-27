@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core"; // Rust commands
 // widget.ts: draws one desktop widget (clock, music or system), lets you drag it, and remembers where you put it.
 import { currentMonitor, getCurrentWindow, PhysicalPosition } from "@tauri-apps/api/window"; // this window
 import { CATALOG } from "./catalog"; // every widget
@@ -17,8 +18,9 @@ const canvas = document.body.insertBefore(document.createElement("canvas"), card
 canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio; // sharp on scaled screens
 const glass = kind in SKINS ? null : makeGlass(canvas); // only glass widgets use the desktop picture
 
-// Never over the taskbar: if the bottom edge is below the free part of the screen, move up.
+// Never over the taskbar (the wave is the exception, see the first line): if the bottom edge is below the free part of the screen, move up.
 async function keepAboveTaskbar(): Promise<void> {
+  if (kind === "visualizer") return void invoke("desk_sink"); // the wave may go down behind the taskbar: just keep it at the back
   const screen_ = await currentMonitor(), at = await own.outerPosition(), size = await own.outerSize(); // all in screen dots
   if (!screen_) return; // no screen to compare with
   const lowest = screen_.workArea.position.y + screen_.workArea.size.height - size.height; // the lowest allowed top edge
@@ -39,6 +41,7 @@ async function keepPlace(): Promise<void> {
   await glass?.shoot(); // the first picture
 }
 void keepPlace(); // start it
+if (kind === "visualizer") window.setInterval(() => void invoke("desk_sink"), 1000); // stay behind the taskbar, whatever happens
 // Drag from anywhere except a button.
 card.addEventListener("mousedown", (e) => { if (e.button === 0 && document.documentElement.classList.contains("edit") && !(e.target as Element).closest("button, input, textarea, label")) { void glass?.shoot(); void own.startDragging(); } }); // one new picture per drag
 
