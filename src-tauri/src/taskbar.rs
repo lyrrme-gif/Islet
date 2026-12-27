@@ -9,6 +9,7 @@ use windows::Win32::Foundation::WPARAM; // a message's first value
 use windows::Win32::Graphics::Dwm::{DwmQueryThumbnailSourceSize, DwmRegisterThumbnail, DwmUnregisterThumbnail, DwmUpdateThumbnailProperties, DWM_THUMBNAIL_PROPERTIES, DWM_TNP_RECTDESTINATION, DWM_TNP_VISIBLE}; // live thumbnails
 use windows::Win32::System::Threading::{WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE}; // wait for a program to end
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE}; // close a window
+use base64::{engine::general_purpose::STANDARD, Engine}; // a picture as text
 use windows::core::w; // fixed Windows text
 use windows::Win32::UI::Shell::{SHAppBarMessage, ABE_BOTTOM, ABM_GETSTATE, ABM_NEW, ABM_REMOVE, ABM_SETPOS, ABM_SETSTATE, ABS_AUTOHIDE, APPBARDATA}; // taskbar-like bars
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SW_HIDE, SW_SHOWNA}; // find and show windows
@@ -290,3 +291,48 @@ pub fn give_back(window: Option<&tauri::WebviewWindow>) {
 // Right click on the Start button: Islet's settings (its tray icon is hidden together with the Windows taskbar).
 #[tauri::command]
 pub async fn taskbar_settings(app: AppHandle) { crate::open_settings(&app); }
+// Open Islet's own panel above the bar (place and size in page units), or close it.
+#[tauri::command]
+pub async fn taskbar_panel(app: AppHandle, place: Option<(f64, f64, f64, f64)>) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("desk-panel") { window.destroy().map_err(|e| e.to_string())?; }
+    let Some((x, y, width, height)) = place else { return Ok(()) };
+    let window = WebviewWindowBuilder::new(&app, "desk-panel", WebviewUrl::App("desktop.html#panel".into()))
+        .title("Islet panel").position(x, y).inner_size(width, height)
+        .decorations(false).transparent(true).shadow(false).resizable(false).skip_taskbar(true).focused(false).always_on_top(true)
+        .build().map_err(|e| e.to_string())?;
+    if let Ok(hwnd) = window.hwnd() {
+        unsafe {
+            let hwnd = HWND(hwnd.0 as _);
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, GetWindowLongPtrW(hwnd, GWL_EXSTYLE) | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize); // never takes the focus
+        }
+    }
+    Ok(())
+}
+
+#[derive(serde::Serialize)]
+pub struct TrayApp { name: String, path: String, icon: String } // one tray icon
+
+// The tray icons of running programs. Windows 11 keeps each one's picture and tooltip in the registry.
+#[tauri::command]
+pub async fn taskbar_tray() -> Vec<TrayApp> {
+    let running = std::process::Command::new("tasklist").args(["/fo", "csv", "/nh"]).creation_flags(0x0800_0000).output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase()).unwrap_or_default(); // every running program's name
+    let Ok(all) = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey(r"Control Panel\NotifyIconSettings") else { return Vec::new() };
+    let mut list: Vec<TrayApp> = Vec::new();
+    let mut seen = std::collections::HashSet::new(); // one per program
+    for key in all.enum_keys().flatten() {
+        let Ok(entry) = all.open_subkey(key) else { continue };
+        let Ok(mut path) = entry.get_value::<String, _>("ExecutablePath") else { continue };
+        let file = path.rsplit('\\').next().unwrap_or("").to_lowercase();
+        if file == "islet.exe" || !running.contains(&format!("\"{file}\"")) || !seen.insert(file.clone()) { continue; }
+        let Ok(picture) = entry.get_raw_value("IconSnapshot") else { continue };
+        // Windows writes some folders as codes.
+        for (code, variable, rest) in [("{6D809377-6AF0-444B-8957-A3773F02200E}", "ProgramW6432", ""), ("{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}", "ProgramFiles(x86)", ""), ("{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}", "WINDIR", r"\System32"), ("{F38BF404-1D43-42F2-9305-67DE0B28FC23}", "WINDIR", "")] {
+            path = path.replace(code, &(std::env::var(variable).unwrap_or_default() + rest));
+        }
+        let tip: String = entry.get_value("InitialTooltip").unwrap_or_default();
+        let name = if tip.is_empty() { file.trim_end_matches(".exe").to_string() } else { tip };
+        list.push(TrayApp { name, path, icon: format!("data:image/png;base64,{}", STANDARD.encode(&picture.bytes)) });
+    }
+    list
+}

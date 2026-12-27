@@ -111,7 +111,7 @@ pub fn desk_others(app: AppHandle, window: tauri::WebviewWindow) -> Vec<(String,
         .iter()
         .filter_map(|(label, other)| {
             let kind = label.strip_prefix("desk-")?; // widgets only
-            if label == window.label() || matches!(kind, "gallery" | "done" | "guides" | "taskbar" | "peek") {
+            if label == window.label() || matches!(kind, "gallery" | "done" | "guides" | "taskbar" | "peek" | "panel") {
                 return None;
             }
             let (at, size) = (other.outer_position().ok()?, other.outer_size().ok()?);

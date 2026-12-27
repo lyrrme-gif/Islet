@@ -16,11 +16,23 @@ canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devi
 const glass = makeGlass(canvas, look === "frost", look === "transparent");
 glass.shape(shape);
 
-card.innerHTML = '<button class="start" title="Start" aria-label="Start"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M2 2h7.500v7.500H2zM10.500 2H18v7.500h-7.500zM2 10.500h7.500V18H2zM10.500 10.500H18V18h-7.500z"/></svg></button><div class="apps"></div><button class="tray" title="Wi-Fi, sound, battery"></button><time></time>';
+card.innerHTML = '<button class="start" title="Start" aria-label="Start"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M2 2h7.500v7.500H2zM10.500 2H18v7.500h-7.500zM2 10.500h7.500V18H2zM10.500 10.500H18V18h-7.500z"/></svg></button><div class="apps"></div><button class="more" title="Tray icons">⌃</button><button class="tray" title="Wi-Fi, sound, battery"></button><time></time>';
 card.querySelector<HTMLElement>(".start")!.onclick = () => void invoke("taskbar_start");
 card.oncontextmenu = (e) => { e.preventDefault(); if (!(e.target as Element).closest(".apps")) void invoke("taskbar_settings"); }; // right click beside the apps: Islet's settings
 const tray = card.querySelector<HTMLElement>(".tray")!;
-tray.onclick = () => void invoke("taskbar_quick"); // Windows' own panel
+// Open one of Islet's panels above a button, or close it when it is already open.
+async function panel(name: "quick" | "tray", button: HTMLElement): Promise<void> {
+  if (localStorage.getItem("islet-panel") === name) { localStorage.setItem("islet-panel", ""); await invoke("taskbar_panel", { place: null }); return; }
+  localStorage.setItem("islet-panel", name);
+  const at = await own.outerPosition(), r = devicePixelRatio, box = button.getBoundingClientRect();
+  const wide = name === "quick" ? 320 : 240, high = name === "quick" ? 340 : 160;
+  const x = Math.min(at.x / r + box.left + box.width / 2 - wide / 2, at.x / r + innerWidth - wide);
+  await invoke("taskbar_panel", { place: [x, at.y / r - high + 4, wide, high] });
+}
+localStorage.setItem("islet-panel", "");
+tray.onclick = () => void panel("quick", tray);
+const more = card.querySelector<HTMLElement>(".more")!;
+more.onclick = () => void panel("tray", more);
 const line = (path: string) => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`; // one thin icon
 // The three small icons, as the PC is now.
 async function status(): Promise<void> {
@@ -68,7 +80,7 @@ const apps = card.querySelector<HTMLElement>(".apps")!, clock = card.querySelect
 let width = 0; // the window's width now
 // Fit the window to its buttons, centred at the bottom of the free screen, and give the glass the desktop behind it.
 async function place(): Promise<void> {
-  const want = Math.ceil(card.querySelector<HTMLElement>(".start")!.offsetWidth + apps.scrollWidth + tray.offsetWidth + clock.offsetWidth) + 88; // plus gaps and edges
+  const want = Math.ceil(card.querySelector<HTMLElement>(".start")!.offsetWidth + apps.scrollWidth + tray.offsetWidth + clock.offsetWidth + card.querySelector<HTMLElement>(".more")!.offsetWidth) + 100; // plus gaps and edges
   if (want === width) return;
   width = want;
   const screen_ = await currentMonitor();
