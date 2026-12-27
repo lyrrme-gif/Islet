@@ -5,6 +5,7 @@ import { CATALOG } from "./catalog"; // every widget
 import { LIVE } from "./live"; // the moving widgets
 import { getSetting, setSetting } from "../settingsStore"; // read a switch, switch a widget off
 import { makeGlass } from "./glass"; // the liquid glass
+import { makeFilm } from "./film"; // the live video behind the glass
 import { card as glassCard } from "./shapes"; // the glass card's shape
 import { addHandle } from "./size"; // resize by the corner
 import { SKINS } from "./rainmeter"; // the see-through skins
@@ -45,10 +46,14 @@ void keepPlace(); // start it
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 async function followWallpaper(): Promise<void> {
   let seen = ""; // the desktop as last looked at
+  const film = kind === "music" ? makeFilm(glass!) : null; // only the music widget plays the video (for now)
   for (;;) {
     const now = await invoke<string>("desk_wall").catch(() => seen);
-    if (now.startsWith("live") && getSetting("deskGlassLive") === "on") { const began = performance.now(); await glass!.shoot(); await pause(Math.max(0, 16 - (performance.now() - began))); } // as fast as Windows hands over the pictures, up to 60 a second (user wants it as smooth as possible)
+    const live = now.startsWith("live") && getSetting("deskGlassLive") === "on"; // should the glass move?
+    if (live && film?.follow(now.slice(5))) await pause(250); // the video draws itself: just keep it in step
+    else if (live) { const began = performance.now(); await glass!.shoot(); await pause(Math.max(0, 16 - (performance.now() - began))); } // as fast as Windows hands over the pictures, up to 60 a second (user wants it as smooth as possible)
     else {
+      film?.stop(); // no live wallpaper: let the video go
       if (seen && now !== seen) { await glass!.shoot(); await pause(1500); await glass!.shoot(); } // Windows fades to the new one: look again after
       await pause(1000);
     }

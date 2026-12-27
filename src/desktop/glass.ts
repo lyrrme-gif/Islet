@@ -88,7 +88,8 @@ export function makeGlass(canvas: HTMLCanvasElement) {
     return texture;
   });
   const put = (i: number, source: TexImageSource) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, textures[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source); }; // upload
-  let origin = [0, 0], place = [0, 0], ready = false, busy = false, again = false; // desktop corner, window corner, picture there?, taking one?, one more wanted?
+  let origin = [0, 0], place = [0, 0], ready = false, busy = false, again = false, filming = false; // desktop corner, window corner, picture there?, taking one?, one more wanted?
+  const patch = document.createElement("canvas"); // where a video frame is cut to size
   let last: { paint: (c: CanvasRenderingContext2D) => void; edge: number } | undefined; // the newest shapes, to redraw at a new size
   let bx = 0, by = 0, strong = 0; // the water edge: where it swells and how much
   const draw = () => {
@@ -129,8 +130,28 @@ export function makeGlass(canvas: HTMLCanvasElement) {
     },
     // The window moved: slide the picture at once.
     move(x: number, y: number): void { place = [x, y]; draw(); },
+    // Use a video frame as the picture: paint the part of the wallpaper behind this window, the same way the wallpaper shows it.
+    film(video: HTMLVideoElement, fit: string, blur: number, dim: number): void {
+      const room = 40, left = place[0] - room, top = place[1] - room; // a little more than the window, for the bend at the rim
+      patch.width = canvas.width + room * 2; patch.height = canvas.height + room * 2; // setting the size also wipes it
+      const c = patch.getContext("2d")!; // the brush
+      const sw = screen.width * devicePixelRatio, sh = screen.height * devicePixelRatio; // the screen the wallpaper fills
+      const sx = sw / video.videoWidth, sy = sh / video.videoHeight; // how much the video is stretched each way
+      const same = fit === "cover" ? Math.max(sx, sy) : Math.min(sx, sy); // fill the screen, or fit inside it
+      const zoom = 1 + blur * 0.01; // the wallpaper grows a little when blurred
+      const w = video.videoWidth * (fit === "fill" ? sx : same) * zoom, h = video.videoHeight * (fit === "fill" ? sy : same) * zoom; // the video's size on screen
+      c.fillStyle = "#000"; c.fillRect(0, 0, patch.width, patch.height); // black bars where the video does not reach
+      if (blur > 0) c.filter = `blur(${blur * devicePixelRatio}px)`; // the same blur as the wallpaper
+      c.drawImage(video, (sw - w) / 2 - left, (sh - h) / 2 - top, w, h); // only the part behind us lands on the patch
+      c.filter = "none"; c.fillStyle = `rgba(0,0,0,${dim})`; c.fillRect(0, 0, patch.width, patch.height); // the same dimming
+      put(0, patch); gl.uniform2f(uniform("picSize"), patch.width, patch.height); // upload it
+      origin = [left, top]; filming = true; ready = true; draw(); // show
+    },
+    // Back to desktop pictures.
+    unfilm(): void { filming = false; },
     // Take one picture of the desktop (wallpaper and icons, never the apps).
     async shoot(): Promise<void> {
+      if (filming) return; // the video is the picture now
       if (busy) { again = true; return; } // one at a time, and once more afterwards
       busy = true;
       do {

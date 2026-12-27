@@ -306,6 +306,12 @@
       }
 
       // Apply once now, and again when the video has loaded (the speed is reset by some players when a new file loads).
+      // Tell the desktop music widget where the video is, so it can play the same picture behind its glass.
+      function tellClock() {
+        const clock = { time: video.currentTime, at: Date.now(), playing: !video.paused, rate: video.playbackRate, fit: video.style.objectFit || "contain", blur: Number(readSettings().wallpaperBlur) || 0, dim: Number(dim.style.opacity) || 0, scene: sceneOn }; // everything the widget needs to draw the same
+        localStorage.setItem("islet-wallpaper-clock", JSON.stringify(clock)); // the widget pages share this storage
+      }
+      window.setInterval(tellClock, 250); // four times a second
       applySettings();
       video.addEventListener("loadeddata", applySettings);
       // The island or the settings window saved something: the browser tells this page with a "storage" event. Apply the new look at once.
