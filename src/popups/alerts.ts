@@ -84,8 +84,17 @@ async function checkPrayers(): Promise<void> {
     prayersFor = wanted;
     prayerRetry = 0;
   }
-  const lead = Number(getSetting("alertPrayerMinutes"));
-  for (const p of prayers) timed("prayer", `prayer:${p.name}:${p.at}`, p.name, p.at, lead);
+  // The reminders before the adhan that are switched on (0 = off), the nearest one first.
+  const leads = [Number(getSetting("alertPrayerMinutes")), Number(getSetting("alertPrayerSecond"))].filter((m) => m > 0).sort((a, b) => a - b);
+  for (const p of prayers) {
+    const left = p.at - Date.now(); // time until the adhan
+    const key = `prayer:${p.name}:${p.at}`; // names this prayer, so nothing is said twice
+    // Only the nearest reminder that is due (a PC that just woke does not show both).
+    const lead = leads.find((m) => left > 0 && left <= m * 60_000);
+    if (lead) once(`${key}:${lead}`, { kind: "prayer", title: p.name, state: `in ${Math.ceil(left / 60_000)} min` });
+    // At the adhan (up to 5 minutes late, for a PC that was asleep).
+    if (left <= 0 && left > -5 * 60_000 && on("alertPrayerAdhan")) once(`${key}:now`, { kind: "prayer", title: p.name, state: "Adhan" });
+  }
 }
 
 function checkEvents(): void {

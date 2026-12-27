@@ -184,8 +184,10 @@ export const SETTINGS: Setting[] = [
   // How many seconds the song chip stays on the island after Shazam found a song.
   { id: "shazamPillSeconds", section: "popups", label: "Shazam: song chip stays for", kind: "number", default: 6, min: 2, max: 20, step: 1, unit: "s" },
   // Whether a notification from any app shows on the island.
-  { id: "alertPrayer", section: "popups", label: "Prayer alerts", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Shows a pop-up before each prayer and at its time. City: Settings > Home." }, // alert switch
-  { id: "alertPrayerMinutes", section: "popups", label: "Prayer: warn this long before", kind: "number", default: 15, min: 0, max: 60, step: 5, unit: "min" }, // alert number
+  { id: "alertPrayer", section: "popups", label: "Prayer alerts", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Pop-ups around each prayer. Choose the reminders below. City: Settings > Home." }, // alert switch
+  { id: "alertPrayerMinutes", section: "popups", label: "Prayer: first reminder before adhan", kind: "number", default: 15, min: 0, max: 60, step: 5, unit: "min", help: "0 = off." }, // alert number
+  { id: "alertPrayerSecond", section: "popups", label: "Prayer: second reminder before adhan", kind: "number", default: 5, min: 0, max: 30, step: 1, unit: "min", help: "0 = off." }, // alert number
+  { id: "alertPrayerAdhan", section: "popups", label: "Prayer: remind at adhan", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] }, // alert switch
   { id: "alertEvent", section: "popups", label: "Event alerts", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Calendar events: before they start and when they start." }, // alert switch
   { id: "alertEventMinutes", section: "popups", label: "Event: warn this long before", kind: "number", default: 15, min: 0, max: 60, step: 5, unit: "min" }, // alert number
   { id: "alertRain", section: "popups", label: "Rain alert", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Says when rain is likely in the next hours." }, // alert switch
