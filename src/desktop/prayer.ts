@@ -39,6 +39,7 @@ export function prayerWidget(card: HTMLElement): void {
       return li;
     });
     row.replaceChildren(...cells);
+    card.classList.toggle("soon", !!next && next.at - now <= 600_000 && getSetting("deskPrayerGlow") === "on"); // the last 10 minutes: the coming prayer glows
   };
   tick();
   window.setInterval(tick, 1000);

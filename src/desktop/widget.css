@@ -67,3 +67,7 @@ html.style-black body:not(.gallery)::before { content: ""; position: fixed; inse
 .looks { display: flex; gap: 4px; margin-top: 10px; padding: 4px; border-radius: 12px; background: #ffffff0d; }
 .looks button { flex: 1; border: 0; border-radius: 9px; padding: 7px; background: none; color: #fff; font: 600 13px "Segoe UI", sans-serif; cursor: pointer; } .looks button[aria-pressed="true"] { background: #ffffff2e; }
 .gallery #card > ul > li[hidden] { display: none; }
+/* The last 10 minutes before a prayer: a soft light breathes around its box (only its see-through value moves, so it is cheap) */
+.pray li.next { position: relative; }
+.soon .pray li.next::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 14px 2px #ffd98a, inset 0 0 10px #ffd98a80; animation: soon 2.400s ease-in-out infinite; }
+@keyframes soon { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }

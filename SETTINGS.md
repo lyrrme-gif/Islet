@@ -208,3 +208,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - Desktop widgets > Wave visibility (waveVisibility): Desktop only (default) | Always shown; also in the widget menu. The wave moves only for music players, never browser sound alone.
 
 - Desktop widgets: a look for each widget (Black / Glass / Frost tabs in the widget gallery; Day and Visualizer have one default look). New Prayer widget (uses Weather: city and Prayer times country).
+- Desktop widgets: Prayer reminder glow (On default): the coming prayer glows in its last 10 minutes.
