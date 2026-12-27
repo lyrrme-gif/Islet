@@ -65,8 +65,8 @@ static wuc::CompositionPath Swollen(float w, float h, float rise, Water const& w
     for (auto const& d : dots) {  // each point
         float near1 = std::exp(-(gap(d) - closest) / (30.0f * 30.0f));  // 1 at the closest point, fading smoothly around it
         float up = (std::max)(0.0f, -d.ny);  // how much this point belongs to the top
-        float push = water.power * near1 * (9 - 2 * up);  // how far outward
-        float dip = water.power * 3 * up;  // the calm top sinks a little, so the hill has room to rise
+        float push = water.power * near1 * (9 * (1 - up) + (std::min)(rise, 7.0f) * up);  // how far outward (on top: only the free room)
+        float dip = 0;  // the top does not sink: the glass stays taller than the icons
         D2D1_POINT_2F point{SIDE + d.x + d.nx * push, rise + d.y + d.ny * push + dip};  // the new place
         if (first) pen->BeginFigure(point, D2D1_FIGURE_BEGIN_FILLED);  // start there
         else pen->AddLine(point);  // or draw to it

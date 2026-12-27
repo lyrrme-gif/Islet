@@ -96,8 +96,8 @@ static std::vector<Box> Layout(wux::Shapes::Shape const& back, Parts const& apps
     float width = static_cast<float>(back.ActualWidth()), height = static_cast<float>(back.ActualHeight());  // size of the bar
     if (width < 1 || height < 1) return {};  // not shown yet
     if (width < 600) return {{0, 0, width, height}};  // a small pop-up background: one piece
-    float top = height >= 56 ? 10.0f : 4.0f;  // the room for the water: more on a taller taskbar
-    float deep = height - top - 2;  // how tall the glass is
+    float top = height >= 56 ? 10.0f : 2.0f;  // the room for the water: more on a taller taskbar
+    float deep = height - top - 1;  // how tall the glass is
     std::vector<Box> boxes;  // the answer
     for (auto const* list : {&apps, &trays}) {  // first the apps, then the tray
         float left = width, right = 0;  // nothing found yet
