@@ -5,7 +5,7 @@ use std::sync::Once; // "do this only one time"
 use windows::Win32::Foundation::CloseHandle; // closing things
 use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS}; // the list of running programs
 
-static LOOK: AtomicI32 = AtomicI32::new(0); // 0 = off, 1 = glass, 2 = frost
+static LOOK: AtomicI32 = AtomicI32::new(0); // 0 = off, 1 = glass, 2 = frost, 3 = clear
 static WATER: AtomicI32 = AtomicI32::new(0); // 1 = water edge on
 static START: Once = Once::new(); // the worker thread starts once
 const FOLDER: &str = r"C:\Users\Public\Islet"; // a folder both Islet and the Start menu (a locked-down program) can reach
@@ -15,7 +15,7 @@ const TAP_ID: windows::core::GUID = windows::core::GUID::from_u128(0x2b9e4c11_7a
 #[tauri::command]
 pub fn winstart_look(look: String, water: bool) {
     WATER.store(water as i32, Ordering::SeqCst); // remember the water choice
-    let number = match look.as_str() { "glass" => 1, "frost" => 2, _ => 0 }; // word to number
+    let number = match look.as_str() { "glass" => 1, "frost" => 2, "clear" => 3, _ => 0 }; // word to number
     LOOK.store(number, Ordering::SeqCst); // remember it
     if number != 0 { START.call_once(|| { std::thread::spawn(work); }); } // start the worker the first time it is needed
 }

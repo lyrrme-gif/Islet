@@ -55,7 +55,7 @@ static int Wanted() {
     if (!file) return -1;  // busy this instant: keep what we have
     int look = fgetc(file) - '0'; int water = fgetc(file); fclose(file);  // the look digit, then the water digit
     waterOn = water == '1';  // water wanted?
-    return look == 1 || look == 2 ? look : look == 0 ? 0 : -1;  // anything else: keep
+    return look >= 1 && look <= 3 ? look : look == 0 ? 0 : -1;  // anything else: keep
 }  // end of Wanted
 
 // one element we change, and what it was before
@@ -80,6 +80,7 @@ static wuc::CompositionBrush Shade(wuc::Compositor const& compositor, int look) 
     brush.StartPoint({0, 0}); brush.EndPoint({0, 1});  // from top to bottom
     auto stop = [&](float at, uint8_t strength) { brush.ColorStops().Append(compositor.CreateColorGradientStop(at, {strength, 0, 0, 0})); };  // one step
     if (look == 2) { stop(0, 255); stop(0.55f, 250); stop(1, 40); }  // Frost
+    else if (look == 3) { stop(0, 120); stop(1, 120); }  // Clear: a bit darker, because sharp things behind make words harder to read
     else { stop(0, 90); stop(1, 90); }  // Glass
     return brush;  // ready
 }  // end of Shade
@@ -90,7 +91,10 @@ static void Draw(wux::FrameworkElement const& element, int look, Piece& piece) {
     winrt::Windows::Foundation::Numerics::float2 size{static_cast<float>(element.ActualWidth()), static_cast<float>(element.ActualHeight())};  // its size
     auto root = compositor.CreateContainerVisual();  // holds both layers
     root.Size(size);  // as big as the element
-    for (auto const& brush : {MakeBrush(compositor), Shade(compositor, look)}) {  // blur first, shade on top
+    std::vector<wuc::CompositionBrush> layers;  // what we paint, bottom first
+    if (look != 3) layers.push_back(MakeBrush(compositor));  // the blur (Clear has none: less work for the graphics chip)
+    layers.push_back(Shade(compositor, look));  // the shade on top
+    for (auto const& brush : layers) {  // one layer for each
         auto layer = compositor.CreateSpriteVisual();  // one layer
         layer.Size(size); layer.Brush(brush);  // full size, painted
         root.Children().InsertAtTop(layer);  // on top of the last
