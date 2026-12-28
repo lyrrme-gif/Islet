@@ -1820,3 +1820,17 @@ html[data-theme="frost"] #music-popup .mu-wave i { background: color-mix(in srgb
 #notch:not([data-mode="open"]) > .activity.on,
 #notch:not([data-mode="open"]):has(> #music-popup.on) > .mu-wash { animation: after-close 0.22s ease 0.14s backwards; }
 @keyframes after-close { from { opacity: 0; } }
+
+/* MUSIC PILL BUTTONS: while the cursor is on the pill (music.ts adds .hover) it grows wider: previous on the left, play-pause and next on the right. */
+#notch > #music-popup.hover { box-sizing: border-box; padding: 0 72px 0 42px; } /* the usual 14 plus HOVER_LEFT 28 and HOVER_RIGHT 58 */
+#music-popup .mu-controls { display: none; position: absolute; inset: 0 6px; align-items: center; justify-content: space-between; pointer-events: none; z-index: 1; } /* lies over the pill, hidden while it rests; only its buttons take clicks */
+#music-popup .mu-controls span { display: flex; gap: 2px; } /* pause and next side by side */
+#music-popup.on.hover .mu-controls { display: flex; animation: mu-controls-in 0.2s ease 0.1s backwards; } /* shown a moment after the pill starts to grow */
+#music-popup .mu-controls button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #fff; cursor: pointer; pointer-events: auto; transition: transform 0.1s ease, opacity 0.15s ease; } /* a bare round button */
+#music-popup .mu-controls button:hover { opacity: 0.8; } /* dims a little under the cursor */
+#music-popup .mu-controls button:active { transform: scale(0.9); } /* a small press */
+#music-popup .mu-controls svg { width: 20px; height: 20px; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px currentColor); } /* the round-joined stroke rounds the corners, the 0.5px shadow keeps the edges soft */
+#music-popup .mu-controls button[data-do="toggle"] { width: 26px; height: 26px; margin: 1px; background: #fff; color: #000; } /* play / pause is a black picture on a white circle */
+#music-popup .mu-i-play, #music-popup.paused .mu-i-pause { display: none; } /* playing = the pause picture */
+#music-popup.paused .mu-i-play { display: block; } /* paused = the play picture */
+@keyframes mu-controls-in { from { opacity: 0; transform: scale(0.85); } } /* they fade and settle in */

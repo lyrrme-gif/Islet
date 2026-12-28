@@ -9,7 +9,7 @@ import { invoke } from "@tauri-apps/api/core";
 // Bring in the activity manager: registerActivity tells it this pill exists, showActivity / endActivity show and hide it (showActivity also resizes it).
 // Guessed word times for lines that have none.
 import { guessWords } from "../lyricsGuess";
-import { registerActivity, showActivity, endActivity } from "../activities";
+import { registerActivity, showActivity, endActivity, updateActivity } from "../activities";
 // The colours of the cover (tabs/coverColour.ts) tint the pill.
 import { coverPalette } from "../tabs/coverColour";
 import { initPillWash } from "./pillWash";
@@ -55,6 +55,10 @@ type Snapshot = { sessions: Session[]; arts: Record<string, [string, string]> };
 
 // The height of the pill, the same as the closed island.
 const HEIGHT = 36;
+// The extra room the pill takes on its left while the cursor is on it (the previous button). style.css uses the same number.
+const HOVER_LEFT = 28;
+// The extra room on its right (the pause and next buttons). style.css uses the same number.
+const HOVER_RIGHT = 58;
 // The space on the left and right of the content, away from the round ends of the island.
 const SIDE = 14;
 // How wide the album part is for each art style (the cover plus the record that sticks out). style.css uses the same numbers. Unknown style = plain cover.
@@ -109,6 +113,51 @@ const slots = PLACES.map((place) => {
 });
 // The session shown now (null = none).
 let shown: Session | null = null;
+
+// The buttons that show at the two ends of the pill while the cursor is on it.
+const controls = document.createElement("div");
+// Its class, for style.css.
+controls.className = "mu-controls";
+// Previous alone on the left; play / pause (it holds both pictures, style.css shows one of them) and next together on the right. data-do is the order Rust understands.
+controls.innerHTML = '<button data-do="previous" title="Previous"><svg viewBox="0 0 24 24"><path d="M11 7v10l-8-5zM21 7v10l-8-5z"/></svg></button><span><button data-do="toggle" title="Play / pause"><svg class="mu-i-pause" viewBox="0 0 24 24"><path d="M8 7h2v10H8zM14 7h2v10h-2z"/></svg><svg class="mu-i-play" viewBox="0 0 24 24"><path d="M9 7v10l8-5z"/></svg></button><button data-do="next" title="Next"><svg viewBox="0 0 24 24"><path d="M3 7v10l8-5zM13 7v10l8-5z"/></svg></button></span>';
+// Into the pill, after the three places.
+box.append(controls);
+// A click on the buttons.
+controls.addEventListener("click", (event) => {
+  // Keep it from reaching the island, which would open.
+  event.stopPropagation();
+  // The order of the pressed button (nothing when the space between two buttons was clicked).
+  const action = (event.target as Element).closest("button")?.dataset.do;
+  // Send it to the player that is shown.
+  if (action && shown) invoke("media_control", { app: shown.app, action, positionMs: 0 }).catch(() => {});
+});
+
+// Is the cursor on the pill now?
+let hovered = false;
+// Grow or shrink the pill.
+function setHovered(on: boolean): void {
+  // No change: nothing to do.
+  if (on === hovered) return;
+  // Remember it.
+  hovered = on;
+  // style.css shows the buttons while this class is on.
+  box.classList.toggle("hover", on);
+  // Make the island glide to the new size.
+  updateActivity("music");
+}
+
+// Decide from the cursor's place (Rust sends it in page pixels) whether it is on the pill. This also works when the cursor leaves and the window stops taking the mouse, where the page's own hover events would not arrive.
+function cursorMoved(x: number, y: number): void {
+  // The island, and the page root that carries the "slid away" words.
+  const island = document.getElementById("notch");
+  const root = document.documentElement.dataset;
+  // Only a closed island that shows this pill and is on the screen can grow.
+  if (!island || !box.classList.contains("on") || island.dataset.mode === "open" || root.away === "true" || root.touched === "true") return setHovered(false);
+  // Where the black shape is right now (the grown one while grown, so moving down to the buttons keeps it open).
+  const area = (document.querySelector("#notch-shape path") ?? island).getBoundingClientRect();
+  // Inside it or not.
+  setHovered(x >= area.left && x <= area.right && y >= area.top && y <= area.bottom);
+}
 
 initPillWash(box);
 // The cover whose colours the pill wears now.
@@ -303,7 +352,9 @@ function size(): { width: number; height: number } {
   // The filled places side by side with a gap between them (no empty gaps, nothing is kept centred).
   const inner = filled.reduce((sum, w) => sum + w, 0) + Math.max(0, filled.length - 1) * GAP;
   // Never narrower than a small pill.
-  return { width: Math.max(70, SIDE * 2 + inner), height: HEIGHT };
+  const width = Math.max(70, SIDE * 2 + inner);
+  // Under the cursor it grows wider, to make room for the buttons at both ends.
+  return { width: hovered ? width + HOVER_LEFT + HOVER_RIGHT : width, height: HEIGHT };
 }
 // Move every part into the place chosen in the settings.
 function arrange(): void {
@@ -451,6 +502,8 @@ function refresh(): void {
     // End it.
     window.clearTimeout(lyricTimer);
     cancelAnimationFrame(slideFrame);
+    // The next pill starts small.
+    setHovered(false);
     endActivity("music");
     // Done.
     return;
@@ -488,6 +541,10 @@ export function testMusic(status: "playing" | "paused" = "playing"): void {
 
 // Start the music part. main.ts calls this once.
 export function initMusic(): void {
+  // Follow the cursor, so the pill can grow under it.
+  listen<[number, number]>("cursor-pos", (event) => cursorMoved(event.payload[0], event.payload[1])).catch(() => {});
+  // Opening or closing the island ends the grown state (the next cursor move decides again).
+  window.addEventListener("notch-mode-changed", () => setHovered(false));
   // Console test only (notch.musicOff() in main.ts sends this message): pretend nothing plays any more.
   window.addEventListener("music-test-off", () => {
     // No sessions.
