@@ -7,6 +7,7 @@ const SWELL_PX = 16; // how far the edge swells out at most, in pixels (the same
 const SWELL_SPREAD = 40; // how wide the swell is (the same bell shape as glass.ts)
 const REACH = 56; // how far outside the island the cursor still makes it swell (the same as glass.ts)
 const STEP = 2; // the outline is measured every 2 pixels
+const DOCK_NECK = false as boolean; // the thin line of water between island and dock while the dock drops: switched off (user asked), in every theme
 
 let mouseX = -9999; // the real cursor, in window pixels (Rust sends it because the window ignores the mouse)
 let mouseY = -9999; // the real cursor, down the window
@@ -196,7 +197,7 @@ function waistPath(p: WaistParams): Path2D {
 
 // The numbers of the thin neck that joins the island and the dock while the dock drops out, like a drop of water that is about to let go (task 127). It is wide while the dock is close, thins to a waist as the dock falls away and is gone when the dock is in its place. null = nothing now (drop switched off, dock not out, or no gap yet). Works in every theme (black draws it here, glass in its shader).
 function neckParams(island: DOMRect): WaistParams | null {
-  if (!dockWanted()) return null; // only while the drop animation runs
+  if (!DOCK_NECK || !dockWanted()) return null; // no neck when it is switched off, and otherwise only while the drop animation runs
   const dock = document.getElementById("dock"); // the dock box
   if (!dock) return null; // no dock on this page
   const strength = Math.max(0, Math.min(1, (1 - dockDrop()) / 0.6)); // 1 while the dock is still close to the island, 0 once it is in its place

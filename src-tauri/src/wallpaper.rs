@@ -8,7 +8,7 @@ use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, RECT, WPARAM};
 // The Windows window functions we need (find a window, change its styles, move it into the desktop, ask the desktop for its wallpaper layer) and their flag names.
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowExW, FindWindowW, GetWindowRect, IsWindow, SWP_NOZORDER, GetWindowLongPtrW, SendMessageTimeoutW, SetLayeredWindowAttributes, SetParent, SetWindowLongPtrW, SetWindowPos,
-    SystemParametersInfoW, GWL_EXSTYLE, GWL_STYLE, LWA_ALPHA, SMTO_NORMAL, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SPI_SETDESKWALLPAPER, SWP_NOACTIVATE, SWP_SHOWWINDOW, WS_CHILD, WS_EX_LAYERED, WS_VISIBLE,
+    SystemParametersInfoW, GWL_EXSTYLE, GWL_STYLE, LWA_ALPHA, SMTO_NORMAL, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SPI_SETDESKWALLPAPER, SWP_NOACTIVATE, SWP_SHOWWINDOW, WS_CHILD, WS_EX_LAYERED,
 };
 // "w!" turns a text into the wide text Windows functions want. "PCWSTR" is that text's type (an empty one = "any title").
 use windows::core::{w, PCWSTR};
@@ -154,8 +154,8 @@ fn attach_behind_icons(window: &tauri::WebviewWindow, monitor: &tauri::Monitor) 
         let _ = SendMessageTimeoutW(progman, 0x052C, WPARAM(0xD), LPARAM(1), SMTO_NORMAL, 1000, None);
         // The window that holds the desktop icons (SHELLDLL_DefView). We sit directly under it.
         let icons = FindWindowExW(Some(progman), None, w!("SHELLDLL_DefView"), PCWSTR::null()).map_err(|e| format!("icon layer not inside Progman: {e}"))?;
-        // Change the window's style: no title bar or border, a CHILD window (lives inside another window) and visible. 0x50000000 in the test = WS_CHILD + WS_VISIBLE.
-        SetWindowLongPtrW(hwnd, GWL_STYLE, (WS_CHILD.0 | WS_VISIBLE.0) as isize);
+        // Change the window's style: no title bar or border, a CHILD window (lives inside another window). NOT visible yet: a visible window would flash on top of the screen before it is inside the desktop (SWP_SHOWWINDOW below shows it).
+        SetWindowLongPtrW(hwnd, GWL_STYLE, WS_CHILD.0 as isize);
         // Read the extra styles, then add "layered" (REQUIRED on this PC: without it nothing is drawn). Tauri may have changed the extra styles, so we add to them instead of replacing them.
         let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex_style | WS_EX_LAYERED.0 as isize);
