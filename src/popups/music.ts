@@ -558,6 +558,15 @@ export function testMusic(status: "playing" | "paused" = "playing"): void {
   refresh();
 }
 
+// Settings preview only: move the pretend song to a place (share 0..1), so dragging its time line can be seen.
+export function testSeek(share: number): void {
+  const s = sessions.find((one) => one.app === "test"); // only the made-up song, never a real player
+  if (!s) return; // no pretend song
+  s.position_ms = Math.min(1, Math.max(0, share)) * s.duration_ms; // the chosen place
+  s.updated_at = Date.now(); // counted from now, so a playing song goes on from there
+  refresh(); // show it
+}
+
 // Start the music part. main.ts calls this once.
 export function initMusic(): void {
   // The lyrics of a song were moved earlier / later on the Music tab: draw the line that fits now.

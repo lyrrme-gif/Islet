@@ -7,7 +7,7 @@ import { SCREEN_GAP } from "./edgeLook"; // the room a dock keeps from the top a
 
 export const live = { busy: false }; // true while a slider or a preview dock is dragged: the settings page must not rebuild then
 
-type Island = Window & { islandScenes?: (page: string) => string[]; islandPlay?: (page: string, index: number) => void; islandClick?: () => void }; // what previewBoot.ts offers
+type Island = Window & { islandScenes?: (page: string) => string[]; islandPlay?: (page: string, index: number) => void; islandClick?: () => void; islandSeek?: (share: number) => void }; // what previewBoot.ts offers
 
 const stage = document.createElement("div"); // built once, so the island never restarts
 stage.id = "stage";
@@ -105,7 +105,39 @@ const EDITS: Record<string, Part[]> = { // the parts of the pill on each of thos
 };
 export const PILL_PLACES = Object.values(EDITS).flat().map((part) => part.place); // these get no drop-down row: the pill edits them
 
+// THE MUSIC TAB'S TIME LINE: press on it and drag, and the pretend song moves, so the line can be seen at any place.
+function lineAt(event: PointerEvent): DOMRect | undefined { // the time line under the mouse, if any
+  if (page !== "music") return undefined; // only that page has it
+  const line = frame.contentDocument?.querySelector(".mt-line"); // the line in the preview
+  if (!line || frame.contentDocument!.querySelector<HTMLElement>("#notch")?.dataset.mode !== "open") return undefined; // the island is closed: no line
+  const r = line.getBoundingClientRect(); // where it is
+  const { x, y } = point(event); // where the mouse is
+  return x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 4 && y <= r.bottom + 4 ? r : undefined; // a little room around it
+}
+let seeking = false; // true while the line is held
+function seekTo(event: PointerEvent): void { // move the song to where the mouse is
+  const r = frame.contentDocument?.querySelector(".mt-line")?.getBoundingClientRect(); // the line
+  if (r?.width) (frame.contentWindow as Island).islandSeek?.((point(event).x - r.left) / r.width); // share of its length
+}
+screen.addEventListener("pointerdown", (event) => { // the mouse goes down on the box
+  if (event.button !== 0 || !lineAt(event)) return; // not on the line
+  event.preventDefault(); // no text selection
+  seeking = true; // held
+  screen.setPointerCapture(event.pointerId); // keep hearing the mouse outside the box
+  live.busy = true; // the page must not rebuild now
+  seekTo(event); // jump there at once
+});
+screen.addEventListener("pointermove", (event) => { // every mouse move
+  if (seeking) seekTo(event); // the song follows the mouse
+});
+screen.addEventListener("lostpointercapture", () => { // let go
+  if (!seeking) return; // it was something else
+  seeking = false; // not held
+  live.busy = false; // the page may rebuild again
+});
+
 function partAt(event: PointerEvent): Part | undefined { // the pill part under the mouse, if any
+  if (seeking || lineAt(event)) return undefined; // the time line wins
   const { x, y } = point(event); // where the mouse is
   return EDITS[page]?.find((part) => { // the first part of this page that holds that spot
     const r = frame.contentDocument?.querySelector(part.find)?.getBoundingClientRect(); // where it is drawn
@@ -136,7 +168,7 @@ screen.addEventListener("pointerdown", (event) => { // the mouse goes down on th
 });
 screen.addEventListener("pointermove", (event) => { // every mouse move
   if (!EDITS[page]) return; // the other pages have their own
-  screen.style.cursor = taken ? "grabbing" : partAt(event) ? "grab" : ""; // show that a part can be taken
+  screen.style.cursor = taken || seeking ? "grabbing" : partAt(event) ? "grab" : lineAt(event) ? "pointer" : ""; // show that a part can be taken
   if (!taken) return; // nothing held
   if (Math.hypot(event.clientX - taken.x, event.clientY - taken.y) > 4) taken.moved = true; // a real drag, not a click
   if (!taken.moved) return; // still a click
@@ -164,7 +196,7 @@ function fillSpare(): void { // redraw the row only when it changes
   spareShown = now; // remember it
   spare.hidden = !now; // only on the Idle and Music pages
   const hint = document.createElement("small"); // how to use the pill
-  hint.textContent = "Drag a part to move it, drag it below the pill to remove it, click it for the next style."; // the words
+  hint.textContent = "Drag a part to move it, drag it below the pill to remove it, click it for the next style." + (page === "music" ? " On the Music tab, drag the time line." : ""); // the words
   spare.replaceChildren(hint, ...off.map((part) => { // one button per removed part
     const button = document.createElement("button"); // the button
     button.type = "button"; // a plain one

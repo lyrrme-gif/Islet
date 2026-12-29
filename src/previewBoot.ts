@@ -137,7 +137,9 @@ export async function startPreview(): Promise<void> {
   const list = (page: string) => scenes[page] ?? [["Closed", rest]]; // pages without their own
   await (navigator as unknown as { getBattery?: () => Promise<unknown> }).getBattery?.().catch(() => {}); // wait for the battery, so the pill is never shown half filled
   await new Promise((done) => setTimeout(done, 300)); // and let the pill reach its width
+  const { testSeek } = await import("./popups/music"); // moves the pretend song
   Object.assign(window, {
+    islandSeek: testSeek, // the settings window drags the Music tab time line
     islandClick: () => { // a click on the preview (Appearance page only): open on Home, or close again
       if (current !== "island") return; // the other pages stay for looking only
       if (state.mode === "open") return closeForDrop(); // it was open: close it
