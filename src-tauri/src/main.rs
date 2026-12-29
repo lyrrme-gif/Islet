@@ -435,6 +435,10 @@ fn main() {
                 let mut drag_hold = false;
                 // TAP WATCH: when the window last started taking clicks (so a press right after it counts as blind).
                 let mut last_taking = std::time::Instant::now();
+                // Where the page starts, how Windows scales it and how wide it is. Asking the window for these wakes the app's main thread, so we remember the answers instead of asking every round.
+                let mut place: Option<(tauri::PhysicalPosition<i32>, f64, f64)> = None;
+                // When we last asked for them.
+                let mut place_asked = std::time::Instant::now();
                 // Repeat forever, as long as the app lives.
                 loop {
                     // Wait a little (about 120 checks per second, the window stops ignoring clicks sooner when the cursor lands on the island) so we do not burn the processor.
@@ -449,12 +453,24 @@ fn main() {
                     let panel = *handle.state::<PanelRect>().0.lock().unwrap();
                     // And the two edge docks (left and right of the screen).
                     let edges = *handle.state::<EdgeRects>().0.lock().unwrap();
-                    // Ask where the mouse cursor is on the whole screen (real dots). If we cannot find out, skip this round.
-                    let Ok(cursor) = click_window.cursor_position() else { continue };
-                    // Ask where the page area starts on the screen (real dots). If we cannot find out, skip this round.
-                    let Ok(origin) = click_window.inner_position() else { continue };
-                    // Ask how much Windows scales the screen (1.0 = 100 percent, 1.5 = 150 percent). The page counts in CSS pixels, the cursor in real dots, so we must convert. If it fails, use 1.0.
-                    let scale = click_window.scale_factor().unwrap_or(1.0);
+                    // Ask Windows directly where the mouse cursor is on the whole screen (real dots). This does not wake the app's main thread. If we cannot find out, skip this round.
+                    let mut point = windows::Win32::Foundation::POINT::default();
+                    if unsafe { windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut point) }.is_err() { continue }
+                    let cursor = tauri::PhysicalPosition::new(point.x as f64, point.y as f64);
+                    // Ask the window for its place again only when we have none yet or the answer is older than 0.2 seconds (the island moved to another screen, or the scale changed).
+                    if place.is_none() || place_asked.elapsed() >= Duration::from_millis(200) {
+                        // Where the page area starts on the screen (real dots). If we cannot find out, skip this round.
+                        let Ok(origin) = click_window.inner_position() else { continue };
+                        // How much Windows scales the screen (1.0 = 100 percent). The page counts in CSS pixels, the cursor in real dots. If it fails, use 1.0.
+                        let scale = click_window.scale_factor().unwrap_or(1.0);
+                        // How wide the page area is, in real dots.
+                        let width = click_window.inner_size().map(|size| size.width as f64).unwrap_or(0.0);
+                        // Remember the three answers and when we got them.
+                        place = Some((origin, scale, width));
+                        place_asked = std::time::Instant::now();
+                    }
+                    // Take the remembered answers (there always are some here).
+                    let Some((origin, scale, real_width)) = place else { continue };
                     // The cursor position inside the page, in CSS pixels: (screen dot - where the page starts) / scale.
                     let cursor_x = (cursor.x - origin.x as f64) / scale;
                     // Same for the vertical position.
@@ -465,7 +481,7 @@ fn main() {
                         let _ = handle.emit("cursor-pos", (cursor_x, cursor_y));
                     }
                     // How wide the page area is in CSS pixels (real dots divided by the scale). We need it to find the middle of the top edge.
-                    let page_width = click_window.inner_size().map(|size| size.width as f64).unwrap_or(0.0) / scale;
+                    let page_width = real_width / scale;
                     // (Once touching, the cursor may drift down to 16 pixels without losing the touch, because the hidden island grows a little to meet it.)
                     // Is the cursor touching the top edge? It must be in the top 3 pixels and within 160 pixels left or right of the middle, so tabs and window buttons in the corners never count.
                     let reach = if edge_touching { 16.0 } else { 3.0 };
