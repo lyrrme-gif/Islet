@@ -290,7 +290,7 @@ html[data-theme="default"] .dock-pill {
 #dock {
   transition: --dock-tint 0.45s ease, --dock-tint-a 0.9s ease, --dock-tint-b 0.9s ease;
 }
-/* Black theme: the dock stays black. The two cover colours are light: a glow rising from the bottom edge, a coloured rim and a faint halo. A flat wash over black turned warm colours into brown (2026-12-22). At --dock-tint 0 it is the plain black dock. */
+/* Black theme: the dock stays black. The two cover colours are light: a glow rising from the bottom edge and a coloured rim. A flat wash over black turned warm colours into brown (2026-12-22). At --dock-tint 0 it is the plain black dock. */
 html[data-theme="default"] #dock {
   /* Two soft lights from below, one for each colour, over solid black. */
   background:
@@ -299,8 +299,8 @@ html[data-theme="default"] #dock {
     #000;
   /* The rim takes the main colour; without a tint it is the same faint white edge as always. */
   border-color: color-mix(in srgb, var(--dock-tint-a) calc(var(--dock-tint) * 70%), rgb(255 255 255 / 0.08));
-  /* The soft shadow, plus the halo in the main cover colour. */
-  box-shadow: 0 10px 28px rgb(0 0 0 / 0.45), 0 0 14px color-mix(in srgb, var(--dock-tint-a) calc(var(--dock-tint) * 45%), transparent);
+  /* The normal soft shadow (no coloured halo). */
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.45);
 }
 /* Glass and Frost: the wash is NOT done in CSS. The capsule, its swollen edge, the drop neck and the hover bridge are one glass shape drawn by glass.ts, and its shader lays the same wash (up to 28 percent) over all of it, so no clear rim is left around a coloured dock (task 131). */
 
@@ -313,8 +313,4 @@ html[data-dock-slide="off"] .dock-pill {
 html[data-dock-slide="off"] .dock-item {
   /* No width, margin or fade slide when the grid button folds or unfolds the other tabs. */
   transition: color 0.18s ease;
-}
-/* Settings > Music > Music tab: dock glow = Off: main.ts writes data-dock-glow="off". The black dock keeps only its normal soft shadow, without the coloured glow. */
-html[data-dock-glow="off"][data-theme="default"] #dock {
-  box-shadow: 0 10px 28px rgb(0 0 0 / 0.45);
 }

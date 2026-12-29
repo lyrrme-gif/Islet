@@ -131,7 +131,7 @@ loadSettings();
 // Once (2026-12-22): the dock under the Music tab became the normal dock. A short-lived build had also made the whole tab plain ("islet-plain-music"), so that is undone here.
 if (!localStorage.getItem("islet-plain-dock")) {
   if (localStorage.getItem("islet-plain-music")) for (const id of ["tabMusicButtons", "tabMusicLine", "tabMusicBackdrop", "tabMusicWave", "tabMusicWaveColour", "tabMusicTilt"]) resetSetting(id);
-  for (const id of ["tabMusicDockColour", "tabMusicDockGlow"]) resetSetting(id);
+  for (const id of ["tabMusicDockColour"]) resetSetting(id);
   localStorage.setItem("islet-plain-dock", "1");
 }
 
@@ -179,9 +179,8 @@ function applySetting(id: string): void {
   else if (id === "whatsappEnabled") invoke("whatsapp_set_enabled", { on: getSetting("whatsappEnabled") === "on" }).catch(() => {});
   // The island shadow (black theme): write on / off on the page's top element as data-shadow, style.css draws the shadow from it.
   else if (id === "islandShadow") document.documentElement.dataset.shadow = getSetting("islandShadow") === "off" ? "off" : "on";
-  // Task 133: the dock's slide effects and the Music tab's dock glow: write on / off on the page's top element, tabs.css reads them (data-dock-slide, data-dock-glow).
+  // Task 133: the dock's slide effects: write on / off on the page's top element, tabs.css reads them (data-dock-slide).
   else if (id === "dockSlide") document.documentElement.dataset.dockSlide = getSetting("dockSlide") === "off" ? "off" : "on";
-  else if (id === "tabMusicDockGlow") document.documentElement.dataset.dockGlow = getSetting("tabMusicDockGlow") === "off" ? "off" : "on";
   // The dock switch, the "open on Home every time" switch or one of the tab switches ("tabOn_home", "tabOn_timer" ...): work out again which tabs are on and whether the dock shows.
   else if (id === "tabsDock" || id === "tabStartHome" || id.startsWith("tabOn_")) applyTabs();
   // The Clipboard "keep" switch: tell the Rust clipboard engine (it saves the list to disk while this is on, and wipes it at the next start when it is off). If there is no Rust (a plain browser) the call fails, which is fine.
