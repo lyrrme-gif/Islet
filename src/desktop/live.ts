@@ -44,7 +44,7 @@ export const LIVE: Record<string, (card: HTMLElement) => void> = {
       if (!playing && time - moved > 2000) return; // paused and settled: the last picture stays on screen
       const message = !song ? "" : lines.length ? "" : wait ? "Looking for lyrics..." : "No synced lyrics";
       if (size === "big") lyrics(lines, song ? song.position_ms + passed + shiftMs(asked) : 0, message, song?.title ?? ""); // the Music tab's animation
-      const coverOn = getSetting("tabMusicWaveColour") === "cover"; // the glow takes the cover's colour, as on the Music tab
+      const coverOn = getSetting("tabMusicLineColour") === "cover"; // the glow takes the cover's colour, as on the Music tab
       if (coverOn && art.getAttribute("src") && tinted !== art.src) { tinted = art.src; const src = art.src; void coverPalette(src).then((p) => { if (tinted === src) card.style.setProperty("--mt-accent", `rgb(${(p ?? FALLBACK).a.map(Math.round).join(",")})`); }); }
       if (size === "small") return; // no time line to draw
       draw({ progress: song?.duration_ms ? Math.min((song.position_ms + passed) / song.duration_ms, 1) : 0, playing, style: String(getSetting("tabMusicLine")), seed: song?.title ?? "", time });

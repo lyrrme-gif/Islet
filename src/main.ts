@@ -128,6 +128,8 @@ if (!app || !notch || !dock || !tabArea) throw new Error("Box #app, #notch, #doc
 
 // Read the saved settings first, so everything below starts with the values the user chose last time.
 loadSettings();
+// The wave and the time line had one colour switch before: whoever chose the cover colours there keeps them on the line too.
+if (!(localStorage.getItem("islet-settings") ?? "").includes("tabMusicLineColour") && getSetting("tabMusicWaveColour") === "cover") setSetting("tabMusicLineColour", "cover");
 // Once (2026-12-22): the dock under the Music tab became the normal dock. A short-lived build had also made the whole tab plain ("islet-plain-music"), so that is undone here.
 if (!localStorage.getItem("islet-plain-dock")) {
   if (localStorage.getItem("islet-plain-music")) for (const id of ["tabMusicButtons", "tabMusicLine", "tabMusicBackdrop", "tabMusicWave", "tabMusicWaveColour", "tabMusicTilt"]) resetSetting(id);
