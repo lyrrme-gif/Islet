@@ -283,6 +283,11 @@ export function isMainActivity(id: string): boolean {
   return ownerId === id;
 }
 
+// Settings preview only: take every pop-up off, whatever its name, so nothing from one scene stays on the next.
+export function endAllActivities(): void {
+  for (const id of [...live.keys()]) endActivity(id); // each one ends the normal way
+}
+
 // Start the manager. main.ts calls this once. From now on the island opening or closing updates the pop-ups (an open island hides them).
 export function initActivities(): void {
   // notch.ts sends this message whenever the island's mode changes.

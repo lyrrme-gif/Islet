@@ -50,7 +50,10 @@ function fit(): void { // the box has ONE size; only the picture inside it moves
   frame.style.width = frame.style.height = ""; // other pages: the normal pretend screen
   const words = [...inside.querySelectorAll("#subtitles")].filter(shown).map((part) => part.getBoundingClientRect()); // subtitles sit at the bottom of the screen
   const top = words.length ? Math.max(...words.map((r) => r.bottom)) + EDGE - BOX_TALL : 0; // show them, else keep the screen's top edge
-  frame.style.transform = `scale(${zoom}) translate(${(BOX_WIDE - WIDE) / 2}px, ${-top}px)`; // the island stays in the middle
+  const parts = [...inside.querySelectorAll("#notch, #dock")].filter(shown).map((part) => part.getBoundingClientRect()); // the island and the dock under it
+  const bottom = Math.max(0, ...parts.map((r) => r.bottom)), wide = Math.max(0, ...parts.map((r) => r.width)); // how far down and how wide they reach
+  const small = words.length ? 1 : Math.min(1, (BOX_TALL - 6) / Math.max(1, bottom), (BOX_WIDE - 12) / Math.max(1, wide)); // shrink a tall or wide tab (Wallpaper) so none of it is cut off
+  frame.style.transform = `scale(${zoom * small}) translate(${BOX_WIDE / (2 * small) - WIDE / 2}px, ${-top}px)`; // the island stays in the middle
 }
 window.setInterval(fit, 16); // follow the island while it grows and shrinks
 

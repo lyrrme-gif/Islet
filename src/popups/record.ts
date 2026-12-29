@@ -226,6 +226,14 @@ registerActivity({
 });
 
 // Start the recording pill. main.ts calls this once.
+// Settings preview only: show the pill with a made-up time, without OBS.
+export function testRecordPill(what: "run" | "saved"): void {
+  kind = what; // recording, or just saved
+  paint(); // the words and colours
+  if (what === "run") for (const element of timeTexts) put(element, "02:14"); // a made-up time
+  showActivity("record"); // on the island
+}
+
 export function initRecordPill(): void {
   // Hear every change of the recording.
   onRec(sync);

@@ -164,9 +164,9 @@ export const SETTINGS: Setting[] = [
   // How many seconds the to-do reminder stays on the island.
   { id: "todoReminderSeconds", section: "popups", label: "To-do reminder stays for", kind: "number", default: 5, min: 1, max: 20, step: 1, unit: "s" },
   // Whether copying something shows a small "Copied" chip on the island.
-  { id: "copiedPillEnabled", section: "popups", label: "Copied chip", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "A small green check and the word Copied (File copied, Picture copied) when you copy something. Passwords copied from a password manager are skipped, like on the Clipboard tab." },
+  { id: "copiedPillEnabled", section: "popups", label: "Copied pill", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "A small green check and the word Copied (File copied, Picture copied) when you copy something. Passwords copied from a password manager are skipped, like on the Clipboard tab." },
   // How many seconds the Copied chip stays on the island.
-  { id: "copiedSeconds", section: "popups", label: "Copied chip stays for", kind: "number", default: 1.5, min: 0.5, max: 5, step: 0.5, unit: "s" },
+  { id: "copiedSeconds", section: "popups", label: "Copied pill stays for", kind: "number", default: 1.5, min: 0.5, max: 5, step: 0.5, unit: "s" },
   // Whether pressing Caps Lock shows a pop-up on the island.
   { id: "lockKeysEnabled", section: "popups", label: "Caps Lock pop-up", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // The small "Unlocked" pop-up on the island when the Windows lock screen is unlocked (task 101, step 5c). It uses the Caps Lock pop-up's time on screen.

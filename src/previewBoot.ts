@@ -20,11 +20,13 @@ export async function startPreview(): Promise<void> {
     islandVisibility: "always", islandAppHide: "off", islandFullscreenHide: "off", idleLook: "mini", idleSeconds: 3600, // the preview never hides
     shortcutsMode: current === "shortcuts" ? "always" : "off", // shortcut pills only on their own page
     ...(current === "edge" ? {} : { edgeLeft: "off", edgeRight: "off" }), // edge docks only on their own page
+    whatsappEnabled: "on", whatsappNotify: "on", // the sample messages must show even when yours are off
+    timerPillEnabled: "on", recordPillEnabled: "on", shazamPillEnabled: "on", copiedPillEnabled: "on", // the same for the sample pills
   });
   const read = Storage.prototype.getItem; // the real way to read storage
   Storage.prototype.getItem = function (key: string) { // every read in this frame goes through here
     const text = read.call(this, key); // what is really saved
-    if (key === "islet-home-layout") return "[]"; // no widgets in the preview: Home is empty (your saved layout is not touched)
+    if (key === "islet-home-layout") return "[]"; // no widgets in the preview: Home shows only the islet name (user wants it so; your saved layout is not touched)
     return key === "islet-settings" ? JSON.stringify({ ...JSON.parse(text || "{}"), ...forced() }) : text; // settings get the preview's changes on top
   };
 
@@ -72,6 +74,12 @@ export async function startPreview(): Promise<void> {
   const sampleCover = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#ff7ab6"/><stop offset="1" stop-color="#3b4cca"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><circle cx="84" cy="38" r="18" fill="#ffd9a0"/></svg>'); // a made-up album cover
   const cover = (key: string) => emit("media-art", { app: "test", key, data: sampleCovers[["test", "test1", "test2"].indexOf(key)] }); // send one pretend cover
   const sampleCovers = [sampleCover, sampleCover.replace("ff7ab6", "4fe0c0").replace("3b4cca", "14532d"), sampleCover.replace("ff7ab6", "ffc46b").replace("3b4cca", "9f1239")]; // each pretend song has its own colours
+  const hit = (title: string, line: string, image = "") => ({ title, line, image, url: "" }); // one made-up search result
+  const found: Record<string, ReturnType<typeof hit>[]> = { // the made-up results of each kind of search
+    youtube: [hit("How glass is made", "Sample channel · 8:12", sampleCovers[0]), hit("A walk by the sea", "Sample channel · 24:05", sampleCovers[1]), hit("Easy pasta at home", "Sample channel · 6:40", sampleCovers[2])],
+    web: [hit("Casablanca travel guide", "example.com · where to go and what to see"), hit("Weather and seasons", "example.org · the best months to visit"), hit("Old town walking map", "example.net · a two hour route")],
+    movie: [hit("The Sample Voyage", "2024 · Adventure · 7.8", sampleCovers[1]), hit("Night of Examples", "2023 · Thriller · 7.1", sampleCovers[2]), hit("Made Up Summer", "2025 · Comedy · 6.9", sampleCovers[0])],
+  };
   const words = ["This is a sample line", "The preview sings along", "Each line lights in turn", "Drag the time line to move", "Made-up words for testing"]; // made-up lyrics (not from any real song)
   const sampleLines = Array.from({ length: 50 }, (_, i) => ({ t: i * 4000, text: words[i % words.length] })); // one line every 4 seconds
   let control: (action: string, positionMs?: number) => string = () => ""; // the pretend player, filled in once the island has started
@@ -86,6 +94,9 @@ export async function startPreview(): Promise<void> {
       }
       if (command === "media_control") { const a = args as unknown as { action: string; positionMs: number }; cover(control(a.action, a.positionMs)); } // the player buttons
       if (command === "lyrics_get") setTimeout(() => emit("lyrics", { key: (args as unknown as { key: string }).key, lines: sampleLines, error: false }), 80); // the made-up lyrics arrive a moment later
+      if (command === "search_cards") return found[(args as unknown as { kind: string }).kind] ?? found.web; // made-up search results
+      if (command === "controls_get") return { brightness: 70, volume: 45, muted: false, wifi: true, bluetooth: true, night_light: false, focus: false, power_mode: 1, plugged: false, charging: false, battery: 76 }; // made-up switches for the Controls tab
+      if (command === "screen_list") return ["Screen 1"]; // one pretend screen for the Wallpaper tab
       if (command === "media_app_icon") return sampleIcon; // the pretend song has no real app: show a sample icon
       if (command === "pc_numbers") return pc; // the PC card asks every second
       if (command === "top_apps") return apps; // the top apps card too
@@ -99,13 +110,16 @@ export async function startPreview(): Promise<void> {
   paint(); // the desktop picture must exist before the island starts
   addEventListener("resize", paint); // and follows the frame's size
   await import("./main"); // the real island
-  const { endActivity } = await import("./activities"); // to clear pop-ups
+  const { endAllActivities } = await import("./activities"); // to clear pop-ups
   const { openIsland, closeForDrop } = await import("./notch"); // open / close
   const { setTab } = await import("./tabs/tabs"); // choose a tab
   const { state } = await import("./state"); // is the island open?
   const views = await import("./engineTools/views"); // the answer cards
   const { previewSummary } = await import("./engineTools/listen"); // the summary card
   const { showVoiceStatus, hideVoiceStatus } = await import("./popups/voiceStatus"); // Listening, Thinking ...
+  const timer = await import("./tabs/timerStore"); // to start and stop a sample timer
+  const { testRecordPill } = await import("./popups/record"); // the sample recording pill
+  const { box: whatsappBox } = await import("./popups/whatsapp"); // a click on it opens the reply bar
   const n = (window as unknown as { notch: Record<string, (...a: unknown[]) => void> }).notch; // the console tests
 
   const style = document.createElement("style"); // one extra rule for this frame
@@ -125,21 +139,28 @@ export async function startPreview(): Promise<void> {
   };
   const network = () => { for (let i = 0; i < 30; i++) views.showNetwork(2000000 + Math.sin(i / 3) * 1200000, 400000 + Math.cos(i / 4) * 250000); }; // fill both lines at once
   const translation = () => n.engineAction("translate", { text: "Where is the train station?", translation: "Où est la gare ?", from: "English", to: "French" }); // the real translation card
+  const timerPill = () => { timer.setMode("timer"); timer.pressReset(); timer.pressGo(); }; // a sample timer that runs
+  const shazam = () => emit("shazam-result", { ok: true, title: "Sample Song", artist: "Sample Artist", cover: sampleCover, spotify: "sample" }); // a sample song found
+  const message = (kind: string, text: string) => () => emit("whatsapp-message", { chat: "sample", id: String(Date.now()), name: "Sara", from: "Sara", kind, text, file: "", ts: Date.now() / 1000 }); // a sample WhatsApp message
+  const search = (kind: string, query: string) => () => void n.engineAction("search_cards", { kind, query }); // the real search result card
+  const musicTab = () => { playSample(); tab("music")(); }; // the Music tab with the sample song
   const scenes: Record<string, [string, () => void][]> = {
+    whatsapp: [["Message", message("text", "See you at 6?")], ["Photo", message("image", "Look at this")], ["Voice message", message("audio", "")], ["Reply", () => { message("text", "See you at 6?")(); whatsappBox.click(); }]],
+    engine: [["Google search", search("web", "Casablanca")], ["YouTube", search("youtube", "relaxing videos")], ["Movies and series", search("movie", "adventure films")]],
     translate: [["Translation", translation]],
     cards: [["PC", () => views.showPc(pc)], ["Weather", weather], ["Prayer", prayer], ["Network", network], ["Top apps", () => views.showTopApps(apps)], ["Summary", previewSummary]],
     island: [["Closed", rest]], // Appearance page: just the island
     edge: [["Your docks", rest]], // the two real docks
     idle: [["Your closed pill", rest]],
-    popups: [["Volume", () => n.volume(0.6, false)], ["Brightness", () => n.brightness(0.8)], ["Bluetooth", () => n.bluetooth("WH-1000XM5", true)], ["Charging", () => n.power("charging", 0.54)], ["Wi-Fi", () => n.wifi("Home", true)], ["Caps Lock", () => n.lockkey(true)], ["Prayer", () => n.alert("prayer")], ["Message", () => n.notification("WhatsApp", "Sara", "See you at 6?")], ["Download", () => n.download("video.mp4")]],
-    music: [["Playing", () => playSample()], ["Paused", () => playSample("paused")], ["Music tab", () => { playSample(); tab("music")(); }]],
+    popups: [["Volume", () => n.volume(0.6, false)], ["Brightness", () => n.brightness(0.8)], ["Bluetooth", () => n.bluetooth("WH-1000XM5", true)], ["Charging", () => n.power("charging", 0.54)], ["Wi-Fi", () => n.wifi("Home", true)], ["Caps Lock", () => n.lockkey(true)], ["Prayer", () => n.alert("prayer")], ["Message", () => n.notification("WhatsApp", "Sara", "See you at 6?")], ["Download", () => n.download("video.mp4")], ["Copied", () => n.copied("text")]],
+    music: [["Playing", () => playSample()], ["Paused", () => playSample("paused")], ["Music tab", musicTab]],
     gamemode: [["In a game", () => n.gamemode()]],
     discord: [["Voice call", () => n.discord(4)]],
-    tabs: [["Home", tab("home")], ["Controls", tab("controls")], ["To-do", tab("todo")]],
+    tabs: [["Home", tab("home")], ["Music", musicTab], ["Timer", tab("timer")], ["Clipboard", tab("clipboard")], ["To-do", tab("todo")], ["Record", tab("record")], ["Controls", tab("controls")], ["Wallpaper", tab("wallpaper")], ["Music pill", () => playSample()], ["Timer pill", timerPill], ["Recording pill", () => testRecordPill("run")], ["Shazam pill", shazam]],
     home: [["Home", tab("home")]],
-    clipboard: [["Clipboard tab", tab("clipboard")], ["Copied", () => n.copied("text")]],
-    timer: [["Timer tab", tab("timer")]],
-    record: [["Record tab", tab("record")]],
+    clipboard: [["Clipboard tab", tab("clipboard")]],
+    timer: [["Timer tab", tab("timer")], ["Timer pill", timerPill]],
+    record: [["Record tab", tab("record")], ["Recording pill", () => testRecordPill("run")], ["Saved", () => testRecordPill("saved")]],
     voice: (["listening", "thinking", "dictating", "handsfree", "writing"] as const).map((kind) => [kind === "handsfree" ? "Hands-free" : kind[0].toUpperCase() + kind.slice(1), () => showVoiceStatus(kind)]), // the voice states, always on the pill
   };
   const list = (page: string) => scenes[page] ?? [["Closed", rest]]; // pages without their own
@@ -159,7 +180,9 @@ export async function startPreview(): Promise<void> {
       current = page; // which page asks
       document.documentElement.dataset.page = page; // the style rules above look at this
       dispatchEvent(new StorageEvent("storage", { key: "islet-settings" })); // read the settings again with this page's changes
-      ["alert","bluetooth","brightness","copied","discord","downloads","engine-chip","gamemode","intro","lockkeys","music","notifications","power","record","shazam","timer","todo-reminder","volume","whatsapp","wifi","voice-view","translate-card","listen-card"].forEach((id) => endActivity(id));
+      timer.setMode("timer"); timer.pressReset(); // stop the sample timer first, or its pill comes straight back
+      n.download?.("video.mp4", "stalled"); // forget the sample download, or its pop-up comes straight back
+      endAllActivities(); // every pop-up and pill of the scene before (a hand-written list of names missed the download)
       for (const off of ["musicOff", "gamemodeOff", "discordOff"]) n[off]?.();
       closeForDrop();
       hideVoiceStatus(); // forget the voice state shown before
