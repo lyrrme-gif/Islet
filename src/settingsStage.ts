@@ -136,8 +136,16 @@ screen.addEventListener("lostpointercapture", () => { // let go
   live.busy = false; // the page may rebuild again
 });
 
+// THE MUSIC TAB'S BUTTONS AND LYRIC LINES: a click on one in the preview is passed on to it.
+function buttonAt(event: PointerEvent | MouseEvent): HTMLElement | undefined { // the button under the mouse, if any
+  if (page !== "music" || frame.contentDocument?.querySelector<HTMLElement>("#notch")?.dataset.mode !== "open") return undefined; // only the open Music tab
+  const { x, y } = point(event as PointerEvent); // where the mouse is
+  return frame.contentDocument.elementFromPoint(x, y)?.closest<HTMLElement>(".music-tab button, .music-tab .mt-lyrics p") ?? undefined; // nothing else can be pressed
+}
+screen.addEventListener("click", (event) => buttonAt(event)?.click()); // press it
+
 function partAt(event: PointerEvent): Part | undefined { // the pill part under the mouse, if any
-  if (seeking || lineAt(event)) return undefined; // the time line wins
+  if (seeking || lineAt(event) || buttonAt(event)) return undefined; // the time line and the buttons win
   const { x, y } = point(event); // where the mouse is
   return EDITS[page]?.find((part) => { // the first part of this page that holds that spot
     const r = frame.contentDocument?.querySelector(part.find)?.getBoundingClientRect(); // where it is drawn
@@ -168,7 +176,7 @@ screen.addEventListener("pointerdown", (event) => { // the mouse goes down on th
 });
 screen.addEventListener("pointermove", (event) => { // every mouse move
   if (!EDITS[page]) return; // the other pages have their own
-  screen.style.cursor = taken || seeking ? "grabbing" : partAt(event) ? "grab" : lineAt(event) ? "pointer" : ""; // show that a part can be taken
+  screen.style.cursor = taken || seeking ? "grabbing" : partAt(event) ? "grab" : lineAt(event) || buttonAt(event) ? "pointer" : ""; // show that a part can be taken
   if (!taken) return; // nothing held
   if (Math.hypot(event.clientX - taken.x, event.clientY - taken.y) > 4) taken.moved = true; // a real drag, not a click
   if (!taken.moved) return; // still a click
@@ -196,7 +204,7 @@ function fillSpare(): void { // redraw the row only when it changes
   spareShown = now; // remember it
   spare.hidden = !now; // only on the Idle and Music pages
   const hint = document.createElement("small"); // how to use the pill
-  hint.textContent = "Drag a part to move it, drag it below the pill to remove it, click it for the next style." + (page === "music" ? " On the Music tab, drag the time line." : ""); // the words
+  hint.textContent = "Drag a part to move it, drag it below the pill to remove it, click it for the next style." + (page === "music" ? " On the Music tab, drag the time line or press the buttons." : ""); // the words
   spare.replaceChildren(hint, ...off.map((part) => { // one button per removed part
     const button = document.createElement("button"); // the button
     button.type = "button"; // a plain one

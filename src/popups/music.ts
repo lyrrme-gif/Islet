@@ -558,13 +558,27 @@ export function testMusic(status: "playing" | "paused" = "playing"): void {
   refresh();
 }
 
-// Settings preview only: move the pretend song to a place (share 0..1), so dragging its time line can be seen.
-export function testSeek(share: number): void {
-  const s = sessions.find((one) => one.app === "test"); // only the made-up song, never a real player
-  if (!s) return; // no pretend song
-  s.position_ms = Math.min(1, Math.max(0, share)) * s.duration_ms; // the chosen place
-  s.updated_at = Date.now(); // counted from now, so a playing song goes on from there
+// Settings preview only: the player buttons and the time line work on made-up songs, never on a real player.
+const TEST_SONGS = [["Blinding Lights", "The Weeknd"], ["Paper Boats", "Sample Band"], ["Night Window", "Sample Singer"]]; // name and artist
+export function testControl(action: string, positionMs = 0): string {
+  const s = sessions.find((one) => one.app === "test"); // only the made-up song
+  if (!s) return ""; // no pretend song
+  let at = positionNow(s); // where it is now (read before anything changes)
+  if (action === "seek") at = positionMs; // the chosen place
+  if (action === "toggle") s.status = s.status === "playing" ? "paused" : "playing"; // play or pause
+  if (action === "repeat") s.repeat = s.repeat === "off" ? "all" : s.repeat === "all" ? "one" : "off"; // off, all, one, round again
+  if (action === "next" || action === "previous") { // another song
+    const now = TEST_SONGS.findIndex(([title]) => title === s.title); // the one playing
+    const i = (now + (action === "next" ? 1 : TEST_SONGS.length - 1)) % TEST_SONGS.length; // the one after or before, round the list
+    [s.title, s.artist] = TEST_SONGS[i]; // its words
+    s.art_key = i ? "test" + i : "test"; // and its own cover
+    s.status = "playing"; // a new song plays
+    at = 0; // from the start
+  }
+  s.position_ms = Math.min(s.duration_ms, Math.max(0, at)); // never outside the song
+  s.updated_at = Date.now(); // counted from now
   refresh(); // show it
+  return s.art_key; // which cover the song now needs
 }
 
 // Start the music part. main.ts calls this once.

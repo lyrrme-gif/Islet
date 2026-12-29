@@ -69,7 +69,12 @@ export async function startPreview(): Promise<void> {
   let got = 0, sent = 0; // made-up network byte counters, they only grow
   const sampleIcon = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.500" fill="#8a6cff"/><path d="M10 16V7l7-1.500v9" fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8.500" cy="16" r="2" fill="#fff"/><circle cx="15.500" cy="14.500" r="2" fill="#fff"/></svg>'); // a made-up app icon (a purple dot with notes)
   const sampleCover = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#ff7ab6"/><stop offset="1" stop-color="#3b4cca"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><circle cx="84" cy="38" r="18" fill="#ffd9a0"/></svg>'); // a made-up album cover
-  const playSample = (status?: string) => { n.music(status); emit("media-art", { app: "test", key: "test", data: sampleCover }); }; // the pretend song with its pretend cover
+  const cover = (key: string) => emit("media-art", { app: "test", key, data: sampleCovers[["test", "test1", "test2"].indexOf(key)] }); // send one pretend cover
+  const sampleCovers = [sampleCover, sampleCover.replace("ff7ab6", "4fe0c0").replace("3b4cca", "14532d"), sampleCover.replace("ff7ab6", "ffc46b").replace("3b4cca", "9f1239")]; // each pretend song has its own colours
+  const words = ["This is a sample line", "The preview sings along", "Each line lights in turn", "Drag the time line to move", "Made-up words for testing"]; // made-up lyrics (not from any real song)
+  const sampleLines = Array.from({ length: 50 }, (_, i) => ({ t: i * 4000, text: words[i % words.length] })); // one line every 4 seconds
+  let control: (action: string, positionMs?: number) => string = () => ""; // the pretend player, filled in once the island has started
+  const playSample = (status?: string) => { n.music(status); cover("test"); }; // the pretend song with its pretend cover
   const stub = { // stands in for Rust: remembers who listens and hands out made-up numbers
     transformCallback: (run: (event: unknown) => void) => callbacks.push(run) - 1,
     invoke: async (command: string, args?: { event?: string; handler?: number; x?: number; y?: number; w?: number; h?: number }) => {
@@ -78,6 +83,8 @@ export async function startPreview(): Promise<void> {
         region = { x: args!.x!, y: args!.y!, w: args!.w!, h: args!.h! }; // remember it
         setTimeout(() => emit("glass:frame", null), 60); // and say a picture is ready
       }
+      if (command === "media_control") { const a = args as unknown as { action: string; positionMs: number }; cover(control(a.action, a.positionMs)); } // the player buttons
+      if (command === "lyrics_get") setTimeout(() => emit("lyrics", { key: (args as unknown as { key: string }).key, lines: sampleLines, error: false }), 80); // the made-up lyrics arrive a moment later
       if (command === "media_app_icon") return sampleIcon; // the pretend song has no real app: show a sample icon
       if (command === "pc_numbers") return pc; // the PC card asks every second
       if (command === "top_apps") return apps; // the top apps card too
@@ -137,9 +144,10 @@ export async function startPreview(): Promise<void> {
   const list = (page: string) => scenes[page] ?? [["Closed", rest]]; // pages without their own
   await (navigator as unknown as { getBattery?: () => Promise<unknown> }).getBattery?.().catch(() => {}); // wait for the battery, so the pill is never shown half filled
   await new Promise((done) => setTimeout(done, 300)); // and let the pill reach its width
-  const { testSeek } = await import("./popups/music"); // moves the pretend song
+  const { testControl } = await import("./popups/music"); // the pretend player
+  control = testControl; // the stub above can reach it now
   Object.assign(window, {
-    islandSeek: testSeek, // the settings window drags the Music tab time line
+    islandSeek: (share: number) => testControl("seek", share * 200000), // the settings window drags the Music tab time line
     islandClick: () => { // a click on the preview (Appearance page only): open on Home, or close again
       if (current !== "island") return; // the other pages stay for looking only
       if (state.mode === "open") return closeForDrop(); // it was open: close it
