@@ -121,7 +121,7 @@ function frame(now: number): void {
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // draw in CSS pixels
   ctx.clearRect(0, 0, w, h); // wipe the last frame
-  ctx.fillStyle = "#000"; // the island's black
+  ctx.fillStyle = document.querySelector(".cb[data-drop=\"true\"]") ? "color-mix(in srgb, #000 88%, rgb(251 146 60) 12%)" : "#000"; // the island's black, or the warm tint the island shape wears while files are dragged over the Clipboard tab (the same mix as clipboard.css)
   if (bulgeK > 0) ctx.fill(swollenOutline(island, { x: bulgeX, y: bulgeY, k: bulgeK })); // the island outline, pushed out toward the cursor
   if (neck) { ctx.fill(neck); } // the neck of the dock drop, in the island's black
   drawn = true; // something is on the canvas now
