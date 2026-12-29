@@ -55,10 +55,8 @@ type Snapshot = { sessions: Session[]; arts: Record<string, [string, string]> };
 
 // The height of the pill, the same as the closed island.
 const HEIGHT = 36;
-// The extra room the pill takes on its left while the cursor is on it (the previous button). style.css uses the same number.
-const HOVER_LEFT = 28;
-// The extra room on its right (the pause and next buttons). style.css uses the same number.
-const HOVER_RIGHT = 58;
+// The extra room the pill takes on EACH side while the cursor is on it (previous on the left, pause and next on the right). Both sides are equal, so the cover and the words stay where they are. style.css uses the same number.
+const HOVER_SIDE = 58;
 // The space on the left and right of the content, away from the round ends of the island.
 const SIDE = 14;
 // How wide the album part is for each art style (the cover plus the record that sticks out). style.css uses the same numbers. Unknown style = plain cover.
@@ -356,7 +354,7 @@ function size(): { width: number; height: number } {
   // Never narrower than a small pill.
   const width = Math.max(70, SIDE * 2 + inner);
   // Under the cursor it grows wider, to make room for the buttons at both ends.
-  return { width: hovered ? width + HOVER_LEFT + HOVER_RIGHT : width, height: HEIGHT };
+  return { width: hovered ? width + HOVER_SIDE * 2 : width, height: HEIGHT };
 }
 // Move every part into the place chosen in the settings.
 function arrange(): void {

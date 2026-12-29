@@ -1822,9 +1822,10 @@ html[data-theme="frost"] #music-popup .mu-wave i { background: color-mix(in srgb
 @keyframes after-close { from { opacity: 0; } }
 
 /* MUSIC PILL BUTTONS: while the cursor is on the pill (music.ts adds .hover) it grows wider: previous on the left, play-pause and next on the right. */
-#notch > #music-popup.hover { box-sizing: border-box; padding: 0 72px 0 42px; } /* the usual 14 plus HOVER_LEFT 28 and HOVER_RIGHT 58 */
+#notch > #music-popup.hover { box-sizing: border-box; padding: 0 72px; } /* the usual 14 plus HOVER_SIDE 58 on each side, so the middle does not move */
 #music-popup .mu-controls { display: none; position: absolute; inset: 0 6px; align-items: center; justify-content: space-between; pointer-events: none; z-index: 1; } /* lies over the pill, hidden while it rests; only its buttons take clicks */
 #music-popup .mu-controls span { display: flex; gap: 2px; } /* pause and next side by side */
+#music-popup .mu-controls > button { margin-left: 15px; } /* previous sits in the middle of its side */
 #music-popup.on.hover .mu-controls { display: flex; animation: mu-controls-in 0.2s ease 0.1s backwards; } /* shown a moment after the pill starts to grow */
 #music-popup .mu-controls button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #fff; cursor: pointer; pointer-events: auto; transition: transform 0.1s ease, opacity 0.15s ease; } /* a bare round button */
 #music-popup .mu-controls button:hover { opacity: 0.8; } /* dims a little under the cursor */
