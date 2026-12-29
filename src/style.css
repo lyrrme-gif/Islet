@@ -1564,108 +1564,42 @@ html[data-touched="true"] #gamemode-light {
   animation-duration: 520ms;
 }
 
-/* WAVE: SINE = a soft line that flows like a wave (28 px wide). The picture of the line is repeated and slides sideways, one wave length per round, so it never ends. */
-#music-popup[data-wave="sine"] .mu-wave {
-  /* Wider than the bars. */
-  width: 28px;
-  /* Only 28 px of the long line show. */
-  overflow: hidden;
-  /* The line starts at the left. */
-  justify-content: flex-start;
-  /* Both ends fade out softly, so the line is never cut off hard. */
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%);
+/* WAVE: DOTS (saved as "sine") = four small round dots that hop one after the other, so a wave runs through them. */
+#music-popup[data-wave="sine"] .mu-wave { width: 22px; } /* a little wider than the bars */
+#music-popup[data-wave="sine"] .mu-wave i {
+  width: 4px; /* a round dot: as wide */
+  height: 4px; /* as it is tall */
+  border-radius: 50%; /* round */
+  animation: mu-hop 500ms ease-in-out infinite alternate; /* up and down (moved with transform only = smooth) */
 }
-#music-popup[data-wave="sine"] .mu-wave i:nth-child(1) {
-  /* A long strip: three wave lengths, so there is always line to slide in. */
-  width: 42px;
-  height: 14px;
-  flex: none;
-  border-radius: 0;
-  box-shadow: none;
-  /* One wave length (14 px) as a smooth vector picture, repeated sideways. A picture made of curves stays soft at every scale (no pixel steps). */
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M0 7C3.5 0 3.5 0 7 7C10.5 14 10.5 14 14 7' fill='none' stroke='%23e8e8ea' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x 0 0 / 14px 14px;
-  /* Slides left by exactly one wave length per round, at an even speed (moved with transform = smooth, no lag). */
-  animation: mu-flow 1000ms linear infinite;
-}
-/* The other three little elements are not used by this wave. */
-#music-popup[data-wave="sine"] .mu-wave i:nth-child(n + 2) {
-  /* Not drawn. */
-  display: none;
-}
-/* Paused: the line stops and flattens a little (the same resting look as the bars). */
-#music-popup.paused[data-wave="sine"] .mu-wave i:nth-child(1) {
-  animation: none;
-  transform: scaleY(0.25);
-  opacity: 0.6;
-}
-/* The slide: one wave length to the left (14 px), then it starts again, which looks seamless. */
-@keyframes mu-flow {
-  from { transform: translateX(0); }
-  to { transform: translateX(-14px); }
+#music-popup[data-wave="sine"] .mu-wave i:nth-child(2) { animation-delay: -375ms; } /* each dot starts a step later, */
+#music-popup[data-wave="sine"] .mu-wave i:nth-child(3) { animation-delay: -250ms; } /* so the hop travels */
+#music-popup[data-wave="sine"] .mu-wave i:nth-child(4) { animation-delay: -125ms; } /* from left to right */
+#music-popup.paused[data-wave="sine"] .mu-wave i { animation: none; transform: none; } /* paused: a calm row of dots */
+@keyframes mu-hop {
+  from { transform: translateY(3px); } /* low */
+  to { transform: translateY(-3px); } /* high */
 }
 
-/* WAVE: PULSE = a small dot that breathes, with two rings that spread out and fade away. */
+/* WAVE: GRID (saved as "pulse") = four dots in a square that light up in turn, round the clock. */
 #music-popup[data-wave="pulse"] .mu-wave {
-  /* The dot and the rings sit on top of each other in the middle. */
-  position: relative;
-  display: block;
+  width: 14px; /* a small square */
+  flex-wrap: wrap; /* two dots per row */
+  align-content: space-between; /* one row at the top, one at the bottom */
 }
 #music-popup[data-wave="pulse"] .mu-wave i {
-  /* Every element is centred in the box. */
-  position: absolute;
-  left: 50%;
-  top: 50%;
-}
-#music-popup[data-wave="pulse"] .mu-wave i:nth-child(1) {
-  /* The dot in the middle. */
-  width: 6px;
+  width: 6px; /* a round dot */
   height: 6px;
-  margin: -3px 0 0 -3px;
   border-radius: 50%;
-  /* It breathes: a little smaller, a little bigger. */
-  animation: mu-core 900ms ease-in-out infinite alternate;
+  animation: mu-turn 1200ms ease-in-out infinite; /* grows and brightens once per round */
 }
-#music-popup[data-wave="pulse"] .mu-wave i:nth-child(2),
-#music-popup[data-wave="pulse"] .mu-wave i:nth-child(3) {
-  /* A ring: only a thin line, no fill. */
-  width: 14px;
-  height: 14px;
-  margin: -7px 0 0 -7px;
-  border-radius: 50%;
-  background: none;
-  box-shadow: none;
-  border: 1px solid rgba(232, 232, 234, 0.9);
-  /* Starts small and invisible, spreads out and fades. */
-  opacity: 0;
-  transform: scale(0.3);
-  animation: mu-ripple 1500ms ease-out infinite;
-}
-/* The second ring starts half a round later. */
-#music-popup[data-wave="pulse"] .mu-wave i:nth-child(3) {
-  animation-delay: -750ms;
-}
-/* The fourth element is not used. */
-#music-popup[data-wave="pulse"] .mu-wave i:nth-child(4) {
-  display: none;
-}
-/* Paused: only the dot stays, resting at normal size; the rings are gone. */
-#music-popup.paused[data-wave="pulse"] .mu-wave i:nth-child(1) {
-  transform: none;
-}
-#music-popup.paused[data-wave="pulse"] .mu-wave i:nth-child(2),
-#music-popup.paused[data-wave="pulse"] .mu-wave i:nth-child(3) {
-  opacity: 0;
-}
-/* The dot breathing. */
-@keyframes mu-core {
-  from { transform: scale(0.85); }
-  to { transform: scale(1.15); }
-}
-/* A ring spreading out. */
-@keyframes mu-ripple {
-  from { transform: scale(0.3); opacity: 0.9; }
-  to { transform: scale(1); opacity: 0; }
+#music-popup[data-wave="pulse"] .mu-wave i:nth-child(2) { animation-delay: -900ms; } /* top right is second */
+#music-popup[data-wave="pulse"] .mu-wave i:nth-child(4) { animation-delay: -600ms; } /* bottom right is third */
+#music-popup[data-wave="pulse"] .mu-wave i:nth-child(3) { animation-delay: -300ms; } /* bottom left is last */
+#music-popup.paused[data-wave="pulse"] .mu-wave i { animation: none; transform: scale(0.8); } /* paused: four resting dots */
+@keyframes mu-turn {
+  0%, 60%, 100% { transform: scale(0.6); opacity: 0.45; } /* waiting */
+  25% { transform: scale(1.1); opacity: 1; } /* its turn */
 }
 /* Word-by-word lyrics: words not sung yet are hidden ("words") or faint ("dim"), and fade in when sung. */
 #music-popup .mu-text span { transition: opacity 0.12s linear; }
