@@ -527,7 +527,7 @@ fn main() {
                         drag_hold = false;
                     }
                     // We want clicks to pass through when the cursor is on NOTHING of ours (island, dock, side pills).
-                    let want_ignore = !(inside || on_side || on_edge || on_panel || drag_hold);
+                    let want_ignore = DRAG_OUT.load(std::sync::atomic::Ordering::SeqCst) || !(inside || on_side || on_edge || on_panel || drag_hold);
                     // TAP WATCH: is the left mouse button held down right now? (GetAsyncKeyState asks Windows directly, so it works even while our window lets clicks fall through. The top bit means "down".)
                     let down = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) } as u16 & 0x8000 != 0;
                     // The button was just pressed (it was up in the last round, it is down now).

@@ -1081,6 +1081,14 @@ pub fn clipboard_clear() {
     publish();
 }
 
+// One line in C:\Users\Public\islet-drag.log (no file names in it).
+fn drag_log(line: &str) {
+    use std::io::Write;
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open("C:\\Users\\Public\\islet-drag.log") {
+        let _ = writeln!(file, "{line}");
+    }
+}
+
 // A card is pulled out of the island: start a real Windows file drag, so the file can be dropped on the desktop, in a folder or in another app. It is always a COPY (the card keeps its file). The answer comes when the drag is over.
 #[tauri::command]
 pub async fn clipboard_drag_out(window: tauri::WebviewWindow, id: u64) -> Result<(), String> {
@@ -1097,8 +1105,16 @@ pub async fn clipboard_drag_out(window: tauri::WebviewWindow, id: u64) -> Result
     let started = window.run_on_main_thread(move || {
         // The small picture that hangs from the cursor: Islet's icon.
         let picture = drag::Image::Raw(include_bytes!("../icons/32x32.png").to_vec());
+        // Let go of the mouse NOW, on this thread, so it takes effect before the drag begins. (The mouse loop's own request only arrived after the drag had ended, so the file fell on Islet itself.)
+        let _ = source.set_ignore_cursor_events(true);
+        // Write down how the drag ended, to explain a file that did not arrive.
+        let ended = |result: drag::DragResult, at: drag::CursorPosition| drag_log(&format!("{} at {},{}", if matches!(result, drag::DragResult::Dropped) { "dropped" } else { "cancelled or refused" }, at.x, at.y));
+        drag_log("drag started");
         // This call returns only when the file is dropped or the drag is cancelled.
-        let outcome = drag::start_drag(&source, drag::DragItem::Files(files), picture, |_, _| {}, drag::Options::default());
+        let outcome = drag::start_drag(&source, drag::DragItem::Files(files), picture, ended, drag::Options::default());
+        if let Err(error) = &outcome {
+            drag_log(&format!("error: {error}"));
+        }
         let _ = done.send(outcome.map_err(|error| error.to_string()));
     });
     // Wait for the end of the drag.
