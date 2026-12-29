@@ -145,7 +145,7 @@ function buttonAt(event: PointerEvent | MouseEvent): HTMLElement | undefined { /
 screen.addEventListener("click", (event) => buttonAt(event)?.click()); // press it
 
 function partAt(event: PointerEvent): Part | undefined { // the pill part under the mouse, if any
-  if (seeking || lineAt(event) || buttonAt(event)) return undefined; // the time line and the buttons win
+  if (seeking || frame.contentDocument?.querySelector<HTMLElement>("#notch")?.dataset.mode === "open") return undefined; // open island: the pill parts are unseen there, so they cannot be clicked
   const { x, y } = point(event); // where the mouse is
   return EDITS[page]?.find((part) => { // the first part of this page that holds that spot
     const r = frame.contentDocument?.querySelector(part.find)?.getBoundingClientRect(); // where it is drawn
