@@ -3,6 +3,7 @@ import { createLine } from "../tabs/musicLine"; // the island's time line
 import { prayerWidget } from "./prayer"; // the prayer times
 import { getSetting } from "../settingsStore"; // the chosen line style
 import { lyricsView } from "./lyrics"; // the moving lyrics
+import { shiftMs } from "../lyricsTiming"; // earlier / later, as chosen in the island
 import { isAppOff, isBrowser } from "../musicList"; // which apps are browsers or switched off
 import { coverPalette, FALLBACK } from "../tabs/coverColour"; // the cover's colours
 // live.ts: the widgets with moving data or buttons. Each one fills the card and keeps itself fresh.
@@ -24,7 +25,7 @@ export const LIVE: Record<string, (card: HTMLElement) => void> = {
     let song: Session | undefined; // the newest answer
     let asked = "", lines: { t: number; text: string }[] = [], wait = true; // lyrics: the song asked for, its timed lines, still searching?
     let tinted = ""; // the cover the glow colour was taken from
-    const lyrics = lyricsView(box.nextElementSibling as HTMLElement, (ms) => { if (!document.documentElement.classList.contains("edit")) send("seek", ms); }); // the lyric column (a click in edit mode is a drag, not a jump)
+    const lyrics = lyricsView(box.nextElementSibling as HTMLElement, (ms) => { if (!document.documentElement.classList.contains("edit")) send("seek", Math.max(0, ms - shiftMs(asked))); }); // the lyric column (a click in edit mode is a drag, not a jump)
     art.addEventListener("click", () => { if (box.dataset.size === "small" && !document.documentElement.classList.contains("edit")) send("toggle"); }); // small: the cover plays or pauses
     void listen<{ key: string; pending: boolean; lyrics: { lines: { t: number; text: string }[] } }>("lyrics", ({ payload }) => { if (payload.key === asked) { lines = payload.lyrics.lines; wait = payload.pending; } }).catch(() => {}); // Rust answers
     const send = (action: string, positionMs = 0) => { if (song) void invoke("media_control", { app: song.app, action, positionMs }); };
@@ -38,11 +39,11 @@ export const LIVE: Record<string, (card: HTMLElement) => void> = {
       const size = document.documentElement.dataset.size ?? "big"; // small, medium or big (size.ts)
       if (box.dataset.size !== size) box.dataset.size = size; // musicwidget.css shows the right parts
       if (document.body.style.visibility === "hidden") return; // behind a maximised window: draw nothing
-      const now = [song?.title, playing, song?.position_ms, lines.length, wait, size, card.clientWidth, card.clientHeight, getSetting("tabMusicLine"), getSetting("musicLyricStyle")].join("|"); // everything that changes the picture
+      const now = [song?.title, playing, song?.position_ms, lines.length, wait, size, card.clientWidth, card.clientHeight, getSetting("tabMusicLine"), getSetting("musicLyricStyle"), shiftMs(asked)].join("|"); // everything that changes the picture
       if (now !== seen) { seen = now; moved = time; } // something is different: draw again
       if (!playing && time - moved > 2000) return; // paused and settled: the last picture stays on screen
       const message = !song ? "" : lines.length ? "" : wait ? "Looking for lyrics..." : "No synced lyrics";
-      if (size === "big") lyrics(lines, song ? song.position_ms + passed : 0, message, song?.title ?? ""); // the Music tab's animation
+      if (size === "big") lyrics(lines, song ? song.position_ms + passed + shiftMs(asked) : 0, message, song?.title ?? ""); // the Music tab's animation
       const coverOn = getSetting("tabMusicWaveColour") === "cover"; // the glow takes the cover's colour, as on the Music tab
       if (coverOn && art.getAttribute("src") && tinted !== art.src) { tinted = art.src; const src = art.src; void coverPalette(src).then((p) => { if (tinted === src) card.style.setProperty("--mt-accent", `rgb(${(p ?? FALLBACK).a.map(Math.round).join(",")})`); }); }
       if (size === "small") return; // no time line to draw

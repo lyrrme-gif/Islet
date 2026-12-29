@@ -36,6 +36,8 @@ type Published = {
 let last: Published | null = null;
 // The lyric lines of the current song (kept, because asking for them again and again would make the app lag).
 let lines: Line[] = [];
+// The earlier / later shift those lines were moved by.
+let shiftUsed = 0;
 // How many times we asked for the lyrics of the current song (we stop asking after a while).
 let asked = 0;
 
@@ -78,6 +80,13 @@ function tick(): void {
     lines = [];
     asked = 0;
   }
+  // The user moved the lyrics earlier / later: build the lines again.
+  const moved = quick.shift !== shiftUsed;
+  if (moved) {
+    shiftUsed = quick.shift;
+    lines = [];
+    asked = 0;
+  }
   // No lyrics yet: ask for them (the first call also starts the search). We try about 15 times, one per second, because they arrive a little later.
   if (lines.length === 0 && asked < 15) {
     // Asking also builds the lines.
@@ -85,12 +94,12 @@ function tick(): void {
     // Count the try.
     asked++;
     // Keep the lines (only the time and the text; the word timing is not needed here).
-    if (full && full.lines.length > 0) lines = full.lines.map((l) => ({ t: l.t, text: l.text }));
+    if (full && full.lines.length > 0) lines = full.lines.map((l) => ({ t: l.t - full.shift, text: l.text }));
   }
   // Where the page would think the song is now, if it counted on from our last message (only when it was playing).
   const expected = last && last.playing ? last.position + (Date.now() - last.at) : (last ? last.position : 0);
   // Did anything change that the page cannot work out by itself? A new song, play / pause, the cover or the lyrics arrived, or the song jumped (the user moved the slider): more than 1.5 seconds off.
-  const changed = !last || last.key !== key || last.playing !== quick.playing || last.art !== quick.art || last.lines.length !== lines.length || Math.abs(expected - quick.position) > 1500;
+  const changed = moved || !last || last.key !== key || last.playing !== quick.playing || last.art !== quick.art || last.lines.length !== lines.length || Math.abs(expected - quick.position) > 1500;
   // Nothing new: stay quiet.
   if (!changed) return;
   // Tell the page.

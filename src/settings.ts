@@ -235,6 +235,8 @@ export const SETTINGS: Setting[] = [
   { id: "musicText", section: "music", label: "Text shows", kind: "choice", default: "lyrics", options: [{ value: "song", label: "Song name" }, { value: "lyrics", label: "Lyrics" }], help: "Lyrics follow the song line by line. Between lines, or when none are found, the song name is shown." },
   // How lyric lines are animated.
   { id: "musicLyricStyle", section: "music", label: "Lyrics style", kind: "choice", default: "dim", options: [{ value: "line", label: "Whole line" }, { value: "words", label: "Word by word" }, { value: "dim", label: "Word by word, rest of the line dim" }, { value: "grow", label: "Word by word, pill grows" }], help: "Used when Text shows is Lyrics. Songs without word timing show the whole line unless guessing is on." },
+  // Show every song's lyrics earlier or later.
+  { id: "musicLyricOffset", section: "music", label: "Lyrics timing", kind: "number", default: 0, min: -10, max: 10, step: 0.25, unit: "sec", help: "For every song: above 0 = lyrics show earlier, below 0 = later. To fix just one song, use Earlier / Later on the Music tab's lyrics; it is remembered for that song." },
   // Guess word times for lines that have none.
   { id: "musicLyricGuess", section: "music", label: "Guess word timing", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "For songs without word timing, spread the words over the line. It is a guess, so it can be a bit early or late. Off = show those lines whole." },
   // Where the wave sits in the music pill.

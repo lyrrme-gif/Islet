@@ -1,6 +1,7 @@
 // music.ts: the Music tab. Player on the left; the Lyrics button widens the island and shows the lyrics on the right.
 import type { Tab } from "./tabs"; // what a tab must provide
 import { musicNow } from "../popups/music"; // the song playing now (shared with the music pill)
+import { songShift, setSongShift, SHIFT_STEP } from "../lyricsTiming"; // earlier / later for one song
 import { invoke } from "@tauri-apps/api/core"; // calls a Rust function
 import { setOpenExtraWidth } from "../notch"; // makes the open island wider
 import { getSetting } from "../settingsStore"; // reads a saved setting
@@ -31,7 +32,7 @@ page.innerHTML = `<canvas class="mt-aura"></canvas><canvas class="mt-wave"></can
 <div class="mt-head"><div class="mt-tilt"><div class="mt-art" data-keep-open><i class="mt-disc"></i><img alt=""><i class="mt-arm"></i></div><span class="mt-glare"></span></div><div class="mt-names"><b></b><span></span></div></div>
 <div class="mt-seek"><span></span><div class="mt-line" data-keep-open><canvas></canvas></div><span></span></div>
 <div class="mt-buttons"><button class="mt-lyrics-button" title="Lyrics">${LYRICS}</button><button data-do="previous" title="Previous">${PREV}</button><button data-do="toggle" title="Play or pause"></button><button data-do="next" title="Next">${NEXT}</button><button class="mt-repeat-button" title="Repeat">${REPEAT}</button></div>
-</div><div class="mt-lyrics" data-keep-open></div>`; // background, header, seek row, buttons (lyrics on the left, repeat on the right), lyrics
+</div><div class="mt-lyrics" data-keep-open></div><div class="mt-timing" data-keep-open><button data-shift="-1" title="This song: lyrics later">Later</button><button class="mt-timing-value" title="Back to normal for this song"></button><button data-shift="1" title="This song: lyrics earlier">Earlier</button></div>`; // background, header, seek row, buttons (lyrics on the left, repeat on the right), lyrics
 const find = <T extends HTMLElement = HTMLElement>(q: string) => page.querySelector<T>(q)!; // shortcut to find a part
 const art = find<HTMLImageElement>(".mt-art img"); // the cover
 const title = find(".mt-names b"); // song name
@@ -116,6 +117,14 @@ function draw(): void { // copy the current song onto the page
   times[0].textContent = clock(position); // passed
   times[1].textContent = "-" + clock((now?.duration ?? 0) - position); // time left
   drawLyrics(now); // right column
+  drawTiming(now); // the earlier / later buttons
+}
+
+const songKey = (now: { title: string; artist: string }) => `${now.title}|${now.artist}`; // names a song for its saved timing
+function drawTiming(now: ReturnType<typeof musicNow>): void { // the small earlier / later control under the lyrics
+  page.dataset.timed = String(!!now?.lines.length); // only shown when there are lyrics to move
+  const own = now ? songShift(songKey(now)) : 0; // this song's saved seconds
+  find(".mt-timing-value").textContent = own ? `${Math.abs(own)} s ${own > 0 ? "early" : "late"}` : "Timing"; // what is set now
 }
 
 function drawLyrics(now: ReturnType<typeof musicNow>): void { // build and follow the lyrics
@@ -123,7 +132,8 @@ function drawLyrics(now: ReturnType<typeof musicNow>): void { // build and follo
   const lines = now?.lines ?? []; // timed lines
   const style = String(getSetting("musicLyricStyle")); // line, grow or the dim whole line
   lyricsBox.dataset.style = style; // music.css reads it
-  const key = `${now?.title}|${lines.length}|${style}`; // changes with the song or when lyrics arrive
+  const key = `${now?.title}|${lines.length}|${style}|${now?.shift}`; // changes with the song, when lyrics arrive or when the timing is moved
+  const shift = now?.shift ?? 0; // earlier (above 0) or later, in milliseconds
   let fresh = false; // true when the lines were just built (then we jump to the sung line, no scrolling from the top)
   if (key !== drawnLyrics) { // rebuild only then
     fresh = true; // just built
@@ -133,12 +143,12 @@ function drawLyrics(now: ReturnType<typeof musicNow>): void { // build and follo
       const p = document.createElement("p"); // the line
       if (style !== "line" && l.words) p.append(...l.words.map((w) => Object.assign(document.createElement("span"), { textContent: w.text }))); // one box per word
       else p.textContent = l.text; // whole line
-      p.addEventListener("click", () => { if (!justShown()) send("seek", l.t); }); // click a line to jump there (not in the first 0.8 s: that click opened the island)
+      p.addEventListener("click", () => { if (!justShown()) send("seek", Math.max(0, l.t - shift)); }); // click a line to jump there (not in the first 0.8 s: that click opened the island)
       return p; // done
     }) : [Object.assign(document.createElement("p"), { textContent: "No lyrics yet" })]));
     lyricsBox.scrollTop = 0; // start at the top
   }
-  const pos = now?.position ?? 0; // where the song is
+  const pos = (now?.position ?? 0) + shift; // where the song is, as the lyrics see it
   const raw = lines.filter((l) => l.t <= pos + 150).length - 1; // the line the position points at right now
   if (raw > sungIndex || (raw < sungIndex && pos < (lines[sungIndex]?.t ?? 0) - 800)) sungIndex = raw; // go forward at once; go back only for a real seek (more than 0.8 s before the line), because the reported position wobbles a little around a line change and used to light the old line up again (the flash)
   const index = sungIndex; // the line being sung
@@ -185,6 +195,14 @@ find(".mt-lyrics-button").addEventListener("click", () => { // show or hide the 
     if (!open) { page.style.removeProperty("--mt-full"); page.style.removeProperty("--mt-lyric-w"); } // closed: the player follows the island's width again, and the next open measures the width fresh (open: nothing to fix, the lines never re-wrapped, so no re-centring jump)
   }, GLIDE_MS + 60); // a little longer than the glide
 });
+
+page.querySelectorAll<HTMLElement>(".mt-timing button").forEach((b) => b.addEventListener("click", () => { // move this song's lyrics
+  const now = musicNow(false); // the song
+  if (!now) return; // nothing playing
+  const step = Number(b.dataset.shift ?? 0); // -1 later, +1 earlier, none = the middle button (back to normal)
+  setSongShift(songKey(now), step ? songShift(songKey(now)) + step * SHIFT_STEP : 0); // saved for this song
+  draw(); // show it at once
+}));
 
 const disc = find(".mt-art"); // the record or cover (it turns by itself while playing)
 const tilt = find(".mt-tilt"); // the box around it that leans toward the mouse
@@ -325,7 +343,7 @@ function animate(time: number): void { // every frame while the tab is seen
   if (open && words) { // light the words one by one
     const spans = lyricsBox.querySelectorAll(".sung span"); // the word boxes of the sung line
     let newest = -1; // index of the newest word that is already sung
-    spans.forEach((s, i) => { const lit = words[i]?.t <= now!.position + 40; s.classList.toggle("on", lit); if (lit) newest = i; }); // light the sung words and remember the newest one
+    spans.forEach((s, i) => { const lit = words[i]?.t <= now!.position + now!.shift + 40; s.classList.toggle("on", lit); if (lit) newest = i; }); // light the sung words and remember the newest one
     spans.forEach((s, i) => s.classList.toggle("now", i === newest)); // only the newest word gets the glow
   }
   frame = requestAnimationFrame(animate); // again

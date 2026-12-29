@@ -17,6 +17,8 @@ import { initPillWash } from "./pillWash";
 import { getSetting, onSettingChange } from "../settingsStore";
 
 // Bring in the app list: which apps have played, which are switched off, and which are browsers.
+// The user's earlier / later choice for lyrics.
+import { shiftMs } from "../lyricsTiming";
 import { rememberApps, isAppOff, isBrowser, onAppsChange } from "../musicList";
 
 // One media session, exactly as Rust sends it (see MediaSession in media.rs).
@@ -220,6 +222,11 @@ function positionNow(session: Session): number {
   return session.position_ms + passed;
 }
 
+// The place in the song as the LYRICS see it: moved by the user's earlier / later choice.
+function lyricAt(session: Session): number {
+  return positionNow(session) + shiftMs(`${session.title}|${session.artist}`);
+}
+
 // Asks Rust for the lyrics when the shown song changes.
 function askLyrics(session: Session): void {
   const key = `${session.title}|${session.artist}`;
@@ -232,7 +239,7 @@ function askLyrics(session: Session): void {
 // The line being sung now ("" = before the first line, a pause, or no lyrics).
 function currentLine(session: Session): string {
   if (!wantsLyrics() || lyricsKey !== `${session.title}|${session.artist}`) return "";
-  const at = positionNow(session) + LEAD_MS;
+  const at = lyricAt(session) + LEAD_MS;
   let words = "";
   for (const line of lyricLines) {
     if (line.t > at) break;
@@ -244,7 +251,7 @@ function currentLine(session: Session): string {
 // The words to animate for the line on show (null = show it as a whole line: style "line", no word timing, or no line).
 function currentWords(session: Session): { t: number; text: string }[] | null {
   if (getSetting("musicLyricStyle") === "line" || !currentLine(session)) return null;
-  const at = positionNow(session) + LEAD_MS;
+  const at = lyricAt(session) + LEAD_MS;
   const line = lyricLines.filter((l) => l.t <= at).pop();
   if (!line) return null;
   // Real word times when the service has them.
@@ -259,7 +266,7 @@ function currentWords(session: Session): { t: number; text: string }[] | null {
 function visibleText(session: Session): string {
   const words = getSetting("musicLyricStyle") === "grow" ? currentWords(session) : null;
   if (!words) return label(session);
-  const at = positionNow(session) + WORD_LEAD_MS;
+  const at = lyricAt(session) + WORD_LEAD_MS;
   return words.filter((w, i) => i === 0 || w.t <= at).map((w) => w.text).join("").trim();
 }
 
@@ -268,7 +275,7 @@ function lightWords(): void {
   if (!shown) return;
   const words = currentWords(shown);
   if (!words) return;
-  const at = positionNow(shown) + WORD_LEAD_MS;
+  const at = lyricAt(shown) + WORD_LEAD_MS;
   Array.from(text.children).forEach((span, i) => span.classList.toggle("sung", i < words.length && words[i].t <= at));
   // A too-long line follows the singing: keep the newest sung word about two thirds along.
   const newest = Array.from(text.querySelectorAll("span.sung")).pop();
@@ -286,7 +293,7 @@ function slideLine(): void {
   // Only for a lyric line that is shown whole; timed words are followed in lightWords instead.
   if (!shown || !currentLine(shown) || currentWords(shown)) return;
   const session = shown;
-  const at = positionNow(session) + LEAD_MS;
+  const at = lyricAt(session) + LEAD_MS;
   const line = lyricLines.filter((l) => l.t <= at).pop();
   if (!line) return;
   const next = lyricLines.find((l) => l.t > line.t);
@@ -298,7 +305,7 @@ function slideLine(): void {
     // The line fits, so there is nothing to slide: stop asking for frames. (A width of 0 means the text is not on screen yet, so keep going.)
     if (text.clientWidth > 0 && extra <= 0) return;
     // Wait a moment at the start, arrive a little before the end.
-    const done = Math.min(1, Math.max(0, (positionNow(session) + LEAD_MS - line.t - 600) / Math.max(500, total - 1200)));
+    const done = Math.min(1, Math.max(0, (lyricAt(session) + LEAD_MS - line.t - 600) / Math.max(500, total - 1200)));
     text.scrollLeft = Math.max(0, extra) * done;
     if (done < 1 && session.status === "playing") slideFrame = requestAnimationFrame(step);
   };
@@ -309,11 +316,11 @@ function slideLine(): void {
 function waitForNextLine(): void {
   window.clearTimeout(lyricTimer);
   if (!shown || shown.status !== "playing" || !wantsLyrics()) return;
-  const at = positionNow(shown) + LEAD_MS;
+  const at = lyricAt(shown) + LEAD_MS;
   const next = lyricLines.find((line) => line.t > at);
   // How long until the next line, and until the next word of this line.
   const waits = next ? [next.t - at] : [];
-  const now = positionNow(shown) + WORD_LEAD_MS;
+  const now = lyricAt(shown) + WORD_LEAD_MS;
   const word = currentWords(shown)?.find((w) => w.t > now);
   if (word) waits.push(word.t - now);
   // Wake up for whichever comes first.
@@ -541,6 +548,8 @@ export function testMusic(status: "playing" | "paused" = "playing"): void {
 
 // Start the music part. main.ts calls this once.
 export function initMusic(): void {
+  // The lyrics of a song were moved earlier / later on the Music tab: draw the line that fits now.
+  window.addEventListener("lyric-timing", refresh);
   // Follow the cursor, so the pill can grow under it.
   listen<[number, number]>("cursor-pos", (event) => cursorMoved(event.payload[0], event.payload[1])).catch(() => {});
   // Opening or closing the island ends the grown state (the next cursor move decides again).
@@ -604,6 +613,6 @@ export function musicNow(wantLines: boolean) {
   const key = `${s.title}|${s.artist}`; // names this song
   if (wantLines && tabAsked !== key) { tabAsked = key; askLyrics(s); } // ask once per song
   const art = arts.get(s.app); // its cover, if it arrived
-  return { app: s.app, title: s.title, artist: s.artist, playing: s.status === "playing", repeat: s.repeat, duration: s.duration_ms, position: positionNow(s), art: art && art.key === s.art_key ? art.data : "", lines: wantLines && lyricsKey === key ? lyricLines.map((l, i, all) => ({ t: l.t, text: l.text, words: l.words ?? (getSetting("musicLyricGuess") === "on" ? guessWords(l.text, l.t, all[i + 1]?.t ?? null) : undefined) })) : [] }; // lines only when asked: building them on every call made the tab lag
+  return { app: s.app, title: s.title, artist: s.artist, playing: s.status === "playing", repeat: s.repeat, duration: s.duration_ms, position: positionNow(s), shift: shiftMs(key), art: art && art.key === s.art_key ? art.data : "", lines: wantLines && lyricsKey === key ? lyricLines.map((l, i, all) => ({ t: l.t, text: l.text, words: l.words ?? (getSetting("musicLyricGuess") === "on" ? guessWords(l.text, l.t, all[i + 1]?.t ?? null) : undefined) })) : [] }; // lines only when asked: building them on every call made the tab lag
 }
 let tabAsked = ""; // the last song the tab asked lyrics for
