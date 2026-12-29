@@ -29,7 +29,7 @@ const REPEAT_ONE = loop('<path d="M9.200 8.800l1.300-.800v4.600"/>'); // the sam
 const page = document.createElement("div"); // the tab's page
 page.className = "music-tab"; // for music.css
 page.innerHTML = `<canvas class="mt-aura"></canvas><canvas class="mt-wave"></canvas><canvas class="mt-bars"></canvas><div class="mt-player">
-<div class="mt-head"><div class="mt-tilt"><div class="mt-art" data-keep-open><i class="mt-disc"></i><img alt=""><i class="mt-arm"></i></div><span class="mt-glare"></span></div><div class="mt-names"><b></b><span></span></div></div>
+<div class="mt-head"><div class="mt-tilt"><div class="mt-art" data-keep-open><i class="mt-disc"></i><img alt=""><i class="mt-arm"></i><i class="mt-app"></i></div><span class="mt-glare"></span></div><div class="mt-names"><b></b><span></span></div></div>
 <div class="mt-seek"><span></span><div class="mt-line" data-keep-open><canvas></canvas></div><span></span></div>
 <div class="mt-buttons"><button class="mt-lyrics-button" title="Lyrics">${LYRICS}</button><button data-do="previous" title="Previous">${PREV}</button><button data-do="toggle" title="Play or pause"></button><button data-do="next" title="Next">${NEXT}</button><button class="mt-repeat-button" title="Repeat">${REPEAT}</button></div>
 </div><div class="mt-lyrics" data-keep-open></div><div class="mt-timing" data-keep-open><button class="mt-sync" title="Back to the line being sung" hidden>Sync</button><button data-shift="-1" title="This song: lyrics later">Later</button><button class="mt-timing-value" title="Back to normal for this song"></button><button data-shift="1" title="This song: lyrics earlier">Earlier</button></div>`; // background, header, seek row, buttons (lyrics on the left, repeat on the right), lyrics
@@ -88,6 +88,18 @@ function shownPosition(position: number): number { // the song place to draw: th
 
 const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`; // 83000 -> 1:23
 
+const appIcons = new Map<string, string>(); // app id -> its icon (empty = not there yet, or Windows has none)
+function drawAppIcon(app: string): void { // the playing app's icon on the corner of the cover
+  if (app && !appIcons.has(app)) { // ask Windows once per app
+    appIcons.set(app, ""); // asked
+    invoke<string | null>("media_app_icon", { app }).then((icon) => { appIcons.set(app, icon ?? ""); draw(); }).catch(() => {}); // draw again when it arrives (nothing in a plain browser)
+  }
+  const icon = appIcons.get(app); // what we have
+  const image = icon ? `url("${icon}")` : ""; // as a css picture
+  const badge = find(".mt-app"); // the corner spot
+  if (badge.style.backgroundImage !== image) badge.style.backgroundImage = image; // written only when it changes (empty = nothing shows)
+}
+
 function draw(): void { // copy the current song onto the page
   const now = musicNow(open); // ask for lyrics only while they are shown
   shownLines = now?.lines ?? []; // keep them for the frame loop
@@ -99,6 +111,7 @@ function draw(): void { // copy the current song onto the page
   page.dataset.playing = String(now?.playing ?? false); // stops the spinning when paused
   title.textContent = now?.title ?? "Nothing is playing"; // song name or a hint
   artist.textContent = now?.artist ?? ""; // artist
+  drawAppIcon(now?.app ?? ""); // which app is playing
   if (art.getAttribute("src") !== (now?.art || null)) { // only touch the picture when it changes
     if (now?.art) art.src = now.art; else art.removeAttribute("src"); // new cover or none
     page.style.setProperty("--mt-cover", now?.art ? `url("${now.art.replace(/["\\]/g, "\\$&")}")` : "none"); // the same picture for the label in the middle of the record (music.css, record style); quotes in the address are escaped so the url() stays whole

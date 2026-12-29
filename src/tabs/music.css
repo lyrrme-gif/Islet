@@ -5,6 +5,7 @@
 .mt-head { display: flex; align-items: center; gap: 12px; } /* cover next to names */
 .mt-art { position: relative; width: 68px; height: 68px; flex: none; } /* art box */
 .mt-art img { position: relative; width: 100%; height: 100%; object-fit: cover; border-radius: 14px; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.5); } /* cover */
+.mt-app { position: absolute; z-index: 4; right: -5px; bottom: -5px; width: 22px; height: 22px; background: center / contain no-repeat; filter: drop-shadow(0 0 1px rgba(0, 0, 0, .9)) drop-shadow(0 1px 3px rgba(0, 0, 0, .6)); pointer-events: none; } /* the playing app's icon over the lower right corner of the cover; the soft dark shadow keeps it readable on any cover */
 .mt-art img:not([src]) { background: #222; visibility: hidden; } /* no broken picture */
 .mt-disc { display: none; position: absolute; inset: 2px; border-radius: 50%; background: repeating-radial-gradient(circle, #111 0 2px, #2a2a2a 2px 3px); } /* grooved record */
 [data-art="sleeve"] .mt-art { margin-right: 20px; } /* room for the record */

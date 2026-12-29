@@ -33,3 +33,11 @@ pub fn shortcut_icon(target: String) -> Option<String> {
     // Remove quote marks and spaces around the path first.
     crate::icon::icon_data_url(target.trim().trim_matches('"'))
 }
+// The icon of the app that plays the music (its Windows app id), for the corner of the cover on the Music tab (None = Windows has no icon for it).
+#[tauri::command]
+pub fn media_app_icon(app: String) -> Option<String> {
+    // The shell's icon lookup needs COM started on this thread.
+    crate::icon::init_com();
+    // Same lookup as the notification icons (icon.rs).
+    crate::icon::icon_data_url(&app)
+}
