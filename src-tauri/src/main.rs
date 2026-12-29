@@ -488,12 +488,11 @@ fn main() {
                         was_ghost = is_ghost;
                         let _ = handle.emit("ghost", is_ghost);
                     }
-                    // While it is a ghost the page must not react to the mouse (no water swell, no hover growth), so it hears that the cursor is far away.
-                    let seen = if is_ghost { (-10000.0, -10000.0) } else { (cursor_x, cursor_y) };
                     // GLASS: while a glass theme is on, tell the page where the cursor is (window CSS pixels), so the glass can swell toward it. Only sent when the cursor moved. Also sent in the black theme (task 50), for the black water edge in src/glass/blackSwell.ts.
-                    if last_glass_cursor != seen {
-                        last_glass_cursor = seen;
-                        let _ = handle.emit("cursor-pos", seen);
+                    // While the island is a ghost nothing is sent: the page keeps the shape it had (no hover buttons folding away, no water moving).
+                    if !is_ghost && last_glass_cursor != (cursor_x, cursor_y) {
+                        last_glass_cursor = (cursor_x, cursor_y);
+                        let _ = handle.emit("cursor-pos", (cursor_x, cursor_y));
                     }
                     // How wide the page area is in CSS pixels (real dots divided by the scale). We need it to find the middle of the top edge.
                     let page_width = real_width / scale;

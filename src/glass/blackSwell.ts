@@ -166,6 +166,7 @@ function neckParams(island: DOMRect): WaistParams | null {
 // Start the demo. main.ts calls this once.
 export function initBlackSwell(): void {
   canvas = document.createElement("canvas"); // the drawing behind the island
+  canvas.id = "black-swell"; // ghost.ts hides it by this name
   canvas.style.cssText = "position:fixed;left:0;top:0;pointer-events:none;"; // over the window's top, never catches the mouse
   ctx = canvas.getContext("2d"); // the pen
   const app = document.getElementById("app"); // the page's main box
