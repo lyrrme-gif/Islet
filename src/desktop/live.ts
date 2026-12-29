@@ -56,7 +56,7 @@ export const LIVE: Record<string, (card: HTMLElement) => void> = {
       const players = snap.sessions.filter((s) => s.title && !isBrowser(s.app) && !isAppOff(s.app) && !(getSetting("musicOnly") === "on" && s.kind === "video")); // music players only: never a browser
       song = players.find((s) => s.status === "playing") ?? players.find((s) => s.current) ?? players.find((s) => s.status === "paused"); // playing first
       const key = song?.title ? `${song.title}|${song.artist}` : ""; // a new song: ask for its words
-      if (key !== asked) { asked = key; lines = []; wait = true; if (song && key) void invoke("lyrics_get", { key, title: song.title, artist: song.artist, album: (song as { album?: string }).album ?? "", durationMs: Math.round(song.duration_ms) }); }
+      if (key !== asked) { asked = key; lines = []; wait = true; if (song && key) void invoke("lyrics_get", { key, title: song.title, artist: song.artist, album: (song as { album?: string }).album ?? "", durationMs: Math.round(song.duration_ms), keep: getSetting("musicLyricSave") !== "off" }); }
       const shared = JSON.parse(localStorage.getItem("islet-lyrics") ?? "null") as { key: string; lines: typeof lines } | null; // the words the island has
       if (shared && shared.key === asked && shared.lines.length) lines = shared.lines; // same song: show exactly those
       box.querySelector("b")!.textContent = song?.title ?? "Nothing is playing"; // plain text: it comes from another app

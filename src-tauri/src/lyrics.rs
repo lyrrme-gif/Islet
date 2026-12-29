@@ -791,7 +791,9 @@ fn send(app: &AppHandle, key: &str, lyrics: Lyrics, pending: bool, error: bool) 
 
 // The command the page calls when the song it shows changes. It returns at once; the answer comes as the event "lyrics" with the same key.
 #[tauri::command]
-pub fn lyrics_get(app: AppHandle, key: String, title: String, artist: String, album: String, duration_ms: i64) {
+pub fn lyrics_get(app: AppHandle, key: String, title: String, artist: String, album: String, duration_ms: i64, keep: Option<bool>) {
+    // Write what we find to disk? Yes, unless the page says no (the "Save lyrics" setting).
+    let keep = keep.unwrap_or(true);
     // Trim the texts the player gave us.
     let (title, artist, album) = (title.trim().to_string(), artist.trim().to_string(), album.trim().to_string());
     // No title or no artist: nothing to search for.
@@ -832,7 +834,7 @@ pub fn lyrics_get(app: AppHandle, key: String, title: String, artist: String, al
         // The lines: from disk, or from LRCLIB and NetEase (and saved).
         let answer = match saved {
             Some((lyrics, _)) => Ok(lyrics),
-            None => line_search(&title, &artist, &album, duration_s).inspect(|found| save(&id, found, 0)),
+            None => line_search(&title, &artist, &album, duration_s).inspect(|found| if keep { save(&id, found, 0) }),
         };
         // Did the line search fail?
         let failed = answer.is_err();
@@ -867,14 +869,16 @@ pub fn lyrics_get(app: AppHandle, key: String, title: String, artist: String, al
             match winner {
                 // Words: keep and send them.
                 Some(words) => {
-                    save(&id, &words, now_s());
+                    if keep {
+                        save(&id, &words, now_s());
+                    }
                     lock(memory()).insert(id.clone(), words.clone());
                     send(&app, &key, words, false, false);
                 }
                 // No words: tell the page nothing more is coming, and remember we looked.
                 None => {
                     if !failed {
-                        if complete {
+                        if complete && keep {
                             save(&id, &base, now_s());
                         }
                         send(&app, &key, base, false, false);

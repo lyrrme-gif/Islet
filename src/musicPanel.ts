@@ -69,7 +69,7 @@ export function makeLyricsInfo(): HTMLElement {
     // Where the word times come from.
     "Word by word timing comes from Apple Music (through the lyrics.paxsenix.org service), Kugou and NetEase. When none has it, Islet can guess it (Guess word timing).",
     // What is kept.
-    "Found lyrics are saved on this PC (%APPDATA%\\Islet\\lyrics). A song with no lyrics is searched again after a few days.",
+    "Found lyrics are saved on this PC (%APPDATA%\\Islet\\lyrics), unless Save lyrics is off. A song saved as having no lyrics is searched again after a few days.",
     // How to fix wrong timing.
     "These are free services, so some songs are missing or out of time. Move all songs with Lyrics timing, or one song with Later / Earlier on the Music tab.",
   ]) panel.append(make("div", "help", words));

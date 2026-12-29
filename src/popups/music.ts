@@ -233,7 +233,7 @@ function askLyrics(session: Session): void {
   if (key === lyricsKey) return;
   lyricsKey = key;
   lyricLines = [];
-  invoke("lyrics_get", { key, title: session.title, artist: session.artist, album: session.album, durationMs: Math.round(session.duration_ms) }).catch(() => {});
+  invoke("lyrics_get", { key, title: session.title, artist: session.artist, album: session.album, durationMs: Math.round(session.duration_ms), keep: getSetting("musicLyricSave") !== "off" }).catch(() => {});
 }
 
 // The line being sung now ("" = before the first line, a pause, or no lyrics).
