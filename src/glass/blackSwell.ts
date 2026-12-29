@@ -30,52 +30,6 @@ export function dockNeck(): WaistParams | null {
   return waterNeck; // the live numbers, they change every frame while the dock drops
 }
 
-// ---- Task 131: the Music tab's colour wash (task 130) also colours the dock's WATER ----
-export const WASH_BLACK = 0.08; // how much colour the drop neck picks up where it meets the black dock (the dock's top is nearly black, its colour is in the rim and the bottom light)
-export const WASH_GLASS = 0.28; // how strong it lies on the glass dock (drawn in the glass shader)
-export type DockTint = { k: number; a: number[]; b: number[] }; // the wash now: strength 0..1 and the two colours (red, green, blue, 0 to 255)
-
-// Turn the text of a colour custom property ("rgb(250, 205, 70)", or "color(srgb 0.98 0.8 0.27)" while it glides) into three numbers 0..255.
-function readRgb(text: string): number[] {
-  const nums = (text.match(/[\d.]+/g) ?? []).map(Number); // every number in the text
-  if (nums.length < 3) return [0, 0, 0]; // nothing readable: black
-  return text.trim().startsWith("color(") ? nums.slice(0, 3).map((v) => v * 255) : nums.slice(0, 3); // color(srgb ...) counts 0..1, rgb() counts 0..255
-}
-
-// The colour wash the dock wears right now (music.ts writes --dock-tint and the two colours on it, tabs.css fades them, so these are the live gliding numbers). null = no wash at all.
-export function dockTintNow(): DockTint | null {
-  const dock = document.getElementById("dock"); // the dock under the open island
-  if (!dock) return null; // not on this page
-  const cs = getComputedStyle(dock); // its live style (the glide shows up here every frame)
-  const k = parseFloat(cs.getPropertyValue("--dock-tint")) || 0; // 0 = normal, 1 = full wash
-  if (k <= 0.003) return null; // too faint to see
-  return { k: Math.min(1, k), a: readRgb(cs.getPropertyValue("--dock-tint-a")), b: readRgb(cs.getPropertyValue("--dock-tint-b")) }; // the two cover colours
-}
-
-// How far along the dock's wash gradient (CSS: 100 degrees, so mostly left to right and a little downward) the point (x, y) lies, 0 at the start and 1 at the end.
-function washT(box: DOMRect, x: number, y: number): number {
-  const dx = Math.sin((100 * Math.PI) / 180); // the gradient direction across (0.985)
-  const dy = -Math.cos((100 * Math.PI) / 180); // and down (0.174)
-  const len = Math.abs(box.width * dx) + Math.abs(box.height * dy); // the length of the gradient line (the CSS rule)
-  return Math.max(0, Math.min(1, ((x - (box.left + box.width / 2)) * dx + (y - (box.top + box.height / 2)) * dy) / len + 0.5)); // the place along it
-}
-
-// What colour the washed black dock has at one place (black plus the wash), as red, green, blue 0..255: used for the bottom end of the neck.
-function washedBlackAt(box: DOMRect, tint: DockTint, x: number, y: number): number[] {
-  const t = washT(box, x, y); // where along the wash this place lies
-  const s = WASH_BLACK * tint.k; // wash strength; over black the colour is simply the wash colour times its strength
-  return tint.a.map((v, i) => (v + (tint.b[i] - v) * t) * s); // the mix of the two colours, dimmed by the strength
-}
-
-// How to fill the neck: plain black normally. While the dock is washed it is a fade from the island's black (top) to the dock's washed colour, but the dock colour takes over EARLY (full by 60 percent of the way down) and only the part next to the island fades, so the water looks like the dock reaching up, not a dark rod stuck on a lighter dock (task 132).
-function waterFill(w: WaistParams, tint: DockTint | null, box: DOMRect | null): string | CanvasGradient {
-  if (!tint || !box || !ctx) return "#000"; // no wash: plain black
-  const c = washedBlackAt(box, tint, w.cx, box.top + 2); // the dock's colour at the place where it hangs
-  const g = ctx.createLinearGradient(0, w.top, 0, w.bottom); // from the island's bottom to the dock's top
-  for (const [at, part] of [[0, 0], [0.2, 0.3], [0.4, 0.75], [0.6, 1], [1, 1]]) g.addColorStop(at, `rgb(${c.map((v) => Math.round(v * part)).join(",")})`); // black at the island, then an eased rise to the full dock colour (the same colour all the way into the dock)
-  return g;
-}
-
 // Should this black water stay out of the way? Yes when a glass theme draws the real effect, or when the person switched the water edge off.
 function glassOn(): boolean {
   const theme = document.documentElement.dataset.theme; // the theme word on the page
@@ -169,8 +123,7 @@ function frame(now: number): void {
   ctx.clearRect(0, 0, w, h); // wipe the last frame
   ctx.fillStyle = "#000"; // the island's black
   if (bulgeK > 0) ctx.fill(swollenOutline(island, { x: bulgeX, y: bulgeY, k: bulgeK })); // the island outline, pushed out toward the cursor
-  const tint = neckNow ? dockTintNow() : null; // the Music tab's colour wash on the dock right now (null = none), so the neck wears it too (task 131)
-  if (neck) { ctx.fillStyle = neckNow ? waterFill(neckNow, tint, dockBox) : "#000"; ctx.fill(neck); } // the neck of the dock drop (a fade from the island's black to the dock's colour while washed)
+  if (neck) { ctx.fill(neck); } // the neck of the dock drop, in the island's black
   drawn = true; // something is on the canvas now
 }
 

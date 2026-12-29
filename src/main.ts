@@ -131,7 +131,6 @@ loadSettings();
 // Once (2026-12-22): the dock under the Music tab became the normal dock. A short-lived build had also made the whole tab plain ("islet-plain-music"), so that is undone here.
 if (!localStorage.getItem("islet-plain-dock")) {
   if (localStorage.getItem("islet-plain-music")) for (const id of ["tabMusicButtons", "tabMusicLine", "tabMusicBackdrop", "tabMusicWave", "tabMusicWaveColour", "tabMusicTilt"]) resetSetting(id);
-  for (const id of ["tabMusicDockColour"]) resetSetting(id);
   localStorage.setItem("islet-plain-dock", "1");
 }
 

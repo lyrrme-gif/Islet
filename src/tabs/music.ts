@@ -56,18 +56,6 @@ let beat = 0; // 1 right at a beat of the music, fading to 0 (drives the aura, t
 const nextBeat = createBeat(); // this tab's own beat detector (it reads the shared sound level)
 let lastAccent = ""; // the --mt-accent value set on the tab right now (music.css lyric glow)
 let active = false; // is the tab on screen
-let lastDockTint = ""; // the cover colours last written on the dock ("" = the dock is not tinted), so we write only when they change
-
-// Give the dock the cover's colours (or take them away with null). tabs.css turns --dock-tint (0 or 1, it fades) and the two colours into a soft wash. The colours stay written when it fades out, so the fade keeps the last colours instead of flashing.
-function setDockTint(p: Palette | null): void {
-  const dock = document.getElementById("dock"); // the dock under the open island
-  if (!dock) return; // not on this page (a plain test page)
-  if (p) { // tint on
-    dock.style.setProperty("--dock-tint-a", `rgb(${p.a.map(Math.round).join(",")})`); // the main cover colour
-    dock.style.setProperty("--dock-tint-b", `rgb(${p.b.map(Math.round).join(",")})`); // its partner
-    dock.style.setProperty("--dock-tint", "1"); // fade the wash in
-  } else dock.style.setProperty("--dock-tint", "0"); // fade the wash out
-}
 let shownAt = -10000; // when the tab last came on screen (performance.now). A click right after that is the click that opened the island, not a wish to jump in the song (task 122)
 function justShown(): boolean { return performance.now() - shownAt < 800; } // true during the first 0.8 s after the tab appeared: jump-clicks are ignored then
 let timer = 0; // the repeating redraw
@@ -353,8 +341,6 @@ function animate(time: number): void { // every frame while the tab is seen
   tiltStep(dt); // lean toward the mouse
   const sound = soundLevel(); // the shared loudness right now, 0..1 (read once per frame)
   const prog = now?.duration ? Math.min(shownPosition(now.position), now.duration) / now.duration : 0; const coverOn = getSetting("tabMusicWaveColour") === "cover"; const accent = coverOn && palette ? `rgb(${palette.a.map(Math.round).join(",")})` : ""; if (accent !== lastAccent) { lastAccent = accent; if (accent) page.style.setProperty("--mt-accent", accent); else page.style.removeProperty("--mt-accent"); } drawLine({ progress: prog, palette: coverOn ? palette : null, level: sound, playing: now?.playing ?? false, style: String(getSetting("tabMusicLine")), seed: now?.title ?? "", time }); // redraw the time line (60 times a second, so it flows); while the record is scratched it shows the scratched place
-  const dockTint = palette && getSetting("tabMusicDockColour") !== "off" ? `${palette.a.map(Math.round).join(",")}|${palette.b.map(Math.round).join(",")}` : ""; // the colours the dock should wear now ("" = none: no palette or the setting is off)
-  if (dockTint !== lastDockTint) { lastDockTint = dockTint; setDockTint(dockTint ? palette : null); } // write them on the dock only when they changed
   if (style === "sleeve") { // the needle arm of the record style
     const share = now?.duration ? Math.min(1, shownPosition(now.position) / now.duration) : 0; // how far into the song, 0..1
     armPart.style.setProperty("--arm", `${(14 + share * 20).toFixed(2)}deg`); // leans from 14 to 34 degrees as the song goes on (music.css uses it while playing)
@@ -363,7 +349,7 @@ function animate(time: number): void { // every frame while the tab is seen
   beat = nextBeat(time, dt, now?.playing ?? false, coverOn && !!palette); // the beat: only with the cover colours on and a song playing (0 otherwise)
   const lvl = coverOn && palette && now?.playing ? sound : 0; // loudness for the glow (0 when nothing should glow)
   artBox.style.setProperty("--mt-beat", beat.toFixed(3)); toggle.style.setProperty("--mt-beat", beat.toFixed(3)); toggle.style.setProperty("--mt-level", lvl.toFixed(3)); // only these two get the variables (cheap: a few children)
-  drawAura({ time, playing: now?.playing ?? false, level: sound, beat, palette: coverOn ? palette : null }); // the aura behind everything
+  drawAura({ time, playing: now?.playing ?? false, level: sound, beat, palette }); // the aura behind everything
   if (page.dataset.wave === "bars") drawBars({ time, playing: now?.playing ?? false, level: sound, beat, palette: coverOn ? palette : null }); else if (page.dataset.wave !== "off") drawWave({ time, playing: now?.playing ?? false, level: sound, palette: coverOn ? palette : null, progress: prog }); // the bottom wave, only when it is switched on
   const words = shownLines[sungIndex]?.words; // words of the sung line (the same line drawLyrics chose, so a wobble in the position cannot light words of the wrong line)
   if (open && words) { // light the words one by one
@@ -383,7 +369,6 @@ export const musicTab: Tab = { // what the tab system gets
   setActive: (on) => { // shown or hidden
     if (on === active) return; // nothing changed
     active = on; // remember
-    if (!on) { lastDockTint = ""; setDockTint(null); } // left the Music tab: the dock goes back to normal (the wash fades out)
     if (on) shownAt = performance.now(); // note the moment it came on screen (jump-clicks are ignored for a short time after it)
     window.clearInterval(timer); // stop the old redraw
     cancelAnimationFrame(frame); // stop the animation
