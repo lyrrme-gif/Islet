@@ -71,6 +71,8 @@ let shownAt = -10000; // when the tab last came on screen (performance.now). A c
 function justShown(): boolean { return performance.now() - shownAt < 800; } // true during the first 0.8 s after the tab appeared: jump-clicks are ignored then
 let timer = 0; // the repeating redraw
 let drawnLyrics = ""; // which lyrics are already built
+const SCROLL_REST_MS = 5000; // after the last scroll by hand, the lyrics wait this long before they follow the song again
+let scrolledAt = 0; // when the lyrics were last scrolled by hand (performance.now; 0 = they are following the song)
 let sungIndex = -1; // the line being sung (only moves forward, except for a real seek, see drawLyrics)
 let shownLines: { t: number; words?: { t: number }[] | null }[] = []; // timed lines from the last redraw (the frame loop reads these instead of asking again)
 let scratch: { a: number; pos: number } | null = null; // set while the record is held with the mouse: the pointer's last angle (degrees) and the song place it points at (ms)
@@ -139,11 +141,12 @@ function drawLyrics(now: ReturnType<typeof musicNow>): void { // build and follo
     fresh = true; // just built
     drawnLyrics = key; // remember
     sungIndex = -1; // the new paragraphs have no sung line yet
+    scrolledAt = 0; // a new list follows the song from the start
     lyricsBox.replaceChildren(...(lines.length ? lines.map((l) => { // one paragraph per line
       const p = document.createElement("p"); // the line
       if (style !== "line" && l.words) p.append(...l.words.map((w) => Object.assign(document.createElement("span"), { textContent: w.text }))); // one box per word
       else p.textContent = l.text; // whole line
-      p.addEventListener("click", () => { if (!justShown()) send("seek", Math.max(0, l.t - shift)); }); // click a line to jump there (not in the first 0.8 s: that click opened the island)
+      p.addEventListener("click", () => { if (!justShown()) { scrolledAt = 0; send("seek", Math.max(0, l.t - shift)); } }); // click a line to jump there (not in the first 0.8 s: that click opened the island)
       return p; // done
     }) : [Object.assign(document.createElement("p"), { textContent: "No lyrics yet" })]));
     lyricsBox.scrollTop = 0; // start at the top
@@ -153,12 +156,14 @@ function drawLyrics(now: ReturnType<typeof musicNow>): void { // build and follo
   if (raw > sungIndex || (raw < sungIndex && pos < (lines[sungIndex]?.t ?? 0) - 800)) sungIndex = raw; // go forward at once; go back only for a real seek (more than 0.8 s before the line), because the reported position wobbles a little around a line change and used to light the old line up again (the flash)
   const index = sungIndex; // the line being sung
   const sung = lyricsBox.children[index] as HTMLElement | undefined; // its paragraph
-  if (!sung || sung.classList.contains("sung")) return; // unchanged
+  const back = scrolledAt > 0 && performance.now() - scrolledAt > SCROLL_REST_MS; // scrolled away by hand, and the rest time is over
+  if (back) scrolledAt = 0; // follow the song again
+  if (!sung || (sung.classList.contains("sung") && !back)) return; // unchanged
   const finished = lyricsBox.querySelector(".sung"); // the line that was being sung
   finished?.querySelectorAll("span").forEach((s) => { s.classList.add("on"); s.classList.remove("now"); }); // it is over: every word counts as sung and the glow lets go, so the line just fades and does not flash
   finished?.classList.remove("sung"); // dim the old one
   sung.classList.add("sung"); // light the new one
-  lyricsBox.scrollTo({ top: sung.offsetTop - lyricsBox.clientHeight / 2 + sung.offsetHeight / 2, behavior: fresh ? "instant" : "smooth" }); // keep it in the middle (just built: start right there, no scroll from the top)
+  if (!scrolledAt) lyricsBox.scrollTo({ top: sung.offsetTop - lyricsBox.clientHeight / 2 + sung.offsetHeight / 2, behavior: fresh ? "instant" : "smooth" }); // keep it in the middle (just built: start right there, no scroll from the top)
 }
 
 function send(action: string, positionMs = 0): void { // tell the player what to do
@@ -203,6 +208,8 @@ page.querySelectorAll<HTMLElement>(".mt-timing button").forEach((b) => b.addEven
   setSongShift(songKey(now), step ? songShift(songKey(now)) + step * SHIFT_STEP : 0); // saved for this song
   draw(); // show it at once
 }));
+
+for (const kind of ["wheel", "touchmove"]) lyricsBox.addEventListener(kind, () => { scrolledAt = performance.now(); }, { passive: true }); // the person scrolls: stop following the song for a while
 
 const disc = find(".mt-art"); // the record or cover (it turns by itself while playing)
 const tilt = find(".mt-tilt"); // the box around it that leans toward the mouse
