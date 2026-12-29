@@ -75,10 +75,10 @@ export async function startPreview(): Promise<void> {
   const cover = (key: string) => emit("media-art", { app: "test", key, data: sampleCovers[["test", "test1", "test2"].indexOf(key)] }); // send one pretend cover
   const sampleCovers = [sampleCover, sampleCover.replace("ff7ab6", "4fe0c0").replace("3b4cca", "14532d"), sampleCover.replace("ff7ab6", "ffc46b").replace("3b4cca", "9f1239")]; // each pretend song has its own colours
   const hit = (title: string, line: string, image = "") => ({ title, line, image, url: "" }); // one made-up search result
-  const found: Record<string, ReturnType<typeof hit>[]> = { // the made-up results of each kind of search
+  const found: Record<string, (ReturnType<typeof hit> & Record<string, unknown>)[]> = { // the made-up results of each kind of search
     youtube: [hit("How glass is made", "Sample channel · 8:12", sampleCovers[0]), hit("A walk by the sea", "Sample channel · 24:05", sampleCovers[1]), hit("Easy pasta at home", "Sample channel · 6:40", sampleCovers[2])],
-    web: [hit("Casablanca travel guide", "example.com · where to go and what to see"), hit("Weather and seasons", "example.org · the best months to visit"), hit("Old town walking map", "example.net · a two hour route")],
-    movie: [hit("The Sample Voyage", "2024 · Adventure · 7.8", sampleCovers[1]), hit("Night of Examples", "2023 · Thriller · 7.1", sampleCovers[2]), hit("Made Up Summer", "2025 · Comedy · 6.9", sampleCovers[0])],
+    web: [{ ...hit("Casablanca travel guide", "example.com"), snippet: "Where to go, what to see and how to get around the city, neighbourhood by neighbourhood." }, hit("Weather and seasons", "example.org"), hit("Old town walking map", "example.net")],
+    movies: [["The Sample Voyage", "Movie · 2024 · ★ 7.8"], ["Night of Examples", "Movie · 2023 · ★ 7.1"], ["Made Up Summer", "Series · 2025 · ★ 6.9"]].map(([title, line], i) => ({ ...hit(title, line, sampleCovers[(i + 1) % 3]), snippet: "A made-up story for the preview: two friends follow an old map across the sea and find more than they planned.", found: true, services: [{ name: "Netflix", logo: "", url: "" }, { name: "Prime Video", logo: "", url: "" }] })),
   };
   const words = ["This is a sample line", "The preview sings along", "Each line lights in turn", "Drag the time line to move", "Made-up words for testing"]; // made-up lyrics (not from any real song)
   const sampleLines = Array.from({ length: 50 }, (_, i) => ({ t: i * 4000, text: words[i % words.length] })); // one line every 4 seconds
@@ -146,7 +146,7 @@ export async function startPreview(): Promise<void> {
   const musicTab = () => { playSample(); tab("music")(); }; // the Music tab with the sample song
   const scenes: Record<string, [string, () => void][]> = {
     whatsapp: [["Message", message("text", "See you at 6?")], ["Photo", message("image", "Look at this")], ["Voice message", message("audio", "")], ["Reply", () => { message("text", "See you at 6?")(); whatsappBox.click(); }]],
-    engine: [["Google search", search("web", "Casablanca")], ["YouTube", search("youtube", "relaxing videos")], ["Movies and series", search("movie", "adventure films")]],
+    engine: [["Google search", search("web", "Casablanca")], ["YouTube", search("youtube", "relaxing videos")], ["Movies and series", search("movies", "adventure films")]],
     translate: [["Translation", translation]],
     cards: [["PC", () => views.showPc(pc)], ["Weather", weather], ["Prayer", prayer], ["Network", network], ["Top apps", () => views.showTopApps(apps)], ["Summary", previewSummary]],
     island: [["Closed", rest]], // Appearance page: just the island

@@ -1,20 +1,77 @@
-/* The search cards inside the island. */
-#search-cards { display: flex; flex-direction: column; gap: 4px; width: 100%; box-sizing: border-box; padding: 8px 12px 12px; color: #fff; font: 13px system-ui, "Segoe UI", sans-serif; }
-#search-cards button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.sc-head { display: flex; justify-content: space-between; align-items: center; height: 22px; white-space: nowrap; overflow: hidden; opacity: 0.8; }
-#search-cards .sc-row { display: flex; align-items: center; gap: 8px; height: 52px; flex: none; padding: 0 4px; border-radius: 12px; text-align: left; }
-#search-cards .sc-row:hover { background: #ffffff1f; }
-.sc-row i { font-style: normal; opacity: 0.5; }
-.sc-pic { width: 72px; height: 44px; flex: none; object-fit: cover; border-radius: 8px; background: #ffffff14; }
-.sc-words { display: flex; flex-direction: column; min-width: 0; }
-.sc-words * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sc-words small { opacity: 0.6; }
-/* Every line of the card takes the full width, whatever the island's own rules say. */
-#search-cards > * { align-self: stretch; }
+/* The search cards inside the island. The heights here match size() in search.ts. */
+#search-cards { display: flex; flex-direction: column; gap: 4px; width: 100%; box-sizing: border-box; padding: 8px 18px 12px; color: #fff; font: 13px "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+#search-cards > * { align-self: stretch; } /* every part takes the full width, whatever the island's own rules say */
+#search-cards button { position: relative; box-sizing: border-box; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+#search-cards img { display: block; }
+#search-cards img:not([src]) { background: #ffffff14; } /* a picture that is missing is a quiet grey box */
+#search-cards i { font-style: normal; }
+#search-cards p { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: #b9b9c2; font-size: 12px; line-height: 16px; white-space: normal; } /* the short text: a few lines, then "..." */
+.sc-head { display: flex; justify-content: space-between; align-items: center; height: 22px; flex: none; gap: 10px; color: #6cc4ff; font-weight: 600; white-space: nowrap; }
+.sc-head span { overflow: hidden; text-overflow: ellipsis; }
 
-/* The glow look of the voice cards. */
-#search-cards { padding: 8px 18px 12px; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; } /* same font and room */
-.sc-head { color: #6cc4ff; font-weight: 600; opacity: 1; } /* what was searched, in blue */
-.sc-row i { color: #4f9dff; opacity: 1; text-shadow: 0 0 8px #3d6bff; } /* glowing row numbers */
-.sc-words small { color: #8e8e97; opacity: 1; } /* grey details */
-#search-cards .sc-row:hover { background: #1c1c22; box-shadow: 0 0 12px rgb(61 107 255 / 0.35); } /* the row under the cursor lights up */
+/* A small number on a picture, so "play the second one" has something to point at. */
+.sc-num { position: absolute; left: 6px; top: 6px; min-width: 18px; height: 18px; border-radius: 9px; background: rgb(0 0 0 / 0.66); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+
+/* YOUTUBE: a wall of covers. */
+.sc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#search-cards .sc-video { height: 100px; border-radius: 12px; overflow: hidden; transition: transform 220ms cubic-bezier(0.3, 1.4, 0.5, 1), box-shadow 220ms ease; }
+.sc-cover { width: 100%; height: 100%; object-fit: cover; }
+#search-cards .sc-badge { position: absolute; right: 6px; bottom: 6px; width: 20px; height: 20px; border-radius: 6px; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.7)); }
+.sc-title { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 32px 7px 9px; background: linear-gradient(transparent, rgb(0 0 0 / 0.88)); font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity 180ms ease; } /* the title, only under the cursor */
+#search-cards .sc-video:hover { transform: scale(1.04); box-shadow: 0 6px 18px rgb(255 60 60 / 0.35); z-index: 1; }
+.sc-video:hover .sc-title { opacity: 1; }
+
+/* MOVIES: a big poster with its facts, small posters below. */
+.sc-films { display: flex; flex-direction: column; gap: 8px; }
+.sc-hero { display: flex; gap: 14px; height: 168px; }
+#search-cards .sc-poster { width: 112px; flex: none; border-radius: 12px; overflow: hidden; box-shadow: 0 6px 20px rgb(61 107 255 / 0.3); transition: transform 220ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+.sc-poster img { width: 100%; height: 100%; object-fit: cover; }
+#search-cards .sc-poster:hover { transform: scale(1.04); }
+.sc-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.sc-info b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.sc-facts { color: #ffd166; font-size: 12px; }
+#search-cards .sc-info p { -webkit-line-clamp: 3; flex: none; }
+.sc-watch { display: flex; align-items: center; gap: 6px; margin-top: auto; min-width: 0; }
+.sc-watch > small { color: #8e8e97; flex: none; }
+#search-cards .sc-chip { display: flex; align-items: center; gap: 5px; height: 34px; min-width: 34px; justify-content: center; padding: 0 3px; border-radius: 11px; background: #ffffff14; font-size: 11.5px; font-weight: 600; white-space: nowrap; transition: background 160ms ease, transform 160ms ease; }
+.sc-chip img { width: 28px; height: 28px; flex: none; border-radius: 8px; }
+.sc-chip span { padding: 0 6px; overflow: hidden; text-overflow: ellipsis; }
+#search-cards .sc-chip:hover { background: #ffffff2e; transform: translateY(-2px); }
+.sc-credit { color: #62626b; font-size: 9.5px; text-align: right; }
+.sc-strip { display: flex; justify-content: center; gap: 10px; height: 62px; }
+#search-cards .sc-thumb { width: 42px; border-radius: 8px; overflow: hidden; opacity: 0.55; transition: opacity 160ms ease, transform 160ms ease; }
+.sc-thumb img { width: 100%; height: 100%; object-fit: cover; }
+#search-cards .sc-thumb .sc-num { left: 2px; top: 2px; min-width: 15px; height: 15px; font-size: 9.5px; line-height: 15px; }
+#search-cards .sc-thumb:hover { opacity: 1; transform: translateY(-2px); }
+#search-cards .sc-thumb.on { opacity: 1; box-shadow: inset 0 0 0 2px #4f9dff; }
+.sc-thumb.on img { padding: 2px; box-sizing: border-box; border-radius: 8px; }
+
+/* THE WEB: the top answer, then one line each. */
+.sc-pages { display: flex; flex-direction: column; gap: 2px; }
+#search-cards .sc-top { display: flex; flex-direction: column; gap: 2px; height: 90px; padding: 7px 12px; margin-bottom: 0; border-radius: 14px; background: linear-gradient(135deg, #16233f, #121217 75%); box-shadow: inset 0 0 0 1px rgb(108 196 255 / 0.18); overflow: hidden; }
+.sc-site { display: flex; align-items: center; gap: 6px; color: #8e8e97; }
+.sc-site img { width: 14px; height: 14px; border-radius: 4px; }
+.sc-top b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.sc-top .sc-rank { position: absolute; right: 12px; top: 7px; color: #4f9dff; }
+#search-cards .sc-line { display: flex; align-items: center; gap: 9px; height: 38px; flex: none; padding: 0 8px; border-radius: 11px; }
+.sc-line .sc-rank { color: #4f9dff; width: 10px; flex: none; }
+#search-cards .sc-fav { width: 18px; height: 18px; flex: none; border-radius: 5px; }
+.sc-line b { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-line small { max-width: 110px; color: #8e8e97; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#search-cards .sc-line:hover, #search-cards .sc-top:hover { box-shadow: inset 0 0 0 1px rgb(108 196 255 / 0.45), 0 0 14px rgb(61 107 255 / 0.3); }
+#search-cards .sc-line:hover { background: #1c1c22; }
+
+/* While searching: grey shapes with a light running over them. */
+.sc-skel { display: block; border-radius: 12px; background: linear-gradient(100deg, #ffffff0d 30%, #ffffff26 50%, #ffffff0d 70%) 0 0 / 300% 100%; animation: sc-shine 1.2s linear infinite; }
+.sc-wait-youtube { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .sc-wait-youtube .sc-skel { height: 100px; }
+.sc-wait-movies { display: grid; grid-template-columns: 112px 1fr; gap: 14px; } .sc-wait-movies .sc-skel { height: 168px; }
+.sc-wait-web { display: flex; flex-direction: column; gap: 4px; } .sc-wait-web .sc-skel { height: 38px; } .sc-wait-web .sc-skel:first-child { height: 90px; }
+@keyframes sc-shine { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+
+/* The results fly in one after another (only when they arrive). */
+#search-cards.enter :is(.sc-video, .sc-hero, .sc-thumb, .sc-top, .sc-line) { animation: sc-in 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+#search-cards.enter :nth-child(2):is(.sc-video, .sc-thumb, .sc-line) { animation-delay: 60ms; }
+#search-cards.enter :nth-child(3):is(.sc-video, .sc-thumb, .sc-line) { animation-delay: 120ms; }
+#search-cards.enter :nth-child(4):is(.sc-video, .sc-thumb, .sc-line) { animation-delay: 180ms; }
+@keyframes sc-in { from { opacity: 0; transform: translateY(10px) scale(0.96); } }
+@media (prefers-reduced-motion: reduce) { #search-cards * { animation: none !important; transition: none !important; } }
