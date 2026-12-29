@@ -167,7 +167,7 @@ pub fn start(app: AppHandle) {
             if looks % 40 == 0 {
                 fit_island(&app);
             }
-            // About 20 looks per second: still very cheap, and an answer (two looks) takes about 0.1 s, so touch-hide is not late right after switching into an app (task 108).
+            // About 20 looks per second: still very cheap, and an answer (two looks) takes about 0.1 s, so "Desktop only" is not late right after switching into an app (task 108).
             std::thread::sleep(Duration::from_millis(50));
             // Look. Nothing useful: try again next time.
             let Some(now) = look(&app) else { pending = None; continue };

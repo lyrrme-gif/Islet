@@ -336,7 +336,7 @@ html.no-glide #notch-shape path {
   transition: none;
 }
 /* HIDDEN (Idle look = hidden): the island and its black shape slide up out of the screen and fade away. notch.ts writes data-hidden on the page root. 300 pixels is more than the tallest closed or mini island plus its gap and shoulders, so nothing stays visible. */
-/* data-touched (task 107, "Hide when touched inside an app") uses the very same rule, so a touch-hide looks exactly like the Hidden idle look. */
+/* data-touched (full screen, task 112) uses the very same rule, so it looks exactly like the Hidden idle look. */
 html[data-hidden="true"] #notch,
 html[data-hidden="true"] #notch-shape,
 html[data-touched="true"] #notch,

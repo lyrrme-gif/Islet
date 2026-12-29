@@ -53,7 +53,9 @@ import { initIntro, playIntro } from "./popups/intro";
 import { initDropOpen } from "./dropOpen";
 // The shortcut pills left and right of the closed island.
 import { initShortcuts } from "./shortcuts";
-// The island visibility rules: "Desktop only" and "hide when touched inside an app" (task 106).
+// The island visibility rules: "Desktop only" and full screen (task 106).
+// The see-through look of ghost mode.
+import { initGhost } from "./ghost";
 import { initIslandVisibility } from "./islandVisibility";
 // The two edge docks (tall pills on the left and right edge of the screen).
 import { initEdgeDock } from "./edgedock";
@@ -283,8 +285,10 @@ initIntro();
 // Start the drag-a-file-onto-the-pill helper (after the tabs exist, it only reacts to dragging, so it can start here).
 // Start the shortcut pills (after the tabs exist, so their icons can be found).
 initShortcuts();
-// Start the island visibility rules (task 106): "Desktop only" and "hide when touched inside an app".
+// Start the island visibility rules (task 106): "Desktop only" and full screen.
 initIslandVisibility();
+// Ghost mode: tap Ctrl on the island to see and click through it.
+initGhost();
 // Start the two edge docks (after the tabs exist, so the Clipboard icon can be found).
 initEdgeDock();
 // Start the subtitles: from now on the words the engine says show at the bottom of the screen like a film's subtitles.

@@ -102,6 +102,8 @@ mod enginestream;
 mod engine;
 // Push to talk (task 103, E4b): ptt.rs watches the Right Ctrl key and tells the page when it is held.
 mod ptt;
+// Ghost mode: tap Ctrl on the island to click through it.
+mod ghost;
 // Dictation (task 142): hold a key, talk, the words are written into the app in front.
 mod dictation;
 // Speech to text (task 103, E4b): enginestt.rs sends the recorded voice to a Whisper service and gives back the words.
@@ -346,7 +348,7 @@ fn main() {
         .manage(PanelRect(Mutex::new(Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 })))
         // Tell Tauri which commands the page is allowed to call.
         // set_island_rect: the island page reports where the island is. gamescan::scan_games: the settings page asks for the list of installed games. gamemode::set_games: the page hands game mode the list of games to react to.
-        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, set_edge_rect, set_panel_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, clipboard::clipboard_read_text, clipboard::clipboard_write_text, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, controls::controls_get, controls::controls_set, btbattery::bluetooth_batteries, backup::backup_load, backup::backup_save, shortcuts::shortcut_open, shortcuts::shortcut_icon, shortcuts::media_app_icon, shortcuts::media_site, shortcuts::site_icon, picker::list_apps, picker::pick_path, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status, wallpaper::wallpaper_start, wallpaper::wallpaper_stop, wallpaper::wallpaper_list, thumbs::wallpaper_thumb, wallpaper::wallpaper_set_picture, lockscreen::lockscreen_set, lockscreen::lockscreen_restore, lockscreen::lockscreen_has_original, lockscreen::lockscreen_watch_unlock, lockscreen::lockscreen_set_art, foreground::foreground_desktop, foreground::foreground_fullscreen, enginekeys::engine_key_set, enginekeys::engine_key_status, engineapi::engine_test, engineapi::engine_models, engine::engine_ask, engine::engine_cancel, engine::engine_reset, engine::engine_interpreter, searchcards::search_cards, enginepage::engine_page_result, appvolume::app_volume_control, windowsctl::windows_control, ptt::ptt_set_enabled, dictation::dictation_set_key, dictation::dictation_write, enginestt::engine_transcribe, listen::listen_record, listen::listen_stop, listen::listen_summarize, pcstats::pc_stats, pcstats::pc_numbers, pcstats::speed_part, pcstats::speed_stop, netstats::net_bytes, topapps::top_apps, set_island_screen, screen_list, winbar::winbar_look, winstart::winstart_look, startmenu::start_look, startmenu::start_power, startmenu::start_picture, startmenu::start_user, startmenu::start_icon, startmenu::start_seed, deskwidgets::desktop_widget, deskwidgets::desk_picture, deskwidgets::desk_wall, deskwidgets::desk_edit_done, deskwidgets::desk_sink, deskwidgets::desk_covered, deskwidgets::desk_hold, deskwidgets::desk_others, taskbar::taskbar_show, taskbar::taskbar_windows, taskbar::taskbar_activate, taskbar::taskbar_start, taskbar::taskbar_quick, taskbar::taskbar_peek, taskbar::taskbar_close, taskbar::taskbar_panel, taskbar::taskbar_tray, taskbar::taskbar_tray_do, taskbar::taskbar_pins, taskbar::taskbar_settings, whatsapp::whatsapp_set_enabled, whatsapp::whatsapp_status, whatsapp::whatsapp_logout, whatsapp::whatsapp_send, whatsapp::whatsapp_send_file, whatsapp::whatsapp_send_voice])
+        .invoke_handler(tauri::generate_handler![set_island_rect, set_dock_rect, set_side_rect, set_edge_rect, set_panel_rect, gamescan::scan_games, gamemode::set_games, discord::discord_start, discord::discord_command, audiolevel::audio_level_watch, media::media_snapshot, media::media_control, lyrics::lyrics_get, shazam::shazam_listen, shazam::shazam_history, shazam::shazam_clear, shazam::shazam_open, clipboard::clipboard_snapshot, clipboard::clipboard_action, clipboard::clipboard_clear, clipboard::clipboard_add_files, clipboard::clipboard_set_keep, clipboard::clipboard_read_text, clipboard::clipboard_write_text, record::record_list, record::record_action, record::record_open_folder, record::record_launch_obs, controls::controls_get, controls::controls_set, btbattery::bluetooth_batteries, backup::backup_load, backup::backup_save, shortcuts::shortcut_open, shortcuts::shortcut_icon, shortcuts::media_app_icon, shortcuts::media_site, shortcuts::site_icon, picker::list_apps, picker::pick_path, glassdxgi::glass_set_enabled, glassdxgi::glass_set_region, glassdxgi::glass_status, wallpaper::wallpaper_start, wallpaper::wallpaper_stop, wallpaper::wallpaper_list, thumbs::wallpaper_thumb, wallpaper::wallpaper_set_picture, lockscreen::lockscreen_set, lockscreen::lockscreen_restore, lockscreen::lockscreen_has_original, lockscreen::lockscreen_watch_unlock, lockscreen::lockscreen_set_art, foreground::foreground_desktop, foreground::foreground_fullscreen, enginekeys::engine_key_set, enginekeys::engine_key_status, engineapi::engine_test, engineapi::engine_models, engine::engine_ask, engine::engine_cancel, engine::engine_reset, engine::engine_interpreter, searchcards::search_cards, enginepage::engine_page_result, appvolume::app_volume_control, windowsctl::windows_control, ptt::ptt_set_enabled, dictation::dictation_set_key, dictation::dictation_write, enginestt::engine_transcribe, listen::listen_record, listen::listen_stop, listen::listen_summarize, pcstats::pc_stats, pcstats::pc_numbers, pcstats::speed_part, pcstats::speed_stop, netstats::net_bytes, topapps::top_apps, set_island_screen, screen_list, ghost::ghost_set_enabled, winbar::winbar_look, winstart::winstart_look, startmenu::start_look, startmenu::start_power, startmenu::start_picture, startmenu::start_user, startmenu::start_icon, startmenu::start_seed, deskwidgets::desktop_widget, deskwidgets::desk_picture, deskwidgets::desk_wall, deskwidgets::desk_edit_done, deskwidgets::desk_sink, deskwidgets::desk_covered, deskwidgets::desk_hold, deskwidgets::desk_others, taskbar::taskbar_show, taskbar::taskbar_windows, taskbar::taskbar_activate, taskbar::taskbar_start, taskbar::taskbar_quick, taskbar::taskbar_peek, taskbar::taskbar_close, taskbar::taskbar_panel, taskbar::taskbar_tray, taskbar::taskbar_tray_do, taskbar::taskbar_pins, taskbar::taskbar_settings, whatsapp::whatsapp_set_enabled, whatsapp::whatsapp_status, whatsapp::whatsapp_logout, whatsapp::whatsapp_send, whatsapp::whatsapp_send_file, whatsapp::whatsapp_send_voice])
         // The address http://glass.localhost/capture answers with the newest desktop picture (raw bytes), so the page can read it fast without going through JSON.
         .register_uri_scheme_protocol("glass", |_ctx, _request| glassdxgi::capture_response())
         // "setup" runs ONE time, right when the app starts and the window exists.
@@ -439,6 +441,9 @@ fn main() {
                 let mut place: Option<(tauri::PhysicalPosition<i32>, f64, f64)> = None;
                 // When we last asked for them.
                 let mut place_asked = std::time::Instant::now();
+                // GHOST MODE: what it remembers between rounds, and what we told the page last.
+                let mut ghost = ghost::Ghost::default();
+                let mut was_ghost = false;
                 // Repeat forever, as long as the app lives.
                 loop {
                     // Wait a little (about 120 checks per second, the window stops ignoring clicks sooner when the cursor lands on the island) so we do not burn the processor.
@@ -475,17 +480,27 @@ fn main() {
                     let cursor_x = (cursor.x - origin.x as f64) / scale;
                     // Same for the vertical position.
                     let cursor_y = (cursor.y - origin.y as f64) / scale;
+                    // GHOST MODE: is the island see-through right now? (ghost.rs watches the Ctrl tap.) The island, dock, side pills and photo panel count as "on it".
+                    let parts = [(rect.x, rect.y, rect.width, rect.height), (dock.x, dock.y, dock.width, dock.height), (side.x, side.y, side.width, side.height), (panel.x, panel.y, panel.width, panel.height)];
+                    let is_ghost = ghost.update((cursor_x, cursor_y), ghost::Spot::around(&parts));
+                    // Tell the page only when it changes.
+                    if is_ghost != was_ghost {
+                        was_ghost = is_ghost;
+                        let _ = handle.emit("ghost", is_ghost);
+                    }
+                    // While it is a ghost the page must not react to the mouse (no water swell, no hover growth), so it hears that the cursor is far away.
+                    let seen = if is_ghost { (-10000.0, -10000.0) } else { (cursor_x, cursor_y) };
                     // GLASS: while a glass theme is on, tell the page where the cursor is (window CSS pixels), so the glass can swell toward it. Only sent when the cursor moved. Also sent in the black theme (task 50), for the black water edge in src/glass/blackSwell.ts.
-                    if last_glass_cursor != (cursor_x, cursor_y) {
-                        last_glass_cursor = (cursor_x, cursor_y);
-                        let _ = handle.emit("cursor-pos", (cursor_x, cursor_y));
+                    if last_glass_cursor != seen {
+                        last_glass_cursor = seen;
+                        let _ = handle.emit("cursor-pos", seen);
                     }
                     // How wide the page area is in CSS pixels (real dots divided by the scale). We need it to find the middle of the top edge.
                     let page_width = real_width / scale;
                     // (Once touching, the cursor may drift down to 16 pixels without losing the touch, because the hidden island grows a little to meet it.)
                     // Is the cursor touching the top edge? It must be in the top 3 pixels and within 160 pixels left or right of the middle, so tabs and window buttons in the corners never count.
                     let reach = if edge_touching { 16.0 } else { 3.0 };
-                    let touching = (0.0..=reach).contains(&cursor_y) && (cursor_x - page_width / 2.0).abs() <= 160.0;
+                    let touching = !is_ghost && (0.0..=reach).contains(&cursor_y) && (cursor_x - page_width / 2.0).abs() <= 160.0;
                     // Only tell the page when the answer changed (so we do not send the same message 60 times a second).
                     if touching != edge_touching {
                         // Remember the new answer.
@@ -494,25 +509,21 @@ fn main() {
                         let _ = handle.emit("edge-touch", touching);
                     }
                     // Is the cursor inside the island rectangle? All four sides must agree.
-                    let on_island = cursor_x >= rect.x && cursor_x <= rect.x + rect.width && cursor_y >= rect.y && cursor_y <= rect.y + rect.height;
+                    let on_island = !is_ghost && cursor_x >= rect.x && cursor_x <= rect.x + rect.width && cursor_y >= rect.y && cursor_y <= rect.y + rect.height;
                     // Is the cursor inside the dock rectangle? (A hidden dock is 0 x 0, so the cursor is never inside it then.)
-                    let on_dock = dock.width > 0.0 && cursor_x >= dock.x && cursor_x <= dock.x + dock.width && cursor_y >= dock.y && cursor_y <= dock.y + dock.height;
+                    let on_dock = !is_ghost && dock.width > 0.0 && cursor_x >= dock.x && cursor_x <= dock.x + dock.width && cursor_y >= dock.y && cursor_y <= dock.y + dock.height;
                     // Is the cursor inside the side pills rectangle? (No side pill is 0 x 0, so the cursor is never inside it then.)
-                    let on_side = side.width > 0.0 && cursor_x >= side.x && cursor_x <= side.x + side.width && cursor_y >= side.y && cursor_y <= side.y + side.height;
+                    let on_side = !is_ghost && side.width > 0.0 && cursor_x >= side.x && cursor_x <= side.x + side.width && cursor_y >= side.y && cursor_y <= side.y + side.height;
                     // Is the cursor inside one of the edge docks? (A hidden dock is 0 x 0, so never.)
                     let on_edge = edges.iter().any(|e| e.width > 0.0 && cursor_x >= e.x && cursor_x <= e.x + e.width && cursor_y >= e.y && cursor_y <= e.y + e.height);
                     // Is the cursor on the photo panel?
-                    let on_panel = panel.width > 0.0 && cursor_x >= panel.x && cursor_x <= panel.x + panel.width && cursor_y >= panel.y && cursor_y <= panel.y + panel.height;
+                    let on_panel = !is_ghost && panel.width > 0.0 && cursor_x >= panel.x && cursor_x <= panel.x + panel.width && cursor_y >= panel.y && cursor_y <= panel.y + panel.height;
                     // The window must take clicks on the island OR on the dock.
                     let inside = on_island || on_dock;
                     // We want clicks to pass through when the cursor is on NOTHING of ours (island, dock, side pills).
                     let want_ignore = !(inside || on_side || on_edge || on_panel || drag_hold);
                     // TAP WATCH: is the left mouse button held down right now? (GetAsyncKeyState asks Windows directly, so it works even while our window lets clicks fall through. The top bit means "down".)
                     let down = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) } as u16 & 0x8000 != 0;
-                    // Tell the page when the button goes down or up: the touch-hide must not run away from a drag (task 110).
-                    if down != was_down {
-                        let _ = handle.emit("mouse-button", down);
-                    }
                     // The button was just pressed (it was up in the last round, it is down now).
                     if down && !was_down {
                         // The press is "blind" when it lands on the island but the window was (or had only just stopped) ignoring clicks, so the page may never receive it.

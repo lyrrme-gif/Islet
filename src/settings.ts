@@ -108,9 +108,7 @@ export const SETTINGS: Setting[] = [
   // Task 106: for "Always shown" only: hide the island when the cursor touches it inside an app, so the thing behind it can be clicked.
   // Task 111: in full screen (video, game, F11) the island hides whatever the other settings say.
   { id: "islandFullscreenHide", section: "island", label: "Hide in full screen", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "While a video, game or app fills the whole screen, the island hides to its thin line, whatever the idle look is. Touch the top edge and the line grows; rest there and it comes out." },
-  { id: "islandAppHide", section: "island", label: "Hide when touched inside an app", kind: "choice", default: "off", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Only for Always shown. While an app is in front, the island slides away when the cursor reaches it, so you can click what is behind it. Hold the cursor on the same spot and it comes back out." },
-  // Task 106: how long the cursor must be held on the hidden island's spot before it comes back out.
-  { id: "islandHoldSeconds", section: "island", label: "Hold time to bring it back", kind: "number", default: 0.6, min: 0.1, max: 10, step: 0.1, unit: "sec", help: "Only for Hide when touched: how long the cursor must stay on the island's spot before it comes back out." },
+  { id: "islandGhost", section: "island", label: "Tap Ctrl to see through", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Put the mouse on the island and tap the left Ctrl key: it turns see-through and your clicks go to what is behind it. It comes back when the mouse leaves, or on a second tap." },
 
   // ---- Idle section ----
   // How many minutes the closed island waits, untouched, before it shrinks to the mini pill.

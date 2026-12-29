@@ -208,9 +208,9 @@ export function initShortcuts(): void {
     el?.addEventListener("mouseenter", enter);
     el?.addEventListener("mouseleave", leave);
   }
-  // A touch-hide takes the island from under the cursor without a "mouseleave", so forget the touch (task 110).
+  // Full screen takes the island from under the cursor without a "mouseleave", so forget the touch (task 110).
   window.addEventListener("notch-reshaped", () => {
-    // Only for a touch-hide.
+    // Only while the island is tucked or away.
     if (document.documentElement.dataset.touched === "true" || document.documentElement.dataset.away === "true") touching = false;
   });
   // The island opens, closes or goes mini: show or hide.

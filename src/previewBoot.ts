@@ -17,7 +17,7 @@ export async function startPreview(): Promise<void> {
   let current = "island"; // the settings page being previewed
   const forced = (): Record<string, string | number> => ({ // what the preview changes in your settings (only in this frame, never saved)
     voiceStatusPlace: "island", // the voice states show on the pill, never as subtitles
-    islandVisibility: "always", islandAppHide: "off", islandFullscreenHide: "off", idleLook: "mini", idleSeconds: 3600, // the preview never hides
+    islandVisibility: "always", islandFullscreenHide: "off", idleLook: "mini", idleSeconds: 3600, // the preview never hides
     shortcutsMode: current === "shortcuts" ? "always" : "off", // shortcut pills only on their own page
     ...(current === "edge" ? {} : { edgeLeft: "off", edgeRight: "off" }), // edge docks only on their own page
     whatsappEnabled: "on", whatsappNotify: "on", // the sample messages must show even when yours are off

@@ -377,18 +377,17 @@ export function setAutoClose(ms: number): void {
   restartCloseTimer();
 }
 
-// ISLAND VISIBILITY (task 106). "Away" = the island is slid fully up out of the screen and takes no clicks. Two different reasons can send it away, so they are two flags: desktopAway = the setting is "Desktop only" and an app is in front; touchAway = the cursor touched the island inside an app ("Hide when touched"). islandVisibility.ts sets both.
+// ISLAND VISIBILITY (task 106). "Away" = the island is slid fully up out of the screen and takes no clicks. Two different reasons can send it away, so they are two flags: desktopAway = the setting is "Desktop only" and an app is in front; fullAway = full screen (below). islandVisibility.ts sets them.
 let desktopAway = false;
-let touchAway = false;
-// The third reason (task 112): an app fills the whole screen. The island hides like a touch-hide, leaving the thin line.
+// The second reason (task 112): an app fills the whole screen. The island hides like the Hidden idle look, leaving the thin line.
 let fullAway = false;
 
 // Write the combined answer on the page root as "data-away" (style.css slides the island up for "true"), and tell clickthrough.ts so it stops reporting the island's place.
 function applyAway(): void {
   // The full slide-out ("away") is only for the "Desktop only" reason.
   const away = desktopAway;
-  // A touch-hide looks EXACTLY like the Hidden idle look (thin line left, no fade), so it gets its own flag "data-touched" that style.css treats like data-hidden.
-  const touched = touchAway || fullAway; // full screen uses the same hidden look: the thin line stays
+  // Full screen looks EXACTLY like the Hidden idle look (thin line left, no fade), so it gets its own flag "data-touched" that style.css treats like data-hidden.
+  const touched = fullAway;
   // Nothing changed: do nothing.
   if (document.documentElement.dataset.away === String(away) && document.documentElement.dataset.touched === String(touched)) return;
   // Write both for style.css.
@@ -412,14 +411,6 @@ export function setDesktopAway(away: boolean): void {
 export function setFullAway(away: boolean): void {
   // Remember it.
   fullAway = away;
-  // Update the screen.
-  applyAway();
-}
-
-// Turn the "touched inside an app" reason on or off. true = the cursor touched the island and it hides.
-export function setTouchAway(away: boolean): void {
-  // Remember it.
-  touchAway = away;
   // Update the screen.
   applyAway();
 }
