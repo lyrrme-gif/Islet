@@ -498,10 +498,10 @@ function sideWidth(): number {
   return Math.max(70, 10 + 16 + 6 + Math.min(76, measured) + 6 + 10 + 10);
 }
 
-// How strong the music pill is right now (the manager asks again every time it decides who is the main pill): a song that plays is 14, a paused one only 4. Both are low: music is background (the whole order is written in activities.ts).
+// How strong the music pill is right now (the manager asks again every time it decides who is the main pill): a song that plays is 50, a paused one 48. Music is on top of the other small pills (the user's choice; the whole order is written in activities.ts).
 function priorityNow(): number {
   // Playing or not.
-  return shown && shown.status === "playing" ? 14 : 4;
+  return shown && shown.status === "playing" ? 50 : 48;
 }
 
 // Tell the manager about this pill. priority is a FUNCTION (priorityNow). waits: true = when something stronger takes the island, music stays alive as a side pill (it has a small form) and comes back afterwards. ms: null = it stays while music plays.
