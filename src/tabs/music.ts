@@ -32,7 +32,7 @@ page.innerHTML = `<canvas class="mt-aura"></canvas><canvas class="mt-wave"></can
 <div class="mt-head"><div class="mt-tilt"><div class="mt-art" data-keep-open><i class="mt-disc"></i><img alt=""><i class="mt-arm"></i></div><span class="mt-glare"></span></div><div class="mt-names"><b></b><span></span></div></div>
 <div class="mt-seek"><span></span><div class="mt-line" data-keep-open><canvas></canvas></div><span></span></div>
 <div class="mt-buttons"><button class="mt-lyrics-button" title="Lyrics">${LYRICS}</button><button data-do="previous" title="Previous">${PREV}</button><button data-do="toggle" title="Play or pause"></button><button data-do="next" title="Next">${NEXT}</button><button class="mt-repeat-button" title="Repeat">${REPEAT}</button></div>
-</div><div class="mt-lyrics" data-keep-open></div><div class="mt-timing" data-keep-open><button data-shift="-1" title="This song: lyrics later">Later</button><button class="mt-timing-value" title="Back to normal for this song"></button><button data-shift="1" title="This song: lyrics earlier">Earlier</button></div>`; // background, header, seek row, buttons (lyrics on the left, repeat on the right), lyrics
+</div><div class="mt-lyrics" data-keep-open></div><div class="mt-timing" data-keep-open><button class="mt-sync" title="Back to the line being sung" hidden>Sync</button><button data-shift="-1" title="This song: lyrics later">Later</button><button class="mt-timing-value" title="Back to normal for this song"></button><button data-shift="1" title="This song: lyrics earlier">Earlier</button></div>`; // background, header, seek row, buttons (lyrics on the left, repeat on the right), lyrics
 const find = <T extends HTMLElement = HTMLElement>(q: string) => page.querySelector<T>(q)!; // shortcut to find a part
 const art = find<HTMLImageElement>(".mt-art img"); // the cover
 const title = find(".mt-names b"); // song name
@@ -129,6 +129,11 @@ function drawTiming(now: ReturnType<typeof musicNow>): void { // the small earli
   find(".mt-timing-value").textContent = own ? `${Math.abs(own)} s ${own > 0 ? "early" : "late"}` : "Timing"; // what is set now
 }
 
+function setScrolled(at: number): void { // remember a scroll by hand (0 = following the song)
+  scrolledAt = at; // the time of the scroll
+  find(".mt-sync").hidden = !at; // Sync only shows while the lyrics are scrolled away
+}
+
 function drawLyrics(now: ReturnType<typeof musicNow>): void { // build and follow the lyrics
   if (!open) return; // hidden, nothing to do
   const lines = now?.lines ?? []; // timed lines
@@ -141,12 +146,12 @@ function drawLyrics(now: ReturnType<typeof musicNow>): void { // build and follo
     fresh = true; // just built
     drawnLyrics = key; // remember
     sungIndex = -1; // the new paragraphs have no sung line yet
-    scrolledAt = 0; // a new list follows the song from the start
+    setScrolled(0); // a new list follows the song from the start
     lyricsBox.replaceChildren(...(lines.length ? lines.map((l) => { // one paragraph per line
       const p = document.createElement("p"); // the line
       if (style !== "line" && l.words) p.append(...l.words.map((w) => Object.assign(document.createElement("span"), { textContent: w.text }))); // one box per word
       else p.textContent = l.text; // whole line
-      p.addEventListener("click", () => { if (!justShown()) { scrolledAt = 0; send("seek", Math.max(0, l.t - shift)); } }); // click a line to jump there (not in the first 0.8 s: that click opened the island)
+      p.addEventListener("click", () => { if (!justShown()) { setScrolled(0); send("seek", Math.max(0, l.t - shift)); } }); // click a line to jump there (not in the first 0.8 s: that click opened the island)
       return p; // done
     }) : [Object.assign(document.createElement("p"), { textContent: "No lyrics yet" })]));
     lyricsBox.scrollTop = 0; // start at the top
@@ -157,7 +162,7 @@ function drawLyrics(now: ReturnType<typeof musicNow>): void { // build and follo
   const index = sungIndex; // the line being sung
   const sung = lyricsBox.children[index] as HTMLElement | undefined; // its paragraph
   const back = scrolledAt > 0 && performance.now() - scrolledAt > SCROLL_REST_MS; // scrolled away by hand, and the rest time is over
-  if (back) scrolledAt = 0; // follow the song again
+  if (back) setScrolled(0); // follow the song again
   if (!sung || (sung.classList.contains("sung") && !back)) return; // unchanged
   const finished = lyricsBox.querySelector(".sung"); // the line that was being sung
   finished?.querySelectorAll("span").forEach((s) => { s.classList.add("on"); s.classList.remove("now"); }); // it is over: every word counts as sung and the glow lets go, so the line just fades and does not flash
@@ -201,7 +206,7 @@ find(".mt-lyrics-button").addEventListener("click", () => { // show or hide the 
   }, GLIDE_MS + 60); // a little longer than the glide
 });
 
-page.querySelectorAll<HTMLElement>(".mt-timing button").forEach((b) => b.addEventListener("click", () => { // move this song's lyrics
+page.querySelectorAll<HTMLElement>(".mt-timing button:not(.mt-sync)").forEach((b) => b.addEventListener("click", () => { // move this song's lyrics
   const now = musicNow(false); // the song
   if (!now) return; // nothing playing
   const step = Number(b.dataset.shift ?? 0); // -1 later, +1 earlier, none = the middle button (back to normal)
@@ -209,7 +214,12 @@ page.querySelectorAll<HTMLElement>(".mt-timing button").forEach((b) => b.addEven
   draw(); // show it at once
 }));
 
-for (const kind of ["wheel", "touchmove"]) lyricsBox.addEventListener(kind, () => { scrolledAt = performance.now(); }, { passive: true }); // the person scrolls: stop following the song for a while
+find(".mt-sync").addEventListener("click", () => { // go back to the line being sung
+  setScrolled(0); // follow the song again
+  const sung = lyricsBox.querySelector<HTMLElement>(".sung"); // the line being sung (none during the intro)
+  lyricsBox.scrollTo({ top: sung ? sung.offsetTop - lyricsBox.clientHeight / 2 + sung.offsetHeight / 2 : 0, behavior: "smooth" }); // glide it to the middle, or to the top
+});
+for (const kind of ["wheel", "touchmove"]) lyricsBox.addEventListener(kind, () => { setScrolled(performance.now()); }, { passive: true }); // the person scrolls: stop following the song for a while
 
 const disc = find(".mt-art"); // the record or cover (it turns by itself while playing)
 const tilt = find(".mt-tilt"); // the box around it that leans toward the mouse

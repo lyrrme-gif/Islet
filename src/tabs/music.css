@@ -158,5 +158,6 @@ html[data-theme="glass"] .mt-line canvas { filter: drop-shadow(0 0 2px rgba(0, 0
 .music-tab[data-lyrics="true"][data-timed="true"] .mt-timing { display: flex; } /* only with lyrics on screen */
 .mt-timing button { border: 0; border-radius: 99px; padding: 2px 8px; background: transparent; color: #fff; font: 600 11px system-ui, sans-serif; cursor: pointer; } /* a small word button */
 .mt-timing button:hover { background: rgba(255, 255, 255, 0.18); } /* lit under the cursor */
+.mt-timing button.mt-sync { background: #fff; color: #000; } /* stands out, also under the cursor: the way back to the sung line */
 .music-tab .mt-lyrics { overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; padding-top: 40px; padding-bottom: 64px; } /* scroll by hand with no scrollbar; the extra room lets the first and last lines come clear of the soft edges */
 .music-tab[data-lyrics="true"][data-timed="true"] .mt-lyrics { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 34px, #000 calc(100% - 64px), transparent calc(100% - 28px)); mask-image: linear-gradient(to bottom, transparent 0, #000 34px, #000 calc(100% - 64px), transparent calc(100% - 28px)); } /* the lines fade out above the Later / Earlier buttons, so they never run into them */
