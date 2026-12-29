@@ -39,5 +39,32 @@ pub fn media_app_icon(app: String) -> Option<String> {
     // The shell's icon lookup needs COM started on this thread.
     crate::icon::init_com();
     // Same lookup as the notification icons (icon.rs).
-    crate::icon::icon_data_url(&app)
+    // Some players (Spotify from its website) are named by their file name only, so ask the running program where its file is.
+    let path = if app.to_lowercase().ends_with(".exe") { running_path(&app) } else { None };
+    // The full path when we found one, else the name as Windows gave it.
+    crate::icon::icon_data_url(path.as_deref().unwrap_or(&app))
+}
+
+// The full file path of a running program, found by its file name (None = it is not running or Windows will not say).
+fn running_path(program: &str) -> Option<String> {
+    // The tools that open a running program and ask for its file.
+    use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
+    // The program's number.
+    let pid = crate::winstart::process(program)?;
+    // Room for the path, and how much of it is free.
+    let mut text = [0u16; 1024];
+    let mut length = text.len() as u32;
+    // These calls talk to Windows directly.
+    unsafe {
+        // Open it with the smallest right that allows the question.
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        // Ask for its file path.
+        let asked = QueryFullProcessImageNameW(handle, PROCESS_NAME_WIN32, windows::core::PWSTR(text.as_mut_ptr()), &mut length);
+        // Close it again.
+        let _ = windows::Win32::Foundation::CloseHandle(handle);
+        // Give up if Windows said no.
+        asked.ok()?;
+    }
+    // The letters it wrote.
+    Some(String::from_utf16_lossy(&text[..length as usize]))
 }

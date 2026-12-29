@@ -43,7 +43,7 @@ fn work() {
 }
 
 // The number of a running program, found by its file name.
-fn process(program: &str) -> Option<u32> {
+pub(crate) fn process(program: &str) -> Option<u32> {
     unsafe {
         let list = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?; // a photo of the running programs
         let mut entry = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() }; // one row
