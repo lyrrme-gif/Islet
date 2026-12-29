@@ -505,7 +505,7 @@ function priorityNow(): number {
 }
 
 // Tell the manager about this pill. priority is a FUNCTION (priorityNow). waits: true = when something stronger takes the island, music stays alive as a side pill (it has a small form) and comes back afterwards. ms: null = it stays while music plays.
-registerActivity({ id: "music", priority: priorityNow, waits: true, ms: null, element: box, size, side: { element: sideBox, width: sideWidth } });
+registerActivity({ id: "music", tab: "music", priority: priorityNow, waits: true, ms: null, element: box, size, side: { element: sideBox, width: sideWidth } });
 
 // What the pill looked like the last time it was drawn (a short text). When the next message would draw exactly the same, we do nothing at all: no redrawing, no new glide. Windows sends many messages (a position update every few seconds), and each useless redraw made the wave stutter.
 let lastKey = "";

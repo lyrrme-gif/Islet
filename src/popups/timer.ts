@@ -302,6 +302,7 @@ function onTimerChange(): void {
 // Tell the manager about this activity. priority is a FUNCTION (priorityNow), so it follows the situation. waits: true = if something stronger takes the island, the timer stays alive as a side pill. ms: null = it stays until it ends. side = the small form. onEnd = when the activity ends (the alert's time is over), forget the alert and look again: a timer may still run.
 registerActivity({
   id: "timer",
+  tab: "timer", // a click on its pill opens this tab
   priority: priorityNow,
   waits: true,
   ms: null,

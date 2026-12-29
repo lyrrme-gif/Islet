@@ -3,7 +3,7 @@
 // Bring in the island's state, to know if it is open (an open island has no room for pop-ups).
 import { state } from "./state";
 // Bring in setActivitySize: it makes the island glide to the size of the pop-up (and back when it is over).
-import { closeForDrop, setActivitySize } from "./notch";
+import { closeForDrop, openIsland, setActivitySize } from "./notch";
 // Bring in the side pills: the small pills beside the main pill (sidepills.ts draws them, we only say which ones should exist).
 import { initSidePills, setSidePills } from "./sidepills";
 
@@ -26,6 +26,10 @@ export type ActivityDef = {
   size: () => ActivitySize;
   // Optional: the SMALL form of this activity. While another activity owns the island, this one is shown as a SIDE PILL beside it (the box and the width of the pill). An activity with a small form always waits (it is never dropped), and it can be picked by a click on its side pill. An activity without one behaves as before and always wins over the ones that have one.
   side?: { element: HTMLElement; width: () => number; height?: () => number; tap?: (x: number, y: number) => boolean };
+  // Optional: the tab that belongs to this activity. A click on its pill opens that tab.
+  tab?: string;
+  // Optional: true = it has a small form but still beats the others for the main pill, like one without (Listening / Thinking).
+  strong?: boolean;
   // Optional: true = an ANSWER the person asked for. While one is alive, messages do not take the island from it.
   answer?: boolean;
   // Optional: only for MESSAGES. Gives the small pill to show beside an answer while this message waits, or null when it must not wait (the person is busy with it, for example typing a reply).
@@ -130,7 +134,7 @@ function rank(item: Live): number {
   // No small form: always above the ones that have one.
   // (A held message goes below everything; a clicked one gets the same bonus as a clicked side pill.)
   if (isHeld(item)) return -1;
-  if (!item.def.side) return 1000 + (item.def.id === pinnedId ? 500 : 0) + prio(item);
+  if (!item.def.side || item.def.strong) return 1000 + (item.def.id === pinnedId ? 500 : 0) + prio(item);
   // Small form: its own priority, and the pin on top.
   return (item.def.id === pinnedId ? 500 : 0) + prio(item);
 }
@@ -148,10 +152,22 @@ function pickBest(): Live | undefined {
   return best;
 }
 
+// What the manager needs from the tabs (main.ts hands it over; importing tabs.ts here would make the files import each other in a circle).
+type Tabs = { has: (id: string) => boolean; set: (id: string) => void };
+let tabs: Tabs | undefined;
+// Was the island open at the last look?
+let wasOpen = false;
+
 // Make the island match the activities: the ONE function that does it, called after every change (show, end, update, the island opening or closing).
 function render(): void {
   // An open island has no room for pop-ups.
   const open = state.mode === "open";
+  // The island has just opened from a pill that has a tab: show that tab.
+  if (open !== wasOpen) {
+    wasOpen = open; // remember first: choosing a tab calls render again
+    const tab = open && ownerId ? live.get(ownerId)?.def.tab : undefined; // the tab of the pill that was on the island
+    if (tab && tabs?.has(tab)) tabs.set(tab); // only a tab that is switched on
+  }
   // Drop the ones that do not wait when the island is open (they would be out of date when it closes).
   if (open) for (const item of [...live.values()]) if (!item.def.waits && !item.def.side) drop(item);
   // Choose the winner. None while the island is open.
@@ -197,7 +213,7 @@ function render(): void {
     setActivitySize(null);
   }
   // The side pills: every other living activity that has a small form (the strongest first, no limit: they line up right, left, right, left ...). While the island is open every one of them sits beside it.
-  const others = open ? [...live.values()].filter((item) => item.def.side).sort((a, b) => rank(b) - rank(a) || b.stamp - a.stamp) : best ? [...live.values()].filter((item) => item !== best && (item.def.side || isHeld(item))).sort((a, b) => rank(b) - rank(a) || b.stamp - a.stamp) : [];
+  const others = open ? [...live.values()].filter((item) => item.def.side && (item.def.tab !== state.tab || item.def.tab === "home")) /* no pill for the tab that is on screen (Home stays) */.sort((a, b) => rank(b) - rank(a) || b.stamp - a.stamp) : best ? [...live.values()].filter((item) => item !== best && (item.def.side || isHeld(item))).sort((a, b) => rank(b) - rank(a) || b.stamp - a.stamp) : [];
   // A side pill's time keeps running while it waits beside the main pill (a 'No match' or a song chip must not stay for ever). Only the main pill's timer used to run, so a timed side pill never ended. arm() does nothing for ones with no limit or a timer that already runs.
   // A held message's time does not run: it gets its full turn after the answer.
   for (const item of others) if (!isHeld(item)) arm(item);
@@ -289,9 +305,15 @@ export function endAllActivities(): void {
 }
 
 // Start the manager. main.ts calls this once. From now on the island opening or closing updates the pop-ups (an open island hides them).
-export function initActivities(): void {
+export function initActivities(tabAccess: Tabs): void {
+  tabs = tabAccess; // keep it for the pill clicks
+  window.addEventListener("tab-changed", render); // another tab: another pill is left out
   // notch.ts sends this message whenever the island's mode changes.
   window.addEventListener("notch-mode-changed", render);
   // Start the side pills; a click on one pins that activity.
-  initSidePills((id) => { pinActivity(id); closeForDrop(); }); // a click on a side pill: choose it, and close an open island so it can be seen
+  initSidePills((id) => { // a click on a side pill
+    const tab = live.get(id)?.def.tab; // does it have a tab?
+    if (tab && tabs?.has(tab)) { openIsland(); tabs.set(tab); } // yes: open the island on it
+    else { pinActivity(id); closeForDrop(); } // no: make it the main pill, and close an open island so it can be seen
+  });
 }

@@ -4,8 +4,6 @@
 import { registerActivity, showActivity, endActivity } from "../activities";
 // The engine's events: an answer that arrives ends "Thinking".
 import { onEngine } from "../engine";
-// Is the island open? (an open island has no room for pop-ups)
-import { state } from "../state";
 // The subtitles, used instead when the island is open.
 import { showSubtitle, clearSubtitle } from "../subtitles";
 // The setting: island or subtitles.
@@ -36,14 +34,28 @@ const label = box.querySelector<HTMLElement>(".vs-text")!; // the word
 
 // While the microphone is open the status is strong (60: above messages). While Islet thinks it is weaker (7), so the "done" chip and answer cards can take the island.
 const priority = () => (current === "thinking" || current === "writing" ? 7 : 60);
-registerActivity({ id: "voice-status", priority, waits: true, ms: null, element: box, size: () => ({ width: LOOKS[current ?? "listening"].width, height: 36 }) }); // tell the manager
+
+// The small form for the side pill (the island is open, or something stronger took it): the same lights and word.
+const sideBox = document.createElement("div");
+sideBox.id = "voice-side"; // voiceStatus.css styles it
+sideBox.innerHTML = box.innerHTML; // the same parts
+const sideLabel = sideBox.querySelector<HTMLElement>(".vs-text")!; // its word
+const pen = document.createElement("canvas").getContext("2d")!; // to measure the word
+function sideWidth(): number {
+  pen.font = '600 12px system-ui, "Segoe UI", sans-serif'; // the same font as in voiceStatus.css
+  return Math.ceil(pen.measureText(sideLabel.textContent ?? "").width) + 61; // 10 edge + 32 lights + 7 gap + word + 12 edge
+}
+
+registerActivity({ id: "voice-status", priority, strong: true, side: { element: sideBox, width: sideWidth, tap: () => true }, waits: true, ms: null, element: box, size: () => ({ width: LOOKS[current ?? "listening"].width, height: 36 }) }); // tell the manager
 
 // Show one status (it replaces the one before).
 export function showVoiceStatus(kind: VoiceStatus): void {
   current = kind; // remember it
   box.dataset.kind = kind; // the style picks the animation and colour
   label.textContent = LOOKS[kind].text; // the word
-  asSubtitle = state.mode === "open" || getSetting("voiceStatusPlace") === "subtitles"; // no room on an open island, or the person prefers subtitles
+  sideBox.dataset.kind = kind; // the side pill follows
+  sideLabel.textContent = LOOKS[kind].text;
+  asSubtitle = getSetting("voiceStatusPlace") === "subtitles"; // only when the person prefers subtitles (on an open island it is a side pill)
   if (asSubtitle) {
     endActivity("voice-status"); // nothing stays behind on the island
     showSubtitle(LOOKS[kind].text, true); // say it as a subtitle

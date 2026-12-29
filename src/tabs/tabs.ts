@@ -195,6 +195,11 @@ function paintBadge(button: HTMLButtonElement, count: number): void {
   button.append(bubble);
 }
 
+// Is there a tab with this id, and is it switched on?
+export function hasTab(id: string): boolean {
+  return list.some((tab) => tab.id === id) && !off.has(id);
+}
+
 // Choose a tab by its id: show its page, light up its dock item, slide the pill, and tell the tabs who is on screen.
 export function setTab(id: string): void {
   // An id that is not in the list is a mistake in the code, so say so clearly instead of showing nothing.
@@ -216,6 +221,8 @@ export function setTab(id: string): void {
   placePill();
   // Tell the tabs who is on screen now.
   syncActive();
+  // And the activity manager: it leaves out the side pill of the tab on screen.
+  window.dispatchEvent(new Event("tab-changed"));
 }
 
 // A dock button was pressed (mouse or keyboard): choose that tab, then fold the capsule again (the choice is made).

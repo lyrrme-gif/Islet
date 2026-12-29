@@ -203,6 +203,7 @@ function finish(): void {
 // Tell the manager about this activity. priority is a FUNCTION (priorityNow), so it follows the situation. waits: true = if something stronger takes the island, it stays alive as a side pill. ms: null = the code below gives the time for each kind. side = the small form. onEnd = the time is over: forget what was shown.
 registerActivity({
   id: "shazam",
+  tab: "home", // a click on its pill opens this tab
   priority: priorityNow,
   waits: true,
   ms: null,

@@ -210,6 +210,7 @@ function sync(): void {
 // Tell the manager about this activity. priority is a FUNCTION (priorityNow), so it follows the situation. waits: true = if something stronger takes the island, the recording stays alive as a side pill. ms: null = it stays until it ends. side = the small form. onEnd = when the activity ends (the chip's time is over), forget the chip and look again: a new recording may already run.
 registerActivity({
   id: "record",
+  tab: "record", // a click on its pill opens this tab
   priority: priorityNow,
   waits: true,
   ms: null,

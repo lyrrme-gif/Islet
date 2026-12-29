@@ -86,7 +86,7 @@ import { initMusic, testMusic } from "./popups/music";
 import { initBlackSwell } from "./glass/blackSwell";
 
 // Bring in the tab system (initTabs) and the tabs themselves (Home, Timer). New tabs are added to the list in the initTabs call below.
-import { initTabs, setTabOptions } from "./tabs/tabs";
+import { initTabs, setTabOptions, setTab, hasTab } from "./tabs/tabs";
 import { homeTab } from "./home/home";
 import { timerTab } from "./tabs/timer";
 // The To-do tab (a list with ticks; its list is kept in src/tabs/todoStore.ts).
@@ -242,7 +242,7 @@ void initWallpaperBoot();
 initWallpaperMusic();
 initLockscreenMusic();
 // Start the activity manager: from now on pop-ups can take the island (each pop-up file registers itself with it).
-initActivities();
+initActivities({ has: hasTab, set: setTab });
 // Start the volume pop-up: from now on a change of the speaker volume or mute shows on the island.
 initVolume();
 
