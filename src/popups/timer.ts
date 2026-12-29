@@ -119,8 +119,8 @@ function priorityNow(): number {
   if (kind === "alert") return 45;
   // The last minute.
   if (current && urgent(current)) return 35;
-  // A timer that just runs.
-  return 10;
+  // A timer that just runs (above music, below a call).
+  return 18;
 }
 
 // The colour mood of the pill: "alert" and "urgent" are amber, a pomodoro break is green, the rest is white.

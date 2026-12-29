@@ -129,6 +129,7 @@ function isHeld(item: Live): boolean {
   return [...live.values()].some((other) => other.def.answer);
 }
 
+// THE PILL ORDER, strongest first (the numbers live in each popups file): timer "Time's up" 45, recording saved 42, recording 40, Shazam listening 38 / found 36, timer's last minute 35, recording paused 30, Shazam no match 25, Discord call 22, running timer 18, music playing 14, music paused 4.
 // How strong an activity is right now. One WITHOUT a small form is always stronger (1000 + priority), as before. One WITH a small form uses its priority, plus 500 when the person pinned it by clicking its side pill.
 function rank(item: Live): number {
   // No small form: always above the ones that have one.

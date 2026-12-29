@@ -283,7 +283,7 @@ function tapSide(x: number, y: number): boolean {
 }
 
 // Tell the manager about this pill. priority 5: under EVERY music state (playing 20, paused 6), so music always takes the main pill and Discord becomes a side pill (two faces and a mic button) beside it (user, 2026-12-12). It is also under a plain timer (10), which has a small form too. The pop-ups, game mode and downloads have no small form, so they still cover it. waits: true = it stays alive as a side pill and comes back afterwards. ms: null = it stays as long as you are in the voice channel.
-registerActivity({ id: "discord", priority: 5, waits: true, ms: null, element: box, size, side: { element: sideBox, width: sideWidth, height: sideHeight, tap: tapSide } });
+registerActivity({ id: "discord", priority: 22, waits: true, ms: null, element: box, size, side: { element: sideBox, width: sideWidth, height: sideHeight, tap: tapSide } });
 
 // Decide whether the pill should be on the island right now, and show or hide it.
 function refresh(): void {
