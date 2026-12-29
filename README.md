@@ -34,6 +34,38 @@ Built with Tauri 2, TypeScript and Rust. Windows only.
   </tr>
 </table>
 
+<div align="center">
+
+<img src="docs/screenshots/music-pill.png" alt="The music pill opened on hover with previous, pause and next buttons" width="420">
+
+<b>Music pill</b>: hover for the controls
+
+### Desktop widgets
+
+<img src="docs/screenshots/widget-music.png" alt="Glass music widget on the desktop" width="420">
+
+<b>Music</b>: cover, time line and controls on glass
+
+<img src="docs/screenshots/widget-day.png" alt="Large spaced day name with date and time" width="560">
+
+<b>Day</b>: the day, date and time
+
+<img src="docs/screenshots/widget-wave.png" alt="A white sound wave widget" width="560">
+
+<b>Wave</b>: moves with your music
+
+### Windows taskbar looks
+
+<img src="docs/screenshots/taskbar-frost.png" alt="The Windows taskbar with the Frost look, in two rounded pieces" width="900">
+
+<b>Frost</b>
+
+<img src="docs/screenshots/taskbar-glass.png" alt="The Windows taskbar with the Glass look" width="900">
+
+<b>Glass</b>
+
+</div>
+
 ## Features
 
 ### The island
@@ -57,6 +89,7 @@ Pop-ups and pills appear when something happens, and they stack as side pills wh
 - A music pill with album art, a wave, and the song name, placed where you like.
 - Synced lyrics from several sources, shown line by line or word by word.
 - A Music tab with cover-colored backgrounds, a sound spectrum and a look per theme.
+- When Windows gives no album cover, Islet looks it up in Apple's public music search by song and artist.
 
 ### Tabs and dock
 - **Home** (movable widgets, including a clock and a calendar), **Music**, **Timer**, **Clipboard**, **Record** (OBS), **To-do**, **Controls** and **Wallpaper**.
@@ -66,6 +99,16 @@ Pop-ups and pills appear when something happens, and they stack as side pills wh
 ### Shortcuts and docks on the screen edges
 - Small **shortcut pills** next to the closed island.
 - **Edge docks**: one on the left for your apps, one on the right for island functions. Drop a file on the right one to save it as a Clipboard card.
+
+### Clipboard
+Drop files on the Clipboard tab to keep them as cards, sort them into folders, and drag a card back out to the desktop, a folder or another app.
+
+### Desktop widgets and Windows looks
+- Glass widgets on the desktop: music, sound wave, day and prayer times.
+- Optional Glass, Frost or Clear looks for the real Windows taskbar, Start menu and search.
+
+### WhatsApp (optional)
+Link it with a QR code to see messages on the island and reply with text, files or voice.
 
 ### Live wallpaper
 Play a video or picture behind your desktop icons. It pauses on battery, during games and on the lock screen, and the lock screen can show the same picture.
@@ -94,7 +137,7 @@ Or just double-click `Start_Islet.bat`. It installs the tools on the first run a
 Right-click the tray icon to open **Settings**. Optional pieces:
 - **Voice and AI**: Settings > Engine, paste a key and press Test connection.
 - **Recording tab**: needs [OBS Studio](https://obsproject.com) with its WebSocket server on.
-- **Discord pill**: add your Discord app's client id and secret in Settings > Discord.
+- **Discord pill**: sign in from Settings > Discord and press Authorize.
 
 Your settings and data stay on your computer. A backup file is written automatically, so a settings reset does not lose your layout.
 
@@ -120,4 +163,4 @@ SETTINGS.md          the running list of every setting
 
 ## Status
 
-Islet started as a learning project and grows one small step at a time. It runs from source (`npm run tauri dev`); there is no installer yet. The screenshots above are rendered from the page in a browser, so values that come from Windows (battery, Wi-Fi, now playing) show placeholders there. On a real PC they are live.
+Islet started as a learning project and grows one small step at a time. It runs from source (`npm run tauri dev`); there is no installer yet. Some screenshots above are rendered from the page in a browser with placeholder or sample values. On a real PC they are live.
