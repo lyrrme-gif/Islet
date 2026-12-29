@@ -143,6 +143,7 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 |---|---|---|---|
 | Music pill on / off | choice | on | NOW (musicPill; album picture + "Title · Artist" + wave while any app plays) |
 | Music only (hide videos) | choice | on | NOW (musicOnly) |
+| Music tab: app icon on the cover | choice | on | NOW (musicAppIcon) |
 | Show browsers | choice | on | NOW (musicBrowsers) |
 | Per-app list (every app that ever played, switch single apps off; browsers as a group) | list | all on | NOW (musicList.ts, musicPanel.ts) |
 | Placement of art / wave / text: PREVIEW PILL in Settings > Music, drag the parts to left / middle / right or out to remove (no drop-downs) | drag and drop | art left, text middle, wave right | NOW (musicArtPlace, musicTextPlace, musicWavePlace) |

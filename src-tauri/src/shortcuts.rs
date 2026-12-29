@@ -42,7 +42,7 @@ pub fn media_app_icon(app: String) -> Option<String> {
     // Some players (Spotify from its website) are named by their file name only, so ask the running program where its file is.
     let path = if app.to_lowercase().ends_with(".exe") { running_path(&app) } else { None };
     // The full path when we found one, else the name as Windows gave it.
-    crate::icon::icon_data_url(path.as_deref().unwrap_or(&app))
+    crate::icon::icon_data_url_large(path.as_deref().unwrap_or(&app))
 }
 
 // The full file path of a running program, found by its file name (None = it is not running or Windows will not say).
