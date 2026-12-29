@@ -555,6 +555,9 @@ function dropCard(sourceId: number, target: HTMLElement): void {
   paint();
 }
 
+// True while a card is being dragged out of the island as a real file (the drop hook below then ignores it).
+let draggingOut = false;
+
 // The mouse went down on a file card: if it then moves, the card is being dragged.
 function startCardDrag(event: PointerEvent, box: HTMLElement, id: number): void {
   // Left button only.
@@ -577,6 +580,21 @@ function startCardDrag(event: PointerEvent, box: HTMLElement, id: number): void 
       ghost.style.width = `${rect.width}px`;
       ghost.style.height = `${rect.height}px`;
       document.body.appendChild(ghost);
+    }
+    // Out of the island: the card becomes a real file drag, which Windows carries from here.
+    const island = document.getElementById("notch")?.getBoundingClientRect();
+    if (island && (e.clientX < island.left - 12 || e.clientX > island.right + 12 || e.clientY < island.top - 12 || e.clientY > island.bottom + 12)) {
+      // Windows takes the mouse now, so this page will not hear the release: tidy up here.
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      ghost.remove();
+      if (target) delete target.dataset.over;
+      draggingOut = true;
+      invoke("clipboard_drag_out", { id })
+        .catch((error) => note(String(error)))
+        .finally(() => (draggingOut = false));
+      return;
     }
     // Keep the copy under the same point of the mouse.
     ghost.style.left = `${e.clientX - (startX - rect.left)}px`;
@@ -622,8 +640,8 @@ function makeCard(card: Card, fresh: boolean): HTMLElement {
   box.dataset.cat = category;
   // Its id, so a drop can tell which card it landed on.
   box.dataset.card = String(card.id);
-  // Dragging works in the normal row only (not while picking, not inside a folder).
-  if (!selecting && !currentFolder()) box.addEventListener("pointerdown", (event) => startCardDrag(event, box, card.id));
+  // Dragging works unless cards are being picked (inside a folder too, so a file can be pulled out from there).
+  if (!selecting) box.addEventListener("pointerdown", (event) => startCardDrag(event, box, card.id));
   box.dataset.thumb = String(!!card.thumb);
   // The folder it is in (if any).
   const folderId = inFolder.get(card.id);
@@ -879,6 +897,8 @@ function initDrop(): void {
     getCurrentWebview()
       .onDragDropEvent((event) => {
         const payload = event.payload;
+        // Our own card on its way out passes over the island: not a new file.
+        if (draggingOut) return;
         // The file paths come only with "enter", so remember them even while the tab is hidden.
         if (payload.type === "enter") setGhostFiles(payload.paths);
         // Not on screen: ignore everything.

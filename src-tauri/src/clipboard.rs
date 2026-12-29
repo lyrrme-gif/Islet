@@ -1081,12 +1081,42 @@ pub fn clipboard_clear() {
     publish();
 }
 
+// A card is pulled out of the island: start a real Windows file drag, so the file can be dropped on the desktop, in a folder or in another app. It is always a COPY (the card keeps its file). The answer comes when the drag is over.
+#[tauri::command]
+pub async fn clipboard_drag_out(window: tauri::WebviewWindow, id: u64) -> Result<(), String> {
+    // The card's files that still exist.
+    let files: Vec<PathBuf> = lock().items.iter().find(|i| i.id == id).map(|i| i.files.iter().map(PathBuf::from).filter(|f| f.exists()).collect()).unwrap_or_default();
+    if files.is_empty() {
+        return Err("Nothing to drag.".to_string());
+    }
+    // Tell the mouse loop (main.rs) to let go of the mouse, so the window under the cursor can receive the file.
+    crate::DRAG_OUT.store(true, std::sync::atomic::Ordering::SeqCst);
+    // Windows wants a drag to start on the window's own thread; this channel brings the result back.
+    let (done, result) = std::sync::mpsc::channel();
+    let source = window.clone();
+    let started = window.run_on_main_thread(move || {
+        // The small picture that hangs from the cursor: Islet's icon.
+        let picture = drag::Image::Raw(include_bytes!("../icons/32x32.png").to_vec());
+        // This call returns only when the file is dropped or the drag is cancelled.
+        let outcome = drag::start_drag(&source, drag::DragItem::Files(files), picture, |_, _| {}, drag::Options::default());
+        let _ = done.send(outcome.map_err(|error| error.to_string()));
+    });
+    // Wait for the end of the drag.
+    let outcome = match started {
+        Ok(()) => result.recv().unwrap_or_else(|error| Err(error.to_string())),
+        Err(error) => Err(error.to_string()),
+    };
+    // The mouse loop works as usual again.
+    crate::DRAG_OUT.store(false, std::sync::atomic::Ordering::SeqCst);
+    outcome
+}
+
 // Files dropped on the tab: each real file becomes its own card (folders are skipped).
 #[tauri::command]
 pub fn clipboard_add_files(paths: Vec<String>) {
     for path in paths {
-        // Only real files.
-        if !Path::new(&path).is_file() {
+        // Only real files, and never our own copies (a card dragged out and let go on the island again would double itself).
+        if !Path::new(&path).is_file() || is_ours(&path) {
             continue;
         }
         // A new card number.
