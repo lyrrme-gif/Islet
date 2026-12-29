@@ -102,6 +102,8 @@ function paint(): void {
   }
   // Screen readers read the Reset button's name, and its job changes with the mode and the face.
   resetBtn.setAttribute("aria-label", mode === "stopwatch" ? "Reset to zero" : mode === "pomodoro" ? "Back to the first round" : face === "setup" ? `Back to ${defaultMinutes()} minutes` : "Cancel timer");
+  if (face === "run" || face === "paused") resetBtn.setAttribute("aria-label", "Stop timer"); // the button shows a square then
+  resetBtn.title = resetBtn.getAttribute("aria-label")!; // the name under the cursor too
   // Light up the quick choice that matches the chosen length, and grey them out while a timer runs or is paused.
   presetBtns.forEach((btn, i) => {
     btn.dataset.on = String(mode === "timer" && PRESETS[i] === minutes);
@@ -177,7 +179,7 @@ export const timerTab: Tab = {
         </div>
         <div class="tmr-controls">
           <button class="tmr-go" type="button"></button>
-          <button class="tmr-reset" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7L3.5 7.2M3.5 3.5v3.7h3.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="tmr-reset" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><rect class="tmr-stop-icon" x="5" y="5" width="10" height="10" rx="2.5" fill="currentColor"/><path class="tmr-reset-icon" d="M3.5 10a6.5 6.5 0 1 0 2-4.7L3.5 7.2M3.5 3.5v3.7h3.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
       </div>`;
     // Find the parts and remember them.

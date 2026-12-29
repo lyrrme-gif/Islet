@@ -365,3 +365,9 @@
   height: 18px;
   filter: drop-shadow(0 0 0.5px currentColor);
 }
+
+/* While something runs or is paused, the round button is STOP: a red square instead of the arrow. */
+.tmr-stop-icon { display: none; }
+.tmr:is([data-face="run"], [data-face="paused"]) .tmr-stop-icon { display: inline; }
+.tmr:is([data-face="run"], [data-face="paused"]) .tmr-reset-icon { display: none; }
+.tmr:is([data-face="run"], [data-face="paused"]) .tmr-reset { color: #ff6b61; }

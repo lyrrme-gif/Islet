@@ -5,7 +5,7 @@ import { registerActivity, showActivity, endActivity, updateActivity } from "../
 // Bring in getSetting (read a setting) and onSettingChange (hear when a setting changes).
 import { getSetting, onSettingChange } from "../settingsStore";
 // Bring in the timer's state: allRuns / runInfo look at the modes, onTimer tells us about every change, initTimer fills in the default length, the rest turns numbers into text.
-import { allRuns, runInfo, onTimer, initTimer, clockText, stopwatchText, MODE_LABELS, PHASE_LABELS } from "../tabs/timerStore";
+import { allRuns, runInfo, stopMode, onTimer, initTimer, clockText, stopwatchText, MODE_LABELS, PHASE_LABELS } from "../tabs/timerStore";
 // Bring in the types only (they are erased when the page is built).
 import type { RunInfo, Mode, Face } from "../tabs/timerStore";
 
@@ -38,19 +38,38 @@ function ringHtml(): string {
   return `<svg class="tp-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="tp-track" cx="12" cy="12" r="9" /><circle class="tp-arc" cx="12" cy="12" r="9" pathLength="100" transform="rotate(-90 12 12)" /></svg>`;
 }
 
+// The Stop button that both forms show: a small round button with a square.
+function stopHtml(): string {
+  return `<button class="tp-stop" type="button" aria-label="Stop timer" title="Stop"><svg viewBox="0 0 10 10" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="2" fill="currentColor" /></svg></button>`;
+}
+
 // The MAIN form: ring, time, and the name of the mode. It is the box the manager puts inside the island.
 const mainBox = document.createElement("div");
 // Its id, so timer.css can style it.
 mainBox.id = "timer-pill";
 // Its content.
-mainBox.innerHTML = `${ringHtml()}<span class="tp-time"></span><span class="tp-label"></span>`;
+mainBox.innerHTML = `${ringHtml()}<span class="tp-time"></span><span class="tp-label"></span>${stopHtml()}`;
 
 // The SIDE form: ring and time only. The side pills layer puts it in a small black pill.
 const sideBox = document.createElement("div");
 // Its class, so timer.css can style it.
 sideBox.className = "tp-side";
 // Its content.
-sideBox.innerHTML = `${ringHtml()}<span class="tp-time"></span>`;
+sideBox.innerHTML = `${ringHtml()}<span class="tp-time"></span>${stopHtml()}`;
+
+// Stop what the pill shows now.
+function stopShown(): void {
+  if (current) stopMode(current.mode);
+}
+// Main pill: the click stays on the button, so it does not open the island too.
+mainBox.querySelector(".tp-stop")!.addEventListener("click", (event) => { event.stopPropagation(); stopShown(); });
+// Side pill: the pill gets the click place; true = it was on Stop, so the pills do not swap.
+function tapSide(x: number, y: number): boolean {
+  const r = sideBox.querySelector(".tp-stop")!.getBoundingClientRect();
+  if (x < r.left - 3 || x > r.right + 3 || y < r.top - 3 || y > r.bottom + 3) return false; // a little slack around the small button
+  stopShown();
+  return true;
+}
 
 // The pieces that change while the time runs: the two time texts, the name, and the two arcs.
 const timeTexts = [mainBox.querySelector<HTMLElement>(".tp-time")!, sideBox.querySelector<HTMLElement>(".tp-time")!];
@@ -167,16 +186,16 @@ function paint(): void {
 // The size of the island while the timer is the main pill. Wide enough for its content with a little space on both sides; the alert is a bit taller.
 function mainSize(): { width: number; height: number } {
   // The alert: a ring and the message.
-  if (kind === "alert") return { width: Math.max(130, 14 + 22 + 8 + textWidth(shownTime, "700 15px") + 14), height: 44 };
+  if (kind === "alert") return { width: Math.max(130, 14 + 22 + 8 + textWidth(shownTime, "700 15px") + 30 + 10), height: 44 };
   // A running timer: a ring, the time, and the name (if there is one).
   const label = shownLabel ? 8 + textWidth(shownLabel, "500 11px") : 0;
-  return { width: Math.max(130, 14 + 20 + 8 + textWidth(shownTime, "600 15px") + label + 14), height: 36 };
+  return { width: Math.max(130, 14 + 20 + 8 + textWidth(shownTime, "600 15px") + label + 30 + 10), height: 36 };
 }
 
 // The width of the side pill: ring and time with a little space around them.
 function sideWidth(): number {
-  // 10 space, 14 ring, 6 gap, the time, 10 space.
-  return Math.max(62, 10 + 14 + 6 + textWidth(shownTime, "600 11px") + 10);
+  // 10 space, 14 ring, 6 gap, the time, 6 gap, 18 button, 4 space.
+  return Math.max(84, 10 + 14 + 6 + textWidth(shownTime, "600 11px") + 6 + 18 + 4); // then the Stop button
 }
 
 // A short text of everything the manager depends on (the priority and both sizes), to see when something changed and the manager must be told.
@@ -308,7 +327,7 @@ registerActivity({
   ms: null,
   element: mainBox,
   size: mainSize,
-  side: { element: sideBox, width: sideWidth },
+  side: { element: sideBox, width: sideWidth, tap: tapSide },
   onEnd: () => {
     // The alert is over (or the activity was ended on purpose).
     alertMode = null;

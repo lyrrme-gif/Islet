@@ -304,6 +304,17 @@ export function pressReset(): void {
   emit();
 }
 
+// The Stop button on the pill: cancel ONE mode, whichever mode the tab shows. The chosen length stays.
+export function stopMode(which: Mode): void {
+  const r = runs[which]; // that mode's state
+  window.clearTimeout(r.doneTimer); // no alarm any more
+  r.doneTimer = 0;
+  r.face = "setup"; // back to the start
+  r.accMs = 0; // the stopwatch back to zero
+  if (which === "pomodoro") { phase = "focus"; round = 1; } // the first focus round again
+  emit();
+}
+
 // Choose a length (quick choice or scroll). Only the timer mode has one, and only while nothing runs or is paused. After Done, choosing a length goes back to setup.
 export function choose(newMinutes: number): void {
   if (mode !== "timer") return;
