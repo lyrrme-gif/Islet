@@ -204,6 +204,61 @@ fn read_art(thumbnail: Option<windows::Storage::Streams::IRandomAccessStreamRefe
     format!("data:{};base64,{}", mime, STANDARD.encode(bytes))
 }
 
+// After this many looks without a picture (about 4 seconds) the cover is also searched online.
+const ONLINE_AFTER: u32 = 6;
+
+// One line in C:\Users\Public\islet-art.log about where a cover came from or got lost, so the next missing picture can be explained. The file starts again once it passes 100 KB.
+fn art_log(line: &str) {
+    use std::io::Write;
+    let path = "C:\\Users\\Public\\islet-art.log";
+    if std::fs::metadata(path).map(|m| m.len() > 100_000).unwrap_or(false) {
+        let _ = std::fs::remove_file(path);
+    }
+    // The time in seconds since 1970.
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(file, "{now} {line}");
+    }
+}
+
+// Download a picture and turn it into a data URL (empty when that fails).
+fn download_art(url: &str) -> String {
+    use std::io::Read;
+    if url.is_empty() {
+        return String::new();
+    }
+    let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(6)).build();
+    let Ok(answer) = agent.get(url).call() else { return String::new() };
+    let mime = answer.content_type().to_string();
+    let mut bytes = Vec::new();
+    // A cover is far smaller than 3 MB.
+    if !mime.starts_with("image/") || answer.into_reader().take(3_000_000).read_to_end(&mut bytes).is_err() || bytes.is_empty() {
+        return String::new();
+    }
+    format!("data:{};base64,{}", mime, STANDARD.encode(bytes))
+}
+
+// Windows gave no picture: search Apple's public music search on a thread of its own (the worker must not wait for the internet).
+fn online_art(app: String, key: String, title: String, artist: String) {
+    let Some(shared) = SHARED.get().cloned() else { return };
+    std::thread::spawn(move || {
+        let data = download_art(&crate::shazam::find_cover(&title, &artist, true));
+        art_log(&format!("{app} | {key} | online search: {}", if data.is_empty() { "nothing" } else { "found" }));
+        if data.is_empty() {
+            return;
+        }
+        {
+            let mut arts = shared.arts.lock().unwrap();
+            // Only when this song is still the app's song and still has no picture.
+            if !arts.get(&app).map(|(k, d)| k == &key && d.is_empty()).unwrap_or(false) {
+                return;
+            }
+            arts.insert(app.clone(), (key.clone(), data.clone()));
+        }
+        let _ = shared.handle.emit("media-art", MediaArt { app, key, data });
+    });
+}
+
 // Read everything we need about one session. Returns the session facts and the album picture (empty when the song is the same as before and the picture is already known).
 fn read_session(shared: &Shared, session: &Session, current_id: &str) -> Option<MediaSession> {
     // The app id. Without it we cannot tell sessions apart, so skip the session.
@@ -276,6 +331,14 @@ fn read_session(shared: &Shared, session: &Session, current_id: &str) -> Option<
             shared.art_tries.lock().unwrap().insert(app.clone(), (art_key.clone(), tries.saturating_add(1), std::time::Instant::now()));
             // Load the picture (this can take a moment, which is fine on the worker thread).
             let data = read_art(props.Thumbnail().ok());
+            // Write down every look that matters: the first one, and the one that finally brought a picture.
+            if tries == 0 || !data.is_empty() {
+                art_log(&format!("{app} | {art_key} | look {} | {} characters{}", tries + 1, data.len(), if !data.is_empty() && data == old_data { " (same as the song before)" } else { "" }));
+            }
+            // Still nothing after a while: try online, once per song (music only, and only with both names).
+            if data.is_empty() && tries == ONLINE_AFTER && kind != "video" && !artist.trim().is_empty() {
+                online_art(app.clone(), art_key.clone(), title.clone(), artist.clone());
+            }
             // (old_data, the picture of the song before, was worked out above and stays the same while this song plays.)
             // Tell the page only when something is new for this song (a different song, or a different picture than we told before).
             // An empty answer never replaces a picture we already have for this song.

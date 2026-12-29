@@ -215,7 +215,8 @@ fn read_answer(answer: &Value) -> Option<Track> {
 }
 
 // Look the album cover up on Apple's public music search (no key needed) by title and artist. Returns a big picture address, or an empty text when nothing fits or there is no internet. Used for songs whose source gave no cover (the media-session shortcut) and as a second chance when Shazam sent none.
-fn find_cover(title: &str, artist: &str) -> String {
+// "same_artist" = only take a result by the same artist (the player's backup cover: a wrong picture is worse than none).
+pub(crate) fn find_cover(title: &str, artist: &str, same_artist: bool) -> String {
     // Nothing to search for.
     if title.trim().is_empty() {
         return String::new();
@@ -237,7 +238,7 @@ fn find_cover(title: &str, artist: &str) -> String {
     results
         .iter()
         .find(|r| !wanted.is_empty() && r.get("artistName").and_then(Value::as_str).map_or(false, |a| a.to_lowercase().contains(&wanted)) && !picture(r).is_empty())
-        .or_else(|| results.iter().find(|r| !picture(r).is_empty()))
+        .or_else(|| results.iter().find(|r| !same_artist && !picture(r).is_empty()))
         .map(picture)
         .unwrap_or_default()
 }
@@ -343,7 +344,7 @@ pub fn shazam_listen(app: AppHandle, seconds: u32, force_audio: Option<bool>) {
         if result.ok && result.cover.is_empty() {
             // The page shows "finding" while we look.
             let _ = app.emit("shazam-state", "thinking");
-            result.cover = find_cover(&result.title, &result.artist);
+            result.cover = find_cover(&result.title, &result.artist, false);
         }
         // A found song goes into the history.
         if result.ok {
@@ -373,7 +374,7 @@ pub fn shazam_history(app: AppHandle) -> Vec<Track> {
             let mut changed = false;
             for (ts, title, artist) in missing {
                 // Look it up (no lock is held while we wait for the internet).
-                let cover = find_cover(&title, &artist);
+                let cover = find_cover(&title, &artist, false);
                 if cover.is_empty() {
                     continue;
                 }
