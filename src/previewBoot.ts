@@ -86,6 +86,10 @@ export async function startPreview(): Promise<void> {
   const sampleLines = Array.from({ length: 50 }, (_, i) => ({ t: i * 4000, text: words[i % words.length] })); // one line every 4 seconds
   let control: (action: string, positionMs?: number) => string = () => ""; // the pretend player, filled in once the island has started
   const playSample = (status?: string) => { n.music(status); cover("test"); }; // the pretend song with its pretend cover
+  // Made-up wallpapers for the Wallpaper tab: a sky, a sun and two hills, each in its own colours (drawn here, no real files).
+  const scenery = (sky: string, low: string, hill: string, near: string) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#${sky}"/><stop offset="1" stop-color="#${low}"/></linearGradient></defs><rect width="320" height="180" fill="url(#s)"/><circle cx="230" cy="62" r="24" fill="#ffe2a8"/><path d="M0 128Q70 78 150 122T320 108V180H0Z" fill="#${hill}"/><path d="M0 160Q100 118 190 152T320 144V180H0Z" fill="#${near}"/></svg>`);
+  const walls = [["Evening hills", scenery("3b4cca", "ff7ab6", "4a2f7a", "241a4a")], ["Green valley", scenery("2f8cff", "a8f0d8", "1f7a55", "14532d")], ["Warm desert", scenery("9f1239", "ffc46b", "b45f2c", "6b2a1a")], ["Night sea", scenery("0b1030", "2f5fbf", "173a6e", "0c1f40")], ["Soft morning", scenery("8a6cff", "ffd9a0", "7a5a9a", "3f2f66")], ["Ice field", scenery("1d6f8f", "d8f4ff", "7fb8d0", "3a6f8a")]];
+
   const stub = { // stands in for Rust: remembers who listens and hands out made-up numbers
     transformCallback: (run: (event: unknown) => void) => callbacks.push(run) - 1,
     invoke: async (command: string, args?: { event?: string; handler?: number; x?: number; y?: number; w?: number; h?: number }) => {
@@ -98,6 +102,8 @@ export async function startPreview(): Promise<void> {
       if (command === "lyrics_get") setTimeout(() => emit("lyrics", { key: (args as unknown as { key: string }).key, lines: sampleLines, error: false }), 80); // the made-up lyrics arrive a moment later
       if (command === "search_cards") return found[(args as unknown as { kind: string }).kind] ?? found.web; // made-up search results
       if (command === "controls_get") return { brightness: 70, volume: 45, muted: false, wifi: true, bluetooth: true, night_light: false, focus: false, power_mode: 1, plugged: false, charging: false, battery: 76 }; // made-up switches for the Controls tab
+      if (command === "wallpaper_list") { const video = (args as unknown as { kind: string }).kind === "video"; return walls.map(([name], i) => ({ name: name + (video ? ".mp4" : ".jpg"), path: "sample:" + i, size: i + 1 })); } // the made-up files of the Wallpaper tab
+      if (command === "wallpaper_thumb") return walls[Number((args as unknown as { path: string }).path.split(":")[1])]?.[1] ?? null; // and their small pictures
       if (command === "screen_list") return ["Screen 1"]; // one pretend screen for the Wallpaper tab
       if (command === "media_app_icon") return sampleIcon; // the pretend song has no real app: show a sample icon
       if (command === "pc_numbers") return pc; // the PC card asks every second
@@ -119,6 +125,7 @@ export async function startPreview(): Promise<void> {
   const views = await import("./engineTools/views"); // the answer cards
   const { previewSummary } = await import("./engineTools/listen"); // the summary card
   const { showVoiceStatus, hideVoiceStatus } = await import("./popups/voiceStatus"); // Listening, Thinking ...
+  const { getSetting, setSetting } = await import("./settingsStore"); // to pretend a folder is chosen
   const timer = await import("./tabs/timerStore"); // to start and stop a sample timer
   const { testRecordPill } = await import("./popups/record"); // the sample recording pill
   const { box: whatsappBox } = await import("./popups/whatsapp"); // a click on it opens the reply bar
@@ -158,7 +165,7 @@ export async function startPreview(): Promise<void> {
     music: [["Playing", () => playSample()], ["Paused", () => playSample("paused")], ["Music tab", musicTab]],
     gamemode: [["In a game", () => n.gamemode()]],
     discord: [["Voice call", () => n.discord(4)]],
-    tabs: [["Home", tab("home")], ["Music", musicTab], ["Timer", tab("timer")], ["Clipboard", tab("clipboard")], ["To-do", tab("todo")], ["Record", tab("record")], ["Controls", tab("controls")], ["Wallpaper", tab("wallpaper")], ["Music pill", () => playSample()], ["Timer pill", timerPill], ["Recording pill", () => testRecordPill("run")], ["Shazam pill", shazam]],
+    tabs: [["Home", tab("home")], ["Music", musicTab], ["Timer", tab("timer")], ["Clipboard", tab("clipboard")], ["To-do", tab("todo")], ["Record", tab("record")], ["Controls", tab("controls")], ["Wallpaper", () => { if (!getSetting("wallpaperFolder")) setSetting("wallpaperFolder", "Wallpapers"); tab("wallpaper")(); }], ["Music pill", () => playSample()], ["Timer pill", timerPill], ["Recording pill", () => testRecordPill("run")], ["Shazam pill", shazam]],
     home: [["Home", tab("home")]],
     clipboard: [["Clipboard tab", tab("clipboard")]],
     timer: [["Timer tab", tab("timer")], ["Timer pill", timerPill]],
