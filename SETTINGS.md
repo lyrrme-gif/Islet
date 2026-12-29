@@ -149,7 +149,7 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 | Per-app list (every app that ever played, switch single apps off; browsers as a group) | list | all on | NOW (musicList.ts, musicPanel.ts) |
 | Placement of art / wave / text: PREVIEW PILL in Settings > Music, drag the parts to left / middle / right or out to remove (no drop-downs) | drag and drop | art left, text middle, wave right | NOW (musicArtPlace, musicTextPlace, musicWavePlace) |
 | Album art style: plain cover / cover with a record sliding out behind it (spins, slides back in when paused) / round record with the cover as its label (spins) | choice | plain cover | NOW (musicArtStyle = rounded / sleeve / label; pill reads data-art) |
-| Wave style: equalizer (bottom, thin, faster) / flowing sine line / pulse (breathing dot with ripples) | choice | sine | NOW (musicWaveStyle = equalizer / sine / pulse; pill reads data-wave) |
+| Wave style: bars (middle) / equalizer (bottom, thin, faster) / flowing sine line / pulse (breathing dot with ripples) | choice | bars | NOW (musicWaveStyle = bars / equalizer / sine / pulse; pill reads data-wave) |
 | Center text = song name / lyrics / nothing; lyrics: whole line / word by word / word by word with dim line | choices | song name | PLANNED (M5) |
 - Music > Text shows (musicText): Song name | Lyrics (built, M5e). Default Lyrics since 2026-12-16 (with Music tab buttons = White play button and time line = Flowing wave, the user's pick).
 - Music > Lyrics style (musicLyricStyle): Whole line | Word by word | Word by word, dim line (built, M5f).

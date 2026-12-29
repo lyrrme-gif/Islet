@@ -65,7 +65,7 @@ const SIDE = 14;
 // How wide the album part is for each art style (the cover plus the record that sticks out). style.css uses the same numbers. Unknown style = plain cover.
 const ART_WIDTH: Record<string, number> = { rounded: 24, sleeve: 34, label: 30 };
 // How wide the wave is for each wave style (style.css uses the same numbers). Unknown style = 18.
-const WAVE_WIDTH: Record<string, number> = { equalizer: 18, sine: 22, pulse: 14 };
+const WAVE_WIDTH: Record<string, number> = { bars: 18, equalizer: 18, sine: 22, pulse: 14 };
 // The space between the picture, the text and the wave.
 const GAP = 10;
 // The most width the text may take; longer titles get "..." at the end.
@@ -428,7 +428,7 @@ function paint(): void {
   // Lyrics slide instead of ending in three dots (song names keep the dots).
   text.classList.toggle("lyric", currentLine(shown) !== "");
   lightWords();
-  // The look of the album picture and of the wave: style.css reads these two words (data-art = rounded / circle / sharp / vinyl, data-wave = equalizer / sine / pulse). Written only when different, so nothing restarts.
+  // The look of the album picture and of the wave: style.css reads these two words (data-art = rounded / circle / sharp / vinyl, data-wave = bars / equalizer / sine / pulse). Written only when different, so nothing restarts.
   const artStyle = String(getSetting("musicArtStyle"));
   // Same word as before: skip the write.
   if (box.dataset.art !== artStyle) box.dataset.art = artStyle;

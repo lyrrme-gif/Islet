@@ -13,6 +13,7 @@ export async function startPreview(): Promise<void> {
       return { readyState: 0, send() {}, close() {} }; // OBS: a line that never connects, so no real recording shows
     },
   });
+  let waiting = 0; // the scene that is about to start (so changing page can cancel it)
   let current = "island"; // the settings page being previewed
   const forced = (): Record<string, string | number> => ({ // what the preview changes in your settings (only in this frame, never saved)
     voiceStatusPlace: "island", // the voice states show on the pill, never as subtitles
@@ -163,7 +164,8 @@ export async function startPreview(): Promise<void> {
       closeForDrop();
       hideVoiceStatus(); // forget the voice state shown before
       emit("cursor-pos", [0, 500]);
-      setTimeout(list(page)[index][1], 350);
+      clearTimeout(waiting); // a scene still waiting from the page before must not start on this one
+      waiting = window.setTimeout(list(page)[index][1], 350); // start this scene
     },
   });
 }
