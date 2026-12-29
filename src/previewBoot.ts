@@ -67,6 +67,9 @@ export async function startPreview(): Promise<void> {
   const pc = { cpu: 23, ramUsed: 9.4, ramTotal: 16, uptimeMin: 194, drives: [{ name: "C:", used: 180, total: 256 }, { name: "D:", used: 410, total: 1000 }], battery: { percent: 76, plugged: false, minutes: 205 } }; // made-up PC numbers for the answer cards
   const apps = { cpu: [{ name: "Browser", percent: 18 }, { name: "Spotify", percent: 6 }, { name: "Discord", percent: 3 }], gpu: [{ name: "Browser", percent: 12 }, { name: "Desktop", percent: 4 }] }; // made-up busiest apps
   let got = 0, sent = 0; // made-up network byte counters, they only grow
+  const sampleIcon = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.500" fill="#8a6cff"/><path d="M10 16V7l7-1.500v9" fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8.500" cy="16" r="2" fill="#fff"/><circle cx="15.500" cy="14.500" r="2" fill="#fff"/></svg>'); // a made-up app icon (a purple dot with notes)
+  const sampleCover = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#ff7ab6"/><stop offset="1" stop-color="#3b4cca"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><circle cx="84" cy="38" r="18" fill="#ffd9a0"/></svg>'); // a made-up album cover
+  const playSample = (status?: string) => { n.music(status); emit("media-art", { app: "test", key: "test", data: sampleCover }); }; // the pretend song with its pretend cover
   const stub = { // stands in for Rust: remembers who listens and hands out made-up numbers
     transformCallback: (run: (event: unknown) => void) => callbacks.push(run) - 1,
     invoke: async (command: string, args?: { event?: string; handler?: number; x?: number; y?: number; w?: number; h?: number }) => {
@@ -75,6 +78,7 @@ export async function startPreview(): Promise<void> {
         region = { x: args!.x!, y: args!.y!, w: args!.w!, h: args!.h! }; // remember it
         setTimeout(() => emit("glass:frame", null), 60); // and say a picture is ready
       }
+      if (command === "media_app_icon") return sampleIcon; // the pretend song has no real app: show a sample icon
       if (command === "pc_numbers") return pc; // the PC card asks every second
       if (command === "top_apps") return apps; // the top apps card too
       if (command === "net_bytes") return [(got += 900000 + Math.random() * 2500000), (sent += 100000 + Math.random() * 500000)]; // the network card too
@@ -120,7 +124,7 @@ export async function startPreview(): Promise<void> {
     edge: [["Your docks", rest]], // the two real docks
     idle: [["Your closed pill", rest]],
     popups: [["Volume", () => n.volume(0.6, false)], ["Brightness", () => n.brightness(0.8)], ["Bluetooth", () => n.bluetooth("WH-1000XM5", true)], ["Charging", () => n.power("charging", 0.54)], ["Wi-Fi", () => n.wifi("Home", true)], ["Caps Lock", () => n.lockkey(true)], ["Prayer", () => n.alert("prayer")], ["Message", () => n.notification("WhatsApp", "Sara", "See you at 6?")], ["Download", () => n.download("video.mp4")]],
-    music: [["Playing", () => n.music()], ["Paused", () => n.music("paused")], ["Music tab", () => { n.music(); tab("music")(); }]],
+    music: [["Playing", () => playSample()], ["Paused", () => playSample("paused")], ["Music tab", () => { playSample(); tab("music")(); }]],
     gamemode: [["In a game", () => n.gamemode()]],
     discord: [["Voice call", () => n.discord(4)]],
     tabs: [["Home", tab("home")], ["Controls", tab("controls")], ["To-do", tab("todo")]],
