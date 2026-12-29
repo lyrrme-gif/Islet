@@ -297,6 +297,8 @@ function slideLine(): void {
   const step = () => {
     // How far the text sticks out.
     const extra = text.scrollWidth - text.clientWidth;
+    // The line fits, so there is nothing to slide: stop asking for frames. (A width of 0 means the text is not on screen yet, so keep going.)
+    if (text.clientWidth > 0 && extra <= 0) return;
     // Wait a moment at the start, arrive a little before the end.
     const done = Math.min(1, Math.max(0, (positionNow(session) + LEAD_MS - line.t - 600) / Math.max(500, total - 1200)));
     text.scrollLeft = Math.max(0, extra) * done;

@@ -3,7 +3,7 @@
 import { createAura, auraLook } from "../tabs/musicAura"; // the shared drawing (soft blobs / Lyra glow), cut to the island shape
 import { soundLevel, createBeat } from "../soundLevel"; // the shared loudness and a beat detector
 import { audioWatch } from "../audioWatch"; // asks Rust for the sound feed only while we need it
-import { getSetting } from "../settingsStore"; // reads a saved setting
+import { getSetting, onSettingChange } from "../settingsStore"; // reads a saved setting, and tells us when one changes
 import type { Palette } from "../tabs/coverColour"; // the two cover colours
 
 // "rgb(12, 34, 56)" (how music.ts stores the colour on the pill) -> [12, 34, 56]. Anything unreadable -> null.
@@ -20,9 +20,9 @@ export function initPillWash(box: HTMLElement): void {
   const draw = createAura(canvas, () => auraLook(getSetting("musicPillGlow")), { strength: 0.8, quiet: 0.8 }); // the drawing function; the look is read on every frame, so a change in Settings shows at once
   const nextBeat = createBeat(); // this pill's own beat detector
   let last = 0; // time of the previous frame
+  let resting = true; // true = no next frame is asked for (the glow is Off, so there is nothing to draw)
 
   function frame(time: number): void {
-    requestAnimationFrame(frame); // call again on the next screen frame
     const dt = Math.min(50, Math.max(0, time - last)); // milliseconds since the last frame (capped)
     last = time; // remember
     const mode = auraLook(getSetting("musicPillGlow")); // aura / glow / off
@@ -30,11 +30,18 @@ export function initPillWash(box: HTMLElement): void {
     const shown = mode !== "off" && !!island && box.classList.contains("on") && island.dataset.mode !== "open"; // the glow is wanted: the setting is on, the pill is showing and the island is closed
     if (canvas.hasAttribute("data-on") !== (mode !== "off")) canvas.toggleAttribute("data-on", mode !== "off"); // show the canvas only while the setting is on (off = display: none, no cost)
     audioWatch("pillGlow", shown); // the sound feed runs only while the glow is on screen (its own name, so it never switches off the pill's bars)
-    if (mode === "off") return; // nothing to draw
+    if (mode === "off") { resting = true; return; } // nothing to draw: ask for no more frames until the setting changes
+    requestAnimationFrame(frame); // the glow is on: call again on the next screen frame
     const a = readRgb(box.style.getPropertyValue("--mu-a")), b = readRgb(box.style.getPropertyValue("--mu-b")); // the cover colours (empty until the cover is measured)
     const palette: Palette | null = shown && a && b ? { a, b } : null; // no colours = the glow fades out and then costs nothing
     const beat = nextBeat(time, dt, true, !!palette); // the beat (only with colours)
     draw({ time, playing: true, level: soundLevel(), beat, palette }); // paint one frame
   }
-  requestAnimationFrame(frame);
+  function wake(): void { // start the loop again
+    if (!resting) return; // it is already running: never start a second one
+    resting = false; // running now
+    requestAnimationFrame(frame); // the first frame
+  }
+  onSettingChange((id) => { if (id === "musicPillGlow") wake(); }); // the glow setting changed (also from the settings window)
+  wake(); // one first frame at start
 }
