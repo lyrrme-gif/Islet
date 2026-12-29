@@ -3,7 +3,7 @@
 // Bring in the island's state, to know if it is open (an open island has no room for pop-ups).
 import { state } from "./state";
 // Bring in setActivitySize: it makes the island glide to the size of the pop-up (and back when it is over).
-import { closeForDrop, openIsland, setActivitySize } from "./notch";
+import { closeForDrop, setActivitySize } from "./notch";
 // Bring in the side pills: the small pills beside the main pill (sidepills.ts draws them, we only say which ones should exist).
 import { initSidePills, setSidePills } from "./sidepills";
 
@@ -313,8 +313,9 @@ export function initActivities(tabAccess: Tabs): void {
   window.addEventListener("notch-mode-changed", render);
   // Start the side pills; a click on one pins that activity.
   initSidePills((id) => { // a click on a side pill
-    const tab = live.get(id)?.def.tab; // does it have a tab?
-    if (tab && tabs?.has(tab)) { openIsland(); tabs.set(tab); } // yes: open the island on it
-    else { pinActivity(id); closeForDrop(); } // no: make it the main pill, and close an open island so it can be seen
+    if (state.mode !== "open") return pinActivity(id); // closed island: it swaps places with the main pill
+    const tab = live.get(id)?.def.tab; // open island: there is no main pill to swap with
+    if (tab && tabs?.has(tab)) tabs.set(tab); // so go to its tab
+    else { pinActivity(id); closeForDrop(); } // no tab: make it the main pill and close, so it can be seen
   });
 }
