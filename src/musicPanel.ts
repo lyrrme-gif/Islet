@@ -53,3 +53,26 @@ export function makeMusicPanel(): HTMLElement {
   // Done.
   return panel;
 }
+
+// A short explanation of the lyrics, shown at the very bottom of the Music page. The facts come from src-tauri/src/lyrics.rs and lyrics_words.rs.
+export function makeLyricsInfo(): HTMLElement {
+  // The same box as the app list, so it looks the same.
+  const panel = make("div", "games");
+  // Its title.
+  panel.append(make("div", "games-title", "How lyrics work"));
+  // One short paragraph per question.
+  for (const words of [
+    // What happens when a song starts.
+    "When a song plays, Islet searches for it online by its title, artist, album and length, then follows the player's position to light up the right line.",
+    // Where the lines come from.
+    "Lines come from LRCLIB (lrclib.net, free and open). If it is slow or has no timed lines, NetEase Cloud Music is asked too.",
+    // Where the word times come from.
+    "Word by word timing comes from Apple Music (through the lyrics.paxsenix.org service), Kugou and NetEase. When none has it, Islet can guess it (Guess word timing).",
+    // What is kept.
+    "Found lyrics are saved on this PC (%APPDATA%\\Islet\\lyrics). A song with no lyrics is searched again after a few days.",
+    // How to fix wrong timing.
+    "These are free services, so some songs are missing or out of time. Move all songs with Lyrics timing, or one song with Later / Earlier on the Music tab.",
+  ]) panel.append(make("div", "help", words));
+  // Done.
+  return panel;
+}

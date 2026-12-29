@@ -18,7 +18,7 @@ import { makeGamesPanel } from "./gamesPanel";
 // Bring in onGamesChange: it calls us when the game list changes, here or in the island window.
 import { onGamesChange } from "./gameList";
 // Bring in the app list panel of the Music page, and the function that tells us when that list changes.
-import { makeMusicPanel } from "./musicPanel";
+import { makeMusicPanel, makeLyricsInfo } from "./musicPanel";
 // Bring in onAppsChange.
 import { onAppsChange } from "./musicList";
 // Bring in how the settings are arranged in cards and which control each one gets.
@@ -533,7 +533,7 @@ function renderPage(): void {
   // The Game mode page also holds the list of games, under the settings (it redraws this page when it needs to show something new).
   if (currentSection === "gamemode") rows.append(makeGamesPanel(renderPage));
   // The Music page also holds the list of apps.
-  if (currentSection === "music") rows.append(makeMusicPanel());
+  if (currentSection === "music") rows.append(makeMusicPanel(), makeLyricsInfo()); // and, last, how the lyrics work
 }
 
 // Draw everything.
