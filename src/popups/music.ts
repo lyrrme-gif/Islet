@@ -3,6 +3,7 @@
 // It has its own box and tells the activity manager (activities.ts) about itself; it never touches any other pop-up. Placement (left / middle / right), styles and lyrics come in later steps (M3-M5).
 
 // Bring in listen: it lets this page hear the messages the Rust side sends.
+import { appIconFor } from "../appIcon"; // the icon of the app or website that plays
 import { listen } from "@tauri-apps/api/event";
 // Bring in invoke: it calls a command written in Rust (here "media_snapshot", to get what is already playing when the page starts).
 import { invoke } from "@tauri-apps/api/core";
@@ -84,7 +85,7 @@ const box = document.createElement("div");
 // Give it an id, so style.css can style it.
 box.id = "music-popup";
 // Its content: the album part (a wrapper with a record behind and the cover with its image inside), the text (title on top), and the wave (4 small elements the css draws as bars, a line or ripples). paint() fills them.
-box.innerHTML = '<div class="mu-artwrap"><i class="mu-disc"></i><div class="mu-art"><img alt=""></div></div><span class="mu-text"></span><div class="mu-wave"><i></i><i></i><i></i><i></i></div>';
+box.innerHTML = '<div class="mu-artwrap"><i class="mu-disc"></i><div class="mu-art"><img alt=""></div><i class="mu-app"></i></div><span class="mu-text"></span><div class="mu-wave"><i></i><i></i><i></i><i></i></div>';
 // The whole album part: record behind + cover. This is the part the user moves between the places.
 const artWrap = box.querySelector<HTMLElement>(".mu-artwrap")!;
 // The cover box (it shows a grey square with a note while there is no picture).
@@ -389,10 +390,19 @@ function arrange(): void {
   if (text.style.width !== width) text.style.width = width;
 }
 
+// The icon for the pill's cover (empty when the setting is off or there is none yet). 12 = the .mu-app size in style.css.
+function pillIcon(s: Session): string {
+  return getSetting("musicPillAppIcon") === "on" ? appIconFor(s.app, s.title, 12, refresh) : "";
+}
+
 // Put the chosen session onto the pill.
 function paint(): void {
   // Nothing to draw without a session.
   if (!shown) return;
+  // The playing app's icon on the cover's corner, when its setting is on.
+  const badge = box.querySelector<HTMLElement>(".mu-app")!;
+  const icon = pillIcon(shown);
+  badge.style.backgroundImage = icon ? `url("${icon}")` : "";
   // Put the parts where the user wants them.
   arrange();
   // The words in the middle (written only when they really changed, so a repeated message does nothing).
@@ -523,7 +533,7 @@ function refresh(): void {
   // The picture that belongs to this song (its length is enough to tell "has / has not / another picture").
   const art = arts.get(shown.app);
   // Everything that changes what is drawn: the song, play / pause, the picture, and where the three parts are.
-  const key = [label(shown), visibleText(shown), getSetting("musicLyricStyle"), shown.app, shown.title, shown.artist, shown.status, art && art.key === shown.art_key ? art.data.length : 0, ...parts.map(([, id]) => getSetting(id)), getSetting("musicArtStyle"), getSetting("musicWaveStyle")].join("|");
+  const key = [label(shown), visibleText(shown), getSetting("musicLyricStyle"), shown.app, shown.title, shown.artist, shown.status, art && art.key === shown.art_key ? art.data.length : 0, ...parts.map(([, id]) => getSetting(id)), getSetting("musicArtStyle"), getSetting("musicWaveStyle"), pillIcon(shown)].join("|");
   // Nothing new to draw: leave the pill (and its running wave) alone.
   if (key === lastKey) {
     // Same line: only light the next word (and keep a sliding line in step).

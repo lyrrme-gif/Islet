@@ -241,6 +241,8 @@ export const SETTINGS: Setting[] = [
   { id: "musicLyricSave", section: "music", label: "Save lyrics", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Keep found lyrics on this PC, so a song is only searched once. Off = nothing new is saved; lyrics saved before stay and are still used." },
   // The playing app's icon on the Music tab's cover.
   { id: "musicAppIcon", section: "music", label: "Music tab: app icon", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Shows the icon of the app that is playing on the corner of the cover." },
+  // The same icon on the small closed pill.
+  { id: "musicPillAppIcon", section: "music", label: "Music pill: app icon", kind: "choice", default: "off", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Shows the icon of the app or website that is playing on the pill's cover." },
   // Guess word times for lines that have none.
   { id: "musicLyricGuess", section: "music", label: "Guess word timing", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "For songs without word timing, spread the words over the line. It is a guess, so it can be a bit early or late. Off = show those lines whole." },
   // Where the wave sits in the music pill.

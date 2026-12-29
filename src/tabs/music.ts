@@ -1,6 +1,7 @@
 // music.ts: the Music tab. Player on the left; the Lyrics button widens the island and shows the lyrics on the right.
 import type { Tab } from "./tabs"; // what a tab must provide
 import { musicNow } from "../popups/music"; // the song playing now (shared with the music pill)
+import { appIconFor } from "../appIcon"; // the icon of the app or website that plays
 import { songShift, setSongShift, SHIFT_STEP } from "../lyricsTiming"; // earlier / later for one song
 import { invoke } from "@tauri-apps/api/core"; // calls a Rust function
 import { setOpenExtraWidth } from "../notch"; // makes the open island wider
@@ -88,34 +89,8 @@ function shownPosition(position: number): number { // the song place to draw: th
 
 const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`; // 83000 -> 1:23
 
-const appIcons = new Map<string, string>(); // app id -> its icon (empty = not there yet, or Windows has none)
-// Windows gives a big picture; letting the page squeeze it into the corner looks jagged. So shrink it here, in halves, to exactly the screen pixels it covers.
-async function shrinkIcon(source: string): Promise<string> {
-  const image = new Image(); // the big picture
-  image.src = source;
-  await image.decode(); // wait until it can be drawn
-  const target = Math.round(24 * window.devicePixelRatio); // 24 = the .mt-app size in music.css
-  let from: CanvasImageSource = image; // what the next step copies
-  let size = image.naturalWidth; // its width
-  for (;;) { // one step at a time
-    const next = Math.max(target, Math.ceil(size / 2)); // half, but never below the target
-    const canvas = document.createElement("canvas"); // where this step is drawn
-    canvas.width = canvas.height = next;
-    const pen = canvas.getContext("2d")!;
-    pen.imageSmoothingQuality = "high"; // smooth edges
-    pen.drawImage(from, 0, 0, next, next); // the smaller copy
-    if (next === target) return canvas.toDataURL(); // done
-    from = canvas;
-    size = next;
-  }
-}
-
-function drawAppIcon(app: string): void { // the playing app's icon on the corner of the cover
-  if (app && !appIcons.has(app)) { // ask Windows once per app
-    appIcons.set(app, ""); // asked
-    invoke<string | null>("media_app_icon", { app }).then(async (icon) => { appIcons.set(app, icon ? await shrinkIcon(icon) : ""); draw(); }).catch(() => {}); // draw again when it arrives (nothing in a plain browser)
-  }
-  const icon = getSetting("musicAppIcon") === "off" ? "" : appIcons.get(app); // what we have (nothing when the setting is off)
+function drawAppIcon(app: string, title: string): void { // the playing app's (or website's) icon on the corner of the cover
+  const icon = getSetting("musicAppIcon") === "off" ? "" : appIconFor(app, title, 24, draw); // 24 = the .mt-app size in music.css
   const image = icon ? `url("${icon}")` : ""; // as a css picture
   const badge = find(".mt-app"); // the corner spot
   if (badge.style.backgroundImage !== image) badge.style.backgroundImage = image; // written only when it changes (empty = nothing shows)
@@ -132,7 +107,7 @@ function draw(): void { // copy the current song onto the page
   page.dataset.playing = String(now?.playing ?? false); // stops the spinning when paused
   title.textContent = now?.title ?? "Nothing is playing"; // song name or a hint
   artist.textContent = now?.artist ?? ""; // artist
-  drawAppIcon(now?.app ?? ""); // which app is playing
+  drawAppIcon(now?.app ?? "", now?.title ?? ""); // which app is playing
   if (art.getAttribute("src") !== (now?.art || null)) { // only touch the picture when it changes
     if (now?.art) art.src = now.art; else art.removeAttribute("src"); // new cover or none
     page.style.setProperty("--mt-cover", now?.art ? `url("${now.art.replace(/["\\]/g, "\\$&")}")` : "none"); // the same picture for the label in the middle of the record (music.css, record style); quotes in the address are escaped so the url() stays whole

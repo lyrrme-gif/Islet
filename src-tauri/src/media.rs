@@ -35,6 +35,8 @@ const WINDOWS_TO_UNIX_MS: i64 = 11_644_473_600_000;
 const MAX_ART_TRIES: u32 = 25;
 // How long we wait between two looks for a missing picture, in milliseconds.
 const ART_RETRY_MS: u64 = 700;
+// The wait between looks once the quick looks are used up and there is still no picture.
+const ART_SLOW_MS: u64 = 3000;
 
 // One media session, as the page sees it. "Serialize" lets Tauri turn it into JSON, "Clone" and "PartialEq" let us copy it and compare two of them.
 #[derive(Clone, PartialEq, serde::Serialize)]
@@ -98,7 +100,7 @@ struct Shared {
     // The album pictures we found: app id -> (art key, data URL).
     arts: Mutex<HashMap<String, (String, String)>>,
     // How often we already tried to load the picture of the current song, per app: app id -> (art key, tries). A picture that is missing (the player sends the title first and the picture a moment later) is tried again a few times.
-    art_tries: Mutex<HashMap<String, (String, u32)>>,
+    art_tries: Mutex<HashMap<String, (String, u32, std::time::Instant)>>,
     // true = a picture is still missing or not sure, so the worker must look again soon (even without news from Windows).
     art_retry: Mutex<bool>,
     // The picture of the song BEFORE the current one, per app: app id -> picture. A player often sends the new title while it still hands out the old cover; knowing the old cover lets us see that the picture has not really changed yet.
@@ -250,30 +252,38 @@ fn read_session(shared: &Shared, session: &Session, current_id: &str) -> Option<
     let have = stored.as_ref().map(|(key, data)| key == &art_key && !data.is_empty() && data != &old_data).unwrap_or(false);
     // Is there anything to look at? A session with no title yet has no song, so no picture either.
     if !have && !title.is_empty() {
-        // How many times did we already look for this song's picture? (A new song starts again at 0.)
-        let tries = {
+        // How many times did we already look for this song's picture, and when was the last look? (A new song starts again at 0.)
+        let (tries, last) = {
             let mut all = shared.art_tries.lock().unwrap();
-            let entry = all.entry(app.clone()).or_insert((art_key.clone(), 0));
+            let entry = all.entry(app.clone()).or_insert((art_key.clone(), 0, std::time::Instant::now()));
             if entry.0 != art_key {
-                *entry = (art_key.clone(), 0);
+                *entry = (art_key.clone(), 0, std::time::Instant::now());
             }
-            entry.1
+            (entry.1, entry.2)
         };
-        // Give up after MAX_ART_TRIES looks (a song that really has no picture must not keep us busy forever).
-        if tries < MAX_ART_TRIES {
+        // No picture at all for this song yet: we never give up on it.
+        let empty = stored.as_ref().map(|(key, data)| key != &art_key || data.is_empty()).unwrap_or(true);
+        // The first looks come quickly; a song that still has nothing after them is looked at slowly.
+        let wanted = tries < MAX_ART_TRIES || empty;
+        let pause = if tries < MAX_ART_TRIES { ART_RETRY_MS - 100 } else { ART_SLOW_MS };
+        // Keep the worker waking up while we still want a picture.
+        if wanted {
+            *shared.art_retry.lock().unwrap() = true;
+        }
+        // Only look when enough time passed: other news (the position moving) must not use up the looks.
+        if wanted && (tries == 0 || last.elapsed() >= Duration::from_millis(pause)) {
             // Count this look.
-            shared.art_tries.lock().unwrap().insert(app.clone(), (art_key.clone(), tries + 1));
+            shared.art_tries.lock().unwrap().insert(app.clone(), (art_key.clone(), tries.saturating_add(1), std::time::Instant::now()));
             // Load the picture (this can take a moment, which is fine on the worker thread).
             let data = read_art(props.Thumbnail().ok());
             // (old_data, the picture of the song before, was worked out above and stays the same while this song plays.)
-            // Not sure yet: no picture at all, or exactly the old song's picture (maybe the same album, maybe a late update). Look again soon; the tries cap stops it.
-            if data.is_empty() || (!old_data.is_empty() && data == old_data) {
-                *shared.art_retry.lock().unwrap() = true;
-            }
             // Tell the page only when something is new for this song (a different song, or a different picture than we told before).
-            let changed = stored.as_ref().map(|(key, old)| key != &art_key || old != &data).unwrap_or(true);
+            // An empty answer never replaces a picture we already have for this song.
+            let changed = stored.as_ref().map(|(key, old)| key != &art_key || (old != &data && !data.is_empty())).unwrap_or(true);
             // Remember it.
-            shared.arts.lock().unwrap().insert(app.clone(), (art_key.clone(), data.clone()));
+            if changed {
+                shared.arts.lock().unwrap().insert(app.clone(), (art_key.clone(), data.clone()));
+            }
             // Tell the page.
             if changed {
                 let _ = shared.handle.emit("media-art", MediaArt { app: app.clone(), key: art_key.clone(), data });

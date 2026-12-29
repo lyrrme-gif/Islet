@@ -1835,3 +1835,6 @@ html[data-theme="frost"] #music-popup .mu-wave i { background: color-mix(in srgb
 #music-popup .mu-i-play, #music-popup.paused .mu-i-pause { display: none; } /* playing = the pause picture */
 #music-popup.paused .mu-i-play { display: block; } /* paused = the play picture */
 @keyframes mu-controls-in { from { opacity: 0; transform: scale(0.85); } } /* they fade and settle in */
+
+/* The playing app's icon on the pill cover's lower right corner (popups/music.ts; empty unless Settings > Music > "Music pill: app icon" is On). */
+#music-popup .mu-app { position: absolute; z-index: 2; right: -4px; bottom: -4px; width: 12px; height: 12px; background: center / contain no-repeat; filter: drop-shadow(0 0 1px rgba(0, 0, 0, .9)); pointer-events: none; }
