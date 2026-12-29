@@ -9,7 +9,6 @@ import { getSetting } from "../settingsStore"; // reads a saved setting
 import { createLine } from "./musicLine"; // draws the time line on a canvas every frame
 import { createAura, auraLook } from "./musicAura"; // the colour background behind the tab (cover colours): soft blobs or the Lyra glow
 import { createWave } from "./musicWave"; // draws the white wave along the bottom edge (optional effect)
-import { createBars } from "./musicBars"; // equalizer bars along the bottom edge (the other choice besides the wave)
 import { coverPalette, FALLBACK, type Palette } from "./coverColour"; // picks two vivid colours from the cover, for the wave and the time line (FALLBACK = the pair for a cover without colour)
 import { soundLevel, resetSoundLevel, createBeat } from "../soundLevel"; // the shared sound loudness, its reset and a beat detector (task 123)
 import { audioWatch } from "../audioWatch"; // the shared on / off of the sound feed from Rust (the music pill uses it too)
@@ -29,7 +28,7 @@ const REPEAT_ONE = loop('<path d="M9.200 8.800l1.300-.800v4.600"/>'); // the sam
 
 const page = document.createElement("div"); // the tab's page
 page.className = "music-tab"; // for music.css
-page.innerHTML = `<canvas class="mt-aura"></canvas><canvas class="mt-wave"></canvas><canvas class="mt-bars"></canvas><div class="mt-player">
+page.innerHTML = `<canvas class="mt-aura"></canvas><canvas class="mt-wave"></canvas><div class="mt-player">
 <div class="mt-head"><div class="mt-tilt"><div class="mt-art" data-keep-open><i class="mt-disc"></i><img alt=""><i class="mt-arm"></i><i class="mt-app"></i></div><span class="mt-glare"></span></div><div class="mt-names"><b></b><span></span></div></div>
 <div class="mt-seek"><span></span><div class="mt-line" data-keep-open><canvas></canvas></div><span></span></div>
 <div class="mt-buttons"><button class="mt-lyrics-button" title="Lyrics">${LYRICS}</button><button data-do="previous" title="Previous">${PREV}</button><button data-do="toggle" title="Play or pause"></button><button data-do="next" title="Next">${NEXT}</button><button class="mt-repeat-button" title="Repeat">${REPEAT}</button></div>
@@ -42,7 +41,6 @@ const line = find(".mt-line"); // the seek line
 const drawLine = createLine(find<HTMLCanvasElement>(".mt-line canvas")); // draws the line on its canvas, called every frame
 const drawAura = createAura(find<HTMLCanvasElement>(".mt-aura"), () => auraLook(getSetting("tabMusicBackdrop"))); // the colour background behind everything, called every frame (the look comes from Settings > Music; draws nothing without cover colours or when it is None)
 const artBox = find(".mt-art"); // the cover box: it gets the beat glow (--mt-beat)
-const drawBars = createBars(find<HTMLCanvasElement>(".mt-bars")); // the bars hug the island outline on their own canvas
   const drawWave = createWave(find<HTMLCanvasElement>(".mt-wave")); // draws the white wave along the bottom edge, called every frame (only when it is switched on)
 const times = page.querySelectorAll<HTMLElement>(".mt-seek > span"); // passed and total time
 const toggle = find('[data-do="toggle"]'); // play / pause button
@@ -350,7 +348,7 @@ function animate(time: number): void { // every frame while the tab is seen
   const lvl = coverOn && palette && now?.playing ? sound : 0; // loudness for the glow (0 when nothing should glow)
   const flash = (coverOn ? beat : 0).toFixed(3); artBox.style.setProperty("--mt-beat", flash); toggle.style.setProperty("--mt-beat", flash); toggle.style.setProperty("--mt-level", lvl.toFixed(3)); // only these two get the variables (cheap: a few children)
   drawAura({ time, playing: now?.playing ?? false, level: sound, beat, palette }); // the aura behind everything
-  if (page.dataset.wave === "bars") drawBars({ time, playing: now?.playing ?? false, level: sound, beat, palette: coverOn ? palette : null }); else if (page.dataset.wave !== "off") drawWave({ time, playing: now?.playing ?? false, level: sound, palette: coverOn ? palette : null, progress: prog }); // the bottom wave, only when it is switched on
+  if (page.dataset.wave !== "off") drawWave({ time, playing: now?.playing ?? false, level: sound, palette: coverOn ? palette : null, progress: prog }); // the bottom wave, only when it is switched on
   const words = shownLines[sungIndex]?.words; // words of the sung line (the same line drawLyrics chose, so a wobble in the position cannot light words of the wrong line)
   if (open && words) { // light the words one by one
     const spans = lyricsBox.querySelectorAll(".sung span"); // the word boxes of the sung line

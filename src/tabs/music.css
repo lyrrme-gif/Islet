@@ -130,8 +130,6 @@
 .mt-art img { scale: calc(1 + 0.035 * var(--mt-beat, 0)); box-shadow: 0 4px 14px rgba(0, 0, 0, .5), 0 0 calc(8px + 30px * var(--mt-beat, 0)) color-mix(in srgb, var(--mt-accent, transparent) calc(20% + 55% * var(--mt-beat, 0)), transparent); } /* the cover swells a little and glows at a beat */
 .mt-buttons [data-do="toggle"] { box-shadow: 0 0 calc(4px + 22px * var(--mt-level, 0)) color-mix(in srgb, var(--mt-accent, transparent) calc(25% + 55% * var(--mt-beat, 0)), transparent); } /* the play button glows with the sound */
 @media (prefers-reduced-motion: reduce) { .mt-art img { scale: none; } } /* no motion wanted: no pulse */
-.mt-bars { position: absolute; left: -48px; right: -48px; top: -24px; bottom: -24px; width: calc(100% + 96px); height: calc(100% + 48px); pointer-events: none; z-index: 1; } /* the bars round the island (musicBars.ts): behind the player and the lyrics */
-.music-tab:not([data-wave="bars"]) .mt-bars, .music-tab[data-wave="bars"] .mt-wave { display: none; } /* only the chosen effect shows */
 
 
 /* ---- one look per theme (task 120). The theme word is on the page's top element (main.ts writes data-theme = default / glass / frost). Black (default) keeps everything above as it is: solid island, full colour aura, solid hills. musicAura.ts and musicWave.ts read the same theme word for the colours and the layers they draw. ---- */
