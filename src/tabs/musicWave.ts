@@ -6,6 +6,7 @@
 
 import { glassSwell, SWELL_PX, SWELL_SPREAD } from "../glass/glass"; // where the glass edge swells right now, and how much
 import type { Palette } from "./coverColour"; // the two cover colours
+import { bandAt, type Bands } from "../soundBands"; // the pitch ranges of the sound (bass left, treble right)
 
 const HILL = 36; // the tallest hill can reach this many pixels above the bottom edge
 const CANVAS_H = 140; // the canvas is taller than the hills: the extra room is for the water, so a peak is never cut flat at the top
@@ -48,6 +49,7 @@ export interface WaveInput {
   playing: boolean; // true = the hills move and grow, false = they settle low and calm
   level: number; // how loud the sound is right now, from 0 (silent) to 1 (loud)
   palette?: Palette | null; // the two cover colours; null or missing = the plain white wave. The wave glides to a new palette, so a new song fades from the old colours.
+  bands?: Bands | null; // the pitch ranges: the hills then follow the real frequencies; missing = the drifting hills (the desktop widget)
   progress?: number; // how far the song is, 0 (start) to 1 (end): the playhead rides the wave there. Missing = no playhead.
 }
 
@@ -98,7 +100,7 @@ export function createWave(canvas: HTMLCanvasElement, tall = 1): (input: WaveInp
   }, { passive: true });
   host?.addEventListener("pointerleave", () => { inside = false; }); // the mouse left: the water lets go and settles
 
-  return ({ time, playing, level, palette, progress }) => {
+  return ({ time, playing, level, palette, progress, bands }) => {
     const dt = Math.min(50, Math.max(0, time - last)); // milliseconds since the last frame (capped, so a pause in the app does not make a jump)
     last = time; // remember it
     const ease = 1 - Math.exp(-dt / 450); // how far the colours move toward their goal this frame (about half a second to settle)
@@ -139,6 +141,14 @@ export function createWave(canvas: HTMLCanvasElement, tall = 1): (input: WaveInp
       const sB = 0.5 * Math.sin(u * 3.5 + phase2 * 0.8 + 0.7) + 0.3 * Math.sin(u * 8 - phase2 * 1.1 + 3.1) + 0.2 * Math.sin(u * 1.8 + phase2 * 0.5); // the back layer: long, lazy hills
       hillM[i] = high * 1.12 * envelope * (0.12 + 0.88 * amp * Math.pow(unit(0.5 + 0.9 * sM), 1.4)); // a bit taller than the front
       hillB[i] = high * 1.3 * envelope * (0.14 + 0.86 * amp * Math.pow(unit(0.5 + 0.9 * sB), 1.3)); // the tallest, mostly behind
+    }
+
+    if (bands) for (let i = 0; i < n; i++) { // frequencies known: they replace the drifting hills above
+      const u = inner(Math.min(i * STEP, w)); // place along the flat part: 0 = bass end, 1 = treble end
+      const envelope = Math.pow(Math.sin(Math.PI * u), 0.5); // only the very ends are pulled down, so bass and treble stay visible
+      hill[i] = high * envelope * (0.08 + 0.92 * bandAt(bands.now, u)); // front: the sound right now
+      hillM[i] = high * 1.12 * envelope * (0.1 + 0.9 * bandAt(bands.mid, u)); // middle: falls a little later
+      hillB[i] = high * 1.3 * envelope * (0.12 + 0.88 * bandAt(bands.back, u)); // back: falls the slowest
     }
 
     // ---- the beat: the sound jumps above its own average ----

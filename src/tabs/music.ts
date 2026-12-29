@@ -8,6 +8,7 @@ import { setOpenExtraWidth } from "../notch"; // makes the open island wider
 import { getSetting } from "../settingsStore"; // reads a saved setting
 import { createLine } from "./musicLine"; // draws the time line on a canvas every frame
 import { createAura, auraLook } from "./musicAura"; // the colour background behind the tab (cover colours): soft blobs or the Lyra glow
+import { createBands } from "../soundBands"; // the pitch ranges the bottom wave follows
 import { createWave } from "./musicWave"; // draws the white wave along the bottom edge (optional effect)
 import { coverPalette, FALLBACK, type Palette } from "./coverColour"; // picks two vivid colours from the cover, for the wave and the time line (FALLBACK = the pair for a cover without colour)
 import { soundLevel, resetSoundLevel, createBeat } from "../soundLevel"; // the shared sound loudness, its reset and a beat detector (task 123)
@@ -51,7 +52,8 @@ let open = false; // are the lyrics shown
 let palette: Palette | null = FALLBACK; // the cover's two colours for the wave and the time line (the fallback pair until the cover is measured, so no song stays white)
 let colourFor = ""; // the cover that the palette is being measured for
 let beat = 0; // 1 right at a beat of the music, fading to 0 (drives the aura, the cover glow and the play button glow)
-const nextBeat = createBeat(); // this tab's own beat detector (it reads the shared sound level)
+const readBands = createBands(); // this tab's own reader of the pitch ranges
+  const nextBeat = createBeat(); // this tab's own beat detector (it reads the shared sound level)
 let lastAccent = ""; // the --mt-accent value set on the tab right now (music.css lyric glow)
 let active = false; // is the tab on screen
 let shownAt = -10000; // when the tab last came on screen (performance.now). A click right after that is the click that opened the island, not a wish to jump in the song (task 122)
@@ -348,7 +350,7 @@ function animate(time: number): void { // every frame while the tab is seen
   const lvl = coverOn && palette && now?.playing ? sound : 0; // loudness for the glow (0 when nothing should glow)
   const flash = (coverOn ? beat : 0).toFixed(3); artBox.style.setProperty("--mt-beat", flash); toggle.style.setProperty("--mt-beat", flash); toggle.style.setProperty("--mt-level", lvl.toFixed(3)); // only these two get the variables (cheap: a few children)
   drawAura({ time, playing: now?.playing ?? false, level: sound, beat, palette }); // the aura behind everything
-  if (page.dataset.wave !== "off") drawWave({ time, playing: now?.playing ?? false, level: sound, palette: coverOn ? palette : null, progress: prog }); // the bottom wave, only when it is switched on
+  if (page.dataset.wave !== "off") drawWave({ time, playing: now?.playing ?? false, level: sound, bands: readBands(dt, now?.playing ?? false), palette: coverOn ? palette : null, progress: prog }); // the bottom wave, only when it is switched on
   const words = shownLines[sungIndex]?.words; // words of the sung line (the same line drawLyrics chose, so a wobble in the position cannot light words of the wrong line)
   if (open && words) { // light the words one by one
     const spans = lyricsBox.querySelectorAll(".sung span"); // the word boxes of the sung line
