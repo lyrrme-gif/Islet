@@ -151,8 +151,10 @@ function cursorMoved(x: number, y: number): void {
   // The island, and the page root that carries the "slid away" words.
   const island = document.getElementById("notch");
   const root = document.documentElement.dataset;
+  // While the island is open the pill is fading out: leave its spacing as it is, or its content would jump to the left (the box is still the wide one).
+  if (island?.dataset.mode === "open") return;
   // Only a closed island that shows this pill and is on the screen can grow.
-  if (!island || !box.classList.contains("on") || island.dataset.mode === "open" || root.away === "true" || root.touched === "true") return setHovered(false);
+  if (!island || !box.classList.contains("on") || root.away === "true" || root.touched === "true") return setHovered(false);
   // Where the black shape is right now (the grown one while grown, so moving down to the buttons keeps it open).
   const area = (document.querySelector("#notch-shape path") ?? island).getBoundingClientRect();
   // Inside it or not.
@@ -552,8 +554,11 @@ export function initMusic(): void {
   window.addEventListener("lyric-timing", refresh);
   // Follow the cursor, so the pill can grow under it.
   listen<[number, number]>("cursor-pos", (event) => cursorMoved(event.payload[0], event.payload[1])).catch(() => {});
-  // Opening or closing the island ends the grown state (the next cursor move decides again).
-  window.addEventListener("notch-mode-changed", () => setHovered(false));
+  // Closing the island ends the grown state (the next cursor move decides again). Opening keeps it, so nothing jumps during the fade.
+  window.addEventListener("notch-mode-changed", () => {
+    // Only when the island is not open.
+    if (document.getElementById("notch")?.dataset.mode !== "open") setHovered(false);
+  });
   // Console test only (notch.musicOff() in main.ts sends this message): pretend nothing plays any more.
   window.addEventListener("music-test-off", () => {
     // No sessions.
