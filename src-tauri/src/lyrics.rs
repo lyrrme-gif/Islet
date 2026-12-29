@@ -783,8 +783,44 @@ fn save(id: &str, lyrics: &Lyrics, words_checked: u64) {
     let _ = std::fs::write(dir.join(format!("{id}.json")), text);
 }
 
+// An English credit such as "Produced by: Someone" or "Composer：Someone". These are not sung.
+fn is_english_credit(text: &str) -> bool {
+    // Jobs that stand alone before the colon.
+    const JOBS: [&str; 12] = ["lyrics", "lyric", "lyricist", "music", "composer", "producer", "arranger", "written", "vocals", "mixing engineer", "mastering engineer", "op"];
+    // Cut at the first colon (the normal one or the wide one). No colon = an ordinary line.
+    let Some((label, _)) = text.split_once([':', '：']) else { return false };
+    // The part before the colon, in lower case.
+    let label = label.trim().to_lowercase();
+    // A long part before the colon is a sentence, not a job name.
+    if label.split_whitespace().count() > 6 {
+        return false;
+    }
+    // "... by" (lyrics by, produced by, mixed by) or one of the jobs.
+    label.ends_with(" by") || JOBS.contains(&label.as_str())
+}
+
+// Takes the introduction off the lyrics: credit lines anywhere, and a "title - artist" header at the very start. key = "title|artist".
+fn without_intro(lyrics: &mut Lyrics, key: &str) {
+    // The song's name and first artist, reduced for comparing.
+    let (title, artist) = key.split_once('|').unwrap_or((key, ""));
+    let (title, artist) = (fold(&clean_title(title)), fold(first_artist(artist)));
+    // How many lines were looked at (a header is only one of the first three).
+    let mut seen = 0;
+    lyrics.lines.retain(|line| {
+        seen += 1;
+        // The line reduced the same way.
+        let folded = fold(&line.text);
+        // "undressed - sombr": near the start, with a dash, naming both the song and the artist.
+        let header = seen <= 3 && line.text.contains(" - ") && !title.is_empty() && !artist.is_empty() && folded.contains(&title) && folded.contains(&artist);
+        // Keep what is neither.
+        !header && !is_credit(&line.text) && !is_english_credit(&line.text)
+    });
+}
+
 // Sends one answer to the page as the event "lyrics".
-fn send(app: &AppHandle, key: &str, lyrics: Lyrics, pending: bool, error: bool) {
+fn send(app: &AppHandle, key: &str, mut lyrics: Lyrics, pending: bool, error: bool) {
+    // Only the sung lines go to the page (this also cleans lyrics that were saved earlier).
+    without_intro(&mut lyrics, key);
     // Send it (a failure here only means the page is closed).
     let _ = app.emit("lyrics", LyricsEvent { key: key.to_string(), lyrics, pending, error });
 }
@@ -901,6 +937,15 @@ pub fn lyrics_get(app: AppHandle, key: String, title: String, artist: String, al
 mod tests {
     // Use everything from the file above.
     use super::*;
+
+    // The introduction goes, sung lines stay.
+    #[test]
+    fn intro() {
+        let line = |text: &str| Line { t: 0, text: text.to_string(), words: None };
+        let mut lyrics = Lyrics { lines: ["undressed - sombr", "Lyrics by：Shane Boose", "Produced by: sombr/Tony Berg", "You had a dream", "I said: stay"].map(line).to_vec(), ..Default::default() };
+        without_intro(&mut lyrics, "undressed|sombr");
+        assert_eq!(lyrics.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(), vec!["You had a dream", "I said: stay"]);
+    }
 
     // Every stamp shape LRC files use.
     #[test]
