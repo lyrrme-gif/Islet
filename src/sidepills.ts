@@ -12,6 +12,8 @@ export type SidePill = { id: string; element: HTMLElement; width: number; height
 export const SIDE_HEIGHT = 26;
 // The empty space between the main pill and a side pill, in pixels.
 const GAP = 8;
+// The pills line up with this much of the island's top, so beside an open (tall) island they sit at the top, not half way down.
+const TOP_ROW = 40;
 // How many frames in a row nothing may move before we stop watching the island (it has landed).
 const STILL_FRAMES = 5;
 
@@ -71,8 +73,8 @@ function layout(): boolean {
     // The next pill on this side goes beyond this one.
     if (onRight) rightEdge = left + width;
     else leftEdge = left;
-    // Centre it up and down on the main pill.
-    const top = rect.top + (rect.height - height) / 2;
+    // Centre it up and down on the main pill (or on the top row of a tall island).
+    const top = rect.top + (Math.min(rect.height, TOP_ROW) - height) / 2;
     // Write the place (left and top, not a transform, so the edges stay sharp).
     box.style.left = `${left.toFixed(2)}px`;
     box.style.top = `${top.toFixed(2)}px`;
@@ -91,7 +93,7 @@ function layout(): boolean {
     // The right group starts after the right edge so far, the left group ends before the left edge so far.
     const onRight = group === shortcutRight;
     const left = onRight ? rightEdge + GAP : leftEdge - GAP - width;
-    const top = rect.top + (rect.height - height) / 2;
+    const top = rect.top + (Math.min(rect.height, TOP_ROW) - height) / 2;
     group.style.left = `${left.toFixed(2)}px`;
     group.style.top = `${top.toFixed(2)}px`;
     text += `|s${left.toFixed(1)},${top.toFixed(1)},${width},${height}`;

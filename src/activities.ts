@@ -3,7 +3,7 @@
 // Bring in the island's state, to know if it is open (an open island has no room for pop-ups).
 import { state } from "./state";
 // Bring in setActivitySize: it makes the island glide to the size of the pop-up (and back when it is over).
-import { setActivitySize } from "./notch";
+import { closeForDrop, setActivitySize } from "./notch";
 // Bring in the side pills: the small pills beside the main pill (sidepills.ts draws them, we only say which ones should exist).
 import { initSidePills, setSidePills } from "./sidepills";
 
@@ -196,8 +196,8 @@ function render(): void {
     // Make the island glide back to its own size.
     setActivitySize(null);
   }
-  // The side pills: every other living activity that has a small form (the strongest first, no limit: they line up right, left, right, left ...). None while the island is open or free.
-  const others = best ? [...live.values()].filter((item) => item !== best && (item.def.side || isHeld(item))).sort((a, b) => rank(b) - rank(a) || b.stamp - a.stamp) : [];
+  // The side pills: every other living activity that has a small form (the strongest first, no limit: they line up right, left, right, left ...). While the island is open every one of them sits beside it.
+  const others = open ? [...live.values()].filter((item) => item.def.side).sort((a, b) => rank(b) - rank(a) || b.stamp - a.stamp) : best ? [...live.values()].filter((item) => item !== best && (item.def.side || isHeld(item))).sort((a, b) => rank(b) - rank(a) || b.stamp - a.stamp) : [];
   // A side pill's time keeps running while it waits beside the main pill (a 'No match' or a song chip must not stay for ever). Only the main pill's timer used to run, so a timed side pill never ended. arm() does nothing for ones with no limit or a timer that already runs.
   // A held message's time does not run: it gets its full turn after the answer.
   for (const item of others) if (!isHeld(item)) arm(item);
@@ -293,5 +293,5 @@ export function initActivities(): void {
   // notch.ts sends this message whenever the island's mode changes.
   window.addEventListener("notch-mode-changed", render);
   // Start the side pills; a click on one pins that activity.
-  initSidePills(pinActivity);
+  initSidePills((id) => { pinActivity(id); closeForDrop(); }); // a click on a side pill: choose it, and close an open island so it can be seen
 }
