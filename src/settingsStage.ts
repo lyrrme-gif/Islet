@@ -144,6 +144,16 @@ function buttonAt(event: PointerEvent | MouseEvent): HTMLElement | undefined { /
 }
 screen.addEventListener("click", (event) => buttonAt(event)?.click()); // press it
 
+// THE COVER THAT LEANS TOWARD THE MOUSE: the preview hears no mouse itself, so the box passes every move on to the Music tab (the tab decides, with its own setting).
+function tellTab(type: string, event: PointerEvent): void { // send one mouse message into the preview
+  const tab = frame.contentDocument?.querySelector(".music-tab"); // the Music tab, once it exists
+  if (page !== "music" || !tab) return; // only the Music page
+  const { x, y } = point(event); // where the mouse is, in the preview's own pixels
+  tab.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y })); // the same message a real mouse would send
+}
+screen.addEventListener("pointermove", (event) => tellTab("pointermove", event)); // the mouse moved over the box
+screen.addEventListener("pointerleave", (event) => tellTab("pointerleave", event)); // it left: the cover lies flat again
+
 function partAt(event: PointerEvent): Part | undefined { // the pill part under the mouse, if any
   if (seeking || frame.contentDocument?.querySelector<HTMLElement>("#notch")?.dataset.mode === "open") return undefined; // open island: the pill parts are unseen there, so they cannot be clicked
   const { x, y } = point(event); // where the mouse is
