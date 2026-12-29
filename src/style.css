@@ -1772,3 +1772,29 @@ html[data-theme="frost"] #music-popup .mu-wave i { background: color-mix(in srgb
 
 /* The playing app's icon on the pill cover's lower right corner (popups/music.ts; empty unless Settings > Music > "Music pill: app icon" is On). */
 #music-popup .mu-app { position: absolute; z-index: 2; right: -4px; bottom: -4px; width: 12px; height: 12px; background: center / contain no-repeat; filter: drop-shadow(0 0 1px rgba(0, 0, 0, .9)); pointer-events: none; }
+
+/* SEE-THROUGH GAME LOOK (Settings > Game mode > Game pill look). gamemode.ts writes data-gameclear while a game is in front. Only while the island is not open: an open island must stay easy to read. */
+html[data-gameclear="true"] #app:has(> #notch:not([data-mode="open"])) #notch-shape path {
+  /* A thin smoke instead of black, a faint light rim, and a soft dark shadow so the edge shows on bright scenes too. */
+  fill: rgb(0 0 0 / 0.22);
+  stroke: rgb(255 255 255 / 0.26);
+  stroke-width: 1px;
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.55)) drop-shadow(0 4px 10px rgb(0 0 0 / 0.18));
+}
+/* The pills beside the island get the same smoke and rim. */
+html[data-gameclear="true"] #app:has(> #notch:not([data-mode="open"])) :is(.side-pill, .sc-group) {
+  background: rgb(0 0 0 / 0.22);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22), 0 0 1px rgb(0 0 0 / 0.55);
+}
+/* Everything written or drawn on them gets a dark halo, so white numbers stay readable over snow or sky. */
+html[data-gameclear="true"] #app:has(> #notch:not([data-mode="open"])) :is(#notch, .side-pill > *, .sc-group > *) {
+  filter: drop-shadow(0 0 1px rgb(0 0 0)) drop-shadow(0 1px 2px rgb(0 0 0 / 0.85));
+}
+/* The quiet labels (FPS, CPU ...) need to be brighter without the black behind them. */
+html[data-gameclear="true"] #app:has(> #notch:not([data-mode="open"])) :is(.gm-label, .gm-temp) {
+  color: rgb(255 255 255 / 0.85);
+}
+/* The solid black water edge and the glass picture would fill the pill again: hide them. */
+html[data-gameclear="true"] #app:has(> #notch:not([data-mode="open"])) :is(#black-swell, #glass) {
+  opacity: 0;
+}

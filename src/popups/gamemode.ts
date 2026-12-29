@@ -139,6 +139,8 @@ registerActivity({ id: "gamemode", priority: 5, waits: true, ms: null, element: 
 function refresh(): void {
   // The green bar: on while game mode is on and a game runs (in front or not); the CSS fades it and hides it while the island is open.
   light?.classList.toggle("on", enabled() && game.on);
+  // "See-through" look: style.css reads this word while a game is in front (also when a pop-up covers the game pill).
+  document.documentElement.dataset.gameclear = String(enabled() && game.on && game.front && getSetting("gameModeLook") === "clear");
   // The pill shows only when game mode is on, a game runs, it is in front, and at least one part is chosen.
   const wanted = enabled() && game.on && game.front && visibleParts().length > 0;
   // Not wanted: take it off the island (does nothing when it is not there).

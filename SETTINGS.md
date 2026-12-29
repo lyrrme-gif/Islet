@@ -214,3 +214,4 @@ Status: NOW = already exists in the code as a fixed number, so it can become a s
 - Islet taskbar (Off default) and Taskbar look: Glass / Transparent / Frost.
 - Desktop widgets page: Windows taskbar look (Off / Glass / Frost).
 - Desktop widgets > Windows taskbar water edge (On default): the taskbar pieces swell toward the cursor (Glass / Frost).
+- Game mode > Game pill look (gameModeLook): Black (default) | See-through: the closed island, side pills and shortcut pills are smoked glass while a game is in front (src/style.css, data-gameclear).
