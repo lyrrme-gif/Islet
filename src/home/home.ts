@@ -26,6 +26,7 @@ import { INTRO_WORD } from "../popups/introWord"; // the hand-written name, show
 import { setTab } from "../tabs/tabs";
 // The widget gallery, and the way to make the open island taller for it.
 import { drawGallery, stopPreviews, type GalleryHost } from "./gallery";
+import { shuffled } from "./shuffle"; // the random layout of the shuffle button
 import { setOpenExtraHeight } from "../notch";
 // Bring in the reader of one saved setting.
 import { getSetting } from "../settingsStore";
@@ -719,6 +720,13 @@ export const homeTab: Tab = {
     // The Add (+) and Done (check) buttons of the top bar (tabs.ts), shown only while editing.
     window.addEventListener("home-add", openGallery); // open the widget gallery
     window.addEventListener("home-done", () => stopEditing(true)); // keep the new layout
+    // Shuffle: a random layout. Like any edit it is only kept by Done (Escape brings the old one back).
+    window.addEventListener("home-shuffle", () => {
+      if (!editing) return;
+      dropHeld?.(); // a widget in the hand goes back
+      layout = shuffled(WIDGETS, metrics(), layout, OPEN_SIZE.width - SIDE_PADDING);
+      render();
+    });
     window.addEventListener("home-edit", () => { if (!editing) startEditing(); });
     let hold = 0;
     const release = () => clearTimeout(hold);
