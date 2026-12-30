@@ -174,6 +174,8 @@ function applySetting(id: string): void {
       setGlassTheme(theme);
     }
   }
+  // See-through widgets in the Glass theme (restyle.css reads data-colour).
+  else if (id === "themeColour") document.documentElement.dataset.colour = getSetting("themeColour") === "off" ? "off" : "on";
   // The screen the island lives on: "main" = the main screen, "1" ... "4" = that screen in Windows' order. Rust moves the window (a missing screen = the main one).
   else if (id === "islandScreen") invoke("set_island_screen", { index: getSetting("islandScreen") === "follow" ? -1 : getSetting("islandScreen") === "main" ? 0 : Number(getSetting("islandScreen")) || 0 }).catch(() => {});
   // Windows taskbar look (off / glass / frost): Rust tells the helper inside Explorer.
