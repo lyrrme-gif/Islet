@@ -312,9 +312,9 @@ function writeExtra(): void {
   document.documentElement.style.setProperty("--notch-open-extra-h", `${extra.h}px`);
   applyMode(state.mode);
 }
-// The search page takes its own size; null gives the tab its size back.
-export function setSearchExtra(extra: { w: number; h: number } | null): void {
-  searchExtra = extra;
+// The search page takes its own size (in pixels, smaller or bigger than the normal island); null gives the tab its size back.
+export function setSearchSize(size: { width: number; height: number } | null): void {
+  searchExtra = size && { w: size.width - cssPx("--notch-open-w"), h: size.height - cssPx("--notch-open-h") }; // as the difference to the normal size
   writeExtra();
 }
 

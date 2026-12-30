@@ -28,3 +28,9 @@ html[data-tabsearch="off"] .topbar-tabs .dock-item[data-unpinned="true"] { displ
 /* Too narrow for the whole word: hide it, so it is never cut in half (the magnifier stays). */
 .tabfind { container-type: inline-size; } /* lets the rule below see the pill's width */
 @container (max-width: 68px) { .tabfind input::placeholder { color: transparent; } } /* no half word */
+
+/* Switching to or from the search: the page glides with the island instead of jumping to the new size, and what is on it fades in once there is room. */
+#notch[data-mode="open"] #tab-area[data-glide] { transition: opacity 0.25s ease 0.18s, width var(--notch-time) var(--notch-ease), height var(--notch-time) var(--notch-ease); }
+#tab-area[data-glide]:not([data-finding]) .tab-view { animation: tabfind-in 0.22s ease 0.18s backwards; }
+.tabfind-panel:not([hidden]) { animation: tabfind-in 0.22s ease 0.08s backwards; }
+@keyframes tabfind-in { from { opacity: 0; } }

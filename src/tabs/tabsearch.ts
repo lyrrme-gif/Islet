@@ -2,9 +2,7 @@
 import type { Tab } from "./tabs"; // what a tab is
 import { findApps } from "../home/pins"; // the installed apps
 import { state } from "../state"; // which tab is on screen, and is the island open
-import { setSearchExtra } from "../notch"; // the search page's own island size
-
-const PAGE = { w: 140, h: 60 }; // the search page is this much bigger than the normal island, whatever tab you came from
+import { setSearchSize } from "../notch"; // the search page's own island size
 
 const KEY = "islet.unpinnedTabs"; // the tabs that are NOT pinned (so a new tab starts pinned)
 const RECENT = "islet.recentTabs"; // the tabs opened lately, newest first
@@ -41,13 +39,37 @@ export function initTabSearch(area: HTMLElement, tabs: Tab[], buttons: Map<strin
     for (const [id, button] of buttons) button.dataset.unpinned = String(off.includes(id));
     changed();
   };
+  // The island follows what the search shows: more things = bigger, fewer = smaller.
+  let page = { width: 0, height: 0 }; // the size asked for now
+  let pressing = false; // the pill is being pressed right now
+  let glideTimer = 0; // ends the gliding of the page
+  // Let the page glide with the island for a moment (tabsearch.css reads data-glide).
+  const glide = (): void => {
+    area.dataset.glide = "on";
+    clearTimeout(glideTimer);
+    glideTimer = window.setTimeout(() => delete area.dataset.glide, 600);
+  };
+  const resize = (): void => { if (pressing || panel.hidden || !page.width) return; glide(); setSearchSize(page); };
+  // Work out the size for this many tab cards and app icons (the numbers match tabsearch.css and pins.css).
+  const measure = (cards: number, apps: number): void => {
+    const clamp = (value: number, low: number, high: number): number => Math.max(low, Math.min(high, value));
+    const wanted = apps ? clamp(Math.ceil(Math.sqrt(apps * 3)), 6, 12) * 58 - 5 : clamp(Math.ceil(Math.sqrt(cards * 2)), 3, 6) * 94 - 6; // the width of one row
+    const ends = ["topbar-tabs", "topbar-side"].reduce((sum, name) => sum + area.querySelector<HTMLElement>(`.${name}`)!.offsetWidth, 0); // the icons at both ends of the top bar
+    const width = Math.max(wanted + 26, ends + 130 + 38, 340); // the top bar must still fit
+    const inner = width - 26;
+    const cardRows = Math.ceil(cards / Math.floor((inner + 6) / 94));
+    const appRows = Math.ceil(apps / Math.floor((inner + 5) / 58));
+    const tall = (cardRows ? cardRows * 68 - 6 : 0) + (appRows ? appRows * 58 - 5 : 0) + (cardRows && appRows ? 6 : 0);
+    page = { width, height: Math.min(43 + (tall || 24) + 14, 340) }; // very many: the list scrolls
+    resize();
+  };
   // Nothing typed: the tabs opened lately (all others until there are some). Typed: every tab whose name holds the words.
   const paint = (): void => {
     const words = input.value.trim().toLowerCase();
     const others = tabs.filter((tab) => isOn(tab.id)); // all of them: the search belongs to no tab
     const recent = saved(RECENT).flatMap((id) => others.filter((tab) => tab.id === id));
     const found = words ? tabs.filter((tab) => isOn(tab.id) && tab.label.toLowerCase().includes(words)) : recent.length ? recent : others;
-    panel.replaceChildren(...found.map((tab) => {
+    const cards = found.map((tab) => {
       const card = document.createElement("button"); // one tab
       card.type = "button";
       card.className = "tabfind-go";
@@ -55,24 +77,25 @@ export function initTabSearch(area: HTMLElement, tabs: Tab[], buttons: Map<strin
       card.querySelector("span")!.textContent = tab.label;
       card.addEventListener("click", () => { close(); open(tab.id); });
       return card;
-    }));
-    // Typed words also find installed apps (they arrive a moment later).
-    if (words) void findApps(words).then((apps) => {
-      if (panel.hidden || input.value.trim().toLowerCase() !== words) return; // typed further meanwhile
-      panel.append(...apps);
-      if (!found.length && !apps.length) panel.textContent = "Nothing has that name";
     });
-    else if (!found.length) panel.textContent = "No other tab";
+    // Put everything in at once, then size the island for it.
+    const fill = (apps: HTMLElement[]): void => {
+      const count = apps[0]?.childElementCount ?? 0; // the icons in the apps row
+      panel.replaceChildren(...cards, ...apps);
+      if (!cards.length && !count) panel.textContent = words ? "Nothing has that name" : "No other tab";
+      measure(cards.length, count);
+    };
+    // Typed words also find installed apps (they arrive a moment later).
+    if (words) void findApps(words).then((apps) => { if (!panel.hidden && input.value.trim().toLowerCase() === words) fill(apps); }); // not if typed further meanwhile
+    else fill([]);
   };
-  // The island grows only after the mouse button is let go: growing while it is held moves the pill from under the pointer, and that click then closes the island.
-  let pressing = false; // the pill is being pressed right now
+  // The island resizes only after the mouse button is let go: resizing while it is held moves the pill from under the pointer, and that click then closes the island.
   bar.addEventListener("pointerdown", () => { pressing = true; });
-  window.addEventListener("pointerup", () => { if (!pressing) return; setTimeout(() => { pressing = false; if (!panel.hidden) setSearchExtra(PAGE); }); }); // after the click has happened
+  window.addEventListener("pointerup", () => { if (!pressing) return; setTimeout(() => { pressing = false; resize(); }); }); // after the click has happened
   // Open the search page.
-  const show = (): void => { panel.hidden = false; area.dataset.finding = "on"; if (!pressing) setSearchExtra(PAGE); paint(); };
+  const show = (): void => { panel.hidden = false; area.dataset.finding = "on"; paint(); };
   // Put everything back.
-  const close = (): void => { if (!panel.hidden) setSearchExtra(null); panel.hidden = true; delete area.dataset.finding; input.value = ""; input.blur(); };
-
+  const close = (): void => { if (!panel.hidden) { glide(); setSearchSize(null); } panel.hidden = true; delete area.dataset.finding; input.value = ""; input.blur(); };
   input.addEventListener("focus", show);
   input.addEventListener("input", show);
   input.addEventListener("keydown", (event) => {
