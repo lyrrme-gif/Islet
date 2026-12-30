@@ -1,9 +1,12 @@
-// pins.ts: the APPS Home widgets: your pinned apps as icons. "+" adds one, dragging one icon onto another makes a folder, a right click removes. The top search bar finds apps too.
+// pins.ts: your PINNED APPS. Search an app in the top bar, press the pin at its top left corner, and it sits under the Home widgets. Drag one icon onto another for a folder, right click removes.
 import { invoke } from "@tauri-apps/api/core"; // Rust commands: list apps, get an icon, open
-import type { Widget } from "./widgets"; // what a widget is
 
-type App = { target: string; name: string };
+type App = { target: string; name: string }; // one app: what to open and its name
 type Pin = App & { apps?: App[] }; // a pin with "apps" is a folder
+
+const KEY = "islet-home-apps"; // where the pins are saved
+const SIZE = 38; // one icon, in pixels (same as pins.css)
+const SPACE = 6; // the gap between icons (same as pins.css)
 
 // Every installed app, asked once.
 let installed: Promise<App[]> | null = null;
@@ -11,150 +14,161 @@ const allApps = (): Promise<App[]> => (installed ??= invoke<[string, string][]>(
 // Icons are asked once each.
 const icons = new Map<string, Promise<string | null>>();
 function picture(app: App): HTMLElement {
-  const face = document.createElement("i");
+  const face = document.createElement("i"); // the icon's box
   face.textContent = app.name.charAt(0).toUpperCase(); // the first letter until the icon is here
-  let icon = icons.get(app.target);
+  let icon = icons.get(app.target); // already asked?
   if (!icon) icons.set(app.target, (icon = invoke<string | null>("shortcut_icon", { target: app.target }).catch(() => null)));
-  void icon.then((src) => { if (src) face.replaceChildren(Object.assign(new Image(), { src, draggable: false })); });
+  void icon.then((src) => { if (src) face.replaceChildren(Object.assign(new Image(), { src, draggable: false })); }); // swap the letter for the icon
   return face;
 }
-const open = (app: App): void => { invoke("shortcut_open", { target: app.target }).catch(() => {}); };
+const open = (app: App): void => { invoke("shortcut_open", { target: app.target }).catch(() => {}); }; // start the app
 
 // One round-cornered button with the app's icon (and its name in lists).
-export function appButton(app: App, named: boolean, press: () => void): HTMLButtonElement {
+function appButton(app: App, named: boolean, press: () => void): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = named ? "tabfind-go pin-named" : "pin";
-  button.title = app.name;
+  button.className = named ? "tabfind-go pin-named" : "pin"; // a card in lists, a small plate in the row
+  button.title = app.name; // the name on hover
   button.append(picture(app));
   if (named) button.append(Object.assign(document.createElement("span"), { textContent: app.name }));
   button.addEventListener("click", press);
   return button;
 }
-// The installed apps whose name holds the words (for the top search bar).
-export async function findApps(words: string): Promise<HTMLButtonElement[]> {
-  return (await allApps()).filter((app) => app.name.toLowerCase().includes(words)).slice(0, 12).map((app) => appButton(app, true, () => open(app)));
+
+// The pins an earlier version kept in its two "Apps" widgets, so none is lost.
+const old = (id: string): Pin[] => { try { return JSON.parse(localStorage.getItem(`islet-pins-${id}`) ?? "[]"); } catch { return []; } };
+// Read the pins.
+function load(): Pin[] {
+  try {
+    const text = localStorage.getItem(KEY); // the saved list
+    return text === null ? [...old("pins"), ...old("pins2")] : JSON.parse(text); // nothing saved yet: take the old ones
+  } catch { return []; } // broken or blocked: empty
+}
+// Save the pins and tell Home to draw again.
+function save(pins: Pin[]): void {
+  try { localStorage.setItem(KEY, JSON.stringify(pins)); } catch { /* blocked: not kept */ }
+  window.dispatchEvent(new Event("home-apps-changed"));
+}
+// Is this app pinned (alone or inside a folder)?
+const isPinnedApp = (app: App): boolean => load().some((pin) => (pin.apps ?? [pin]).some((a) => a.target === app.target));
+// A folder with these apps: one app left is just an app again, none is nothing.
+const folderOf = (pin: Pin, apps: App[]): Pin[] => (apps.length > 1 ? [{ ...pin, apps }] : apps);
+// Pin the app, or unpin it when it is already there.
+function togglePin(app: App): void {
+  if (!isPinnedApp(app)) return save([...load(), app]); // new: at the end
+  save(load().flatMap((pin) => (pin.apps ? folderOf(pin, pin.apps.filter((a) => a.target !== app.target)) : pin.target === app.target ? [] : [pin])));
 }
 
-// A sheet over the island's page: the app picker, or the inside of a folder.
+const PIN = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5h5l-.7 4 2.2 2.5h-8L6.2 6.5zM8 9v4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+
+// One search result: the app's card, with the pin button in its top left corner.
+function result(app: App): HTMLElement {
+  const box = document.createElement("div");
+  box.className = "pin-result";
+  const pin = document.createElement("button");
+  pin.type = "button";
+  pin.className = "pin-toggle";
+  pin.innerHTML = PIN;
+  // Light the button when the app is pinned.
+  const sync = (): void => {
+    const on = isPinnedApp(app);
+    pin.setAttribute("aria-pressed", String(on));
+    pin.title = on ? "Unpin from Home" : "Pin to Home";
+    pin.setAttribute("aria-label", pin.title);
+  };
+  pin.addEventListener("click", () => { togglePin(app); sync(); });
+  sync();
+  box.append(appButton(app, true, () => open(app)), pin);
+  return box;
+}
+// The installed apps whose name holds the words (for the top search bar).
+export async function findApps(words: string): Promise<HTMLElement[]> {
+  return (await allApps()).filter((app) => app.name.toLowerCase().includes(words)).slice(0, 12).map(result);
+}
+
+// A sheet over the island's page: the inside of a folder.
 let sheet: HTMLElement | null = null;
-function closeSheet(): void { sheet?.remove(); sheet = null; delete document.getElementById("tab-area")?.dataset.finding; }
-function openSheet(): HTMLElement {
+function closeSheet(): void { if (!sheet) return; sheet.remove(); sheet = null; delete document.getElementById("tab-area")?.dataset.finding; } // no folder open: leave the search alone
+window.addEventListener("notch-mode-changed", closeSheet); // the island closed
+window.addEventListener("tab-changed", closeSheet);
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+
+// Inside a folder: a press opens the app, a right click takes it out of the folder.
+function openFolder(index: number): void {
   closeSheet();
   const area = document.getElementById("tab-area")!;
   area.dataset.finding = "on"; // hides the page behind
   sheet = document.createElement("div");
   sheet.className = "tabfind-panel";
   sheet.dataset.keepOpen = ""; // a press here must not close the island
-  area.append(sheet);
-  return sheet;
-}
-window.addEventListener("notch-mode-changed", closeSheet); // the island closed
-window.addEventListener("tab-changed", closeSheet);
-window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
-// The first card of a sheet: back to the page.
-function backCard(): HTMLButtonElement {
   const back = Object.assign(document.createElement("button"), { type: "button", className: "tabfind-go", textContent: "\u2190 Back" });
   back.addEventListener("click", closeSheet);
-  return back;
-}
-
-// One Apps widget. Each has its own saved list.
-function appsPins(id: string, label: string): Widget {
-  const KEY = `islet-pins-${id}`;
-  let box: HTMLElement;
-  const load = (): Pin[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch { return []; } };
-  const save = (pins: Pin[]): void => {
-    try { localStorage.setItem(KEY, JSON.stringify(pins)); } catch { /* blocked: not kept */ }
-    paint();
-  };
-
-  // The picker: type to narrow the list, a press pins the app.
-  function pick(): void {
-    const panel = openSheet();
-    const input = Object.assign(document.createElement("input"), { className: "pin-find", placeholder: "Find an app", spellcheck: false });
-    const list = document.createElement("div");
-    list.className = "pin-list";
-    const show = async (): Promise<void> => {
-      const words = input.value.trim().toLowerCase();
-      const found = (await allApps()).filter((app) => app.name.toLowerCase().includes(words));
-      list.replaceChildren(...found.slice(0, 60).map((app) => appButton(app, true, () => { save([...load(), app]); closeSheet(); })));
-    };
-    input.addEventListener("input", () => void show());
-    panel.append(backCard(), input, list);
-    input.focus();
-    void show();
-  }
-
-  // Inside a folder: a press opens the app, a right click takes it out.
-  function openFolder(index: number): void {
-    const panel = openSheet();
-    const apps = load()[index]?.apps ?? [];
-    panel.append(backCard(), ...apps.map((app, n) => {
-      const button = appButton(app, true, () => { closeSheet(); open(app); });
-      button.addEventListener("contextmenu", (e) => {
-        e.preventDefault();
-        const pins = load();
-        const rest = apps.filter((_, i) => i !== n);
-        pins.splice(index, 1, ...(rest.length > 1 ? [{ ...pins[index], apps: rest }] : rest), app); // a folder of one is just an app again
-        save(pins);
-        closeSheet();
-      });
-      return button;
-    }));
-  }
-
-  // Icon "from" was dropped on icon "to": put them in one folder.
-  function group(from: number, to: number): void {
-    const pins = load();
-    const inside = (pin: Pin): App[] => pin.apps ?? [{ target: pin.target, name: pin.name }];
-    pins[to] = { target: "", name: "Folder", apps: [...inside(pins[to]), ...inside(pins[from])] };
-    pins.splice(from, 1);
-    save(pins);
-  }
-
-  function paint(): void {
-    const pins = load();
-    const cells = pins.map((pin, index) => {
-      let dragged = false; // a drag must not also count as a click
-      const press = (): void => { if (dragged) return; if (pin.apps) openFolder(index); else open(pin); };
-      const button = appButton(pin, false, press);
-      if (pin.apps) {
-        button.classList.add("pin-folder");
-        button.replaceChildren(...pin.apps.slice(0, 9).map(picture)); // up to nine little icons
-      }
-      button.dataset.index = String(index);
-      button.addEventListener("pointerdown", (e) => {
-        dragged = false;
-        if (e.button !== 0) return;
-        window.addEventListener("pointerup", (up) => { // where was it let go?
-          const over = document.elementFromPoint(up.clientX, up.clientY)?.closest<HTMLElement>(".pin[data-index]");
-          if (!over || over === button || !box.contains(over)) return;
-          dragged = true;
-          group(index, Number(over.dataset.index));
-        }, { once: true });
-      });
-      button.addEventListener("contextmenu", (e) => { e.preventDefault(); save(load().filter((_, i) => i !== index)); });
-      return button;
+  const apps = load()[index]?.apps ?? [];
+  sheet.append(back, ...apps.map((app, n) => {
+    const button = appButton(app, true, () => { closeSheet(); open(app); });
+    button.addEventListener("contextmenu", (e) => {
+      e.preventDefault(); // no browser menu
+      const pins = load();
+      pins.splice(index, 1, ...folderOf(pins[index], apps.filter((_, i) => i !== n)), app); // out of the folder, next to it
+      save(pins);
+      closeSheet();
     });
-    const add = Object.assign(document.createElement("button"), { type: "button", className: "pin pin-add", textContent: "+", title: "Pin an app. Drag one icon onto another for a folder, right click removes." });
-    add.addEventListener("click", pick);
-    box.replaceChildren(...cells, add);
-  }
-
-  return {
-    id, label,
-    sizes: [{ id: "small", cols: 2, rows: 2 }, { id: "medium", cols: 3, rows: 2 }, { id: "big", cols: 4, rows: 2 }],
-    limits: { minCols: 2, minRows: 1, maxCols: 5, maxRows: 2 },
-    build: () => {
-      box = document.createElement("div");
-      box.className = "pins";
-      box.dataset.keepOpen = "";
-      paint();
-      return box;
-    },
-  };
+    return button;
+  }));
+  area.append(sheet);
 }
 
-export const pinsWidget = appsPins("pins", "Apps");
-export const pins2Widget = appsPins("pins2", "Apps 2");
+// Icon "from" was dropped on icon "to": put them in one folder.
+function group(from: number, to: number): void {
+  const pins = load();
+  const inside = (pin: Pin): App[] => pin.apps ?? [{ target: pin.target, name: pin.name }];
+  pins[to] = { target: "", name: "Folder", apps: [...inside(pins[to]), ...inside(pins[from])] };
+  pins.splice(from, 1);
+  save(pins);
+}
+
+// Follow one press on an icon: moved far enough = a drag, and dropping it on another icon makes a folder.
+function drag(row: HTMLElement, button: HTMLButtonElement, start: PointerEvent): void {
+  let over: HTMLElement | null = null; // the icon under the pointer
+  delete button.dataset.drag;
+  const move = (e: PointerEvent): void => {
+    if (Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) < 6 && !button.dataset.drag) return; // still just a press
+    button.dataset.drag = "on"; // faded while dragged
+    const found = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(".pin") ?? null;
+    if (over) delete over.dataset.over; // the last one is not the target any more
+    over = found && found !== button && row.contains(found) ? found : null;
+    if (over) over.dataset.over = "on"; // ringed: letting go here groups them
+  };
+  const end = (e: PointerEvent): void => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", end);
+    window.removeEventListener("pointercancel", end);
+    if (over && e.type === "pointerup") return group(Number(button.dataset.index), Number(over.dataset.index));
+    if (over) delete over.dataset.over;
+    setTimeout(() => delete button.dataset.drag); // after the click event, so a drag does not open the app
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", end);
+}
+
+// Draw the pinned apps into the row. width = the room there is. Gives back the row's height (0 = nothing pinned).
+export function paintApps(row: HTMLElement, width: number): number {
+  const pins = load();
+  row.replaceChildren(...pins.map((pin, index) => {
+    const button = appButton(pin, false, () => { if (button.dataset.drag) return; if (pin.apps) openFolder(index); else open(pin); });
+    if (pin.apps) {
+      button.classList.add("pin-folder");
+      button.replaceChildren(...pin.apps.slice(0, 9).map(picture)); // up to nine little icons
+    }
+    button.dataset.index = String(index);
+    button.addEventListener("pointerdown", (e) => { if (e.button === 0) drag(row, button, e); });
+    button.addEventListener("contextmenu", (e) => { e.preventDefault(); save(load().filter((_, i) => i !== index)); });
+    return button;
+  }));
+  const perLine = Math.max(1, Math.floor((width + SPACE) / (SIZE + SPACE))); // icons in one line
+  const lines = Math.min(2, Math.ceil(pins.length / perLine)); // more than two lines scroll
+  const height = lines ? lines * (SIZE + SPACE) - SPACE : 0;
+  row.style.height = `${height}px`;
+  return height;
+}

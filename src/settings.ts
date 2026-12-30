@@ -348,6 +348,7 @@ export const SETTINGS: Setting[] = [
   // Does the island open on the Home tab every time (yes), or on the tab you used last (no)?
   { id: "tabSearch", section: "tabs", label: "Tab search", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "The search pill at the top of the open island. Pin a tab there to keep its icon at the top left." }, // the search pill
   { id: "tabStartHome", section: "tabs", label: "Open on Home every time", kind: "choice", default: "on", options: [{ value: "on", label: "Yes" }, { value: "off", label: "No, open on the last tab" }] },
+  { id: "homeApps", section: "home", label: "Pinned apps", kind: "choice", default: "on", options: [{ value: "on", label: "Show" }, { value: "off", label: "Hide" }], help: "The apps you pinned from the top search, under the Home widgets." }, // the apps row
   // Clock widgets (on the Home tab): 24-hour or 12-hour (with AM / PM).
   { id: "clockFormat", section: "home", label: "Clock: time format", kind: "choice", default: "24", options: [{ value: "24", label: "24-hour" }, { value: "12", label: "12-hour (AM / PM)" }] },
   // Clock widget: show the seconds (the digits and the second hand) or not.

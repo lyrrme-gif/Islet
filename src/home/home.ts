@@ -11,7 +11,7 @@ import { clockWidget } from "./clock";
 import { musicWidget } from "./musicwidget";
 // Bring in the Weather widget (a widget only, there is no Weather tab).
 import { weatherWidget } from "./weather";
-import { pins2Widget, pinsWidget } from "./pins"; // pinned apps
+import { paintApps } from "./pins"; // the pinned apps row
 import { focusWidget } from "./focuswidget"; // Focus timer
 import { forecastWidget } from "./forecast"; // Forecast (temperature and the hours ahead)
 // The Shazam widget (listens to the PC's sound and finds the song).
@@ -48,7 +48,7 @@ import { flipClockWidget } from "./flipclock"; // the two-card clock
 import { sayWidget, photoWidget, makePhoto, photoKey } from "./fun"; // sentence, photo
 import { petWidget, dogWidget, treeWidget, bunnyWidget, foxWidget } from "./pets"; // the pixel cat and dog
 import { arrange } from "./arrange"; // places all widgets by itself (the arrange button, and the rescue for piled tiles)
-const WIDGETS: Widget[] = [clockWidget, musicWidget, weatherWidget, shazamWidget, recordWidget, batteryWidget, prayerWidget, networkWidget, appsWidget, diskWidget, monthDotsWidget, sayWidget, photoWidget, petWidget, dogWidget, cpuWidget, ramWidget, flipClockWidget, weekCalWidget, forecastWidget, focusWidget, treeWidget, bunnyWidget, foxWidget, pinsWidget, pins2Widget];
+const WIDGETS: Widget[] = [clockWidget, musicWidget, weatherWidget, shazamWidget, recordWidget, batteryWidget, prayerWidget, networkWidget, appsWidget, diskWidget, monthDotsWidget, sayWidget, photoWidget, petWidget, dogWidget, cpuWidget, ramWidget, flipClockWidget, weekCalWidget, forecastWidget, focusWidget, treeWidget, bunnyWidget, foxWidget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
 const SIDE_PADDING = 26; // 13 on each side (home.css)
@@ -152,6 +152,7 @@ let grewIsland = false;
 let heldWidth: number | null = null;
 let heldHeight: number | null = null; // the same for the height
 let grewDown = false; // true while Home has made the island taller
+let appsRow: HTMLElement | null = null; // the pinned apps under the widgets
 // Hold the island wide enough for the tiles plus some room to move into (never past the widest Home).
 function holdWidth(room: number, tall = metrics().cellH): void { // tall = how much room to open under the widgets
   heldWidth = Math.min(metrics().maxW, Math.max(OPEN_SIZE.width - SIDE_PADDING, usedWidth(layout) + room)); // never narrower than the normal island
@@ -166,7 +167,18 @@ function applyWidth(): void {
   if (gallery) return;
   // The width of the widget area at the normal island size.
   // The height first: the island is as tall as the lowest widget needs.
-  const down = state.tab === "home" ? Math.max(0, Math.round((heldHeight ?? usedHeight(layout)) - metrics().baseH)) : 0;
+  const used = usedHeight(layout); // the widgets' lowest edge
+  const top = used ? used + GAP : 0; // the pinned apps start under it
+  const wide = Math.max(OPEN_SIZE.width - SIDE_PADDING, usedWidth(layout)); // as wide as Home is
+  let apps = 0; // the apps row's height
+  if (appsRow) {
+    appsRow.hidden = editing || getSetting("homeApps") === "off"; // out of the way while editing widgets
+    appsRow.style.top = `${top}px`;
+    appsRow.style.width = `${wide}px`;
+    if (!appsRow.hidden) apps = paintApps(appsRow, wide);
+    page.toggleAttribute("data-apps", apps > 0);
+  }
+  const down = state.tab === "home" ? Math.max(0, Math.round((heldHeight ?? (apps ? top + apps : used)) - metrics().baseH)) : 0;
   if (down > 0 || grewDown) setOpenExtraHeight(down); // leave other tabs' height alone
   grewDown = down > 0;
   const base = OPEN_SIZE.width - SIDE_PADDING;
@@ -710,7 +722,7 @@ function render(): void {
     tiles.push(tile);
   }
   // No widgets at all: home.css shows the name and keeps the Edit button in sight.
-  page.toggleAttribute("data-empty", layout.length === 0);
+  page.toggleAttribute("data-empty", layout.length === 0 && !page.hasAttribute("data-apps")); // the name only when there are no apps either
   // Replace everything in the layer with the new tiles.
   grid.replaceChildren(...tiles);
   // Tell home.css what is going on: the edit look (dashed outlines, red minus, handles) is on while editing.
@@ -767,11 +779,13 @@ export const homeTab: Tab = {
     // The parts: a stage (the widget area; the tile layer lies exactly over it).
     page.innerHTML = `
       <div class="home-stage">
-        <div class="home-grid"></div>
+        <div class="home-grid"></div><div class="home-apps" data-keep-open></div>
       </div>
       <div class="home-word">${INTRO_WORD}</div>`;
     // Find the parts and remember them.
     grid = find(".home-grid");
+    appsRow = find(".home-apps");
+    window.addEventListener("home-apps-changed", () => render()); // pinned, unpinned or grouped
     // The widget button of the top bar (tabs.ts) starts edit mode.
     // The Add (+) and Done (check) buttons of the top bar (tabs.ts), shown only while editing.
     window.addEventListener("home-add", openGallery); // open the widget gallery

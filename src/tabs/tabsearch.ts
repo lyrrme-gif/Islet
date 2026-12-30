@@ -72,6 +72,8 @@ export function initTabSearch(area: HTMLElement, tabs: Tab[], buttons: Map<strin
     if (event.key === "Escape") close();
     if (event.key === "Enter") panel.querySelector<HTMLButtonElement>(".tabfind-go")?.click(); // the first one found
   });
+  // Escape also works after a pin button was pressed (the typing field no longer has the focus then).
+  window.addEventListener("keydown", (event) => { if (event.key === "Escape" && !panel.hidden) close(); });
   // A press anywhere else closes the panel.
   window.addEventListener("pointerdown", (event) => { if (!panel.hidden && !bar.contains(event.target as Node) && !panel.contains(event.target as Node)) close(); });
   // The pin button: top right, in the place the widget button has on Home.
