@@ -9,6 +9,9 @@ export const MIN_COLS = 4;
 export const MAX_COLS = 12;
 // The space between two columns / rows of the reference sizes, in pixels (the same space the widgets had when there was a grid).
 export const GAP = 12;
+// Two pinned apps sit a little closer, so three of them are exactly as tall as a widget.
+export const APP_GAP = 9;
+export const gapBetween = (a: { id: string }, b: { id: string }): number => (a.id.startsWith("app~") && b.id.startsWith("app~") ? APP_GAP : GAP);
 // The smallest a widget may be made, in pixels (so it never disappears).
 export const MIN_W = 38; // a pinned app is this small
 export const MIN_H = 38;
@@ -143,7 +146,7 @@ function pushOnce(list: Placement[], activeId: string, m: Metrics, bias: "auto" 
         }
       }
       // Move it sideways until it sits one gap away from the widget that pushed it.
-      other.x = way > 0 ? box.x + box.w + GAP : box.x - other.w - GAP;
+      other.x = way > 0 ? box.x + box.w + gapBetween(box, other) : box.x - other.w - gapBetween(box, other);
       // It left the allowed area (past the left wall or past the widest Home): this try fails.
       if (other.x < 0 || other.x + other.w > m.maxW) return false;
       // It may now cover ITS neighbours, so it must be checked too.
@@ -307,7 +310,8 @@ function respace(list: Placement[]): void {
       const b = before[i]; // the widget being placed
       const space = b.x - (a.x + a.w); // the room between them
       const sameRow = a.y < b.y + b.h && b.y < a.y + a.h; // do they overlap in height?
-      if (sameRow && space >= 0 && space < GAP) shift[i] = Math.max(shift[i], shift[j] + GAP - space);
+      const gap = gapBetween(list[j], list[i]); // apps sit closer
+      if (sameRow && space >= 0 && space < gap) shift[i] = Math.max(shift[i], shift[j] + gap - space);
     }
     list[i].x += shift[i];
   }

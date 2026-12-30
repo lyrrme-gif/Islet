@@ -20,7 +20,7 @@ import { shazamWidget } from "./shazamwidget";
 import { cpuWidget, ramWidget, batteryWidget, diskWidget, networkWidget } from "./gauges"; // the system widgets
 import { recordWidget } from "./recordwidget";
 // Bring in the layout tools: the gap, the column counts, the "fit inside" rule, the natural size of a widget, the size limits of a widget, loading, the look chooser, the overlap check, the sideways pushing (one widget, and a whole layout), saving, the used-width count, and the types.
-import { GAP, MAX_COLS, MIN_COLS, fit, footprint, growSavedLayout, limitsFor, loadLayout, lookFor, overlaps, pushApart, saveLayout, separateAll, snapSize, usedHeight, usedWidth, type Limits, type Metrics, type Placement } from "./layout";
+import { GAP, gapBetween, MAX_COLS, MIN_COLS, fit, footprint, growSavedLayout, limitsFor, loadLayout, lookFor, overlaps, pushApart, saveLayout, separateAll, snapSize, usedHeight, usedWidth, type Limits, type Metrics, type Placement } from "./layout";
 // Bring in the island state (which tab is chosen), the function that makes the open island wider, and the settings reader.
 import { state } from "../state";
 import { setOpenExtraWidth } from "../notch";
@@ -134,8 +134,8 @@ function syncApps(): void {
     if (layout.some((p) => p.id === widget.id)) continue;
     const place = { id: widget.id, x: 0, y: 0, w: APP_SIZE, h: APP_SIZE };
     const wide = Math.max(OPEN_SIZE.width - SIDE_PADDING, usedWidth(layout));
-    const rows = [under ? under + GAP : 0, ...layout.map((o) => o.y + o.h + GAP)].filter((y) => y >= under && y + APP_SIZE <= m.maxH).sort((a, b) => a - b);
-    const columns = [0, ...layout.map((o) => o.x + o.w + GAP)].filter((x) => x + APP_SIZE <= wide).sort((a, b) => a - b);
+    const rows = [under ? under + GAP : 0, ...layout.map((o) => o.y + o.h + gapBetween(o, widget))].filter((y) => y >= under && y + APP_SIZE <= m.maxH).sort((a, b) => a - b);
+    const columns = [0, ...layout.map((o) => o.x + o.w + gapBetween(o, widget))].filter((x) => x + APP_SIZE <= wide).sort((a, b) => a - b);
     const free = rows.flatMap((y) => columns.map((x) => ({ x, y }))).find((at) => !layout.some((o) => overlaps({ ...place, ...at }, o)));
     if (free) { layout.push(Object.assign(place, free)); changed = true; } // no room at all: it waits
   }

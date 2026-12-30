@@ -1,5 +1,5 @@
 // tidy.ts: lines the tiles up after a drag or resize: even gaps, shared tops and bottoms, no half-pixel strays.
-import { GAP, overlaps, usedWidth } from "./layout";
+import { gapBetween, overlaps, usedWidth } from "./layout";
 import type { Placement } from "./layout";
 
 // How close (pixels) an edge must be to snap.
@@ -21,7 +21,7 @@ export function tidy(list: Placement[], maxW: number, maxH: number): void {
     }
     // The tiles to the left that share some height: keep exactly one gap when close.
     const left = earlier.filter((o) => o.y < p.y + p.h && p.y < o.y + o.h);
-    const edge = Math.max(-GAP, ...left.map((o) => o.x + o.w)) + GAP;
+    const edge = Math.max(0, ...left.map((o) => o.x + o.w + gapBetween(o, p)));
     if (p.x < edge + NEAR) p.x = edge;
   });
   // Too wide, or something overlaps now: keep what the user had.

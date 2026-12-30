@@ -5,7 +5,7 @@ type App = { target: string; name: string }; // one app: what to open and its na
 export type Pin = App & { uid?: string; apps?: App[] }; // uid = the name of its tile; a pin with "apps" is a folder
 
 const KEY = "islet-home-apps"; // where the pins are saved
-export const APP_SIZE = 38; // one icon, in pixels (same as pins.css)
+export const APP_SIZE = 50; // one icon, in pixels (same as pins.css)
 
 // Every installed app, asked once.
 let installed: Promise<App[]> | null = null;

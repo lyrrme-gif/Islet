@@ -1,6 +1,6 @@
 /* pins.css: the pinned apps (src/home/pins.ts): their tiles on Home and the pin buttons in the search results. */
 /* One app: a rounded plate with its icon. */
-.app-tile .pin, .pin-result .pin { flex: none; width: 38px; height: 38px; padding: 4px; box-sizing: border-box; border: 0; border-radius: 11px; background: rgb(128 128 128 / 0.18); color: #fff; font: 700 15px system-ui, sans-serif; cursor: pointer; display: grid; place-items: center; }
+.app-tile .pin, .pin-result .pin { flex: none; width: 50px; height: 50px; padding: 4px; box-sizing: border-box; border: 0; border-radius: 12px; background: rgb(128 128 128 / 0.18); color: #fff; font: 700 15px system-ui, sans-serif; cursor: pointer; display: grid; place-items: center; }
 .app-tile .pin:hover, .pin-result .pin:hover { background: rgb(128 128 128 / 0.34); }
 /* While editing: the ring says "let go here to make a folder". */
 .home-tile[data-over] .pin { box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.8); }
@@ -10,8 +10,8 @@
 .pin i { width: 100%; height: 100%; display: grid; place-items: center; font-style: normal; }
 .pin img, .pin-named img { width: 100%; height: 100%; object-fit: contain; }
 /* A folder: up to nine little icons. */
-.app-tile .pin-folder { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 1px; font-size: 6px; }
-.pin-folder i { min-width: 0; min-height: 0; }
+.app-tile .pin-folder { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 3px; padding: 7px; place-items: stretch; font-size: 7px; }
+.pin-folder i { min-width: 0; min-height: 0; overflow: hidden; }
 /* In a folder and the search results: the icon over the name. */
 .pin-named i { width: 30px; height: 30px; display: grid; place-items: center; font-style: normal; font-size: 16px; }
 .pin-named span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 5px; box-sizing: border-box; }
@@ -26,6 +26,6 @@
 .pin-toggle[aria-pressed="true"] { background: #fff; color: #000; } /* pinned */
 .pin-toggle svg { width: 9px; height: 9px; filter: drop-shadow(0 0 0.5px currentColor); }
 /* No card, ring or cut corners around an app tile (home.css gives every tile those), so the icon keeps its shape and the minus shows whole. */
-.home .home-grid > .home-tile[data-widget^="app~"] { background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; overflow: visible !important; border-radius: 11px !important; }
+.home .home-grid > .home-tile[data-widget^="app~"] { background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; overflow: visible !important; border-radius: 12px !important; }
 .home .home-grid > .home-tile[data-widget^="app~"]::before, .home .home-grid > .home-tile[data-widget^="app~"]::after { display: none !important; }
 .home .home-grid > .home-tile[data-widget^="app~"] > .app-tile { overflow: visible; background: none; box-shadow: none; }
