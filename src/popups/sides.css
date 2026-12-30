@@ -1,4 +1,4 @@
-/* SMALL (SIDE) FORMS OF MUSIC AND DISCORD (src/popups/music.ts and discord.ts). When something stronger owns the main pill, music and Discord show as a small black side pill beside it (the black pill itself is made by sidepills.ts). Widths are counted in the two .ts files: music 10 + 16 cover + 6 + title (at most 76) + 6 + 10 bars + 10; Discord 10 + 16 face + 6 + number + 10. */
+/* SMALL (SIDE) FORMS OF MUSIC AND DISCORD (src/popups/music.ts and discord.ts). When something stronger owns the main pill, music and Discord show as a small black side pill beside it (the black pill itself is made by sidepills.ts). Widths are counted in the two .ts files: music 10 + 16 cover + 6 + 10 bars + 10; Discord 10 + 16 face + 6 + number + 10. */
 
 /* Both small forms: a row, centred up and down, with a small space between the parts. */
 .mu-side,
@@ -33,16 +33,6 @@
 }
 .mu-s-cover.has-art img {
   display: block;
-}
-
-/* MUSIC: the song title, one line; a long one ends with "..." (music.ts counts at most 76 pixels). */
-.mu-s-text {
-  font: 600 11px/1.3 system-ui, "Segoe UI", sans-serif;
-  color: #fff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 76px;
 }
 
 /* MUSIC: three tiny bars that dance while the song plays (10 pixels wide, music.ts counts 10). */

@@ -460,7 +460,7 @@ function paint(): void {
       box.style.setProperty("--mu-b", `rgb(${p.b.join(",")})`);
     });
   }
-  // The small form: the same picture (only changed when it really changed), the title, and rest / move for the bars.
+  // The small form: the same picture (only changed when it really changed), and rest / move for the bars.
   if (sideImage.getAttribute("src") !== (data || null)) {
     // A picture: show it.
     if (data) sideImage.src = data;
@@ -469,33 +469,23 @@ function paint(): void {
   }
   // sides.css shows the image only when this class is on.
   sideCover.classList.toggle("has-art", data !== "");
-  // The title (only written when it changed).
-  if (sideText.textContent !== shown.title) sideText.textContent = shown.title;
   // The bars rest while paused.
   sideBox.classList.toggle("paused", shown.status !== "playing");
 }
 
-// The SMALL form of the music pill: a tiny cover, the song title and three tiny bars. While a stronger activity (record, Shazam ...) owns the main pill, music shows like this as a side pill beside it. style: src/popups/sides.css.
+// The SMALL form of the music pill: a tiny cover and three tiny bars. While a stronger activity (record, Shazam ...) owns the main pill, music shows like this as a side pill beside it. style: src/popups/sides.css.
 const sideBox = document.createElement("div");
 // Its class, so sides.css can style it.
 sideBox.className = "mu-side";
-// Its content: the cover (with its picture inside), the title, the three bars.
-sideBox.innerHTML = '<span class="mu-s-cover"><img alt=""></span><span class="mu-s-text"></span><span class="mu-s-wave"><i></i><i></i><i></i></span>';
+// Its content: the cover (with its picture inside) and the three bars.
+sideBox.innerHTML = '<span class="mu-s-cover"><img alt=""></span><span class="mu-s-wave"><i></i><i></i><i></i></span>';
 // The small cover frame and its picture.
 const sideCover = sideBox.querySelector<HTMLElement>(".mu-s-cover")!;
 const sideImage = sideBox.querySelector<HTMLImageElement>(".mu-s-cover img")!;
-// The small title.
-const sideText = sideBox.querySelector<HTMLElement>(".mu-s-text")!;
 
-// The width of the small form in pixels: 10 space, 16 cover, 6 gap, the title (never wider than 76), 6 gap, 10 bars, 10 space. sides.css uses the same numbers.
+// The width of the small form in pixels: 10 space, 16 cover, 6 gap, 10 bars, 10 space. sides.css uses the same numbers.
 function sideWidth(): number {
-  // Measure the title in the font sides.css gives it.
-  if (measurer) measurer.font = "600 11px system-ui, sans-serif";
-  // The title's width (a rough guess of 6 pixels per letter when measuring is impossible).
-  const title = sideText.textContent ?? "";
-  const measured = measurer ? Math.ceil(measurer.measureText(title).width) : title.length * 6;
-  // Add everything up; never narrower than 70.
-  return Math.max(70, 10 + 16 + 6 + Math.min(76, measured) + 6 + 10 + 10);
+  return 52;
 }
 
 // How strong the music pill is right now (the manager asks again every time it decides who is the main pill): a song that plays is 50, a paused one 48. Music is on top of the other small pills (the user's choice; the whole order is written in activities.ts).
