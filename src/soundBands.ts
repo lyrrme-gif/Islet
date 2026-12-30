@@ -12,6 +12,9 @@ let heard = -1000; // when they arrived
 
 listen<number[]>("audio-spectrum", (event) => { raw = event.payload; heard = performance.now(); }).catch(() => {}); // remember them (ignored in a plain browser)
 
+// Are fresh numbers arriving from Rust right now?
+export const hearing = (): boolean => performance.now() - heard < 300;
+
 // Makes one reader with its own memory. Call it on every frame.
 export function createBands(): (dt: number, playing: boolean) => Bands {
   const out: Bands = { now: new Array<number>(COUNT).fill(0), mid: new Array<number>(COUNT).fill(0), back: new Array<number>(COUNT).fill(0) }; // all silent at the start

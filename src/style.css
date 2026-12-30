@@ -1571,6 +1571,10 @@ html[data-touched="true"] #gamemode-light {
   to { transform: scaleY(1); } /* its own full height */
 }
 
+/* The wave follows the real sound (src/popups/waveDrive.ts moves it): the made-up animation stops. */
+#music-popup .mu-wave[data-live] i { animation: none !important; }
+#music-popup[data-wave="lines"] .mu-wave[data-live] i { height: 100%; } /* the sound decides every height, not the resting pattern */
+
 /* WAVE: EQUALIZER = thin bars that grow from the bottom line, a bit faster than the default bars. */
 #music-popup[data-wave="equalizer"] .mu-wave {
   /* Bars stand on the bottom. */

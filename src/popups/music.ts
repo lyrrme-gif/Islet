@@ -20,6 +20,7 @@ import { getSetting, onSettingChange } from "../settingsStore";
 // Bring in the app list: which apps have played, which are switched off, and which are browsers.
 // The user's earlier / later choice for lyrics.
 import { shiftMs } from "../lyricsTiming";
+import { driveWaves } from "./waveDrive"; // the little waves follow the real sound
 import { rememberApps, isAppOff, isBrowser, onAppsChange } from "../musicList";
 
 // One media session, exactly as Rust sends it (see MediaSession in media.rs).
@@ -471,7 +472,12 @@ function paint(): void {
   sideCover.classList.toggle("has-art", data !== "");
   // The bars rest while paused.
   sideBox.classList.toggle("paused", shown.status !== "playing");
+  // While a song plays both waves follow its sound.
+  driveWaves(shown.status === "playing", pillWaves());
 }
+
+// The two little waves: on the main pill and on the side pill.
+const pillWaves = () => [box.querySelector<HTMLElement>(".mu-wave")!, sideBox.querySelector<HTMLElement>(".mu-s-wave")!];
 
 // The SMALL form of the music pill: a tiny cover and three tiny bars. While a stronger activity (record, Shazam ...) owns the main pill, music shows like this as a side pill beside it. style: src/popups/sides.css.
 const sideBox = document.createElement("div");
@@ -506,6 +512,8 @@ function refresh(): void {
   shown = enabled() && parts.some(([, id]) => getSetting(id) !== "off") ? pick() : null;
   // Nothing to show: take it off the island (does nothing when it is not there).
   if (!shown) {
+    // The little waves stop listening.
+    driveWaves(false, pillWaves());
     // The next song starts from a clean slate.
     lastKey = "";
     // End it.
