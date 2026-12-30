@@ -28,9 +28,9 @@ html[data-paint="snow"] .side-pill { background: var(--notch-bg); }
 /* The edge docks are not turned over (their app icons stay as they are): they get dark icons instead. */
 html[data-paint="snow"] .ed-dock { color: #14161c; }
 html[data-paint="snow"] :is(.ed-btn:hover, .ed-letter) { background: rgb(0 0 0 / 0.1); }
-/* ... and pictures, covers and coloured cards are turned back, so they look normal. */
-html[data-paint="snow"] :is(#notch, .side-pill) :is(img, video, canvas:not(.mt-wave, .mt-aura), .wwx, .fc) { filter: invert(1) hue-rotate(180deg); }
-html[data-paint="snow"] :is(.wwx, .fc) :is(img, video, canvas) { filter: none; } /* already turned back with their card */
+/* ... and pictures, covers and coloured cards are turned back, so they look normal. NOT the drawn waves and the time line: they are white, so they must turn dark with the rest. */
+html[data-paint="snow"] :is(#notch, .side-pill) :is(img, video, canvas:not(.mt-wave, .mt-aura, .mt-line canvas), .wwx, .fc) { filter: invert(1) hue-rotate(180deg); }
+html[data-paint="snow"] :is(#notch, .side-pill) :is(.wwx, .fc) :is(img, video, canvas) { filter: none; } /* already turned back with their card */
 
 /* The grey word "Search" is hard to read on a colour: make it light (not on a narrow pill, where it is hidden). */
 @container (min-width: 69px) { html[data-paint]:not([data-paint="snow"]) .tabfind input::placeholder { color: rgb(255 255 255 / 0.85); } }
