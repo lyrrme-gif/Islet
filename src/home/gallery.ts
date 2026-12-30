@@ -4,7 +4,7 @@
 import { type SizeId, type Widget } from "./widgets";
 // The check picture of the top bar's Done button, so both Done buttons look the same.
 import { DONE_ICON } from "../tabs/tabs";
-import { allLook, isPlain, nextAllLook, paintMode } from "./modes"; // photo, cat and dog; the look of a preview
+import { allLook, nextAllLook, paintMode } from "./modes"; // photo, cat and dog; the look of a preview
 
 // What home.ts has to give the gallery.
 export type GalleryHost = {
@@ -28,9 +28,8 @@ const GROUPS: Record<string, string[]> = {
 
 // The group on show (it stays while the app runs).
 let group = "Time";
-const size: SizeId = "medium"; // every preview and new widget starts here, then resizes freely
-// Photo, Cat, Dog, Prayer, Weather sentence and Flip clock are the exception: they are shown (and placed) big.
-const sizeOf = (widget: Widget): SizeId => (isPlain(widget.id) || ["prayer", "weathersay", "flipclock"].includes(widget.id) ? "big" : size);
+// Every preview is shown (and placed) at the widget's biggest size, the last one in its list.
+const sizeOf = (widget: Widget): SizeId => widget.sizes[widget.sizes.length - 1].id;
 // The previews that run now, so they can be stopped.
 let running: Widget[] = [];
 
