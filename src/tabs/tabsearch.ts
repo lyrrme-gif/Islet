@@ -1,4 +1,4 @@
-// tabsearch.ts: the SEARCH pill in the top bar and the PIN button. The pill suggests the tabs you opened lately (type to search them all). The pin, top right on every tab but Home, keeps that tab's icon at the top left.
+// tabsearch.ts: the SEARCH pill in the top bar and the PIN button. The pill shows every tab, the ones opened lately first (type to search them). The pin, top right on every tab but Home, keeps that tab's icon at the top left.
 import type { Tab } from "./tabs"; // what a tab is
 import { findApps } from "../home/pins"; // the installed apps
 import { state } from "../state"; // which tab is on screen, and is the island open
@@ -63,12 +63,12 @@ export function initTabSearch(area: HTMLElement, tabs: Tab[], buttons: Map<strin
     page = { width, height: Math.min(43 + (tall || 24) + 14, 340) }; // very many: the list scrolls
     resize();
   };
-  // Nothing typed: the tabs opened lately (all others until there are some). Typed: every tab whose name holds the words.
+  // Nothing typed: every tab, the ones opened lately first. Typed: every tab whose name holds the words.
   const paint = (): void => {
     const words = input.value.trim().toLowerCase();
     const others = tabs.filter((tab) => isOn(tab.id)); // all of them: the search belongs to no tab
     const recent = saved(RECENT).flatMap((id) => others.filter((tab) => tab.id === id));
-    const found = words ? tabs.filter((tab) => isOn(tab.id) && tab.label.toLowerCase().includes(words)) : recent.length ? recent : others;
+    const found = words ? others.filter((tab) => tab.label.toLowerCase().includes(words)) : [...recent, ...others.filter((tab) => !recent.includes(tab))]; // nothing typed: all of them
     const cards = found.map((tab) => {
       const card = document.createElement("button"); // one tab
       card.type = "button";
