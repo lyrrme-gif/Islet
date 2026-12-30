@@ -10,18 +10,14 @@
 .tabfind-panel[hidden] { display: none; }
 /* While searching, the page behind is hidden. */
 #tab-area[data-finding="on"] .tab-view { visibility: hidden; }
-/* One tab. */
-.tabfind-card { position: relative; }
-.tabfind-card button { border: 0; padding: 0; cursor: pointer; color: #fff; }
-.tabfind-go { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 14px; background: rgb(255 255 255 / 0.08); font: inherit; }
+/* One suggested tab. */
+.tabfind-go { border: 0; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 14px; background: rgb(255 255 255 / 0.08); color: #fff; font: inherit; }
 .tabfind-go:is(:hover, :focus-visible) { background: rgb(255 255 255 / 0.18); }
 .tabfind-go svg { width: 20px; height: 20px; filter: drop-shadow(0 0 0.5px currentColor); }
-/* The pin in the card's top corner: faint until pinned. */
-.tabfind-card .tabfind-pin { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: none; color: rgb(255 255 255 / 0.4); }
-.tabfind-card .tabfind-pin:hover { background: rgb(255 255 255 / 0.14); }
-.tabfind-card .tabfind-pin[aria-pressed="true"] { background: rgb(255 255 255 / 0.2); color: #fff; }
-.tabfind-pin svg { width: 12px; height: 12px; filter: drop-shadow(0 0 0.5px currentColor); }
-/* An unpinned tab has no icon at the top left, except while you are on it. */
+/* The pin button, top right: lit while the tab is pinned. */
+.topbar-side .tabpin[aria-pressed="true"] { background: rgb(255 255 255 / 0.28); color: #fff; }
+.tabpin svg { width: 13px; height: 13px; filter: drop-shadow(0 0 0.5px currentColor); }
+html[data-tabsearch="off"] .topbar-side .tabpin { display: none; } /* no search: every icon stays, nothing to pin *//* An unpinned tab has no icon at the top left, except while you are on it. */
 .topbar-tabs .dock-item[data-unpinned="true"]:not([data-active="true"]) { display: none; }
 /* Switched off in Settings, or while editing widgets. */
 html[data-tabsearch="off"] .tabfind, html[data-home-edit="on"] .tabfind { display: none; }

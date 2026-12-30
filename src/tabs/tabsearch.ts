@@ -1,15 +1,23 @@
-// tabsearch.ts: the SEARCH pill in the middle of the top bar. It opens a panel with every tab: type to filter, press one to open it, press its pin to keep its icon at the top left.
+// tabsearch.ts: the SEARCH pill in the top bar and the PIN button. The pill suggests the tabs you opened lately (type to search them all). The pin, top right on every tab but Home, keeps that tab's icon at the top left.
 import type { Tab } from "./tabs"; // what a tab is
+import { state } from "../state"; // which tab is on screen, and is the island open
 
 const KEY = "islet.unpinnedTabs"; // the tabs that are NOT pinned (so a new tab starts pinned)
+const RECENT = "islet.recentTabs"; // the tabs opened lately, newest first
 
 const SEARCH = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.2 10.2 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 const PIN = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5h5l-.7 4 2.2 2.500h-8L6.2 6.500zM8 9v4.500" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 
-// The saved list of unpinned tab ids.
-function unpinned(): string[] {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch { return []; } // broken or blocked: all pinned
+// Read a saved list of tab ids.
+function saved(key: string): string[] {
+  try { return JSON.parse(localStorage.getItem(key) ?? "[]"); } catch { return []; } // broken or blocked: empty
 }
+// Keep a list for the next start.
+function keep(key: string, ids: string[]): void {
+  try { localStorage.setItem(key, JSON.stringify(ids)); } catch { /* blocked: it is not kept */ }
+}
+// Home is always pinned.
+const unpinned = (): string[] => saved(KEY).filter((id) => id !== "home");
 
 // Build the pill and the panel. isOn = the tab is switched on in Settings, open = go to a tab, changed = the top left icons changed.
 export function initTabSearch(area: HTMLElement, tabs: Tab[], buttons: Map<string, HTMLButtonElement>, isOn: (id: string) => boolean, open: (id: string) => void, changed: () => void): void {
@@ -29,25 +37,19 @@ export function initTabSearch(area: HTMLElement, tabs: Tab[], buttons: Map<strin
     for (const [id, button] of buttons) button.dataset.unpinned = String(off.includes(id));
     changed();
   };
-  // Draw the tabs whose name holds the typed words.
+  // Nothing typed: the tabs opened lately (all others until there are some). Typed: every tab whose name holds the words.
   const paint = (): void => {
     const words = input.value.trim().toLowerCase();
-    const found = tabs.filter((tab) => isOn(tab.id) && tab.label.toLowerCase().includes(words));
-    const off = unpinned();
+    const others = tabs.filter((tab) => isOn(tab.id) && tab.id !== state.tab);
+    const recent = saved(RECENT).flatMap((id) => others.filter((tab) => tab.id === id));
+    const found = words ? tabs.filter((tab) => isOn(tab.id) && tab.label.toLowerCase().includes(words)) : recent.length ? recent : others;
     panel.replaceChildren(...found.map((tab) => {
-      const card = document.createElement("div"); // one tab: the big button and the pin
-      card.className = "tabfind-card";
-      const pinned = !off.includes(tab.id);
-      card.innerHTML = `<button type="button" class="tabfind-go">${tab.icon}<span></span></button><button type="button" class="tabfind-pin" aria-pressed="${pinned}" title="${pinned ? "Unpin" : "Pin"}">${PIN}</button>`;
+      const card = document.createElement("button"); // one tab
+      card.type = "button";
+      card.className = "tabfind-go";
+      card.innerHTML = `${tab.icon}<span></span>`;
       card.querySelector("span")!.textContent = tab.label;
-      card.querySelector(".tabfind-go")!.addEventListener("click", () => { close(); open(tab.id); });
-      card.querySelector(".tabfind-pin")!.addEventListener("click", (event) => {
-        event.stopPropagation(); // the card is redrawn, so nobody above may react to it
-        const next = pinned ? [...off, tab.id] : off.filter((id) => id !== tab.id); // flip it
-        try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* blocked: the pin is not kept */ }
-        applyPins();
-        paint();
-      });
+      card.addEventListener("click", () => { close(); open(tab.id); });
       return card;
     }));
     if (!found.length) panel.textContent = "No tab has that name";
@@ -65,7 +67,36 @@ export function initTabSearch(area: HTMLElement, tabs: Tab[], buttons: Map<strin
   });
   // A press anywhere else closes the panel.
   window.addEventListener("pointerdown", (event) => { if (!panel.hidden && !bar.contains(event.target as Node) && !panel.contains(event.target as Node)) close(); });
-  window.addEventListener("tab-changed", close);
+  // The pin button: top right, in the place the widget button has on Home.
+  const side = area.querySelector<HTMLElement>(".topbar-side")!;
+  const widgets = side.firstElementChild as HTMLElement; // the widget button
+  const pin = document.createElement("button");
+  pin.type = "button";
+  pin.className = "dock-item tabpin";
+  pin.innerHTML = `<span class="dock-icon">${PIN}</span>`;
+  side.insertBefore(pin, widgets);
+  // Show the right button for this tab, and light the pin when the tab is pinned.
+  const sync = (): void => {
+    const home = state.tab === "home";
+    widgets.hidden = !home;
+    pin.hidden = home;
+    const pinned = !unpinned().includes(state.tab);
+    pin.setAttribute("aria-pressed", String(pinned));
+    pin.title = pinned ? "Unpin this tab" : "Pin this tab";
+    pin.setAttribute("aria-label", pin.title);
+  };
+  pin.addEventListener("click", () => {
+    const off = unpinned();
+    keep(KEY, off.includes(state.tab) ? off.filter((id) => id !== state.tab) : [...off, state.tab]); // flip it
+    applyPins();
+    sync();
+  });
+  // Another tab: close the search, set the buttons, and remember it (only while someone can see it).
+  window.addEventListener("tab-changed", () => {
+    close();
+    sync();
+    if (state.mode === "open") keep(RECENT, [state.tab, ...saved(RECENT).filter((id) => id !== state.tab)]);
+  });
   window.addEventListener("notch-mode-changed", close); // the island closed
   area.append(bar, panel);
   // Put the pill in the middle; when the tab icons reach that far, move it into the free room and make it narrower.

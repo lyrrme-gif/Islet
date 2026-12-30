@@ -222,7 +222,7 @@ export function setTabOptions(enabledIds: string[], dockOn: boolean, homeFirst =
     buttons.get(tab.id)!.dataset.off = String(isOff);
   }
   // The widget button edits Home, so it is only there while the Home tab is on.
-  if (widgetBtn) widgetBtn.hidden = !keep.includes("home");
+  if (widgetBtn) widgetBtn.hidden = !keep.includes("home") || state.tab !== "home";
   // The tab icons: shown only with the setting on and two or more tabs on (tabs.css reads data-tabicons).
   document.documentElement.dataset.tabicons = dockOn && keep.length > 1 ? "on" : "off";
   // If the chosen tab was switched off, go to the first tab that is on (setTab also puts the pill right). Otherwise only the pill needs a new place, because the items next to it may have moved.
