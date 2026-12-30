@@ -1,4 +1,4 @@
-// timer.ts: the TIMER ON THE PILL. While a timer, a pomodoro or a stopwatch RUNS, the closed island shows it: a small ring and the time. It is ONE activity called "timer" that has two forms: the MAIN form (the pill itself, ring + time + the name of the mode) and the SIDE form (a small pill beside the main pill, ring + time) for when something stronger owns the main pill. A paused or waiting timer is not shown (it lives on the Timer tab). When a countdown reaches zero the pill shows "Time's up" and plays a chime. The state itself lives in tabs/timerStore.ts; this file only READS it (and listens when it changes), it never starts or stops a timer.
+// timer.ts: the TIMER ON THE PILL. While a timer, a pomodoro or a stopwatch RUNS, the closed island shows it: a small ring and the time. It is ONE activity called "timer" that has two forms: the MAIN form (the pill itself, ring + time + the name of the mode) and the SIDE form (a small round dial beside the main pill) for when something stronger owns the main pill. A paused or waiting timer is not shown (it lives on the Timer tab). When a countdown reaches zero the pill shows "Time's up" and plays a chime. The state itself lives in tabs/timerStore.ts; this file only READS it (and listens when it changes), it never starts or stops a timer.
 
 // Bring in the activity manager: registerActivity tells it this activity exists, showActivity / endActivity / updateActivity ask it to show, end or refresh it.
 import { registerActivity, showActivity, endActivity, updateActivity } from "../activities";
@@ -32,13 +32,13 @@ const lastFace: Record<Mode, Face> = { timer: "setup", pomodoro: "setup", stopwa
 // The sound maker of the browser, made the first time it is needed.
 let audio: AudioContext | null = null;
 
-// The ring that both forms show: a dim track and a bright arc on top. pathLength 100 makes the arc length a plain percent. The arc starts at the top (the rotate turns it a quarter back).
+// The ring of the main form: a dim track and a bright arc on top. pathLength 100 makes the arc length a plain percent. The arc starts at the top (the rotate turns it a quarter back).
 function ringHtml(): string {
   // One drawing on a 24 x 24 grid: the track circle, and the arc circle that is turned to start at 12 o'clock.
   return `<svg class="tp-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="tp-track" cx="12" cy="12" r="9" /><circle class="tp-arc" cx="12" cy="12" r="9" pathLength="100" transform="rotate(-90 12 12)" /></svg>`;
 }
 
-// The Stop button that both forms show: a small round button with a square.
+// The Stop button of the main form: a small round button with a square.
 function stopHtml(): string {
   return `<button class="tp-stop" type="button" aria-label="Stop timer" title="Stop"><svg viewBox="0 0 10 10" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="2" fill="currentColor" /></svg></button>`;
 }
@@ -50,12 +50,12 @@ mainBox.id = "timer-pill";
 // Its content.
 mainBox.innerHTML = `${ringHtml()}<span class="tp-time"></span><span class="tp-label"></span>${stopHtml()}`;
 
-// The SIDE form: ring and time only. The side pills layer puts it in a small black pill.
+// The SIDE form: a round dial only (no time, no button). The side pills layer puts it in a small black circle.
 const sideBox = document.createElement("div");
 // Its class, so timer.css can style it.
 sideBox.className = "tp-side";
-// Its content.
-sideBox.innerHTML = `${ringHtml()}<span class="tp-time"></span>${stopHtml()}`;
+// Its content, drawn on a 26 x 26 grid (the size of the pill): a dim ring, a bright arc for the time that has passed, and a short hand that points at the end of the arc. The arc is turned to start at 12 o'clock.
+sideBox.innerHTML = `<svg class="tp-dial" viewBox="0 0 26 26" aria-hidden="true"><circle class="tp-dial-track" cx="13" cy="13" r="7.7" /><circle class="tp-dial-arc" cx="13" cy="13" r="7.7" pathLength="100" transform="rotate(-90 13 13)" /><line class="tp-dial-hand" x1="13" y1="11.4" x2="13" y2="8.5" /></svg>`;
 
 // Stop what the pill shows now.
 function stopShown(): void {
@@ -63,18 +63,12 @@ function stopShown(): void {
 }
 // Main pill: the click stays on the button, so it does not open the island too.
 mainBox.querySelector(".tp-stop")!.addEventListener("click", (event) => { event.stopPropagation(); stopShown(); });
-// Side pill: the pill gets the click place; true = it was on Stop, so the pills do not swap.
-function tapSide(x: number, y: number): boolean {
-  const r = sideBox.querySelector(".tp-stop")!.getBoundingClientRect();
-  if (x < r.left - 3 || x > r.right + 3 || y < r.top - 3 || y > r.bottom + 3) return false; // a little slack around the small button
-  stopShown();
-  return true;
-}
-
-// The pieces that change while the time runs: the two time texts, the name, and the two arcs.
-const timeTexts = [mainBox.querySelector<HTMLElement>(".tp-time")!, sideBox.querySelector<HTMLElement>(".tp-time")!];
+// The pieces that change while the time runs: the time text, the name and the arc of the main form, and the arc and hand of the side dial.
+const timeText = mainBox.querySelector<HTMLElement>(".tp-time")!;
 const labelText = mainBox.querySelector<HTMLElement>(".tp-label")!;
-const arcs = [mainBox.querySelector<SVGElement>(".tp-arc")!, sideBox.querySelector<SVGElement>(".tp-arc")!];
+const arc = mainBox.querySelector<SVGElement>(".tp-arc")!;
+const dialArc = sideBox.querySelector<SVGElement>(".tp-dial-arc")!;
+const dialHand = sideBox.querySelector<SVGElement>(".tp-dial-hand")!;
 
 // A hidden canvas used only to measure how wide a text is.
 const measure = document.createElement("canvas").getContext("2d")!;
@@ -167,15 +161,19 @@ function paint(): void {
   // The name next to it: none during the alert (the message says everything).
   shownLabel = kind === "alert" ? "" : labelFor(info);
   // Write the texts.
-  for (const element of timeTexts) put(element, shownTime);
+  put(timeText, shownTime);
   put(labelText, shownLabel);
   // How full the ring is: the alert shows it full, the stopwatch fills once a minute, a countdown empties.
   const fraction = kind === "alert" ? 1 : info.mode === "stopwatch" ? info.progress : 1 - info.progress;
   // Write it as a percent of the circle (the second number is the gap, bigger than the circle so there is only one dash). A tiny arc is hidden, so no dot is left.
-  for (const arc of arcs) {
-    arc.style.strokeDasharray = `${(fraction * 100).toFixed(2)} 100`;
-    arc.style.opacity = fraction < 0.004 ? "0" : "1";
-  }
+  arc.style.strokeDasharray = `${(fraction * 100).toFixed(2)} 100`;
+  arc.style.opacity = fraction < 0.004 ? "0" : "1";
+  // The side dial counts the other way for a countdown: the time that has PASSED (full during the alert).
+  const passed = kind === "alert" ? 1 : info.progress;
+  // Its arc grows with it (at the very start the round end leaves a dot at 12 o'clock).
+  dialArc.style.strokeDasharray = `${(passed * 100).toFixed(2)} 100`;
+  // The hand turns to the end of the arc.
+  dialHand.style.transform = `rotate(${(passed * 360).toFixed(1)}deg)`;
   // The colour mood and the kind, for timer.css.
   for (const box of [mainBox, sideBox]) {
     box.dataset.tone = toneFor(info);
@@ -192,10 +190,9 @@ function mainSize(): { width: number; height: number } {
   return { width: Math.max(130, 14 + 20 + 8 + textWidth(shownTime, "600 15px") + label + 30 + 10), height: 36 };
 }
 
-// The width of the side pill: ring and time with a little space around them.
+// The width of the side pill: the same as its height (26), so it is a circle.
 function sideWidth(): number {
-  // 10 space, 14 ring, 6 gap, the time, 6 gap, 18 button, 4 space.
-  return Math.max(84, 10 + 14 + 6 + textWidth(shownTime, "600 11px") + 6 + 18 + 4); // then the Stop button
+  return 26;
 }
 
 // A short text of everything the manager depends on (the priority and both sizes), to see when something changed and the manager must be told.
@@ -327,7 +324,7 @@ registerActivity({
   ms: null,
   element: mainBox,
   size: mainSize,
-  side: { element: sideBox, width: sideWidth, tap: tapSide },
+  side: { element: sideBox, width: sideWidth },
   onEnd: () => {
     // The alert is over (or the activity was ended on purpose).
     alertMode = null;

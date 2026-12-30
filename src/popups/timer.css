@@ -1,4 +1,4 @@
-/* TIMER ON THE PILL (src/popups/timer.ts): a small ring and the time of a running timer, pomodoro or stopwatch. There are two forms: the MAIN form (the box inside the island) and the SIDE form (the content of a small side pill, see sidepills.ts and style.css). Both share the same ring and colours. */
+/* TIMER ON THE PILL (src/popups/timer.ts): a small ring and the time of a running timer, pomodoro or stopwatch. There are two forms: the MAIN form (the box inside the island) and the SIDE form (the content of a small side pill, see sidepills.ts and style.css). The main form has a ring and a time, the side form is a round orange dial. */
 
 /* The colour of the ring and the time. White by default; timer.ts writes data-tone on both forms: urgent / alert = amber (last minute, "Time's up"), break = green (a pomodoro break). */
 #timer-pill,
@@ -27,13 +27,41 @@
   justify-content: center;
 }
 
-/* The side form: ring and time in a row. (The black pill around it is made by sidepills.ts.) */
+/* The side form: only the dial. (The black circle around it is made by sidepills.ts.) */
 .tp-side {
-  /* A row, centred up and down. */
+  /* No extra line space under the drawing, so the dial sits exactly in the middle. */
   display: flex;
-  align-items: center;
-  /* A small space between the ring and the time. */
-  gap: 6px;
+}
+/* The dial fills the whole 26 pixel pill. */
+.tp-dial {
+  width: 26px;
+  height: 26px;
+}
+/* All its parts are lines with the same thickness. */
+.tp-dial circle,
+.tp-dial line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+/* The ring behind: a dark orange. */
+.tp-dial-track {
+  stroke: #442107;
+}
+/* The arc and the hand: bright orange, with a very soft edge so nothing looks pixelated. */
+.tp-dial-arc,
+.tp-dial-hand {
+  stroke: #ff9005;
+  filter: drop-shadow(0 0 0.5px #ff9005);
+}
+/* The arc glides between the updates. */
+.tp-dial-arc {
+  transition: stroke-dasharray 250ms linear;
+}
+/* The hand turns around the middle of the dial. */
+.tp-dial-hand {
+  transform-origin: 13px 13px;
+  transition: transform 250ms linear;
 }
 
 /* The ring: a dim track and a bright arc on top. */
@@ -49,11 +77,6 @@
   overflow: visible;
   /* A very soft edge in its own colour: nothing may look pixelated (the rule of the project). */
   filter: drop-shadow(0 0 0.5px currentColor);
-}
-/* Smaller in the side form. */
-.tp-side .tp-ring {
-  width: 14px;
-  height: 14px;
 }
 /* Both circles are lines, not filled. */
 .tp-ring circle {
@@ -83,10 +106,6 @@
   color: var(--tp-color);
   /* Never wrap into two lines. */
   white-space: nowrap;
-}
-/* Smaller in the side form. */
-.tp-side .tp-time {
-  font-size: 11px;
 }
 /* The message of the alert is a little bolder. */
 #timer-pill[data-kind="alert"] .tp-time {
@@ -130,5 +149,3 @@
 .tp-stop { display: grid; place-items: center; flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / 0.14); color: #ff6b61; cursor: pointer; pointer-events: auto; }
 .tp-stop:hover { background: rgb(255 255 255 / 0.26); }
 .tp-stop svg { width: 9px; height: 9px; filter: drop-shadow(0 0 0.5px currentColor); } /* soft edge */
-.tp-side .tp-stop { width: 18px; height: 18px; } /* smaller in the side pill */
-.tp-side .tp-stop svg { width: 7px; height: 7px; }
