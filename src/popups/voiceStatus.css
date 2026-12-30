@@ -37,21 +37,21 @@
 .vs-anim i:nth-child(5) { animation-delay: -0.3s; } /* fifth bar */
 
 /* Thinking and writing: the bars become dots and a light runs along them. */
-#voice-status[data-kind="thinking"] .vs-anim i,
-#voice-status[data-kind="writing"] .vs-anim i {
+:is(#voice-status, #voice-side)[data-kind="thinking"] .vs-anim i,
+:is(#voice-status, #voice-side)[data-kind="writing"] .vs-anim i {
   height: 4px; /* a dot */
   width: 4px; /* a dot */
   border-radius: 50%; /* round */
   animation: vs-run 1.1s ease-in-out infinite; /* lights up one after the other */
 }
-#voice-status[data-kind="thinking"] .vs-anim i:nth-child(2),
-#voice-status[data-kind="writing"] .vs-anim i:nth-child(2) { animation-delay: -0.95s; } /* second dot */
-#voice-status[data-kind="thinking"] .vs-anim i:nth-child(3),
-#voice-status[data-kind="writing"] .vs-anim i:nth-child(3) { animation-delay: -0.8s; } /* third dot */
-#voice-status[data-kind="thinking"] .vs-anim i:nth-child(4),
-#voice-status[data-kind="writing"] .vs-anim i:nth-child(4) { animation-delay: -0.65s; } /* fourth dot */
-#voice-status[data-kind="thinking"] .vs-anim i:nth-child(5),
-#voice-status[data-kind="writing"] .vs-anim i:nth-child(5) { animation-delay: -0.5s; } /* fifth dot */
+:is(#voice-status, #voice-side)[data-kind="thinking"] .vs-anim i:nth-child(2),
+:is(#voice-status, #voice-side)[data-kind="writing"] .vs-anim i:nth-child(2) { animation-delay: -0.95s; } /* second dot */
+:is(#voice-status, #voice-side)[data-kind="thinking"] .vs-anim i:nth-child(3),
+:is(#voice-status, #voice-side)[data-kind="writing"] .vs-anim i:nth-child(3) { animation-delay: -0.8s; } /* third dot */
+:is(#voice-status, #voice-side)[data-kind="thinking"] .vs-anim i:nth-child(4),
+:is(#voice-status, #voice-side)[data-kind="writing"] .vs-anim i:nth-child(4) { animation-delay: -0.65s; } /* fourth dot */
+:is(#voice-status, #voice-side)[data-kind="thinking"] .vs-anim i:nth-child(5),
+:is(#voice-status, #voice-side)[data-kind="writing"] .vs-anim i:nth-child(5) { animation-delay: -0.5s; } /* fifth dot */
 
 /* The word. */
 .vs-text {
@@ -71,10 +71,9 @@
   #voice-status .vs-anim i { animation: none !important; transform: scaleY(0.7); }
 }
 
-/* The side form (inside a round side pill): the lights only, as a wave in every state. */
-#voice-side { display: flex; align-items: center; justify-content: center; color: #64d2ff; } /* blue: listening */
+/* The side form (inside a side pill): the same lights and word, smaller. */
+#voice-side { display: flex; align-items: center; justify-content: center; gap: 7px; color: #64d2ff; } /* blue: listening */
 #voice-side[data-kind="thinking"], #voice-side[data-kind="writing"] { color: #bf8cff; } /* violet: working on it */
 #voice-side[data-kind="dictating"], #voice-side[data-kind="handsfree"] { color: #30d158; } /* green: dictation */
-#voice-side .vs-anim { gap: 2px; height: 12px; } /* smaller, to fit the circle */
-#voice-side .vs-anim i { width: 2px; height: 12px; border-radius: 1px; box-shadow: 0 0 3px currentColor; } /* thinner and shorter lights, a smaller glow */
+#voice-side .vs-text { font-size: 12px; } /* a smaller word */
 @media (prefers-reduced-motion: reduce) { #voice-side .vs-anim i { animation: none !important; transform: scaleY(0.7); } } /* animations off: the lights stand still */
