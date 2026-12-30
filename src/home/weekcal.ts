@@ -14,9 +14,30 @@ const eventsOf = (day: Date): CalEvent[] => eventsBetween(day.getTime(), dayAt(d
 // A clock time like 15:30.
 const clock = (ms: number): string => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
+// The small size has two faces: the big date, or the week with its events. Chosen by a button in edit mode.
+const FACE = "islet-cal-face"; // where the choice is kept
+let draft: string | null = null; // chosen in edit mode, not saved yet
+export const smallFace = (): string => {
+  try { return draft ?? localStorage.getItem(FACE) ?? "date"; } catch { return "date"; } // blocked: the date
+};
+// The button: switch to the other face (only remembered for now).
+export function nextFace(): void {
+  draft = smallFace() === "date" ? "week" : "date";
+  paint();
+}
+// Edit mode ends: Done keeps the choice, Escape forgets it.
+export function endFace(keep: boolean): void {
+  if (keep && draft) {
+    try { localStorage.setItem(FACE, draft); } catch { /* blocked: lost at the next start */ }
+  }
+  draft = null;
+  if (box) paint();
+}
+
 // Draw the month, the week and the events.
 function paint(): void {
   if (followToday) picked = new Date(); // midnight passed: move with it
+  box.dataset.face = smallFace(); // which face the small size shows
   // The small size: weekday, month and day number only.
   box.querySelector(".wkc-date em")!.textContent = picked.toLocaleDateString("en-US", { weekday: "short" });
   box.querySelector(".wkc-date span")!.textContent = picked.toLocaleDateString("en-US", { month: "short" });

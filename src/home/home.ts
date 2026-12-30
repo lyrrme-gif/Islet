@@ -42,7 +42,7 @@ import { endLooks, isPlain, lookOf, nextLook, nextHomeLook, paintMode } from "./
 // The widgets that go with the newest island cards.
 import { appsWidget, prayerWidget } from "./islandwidgets";
 import { monthDotsWidget } from "./monthdots"; // Month dots
-import { weekCalWidget } from "./weekcal"; // Calendar (one week and its events)
+import { endFace, nextFace, weekCalWidget } from "./weekcal"; // Calendar (one week and its events)
 import { flipClockWidget } from "./flipclock"; // the two-card clock
 import { sayWidget, photoWidget, makePhoto, photoKey } from "./fun"; // sentence, photo
 import { petWidget, dogWidget, treeWidget, bunnyWidget, foxWidget } from "./pets"; // the pixel cat and dog
@@ -317,6 +317,7 @@ function stopEditing(save: boolean): void {
   if (save) saveLayout(layout);
   else if (snapshot) layout = snapshot;
   endLooks(save); // the chosen looks are kept or thrown away too
+  endFace(save); // and the small Calendar's face
   // Edit mode is over; the copy is not needed any more.
   snapshot = null;
   editing = false;
@@ -688,6 +689,17 @@ function render(): void {
       look.addEventListener("click", () => { nextLook(widget.id); render(); });
       look.addEventListener("pointerdown", (e) => e.stopPropagation()); // the press must not start a drag
       if (!isPlain(widget.id)) tile.appendChild(look); // photo, cat and dog have no looks
+      // The Calendar's second button (bottom left, shown on its small size only): the date or the week.
+      if (widget.id === "weekcal") {
+        const face = document.createElement("button");
+        face.type = "button";
+        face.className = "home-face";
+        face.textContent = "\u21C4"; // two arrows: switch
+        face.setAttribute("aria-label", "Switch the small Calendar's look");
+        face.addEventListener("click", () => { nextFace(); render(); });
+        face.addEventListener("pointerdown", (e) => e.stopPropagation()); // the press must not start a drag
+        tile.appendChild(face);
+      }
       // One resize handle, in the bottom-right corner (width and height together).
       tile.appendChild(makeHandle("home-resize-c", "xy", place, widget, tile));
       // Pressing anywhere else on the tile starts a drag.

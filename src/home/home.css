@@ -254,7 +254,7 @@ html[data-home-edit="on"] #notch[data-mode="open"] #tab-area {
 }
 
 /* Everything inside a tile ignores the pointer in edit mode, EXCEPT the red minus and the corner handle. */
-.home[data-edit="on"] .home-grid > .home-tile > :not(.home-remove):not(.home-look):not(.home-resize-c) {
+.home[data-edit="on"] .home-grid > .home-tile > :not(.home-remove):not(.home-look):not(.home-face):not(.home-resize-c) {
   pointer-events: none;
 }
 

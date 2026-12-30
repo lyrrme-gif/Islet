@@ -32,9 +32,17 @@
 .home .home-tile > .wkc[data-look="light"] .wkc-week { border-color: #e5e5ea; }
 /* The small size: only "Sun Jul" (the weekday in red) over a big day number. */
 .wkc-date { display: none; }
-.wkc[data-size="small"] { padding: 0; }
-.wkc[data-size="small"] > :not(.wkc-date) { display: none; }
-.wkc[data-size="small"] .wkc-date { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; line-height: 1.05; }
+.wkc[data-size="small"]:not([data-face="week"]) { padding: 0; }
+.wkc[data-size="small"]:not([data-face="week"]) > :not(.wkc-date) { display: none; }
+.wkc[data-size="small"]:not([data-face="week"]) .wkc-date { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; line-height: 1.05; }
 .wkc-date div { font-size: 22cqh; }
 .wkc-date em { font-style: normal; color: #ff1a1a; }
 .wkc-date strong { font-size: 50cqh; }
+/* The small size showing the week: the same parts, packed tighter. */
+.wkc[data-size="small"][data-face="week"] { padding: 6px 7px 0; }
+.wkc[data-size="small"][data-face="week"] .wkc-head b { font-size: 13px; }
+.wkc[data-size="small"][data-face="week"] .wkc-arrow { width: 18px; height: 18px; }
+.wkc[data-size="small"][data-face="week"] .wkc-week span { width: 16px; line-height: 16px; }
+/* The switch button of edit mode, bottom left, only on the small size. */
+.home-face { position: absolute; left: 4px; bottom: 4px; z-index: 4; width: 22px; height: 22px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #2c2c2e; color: #fff; font: 700 11px system-ui, sans-serif; cursor: pointer; box-shadow: 0 0 2px rgb(0 0 0 / 0.7); }
+.home-tile:not([data-size="small"]) > .home-face { display: none; }
