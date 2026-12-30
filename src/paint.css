@@ -34,3 +34,19 @@ html[data-paint="snow"] :is(.wwx, .fc) :is(img, video, canvas) { filter: none; }
 
 /* The grey word "Search" is hard to read on a colour: make it light (not on a narrow pill, where it is hidden). */
 @container (min-width: 69px) { html[data-paint]:not([data-paint="snow"]) .tabfind input::placeholder { color: rgb(255 255 255 / 0.85); } }
+
+/* FALLING petals (Blossom) and snow (Snow): a layer behind the island's content. It exists only while the island is open, so nothing moves (and nothing costs) otherwise. */
+#paint-fall { display: none; position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none; }
+html:is([data-paint="blossom"], [data-paint="snow"]):not([data-fall="off"]) #notch[data-mode="open"] #paint-fall { display: block; }
+/* Each piece: a full height track that slides down, holding the petal that sways and turns. Only transforms move. */
+#paint-fall span { position: absolute; top: 0; height: 100%; animation: paint-drop var(--d) linear var(--w) infinite; }
+#paint-fall i { position: absolute; top: -14px; width: calc(11px * var(--s)); height: calc(8px * var(--s)); border-radius: 100% 20% 100% 20%; background: linear-gradient(135deg, #fff, #ffb3cc); box-shadow: 0 0 1px #ffc4d8; opacity: 0.9; animation: paint-sway calc(var(--d) / 3) ease-in-out var(--w) infinite alternate; }
+html[data-paint="snow"] #paint-fall i { width: calc(7px * var(--s)); height: calc(7px * var(--s)); border-radius: 50%; background: radial-gradient(closest-side, #8fb0e0 55%, rgb(143 176 224 / 0)); box-shadow: none; }
+@keyframes paint-drop { from { transform: translateY(0); } to { transform: translateY(calc(100% + 20px)); } }
+@keyframes paint-sway { from { transform: translateX(-12px) rotate(-30deg); } to { transform: translateX(12px) rotate(120deg); } }
+@media (prefers-reduced-motion: reduce) { #paint-fall { display: none !important; } }
+/* The snow theme turns the island over: this layer is turned back so its blue flakes stay blue. */
+html[data-paint="snow"] #paint-fall { filter: invert(1) hue-rotate(180deg); }
+
+/* The flowers and leaves reach into the top bar: a dark backing keeps the white icons readable on them. */
+html:is([data-paint="blossom"], [data-paint="meadow"]) :is(.topbar-tabs, .topbar-side) .dock-item, html:is([data-paint="blossom"], [data-paint="meadow"]) .tabfind { background-color: rgb(0 0 0 / 0.3); }

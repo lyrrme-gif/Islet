@@ -76,7 +76,7 @@ import { initDoneSound } from "./doneSound";
 // The engine tools that live in the page (task 139): importing this registers them all with the bridge.
 import "./engineTools/index";
 // The colour themes: the painted island.
-import { PAINTS, initPaint } from "./paint";
+import { PAINTS, initPaint, showScene } from "./paint";
 initPaint();
 
 // Bring in the game pill: initGameMode starts listening to game mode (which game runs, its FPS / CPU / GPU / RAM) and sends the list of games to Rust; testGameMode is for the console tests.
@@ -167,11 +167,13 @@ function applySetting(id: string): void {
     if ((look === "attached" || look === "floating") && look !== state.look) setLook(look);
   }
   // The theme: write it on the page's top element as data-theme, so the CSS (and later the glass drawing) can follow it. Only the three known words are accepted.
+  else if (id === "paintFall") document.documentElement.dataset.fall = String(getSetting("paintFall")); // falling petals / snow on or off (paint.css)
   else if (id === "theme") {
     // Read the current value of the "theme" setting.
     let theme = getSetting("theme");
     // A colour theme is the solid island with a painted background: paint.css reads data-paint.
     const paint = PAINTS.includes(String(theme)) ? String(theme) : "";
+    showScene(paint); // draw that theme's scene
     if (paint) {
       document.documentElement.dataset.paint = paint;
       theme = "default";
