@@ -17,7 +17,7 @@ export type GalleryHost = {
 // The groups, in the order of the buttons. A widget that is in none of them is shown under "Tools".
 const GROUPS: Record<string, string[]> = {
   Time: ["nextup", "today", "clock", "dialclock", "flipclock", "date", "timer", "prayer", "weather", "monthdots", "weathersay", "wind", "citynow", "hours"],
-  Media: ["music", "shazam", "record"],
+  Media: ["music", "shazam", "record", "sound"],
   PC: ["cpu", "ram", "disk", "pc", "battery", "speed", "network", "apps"],
   Tools: ["todo", "listen", "memory"],
 };
