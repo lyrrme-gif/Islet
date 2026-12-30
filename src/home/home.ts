@@ -11,7 +11,7 @@ import { clockWidget } from "./clock";
 import { musicWidget } from "./musicwidget";
 // Bring in the Weather widget (a widget only, there is no Weather tab).
 import { weatherWidget } from "./weather";
-import { APP_SIZE, groupPins, paintPin, pinList, unpin, writePins, type Pin } from "./pins"; // pinned apps
+import { APP_SIZE, groupPins, paintPin, pinList, takeDrop, unpin, writePins, type Pin } from "./pins"; // pinned apps
 import { focusWidget } from "./focuswidget"; // Focus timer
 import { forecastWidget } from "./forecast"; // Forecast (temperature and the hours ahead)
 // The Shazam widget (listens to the PC's sound and finds the song).
@@ -136,7 +136,10 @@ function syncApps(): void {
     const wide = Math.max(OPEN_SIZE.width - SIDE_PADDING, usedWidth(layout));
     const rows = [under ? under + GAP : 0, ...layout.map((o) => o.y + o.h + gapBetween(o, widget))].filter((y) => y >= under && y + APP_SIZE <= m.maxH).sort((a, b) => a - b);
     const columns = [0, ...layout.map((o) => o.x + o.w + gapBetween(o, widget))].filter((x) => x + APP_SIZE <= wide).sort((a, b) => a - b);
-    const free = rows.flatMap((y) => columns.map((x) => ({ x, y }))).find((at) => !layout.some((o) => overlaps({ ...place, ...at }, o)));
+    const drop = takeDrop(pin.uid!); // was it dragged out of a folder?
+    const corner = drop && grid?.getBoundingClientRect(); // tile places are counted from here
+    const wished = drop && corner ? [{ x: Math.max(0, Math.min(wide - APP_SIZE, Math.round(drop.x - corner.left - APP_SIZE / 2))), y: Math.max(0, Math.min(m.maxH - APP_SIZE, Math.round(drop.y - corner.top - APP_SIZE / 2))) }] : []; // the spot under the pointer, tried first
+    const free = [...wished, ...rows.flatMap((y) => columns.map((x) => ({ x, y })))].find((at) => !layout.some((o) => overlaps({ ...place, ...at }, o)));
     if (free) { layout.push(Object.assign(place, free)); changed = true; } // no room at all: it waits
   }
   if (changed && !editing) saveLayout(layout); // keep the new places

@@ -96,13 +96,44 @@ export async function findApps(words: string): Promise<HTMLElement[]> {
 
 // The popup of one folder, over the blurred island.
 let sheet: HTMLElement | null = null;
-function closeSheet(): void { if (!sheet) return; sheet.remove(); sheet = null; delete document.getElementById("tab-area")?.dataset.folder; } // the page gets sharp again
+let ghost: HTMLElement | null = null; // the icon following the pointer while an app is dragged
+let dropAt: { uid: string; x: number; y: number } | null = null; // where a dragged-out app was let go (screen pixels)
+// Home asks once where to put that app.
+export function takeDrop(uid: string): { x: number; y: number } | null { const at = dropAt?.uid === uid ? dropAt : null; if (at) dropAt = null; return at; }
+// Press and drag an icon: let go outside the popup = it leaves the folder; inside = nothing happens.
+function dragOut(button: HTMLElement, card: HTMLElement, out: (x: number, y: number) => void): void {
+  let start: { x: number; y: number } | null = null; // where the press began
+  let dragged = false; // moved far enough to be a drag, not a click
+  const outside = (e: PointerEvent): boolean => { const r = card.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+  const stop = (): void => { start = null; ghost?.remove(); ghost = null; button.style.opacity = ""; card.style.opacity = ""; if (sheet) document.getElementById("tab-area")!.dataset.folder = "on"; };
+  button.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; start = { x: e.clientX, y: e.clientY }; dragged = false; button.setPointerCapture(e.pointerId); });
+  button.addEventListener("pointermove", (e) => {
+    if (!start || (!dragged && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6)) return; // a small shake is still a click
+    dragged = true;
+    if (!ghost) { // the first real move: make the copy that follows
+      ghost = button.cloneNode(true) as HTMLElement;
+      ghost.classList.add("folder-ghost");
+      document.body.append(ghost);
+      button.style.opacity = "0"; // its place looks empty
+    }
+    ghost.style.left = `${e.clientX}px`;
+    ghost.style.top = `${e.clientY}px`;
+    const away = outside(e); // over Home: show it sharp, so you see where the app will land
+    card.style.opacity = away ? "0" : "";
+    const area = document.getElementById("tab-area")!;
+    if (away) delete area.dataset.folder; else area.dataset.folder = "on";
+  });
+  button.addEventListener("pointerup", (e) => { const away = dragged && outside(e); stop(); if (away) out(e.clientX, e.clientY); });
+  button.addEventListener("pointercancel", stop); // Windows took the pointer: nothing changes
+  button.addEventListener("click", (e) => { if (dragged) e.stopImmediatePropagation(); }, true); // a drag must not open the app
+}
+function closeSheet(): void { ghost?.remove(); ghost = null; if (!sheet) return; sheet.remove(); sheet = null; delete document.getElementById("tab-area")?.dataset.folder; } // the page gets sharp again
 window.addEventListener("notch-mode-changed", closeSheet); // the island closed
 window.addEventListener("tab-changed", closeSheet);
 window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
 window.addEventListener("focusin", (e) => { if (sheet && !sheet.contains(e.target as Node)) closeSheet(); }); // typing in the search bar leaves the folder
 
-// Inside a folder: a press opens the app, a right click takes it out of the folder, a press beside the popup closes it.
+// Inside a folder: a press opens the app, dragging it out (or a right click) takes it out of the folder, a press beside the popup closes it.
 function openFolder(index: number): void {
   closeSheet();
   const area = document.getElementById("tab-area")!;
@@ -116,13 +147,16 @@ function openFolder(index: number): void {
   card.style.setProperty("--cols", String(Math.max(Math.min(apps.length, 4), Math.ceil(apps.length / 3)))); // up to four wide; never more than three rows
   card.append(...apps.map((app, n) => {
     const button = appButton(app, false, () => { closeSheet(); open(app); }, 36); // no name under it (it shows on hover)
-    button.addEventListener("contextmenu", (e) => {
-      e.preventDefault(); // no browser menu
+    const leave = (x?: number, y?: number): void => { // out of the folder, on its own tile
       const pins = pinList();
-      pins.splice(index, 1, ...folderOf(pins[index], apps.filter((_, i) => i !== n)), { ...app, uid: newUid() }); // out of the folder, on its own tile
-      writePins(pins);
+      const uid = newUid(); // the new tile's name
+      if (x !== undefined && y !== undefined) dropAt = { uid, x, y }; // dragged: Home puts it there
+      pins.splice(index, 1, ...folderOf(pins[index], apps.filter((_, i) => i !== n)), { ...app, uid });
       closeSheet();
-    });
+      writePins(pins);
+    };
+    button.addEventListener("contextmenu", (e) => { e.preventDefault(); leave(); }); // no browser menu
+    dragOut(button, card, leave);
     return button;
   }));
   sheet.append(card);
