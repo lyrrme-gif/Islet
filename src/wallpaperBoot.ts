@@ -20,22 +20,25 @@ export async function initWallpaperBoot(): Promise<void> {
   if (last.kind !== "video" || !last.path) return;
   // What goes where (a save from before the screen choice has no plan: the last video was on every screen).
   const plan = getPlan() ?? { all: last.path, own: {} };
-  // Start one choice. Reading the folder and starting the window can fail; a failure just means no live wallpaper there this time.
-  const begin = async (path: string, screen: number | null): Promise<void> => {
+  // Is this video still there? Reading the folder can fail; that counts as gone.
+  const exists = async (path: string): Promise<boolean> => {
     // The folder the video lives in (everything before the last slash).
     const folder = path.replace(/[\\/][^\\/]*$/, "");
-    const files = await invoke<WallFile[]>("wallpaper_list", { folder, kind: "video" });
-    // The video is gone (moved or deleted): leave the normal wallpaper.
-    if (!files.some((file) => file.path.toLowerCase() === path.toLowerCase())) return;
-    await invoke("wallpaper_start", { path, screen });
-    setLive(path);
+    const files = await invoke<WallFile[]>("wallpaper_list", { folder, kind: "video" }).catch(() => [] as WallFile[]);
+    return files.some((file) => file.path.toLowerCase() === path.toLowerCase());
   };
   try {
-    if (plan.all) await begin(plan.all, null);
+    // The video for every screen ("" = none, or it was moved or deleted).
+    const all = plan.all && (await exists(plan.all)) ? plan.all : "";
+    // The screens with their own choice. "" means stopped there; a missing video is left out.
+    const own: Record<string, string> = {};
     for (const [screen, path] of Object.entries(plan.own)) {
-      if (path) await begin(path, Number(screen));
-      else await invoke("wallpaper_stop", { screen: Number(screen) });
+      if (!path || (await exists(path))) own[screen] = path;
     }
+    // Hand over everything at once, so a stopped screen never shows the video first.
+    await invoke("wallpaper_restore", { all, own });
+    // Remember which video plays (the Wallpaper tab lights it).
+    setLive(all || Object.values(own).find(Boolean) || "");
   } catch {
     // Could not start: leave everything as it is.
   }

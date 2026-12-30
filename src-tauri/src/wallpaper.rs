@@ -262,6 +262,17 @@ pub async fn wallpaper_stop(app: AppHandle, screen: Option<usize>) {
     stop(&app, screen);
 }
 
+// Used once at start: put the whole saved choice in place in ONE go. Starting "all screens" first and stopping one screen after it made an unused video flash up.
+#[tauri::command]
+pub async fn wallpaper_restore(app: AppHandle, all: String, own: std::collections::BTreeMap<usize, String>) -> Result<(), String> {
+    {
+        let mut plan = PLAN.lock().unwrap(); // change the plan first
+        plan.all = Some(all).filter(|path| !path.is_empty()); // the video for every screen (empty = none)
+        plan.own = own; // the screens with their own choice ("" = nothing there)
+    }
+    sync(&app) // then build only the windows that are really wanted
+}
+
 // One video of the library, as the page gets it.
 #[derive(serde::Serialize)]
 pub struct WallFile {
