@@ -16,4 +16,9 @@
 .wt-now b { font-size: 34cqmin; }
 .wt-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6cqmin; font-size: max(8px, 11cqmin); font-weight: 600; }
 .wt-col svg { width: 22cqmin; height: 22cqmin; }
-.wt-hours[data-size="small"] .wt-col, .wt-hours[data-size="small"] .wt-range { display: none; } /* one cell: only now */
+.wt-hours[data-size="small"] .wt-col, .wt-hours[data-size="small"] .wt-range { display: none; } /* one cell: only now */.wt-hours[data-size="big"] { flex-wrap: wrap; align-content: center; gap: 4cqmin 3cqmin; } /* the big square: now on top, the hours in a row under it */
+.wt-hours[data-size="big"] .wt-now { flex: 0 0 100%; } /* now takes the whole first row */
+.wt-hours[data-size="big"] .wt-now b { font-size: 24cqmin; } /* smaller, so both rows fit */
+.wt-hours[data-size="big"] .wt-col { gap: 2cqmin; font-size: 9cqmin; } /* a tighter hour column */
+.wt-hours[data-size="big"] .wt-col svg { width: 17cqmin; height: 17cqmin; } /* a smaller weather picture */
+.wt-hours .wt-col svg { filter: brightness(0.65); } /* darker pictures, or the pale clouds vanish on salmon */

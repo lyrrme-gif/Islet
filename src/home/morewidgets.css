@@ -7,3 +7,6 @@
 .home-tile[data-size="small"] .iw-next > .iw-sub:first-child { display: none; } /* no heading on the smallest */
 .iw-disk { align-items: center; } /* centred */
 .iw-bar { padding-bottom: 6px; background: linear-gradient(to right, #8e8cff var(--part), #ffffff26 var(--part)) bottom / 100% 3px no-repeat; } /* the line that fills */
+.home-tile[data-size="small"] .iw-next-row { flex-direction: column; align-items: center; gap: 0; } /* smallest: the name above the time, both readable */
+.home-tile[data-size="small"] .iw-next-row span { max-width: 100%; } /* a long name still ends with "..." */
+.home-tile[data-size="small"] .iw-next-row:nth-child(n+3) { display: none; } /* room for one thing only */

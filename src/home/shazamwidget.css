@@ -217,3 +217,8 @@
 
 /* BIG look: the list appears on the right. */
 .wsz[data-size="big"] .wsz-list { display: flex; }
+/* BIG look: the button stands above the words, so the words get the full width of their half. */
+.wsz[data-size="big"] .wsz-main { flex-direction: column; justify-content: center; gap: 6px; text-align: center; } /* a column, centred */
+.wsz[data-size="big"] .wsz-orb { width: min(48px, 82cqmin); } /* a smaller button leaves room under it */
+.wsz[data-size="big"] .wsz-copy { flex: 0 0 auto; align-items: center; max-width: 100%; } /* only as tall as the words */
+.wsz[data-size="big"] :is(.wsz-title, .wsz-sub) { -webkit-line-clamp: 1; } /* one line each, then "..." */

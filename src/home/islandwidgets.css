@@ -32,3 +32,4 @@
 @media (prefers-reduced-motion: reduce) { .iw-water svg, .iw-dots i.next { animation: none; } } /* Windows "less motion": keep it still */
 
 @container (max-height: 120px) { .iw-app:nth-child(n+5) { display: none; } } /* four rows at most on a middle tile */
+.home-tile[data-size="small"] .iw-apps > .iw-sub { text-align: center; font-size: 10px; } /* the waiting words fit the smallest tile */
