@@ -9,13 +9,13 @@
   /* The height of the closed pill. The closed corners are always half of the smaller side, so the ends are half circles (a pill). */
   --notch-h: 36px;
   /* The width of the OPEN island (every tab will use this same size). */
-  --notch-open-w: 420px;
+  --notch-open-w: 460px;
   /* EXTRA width added to the open island while a tab wants to be wider (only the Home tab does, when it has many widgets). 0 = the normal open width. notch.ts writes it with setOpenExtraWidth. */
   --notch-open-extra: 0px;
   /* EXTRA height added to the open island while a tab wants to be taller (the Wallpaper tab does). 0 = the normal open height. notch.ts writes it with setOpenExtraHeight. */
   --notch-open-extra-h: 0px;
   /* The height of the OPEN island. */
-  --notch-open-h: 210px;
+  --notch-open-h: 234px;
   /* How round the corners of the open island are. notch.ts makes sure it never gets bigger than half of the open size. */
   --notch-open-r: 32px;
   /* The width of the MINI pill (the tiny empty pill after some idle minutes). */

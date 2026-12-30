@@ -230,6 +230,21 @@ export function defaultLayout(catalog: Widget[], m: Metrics): Placement[] {
 }
 
 // Read the saved layout. Nothing saved or unreadable = the default. A saved list is checked widget by widget (known id, no duplicate, real numbers) and bad entries are dropped, so a broken file can never break Home. An entry from the old GRID version (col, row and a size name) is turned into pixels, so nobody loses their layout. An empty saved list is allowed (the user removed everything).
+export function growSavedLayout(m: Metrics): void { // the island became bigger (420 x 180 to 460 x 204): stretch the saved places once, so the arrangement stays the same
+  try {
+    if (localStorage.getItem("islet-home-grown")) return; // done already
+    const text = localStorage.getItem(KEY); // the saved layout
+    if (text) {
+      localStorage.setItem(KEY + "-before-grow", text); // kept, so the old places can be put back
+      const rx = (m.cellW + GAP) / (m.cellW - 10 + GAP); // a column grew by 10 pixels
+      const ry = (m.cellH + GAP) / (m.cellH - 12 + GAP); // a row grew by 12 pixels
+      const list = (JSON.parse(text) as Placement[]).map((p) => ({ ...p, x: Math.round(p.x * rx), y: Math.round(p.y * ry), w: Math.round((p.w + GAP) * rx - GAP), h: Math.round((p.h + GAP) * ry - GAP) })); // places and sizes
+      localStorage.setItem(KEY, JSON.stringify(list)); // saved at once
+    }
+    localStorage.setItem("islet-home-grown", "1"); // never twice
+  } catch { /* broken or blocked storage: loadLayout deals with it */ }
+}
+
 export function loadLayout(catalog: Widget[], m: Metrics): Placement[] {
   try {
     // The saved text, if any.

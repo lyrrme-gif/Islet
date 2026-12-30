@@ -81,7 +81,7 @@ export const SECTIONS: Section[] = [
 ];
 
 // The size of the open island in pixels (the same numbers as --notch-open-w / -h in style.css). The Home tab uses them to work out its widget grid.
-export const OPEN_SIZE = { width: 420, height: 180 };
+export const OPEN_SIZE = { width: 460, height: 204 };
 
 // Every setting, in the order they appear on their page (top to bottom). The defaults are the same numbers as the start values in style.css.
 export const SETTINGS: Setting[] = [

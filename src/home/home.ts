@@ -17,7 +17,7 @@ import { shazamWidget } from "./shazamwidget";
 import { cpuWidget, ramWidget, batteryWidget, diskWidget, networkWidget } from "./gauges"; // the system widgets
 import { recordWidget } from "./recordwidget";
 // Bring in the layout tools: the gap, the column counts, the "fit inside" rule, the natural size of a widget, the size limits of a widget, loading, the look chooser, the overlap check, the sideways pushing (one widget, and a whole layout), saving, the used-width count, and the types.
-import { GAP, MAX_COLS, MIN_COLS, fit, footprint, limitsFor, loadLayout, lookFor, overlaps, pushApart, saveLayout, separateAll, snapSize, usedHeight, usedWidth, type Limits, type Metrics, type Placement } from "./layout";
+import { GAP, MAX_COLS, MIN_COLS, fit, footprint, growSavedLayout, limitsFor, loadLayout, lookFor, overlaps, pushApart, saveLayout, separateAll, snapSize, usedHeight, usedWidth, type Limits, type Metrics, type Placement } from "./layout";
 // Bring in the island state (which tab is chosen), the function that makes the open island wider, and the settings reader.
 import { state } from "../state";
 import { setOpenExtraWidth } from "../notch";
@@ -800,6 +800,7 @@ export const homeTab: Tab = {
     // Load the saved layout (or the default one) and draw it.
     // Extra Photo widgets in the saved layout must be known before it is read.
     try { for (const id of (localStorage.getItem("islet-home-layout") ?? "").match(/photo~\d+/g) ?? []) addPhotoCopy(id); } catch { /* no storage */ }
+    growSavedLayout(metrics()); // once: fit the saved places to the bigger island
     layout = loadLayout(WIDGETS, metrics());
     // Line up a layout that was saved before the tidy-up existed.
     tidy(layout, metrics().maxW, metrics().maxH);
