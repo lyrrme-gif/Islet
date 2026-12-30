@@ -9,10 +9,10 @@
 .home-tile .ai-speed, .home-tile .iw-disk { --accent: #bf5af2; }
 .home-tile .ai-listen { --accent: #ff375f; }
 .home-tile .ai-memory, .home-tile .iw-today { --accent: #ffd60a; }
-.home-tile .iw-prayer, .home-tile .iw-next { --accent: #5ee6a8; }
+.home-tile .iw-next { --accent: #5ee6a8; }
 
 /* The big numbers: heavy, in the accent colour, digits of equal width. */
-.home-tile :is(.wbt-pct, .wrc-time, .wtd-num, .ai-big, .iw-count, .iw-row b) { color: var(--accent); font-weight: 800; font-variant-numeric: tabular-nums; }
+.home-tile :is(.wbt-pct, .wrc-time, .wtd-num, .ai-big, .iw-row b) { color: var(--accent); font-weight: 800; font-variant-numeric: tabular-nums; }
 /* The headings and names: heavy white. */
 .home-tile :is(.wsz-title, .wtd-title, .ai-title, .wbt-name) { font-weight: 800; color: #fff; }
 /* The small labels: the accent colour. */
@@ -28,3 +28,5 @@
 /* The round clocks float on their own: NO card behind them (user 2026-12-30). In edit mode the card stays, so the tile can be seen and dragged. */
 .home:not([data-edit="on"]) .home-tile:has(.wclk) { background: transparent; border-color: transparent; box-shadow: none; }
 .home:not([data-edit="on"]) .home-tile:has(.wclk)::after { display: none; }
+/* Prayer keeps its own first look: a quiet white small line. */
+.home-tile .iw-prayer .iw-sub { color: rgb(255 255 255 / 0.75); font-weight: 400; }

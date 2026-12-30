@@ -19,7 +19,7 @@ import { shazamWidget } from "./shazamwidget";
 // The Timer widget (the same timer as the Timer tab) and the Record widget (remote control of OBS, like the Record tab).
 import { timerWidget } from "./focus";
 // The Battery widget.
-import { todayWidget, prayerWidget } from "./scenes"; // the sun-and-hill widgets
+import { todayWidget } from "./scenes"; // the sun-and-hill widgets
 import { cpuWidget, ramWidget, batteryWidget, diskWidget, networkWidget } from "./gauges"; // the system widgets
 import { recordWidget } from "./recordwidget";
 // Bring in the layout tools: the gap, the column counts, the "fit inside" rule, the natural size of a widget, the size limits of a widget, loading, the look chooser, the overlap check, the sideways pushing (one widget, and a whole layout), saving, the used-width count, and the types.
@@ -45,7 +45,7 @@ import { tidy } from "./tidy";
 import { modeButton, paintMode } from "./modes"; // dark / light per widget
 import { SIZE_IDS as SIZES } from "./widgets"; // small, medium, big
 // The widgets that go with the newest island cards.
-import { appsWidget } from "./islandwidgets";
+import { appsWidget, prayerWidget } from "./islandwidgets";
 import { nextWidget } from "./morewidgets"; // Next up, Disk, Today
 import { monthDotsWidget } from "./monthdots"; // Month dots
 import { flipClockWidget } from "./flipclock"; // the two-card clock
