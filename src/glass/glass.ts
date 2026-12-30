@@ -39,6 +39,8 @@ uniform vec3 shape;
 uniform vec3 bul;
 // 0 = glass, 1 = frost (black island, only the bottom part is glass).
 uniform float frost;
+// 1 = the "soft colours" test look (setting themeColour): a wide blur, richer colours, darker toward the bottom right.
+uniform float soft;
 // The dock under the open island: its centre x, its top y, its width, its height (CSS pixels, a round-ended capsule).
 uniform vec4 dock;
 // The lens that comes out of the dock when it is pressed: its centre x, its centre y, its width, its height.
@@ -257,6 +259,23 @@ void main() {
     n += 2.0;
   }
   vec3 col = sum / n;
+  // The "soft colours" test look: only the colours of what is behind are left, no shapes.
+  if (soft > 0.5) {
+    // 32 more looks on a widening spiral, up to 48 px away.
+    vec3 wide = vec3(0.0);
+    for (int i = 0; i < 32; i++) {
+      float a = 2.39996 * float(i);
+      wide += look(at + vec2(cos(a), sin(a)) * 48.0 * sqrt((float(i) + 0.5) / 32.0) / size);
+    }
+    col = wide / 32.0;
+    // Stronger colours (push away from grey).
+    col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 1.6);
+    // Darker toward the bottom right (0 = top left corner of the island, 1 = bottom right).
+    float k = ((p.x - box.x) / box.z + 0.5 + (p.y - box.y) / box.w) * 0.5;
+    col *= mix(0.85, 0.32, smoothstep(0.3, 1.0, k));
+    // A very fine grain, so the wide colours show no bands.
+    col += (fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.035;
+  }
   // The colour is the desktop's own colour: no tint and no darkening (user, 2026-12-10).
   // A faint light rim along the edge, but NOT along the flat top of the attached island (that edge is the screen edge).
   float rimOn = (shape.z > 0.5) ? smoothstep(box.y + 1.0, box.y + 5.0, p.y) : 1.0;
@@ -381,7 +400,7 @@ function build(): boolean {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  for (const name of ["tex", "size", "box", "shape", "bul", "frost", "dock", "lens", "dk", "brA", "brW", "rgb"]) slot[name] = gl.getUniformLocation(program, name);
+  for (const name of ["tex", "size", "box", "shape", "bul", "frost", "soft", "dock", "lens", "dk", "brA", "brW", "rgb"]) slot[name] = gl.getUniformLocation(program, name);
   gl.uniform1i(slot.tex, 0);
   return true;
 }
@@ -595,6 +614,9 @@ function frame(now: number): void {
   gl.uniform3f(slot.shape, radius, shoulder, attached ? 1 : 0);
   gl.uniform3f(slot.bul, bulgeX, bulgeY, bulgeK);
   gl.uniform1f(slot.frost, active === "frost" ? 1 : 0);
+  const soft = active === "glass" && document.documentElement.dataset.colour === "on" ? 1 : 0; // the soft colours test look (Glass only)
+  gl.uniform1f(slot.soft, soft);
+  sig.push(soft); // switching it draws again
   sig.push(regionW, regionH, centerX, rect.top, rect.width, rect.height, radius, shoulder, attached ? 1 : 0, active === "frost" ? 1 : 0);
   // THE DOCK AND ITS LENS: tell the shader where they are on screen and how visible they are. The rectangles come from the page (they include the dock's slide-in and the lens' growing), the visibility from the dock's fade and the lens' own number (tabs.ts writes it as data-k).
   const dockEl = document.getElementById("dock");

@@ -30,3 +30,9 @@
 .home:not([data-edit="on"]) .home-tile:has(.wclk)::after { display: none; }
 /* Prayer keeps its own first look: a quiet white small line. */
 .home-tile .iw-prayer .iw-sub { color: rgb(255 255 255 / 0.75); font-weight: 400; }
+
+/* TEST look (setting "Glass: soft colours"): widgets and apps are dark see-through plates, so they take the colour behind the island. Light cards, clocks, pets and photos keep their own look. To remove: delete this block. */
+html[data-theme="glass"][data-colour="on"] .home .home-grid > .home-tile:not([data-look="light"]):not(:has([data-look="light"], .pix, .fun-photo, .wclk, .flip)):not([data-widget^="app~"]) { background: rgb(12 8 32 / 0.42) !important; border-color: rgb(255 255 255 / 0.08); }
+html[data-theme="glass"][data-colour="on"] .home-tile:not([data-look="light"]) :is(.iw, .ai-pc, .ai-speed, .wbt, .wtd, .ai-listen, .ai-memory, .wfc):not([data-look="light"]) { background: transparent !important; box-shadow: none; } /* no black card inside the plate */
+html[data-theme="glass"][data-colour="on"] .wwx.wwx:not([data-look="light"]) { background: rgb(12 8 32 / 0.55) !important; } /* the weather card stays a bit darker, as in the picture */
+html[data-theme="glass"][data-colour="on"] :is(.app-tile, .pin-result) .pin { background: rgb(12 8 32 / 0.42); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
