@@ -35,16 +35,11 @@ const label = box.querySelector<HTMLElement>(".vs-text")!; // the word
 // While the microphone is open the status is strong (60: above messages). While Islet thinks it is weaker (7), so the "done" chip and answer cards can take the island.
 const priority = () => (current === "thinking" || current === "writing" ? 7 : 60);
 
-// The small form for the side pill (the island is open, or something stronger took it): the same lights and word.
+// The small form for the side pill (the island is open, or something stronger took it): a small circle with the lights only, no word.
 const sideBox = document.createElement("div");
 sideBox.id = "voice-side"; // voiceStatus.css styles it
-sideBox.innerHTML = box.innerHTML; // the same parts
-const sideLabel = sideBox.querySelector<HTMLElement>(".vs-text")!; // its word
-const pen = document.createElement("canvas").getContext("2d")!; // to measure the word
-function sideWidth(): number {
-  pen.font = '600 12px system-ui, "Segoe UI", sans-serif'; // the same font as in voiceStatus.css
-  return Math.ceil(pen.measureText(sideLabel.textContent ?? "").width) + 61; // 10 edge + 32 lights + 7 gap + word + 12 edge
-}
+sideBox.innerHTML = box.querySelector(".vs-anim")!.outerHTML; // the same five lights
+const sideWidth = () => 26; // as wide as it is tall: a circle
 
 registerActivity({ id: "voice-status", priority, strong: true, side: { element: sideBox, width: sideWidth, tap: () => true }, waits: true, ms: null, element: box, size: () => ({ width: LOOKS[current ?? "listening"].width, height: 36 }) }); // tell the manager
 
@@ -54,7 +49,6 @@ export function showVoiceStatus(kind: VoiceStatus): void {
   box.dataset.kind = kind; // the style picks the animation and colour
   label.textContent = LOOKS[kind].text; // the word
   sideBox.dataset.kind = kind; // the side pill follows
-  sideLabel.textContent = LOOKS[kind].text;
   asSubtitle = getSetting("voiceStatusPlace") === "subtitles"; // only when the person prefers subtitles (on an open island it is a side pill)
   if (asSubtitle) {
     endActivity("voice-status"); // nothing stays behind on the island
