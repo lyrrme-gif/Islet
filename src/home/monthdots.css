@@ -1,0 +1,13 @@
+/* monthdots.css: the look of the Month dots widget (src/home/monthdots.ts). */
+/* The box: the dots on top, the words at the bottom. */
+.mdots { height: 100%; box-sizing: border-box; padding: 8cqmin 9cqmin 6cqmin; display: flex; flex-direction: column; gap: 4px; font-family: system-ui, "Segoe UI", sans-serif; color: #fff; }
+/* Seven dots in a row, as many rows as the month needs. */
+.mdots-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(5, 1fr); place-items: center; }
+/* One dot: a gradient, so its edge is soft. */
+.mdots-grid i { width: min(9cqmin, 14px); aspect-ratio: 1; background: radial-gradient(closest-side, #fff 80%, transparent 100%); }
+/* A day that is over. */
+.mdots-grid i.gone { opacity: 0.28; }
+/* The month left, the days left right. */
+.mdots-words { display: flex; justify-content: space-between; gap: 6px; font-size: max(8px, 7cqmin); white-space: nowrap; overflow: hidden; }
+/* SMALL: only the dots. */
+.mdots[data-size="small"] .mdots-words { display: none; }

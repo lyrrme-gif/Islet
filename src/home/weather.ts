@@ -181,6 +181,8 @@ function paint(): void {
   }
   // There is data.
   box.dataset.state = "ok";
+  // Day or night, for the sky picture and its word.
+  box.dataset.night = String(data.night);
   // The picture (only redrawn when the kind or day / night changed).
   const key = `${data.kind}-${data.night}`;
   if (key !== lastIcon) {
@@ -273,6 +275,8 @@ export const weatherWidget: Widget = {
     box.className = "wwx";
     // The parts: the info (picture, temperature, city, condition, range) and the hourly row.
     box.innerHTML = `
+      <i class="wwx-sun"></i><i class="wwx-hill"></i>
+      <div class="wwx-day"></div>
       <div class="wwx-info">
         <div class="wwx-icon"></div>
         <div class="wwx-temp"></div>
