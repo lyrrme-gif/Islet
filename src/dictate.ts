@@ -12,7 +12,9 @@ import { showVoiceStatus, hideVoiceStatus, showVoiceWords, followMic, type Voice
 // History and statistics.
 import { recordDictation } from "./dictationLog";
 // Shared with the voice commands.
-import { blobToBase64, micMessage, liveWords } from "./voice";
+import { micMessage, liveWords } from "./voice";
+// Sound to words.
+import { speechToText } from "./speech";
 
 // The recording that runs now: the recorder (arrives when the microphone is open) and its pieces of sound.
 type Take = { ready: Promise<MediaRecorder>; chunks: Blob[]; label: number; shown: boolean; live: () => void; meter: () => void; started: number };
@@ -28,7 +30,7 @@ function status(kind: VoiceStatus): void {
 
 // Sound to words with the chosen speech service.
 async function transcribe(sound: Blob): Promise<string> {
-  return invoke<string>("engine_transcribe", { audioBase64: await blobToBase64(sound), mime: sound.type, service: String(getSetting("voiceService")) });
+  return speechToText(sound, false); // no name hint: dictation is free text
 }
 
 // Live words (optional): show what was said so far, on the pill or else as a subtitle.

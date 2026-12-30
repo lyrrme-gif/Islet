@@ -11,6 +11,8 @@ import { getSetting, onSettingChange } from "./settingsStore";
 import { askEngine, cancelEngine } from "./engine";
 // The subtitles: the only place where Islet "says" anything.
 import { showSubtitle, clearSubtitle } from "./subtitles";
+// Sound to words.
+import { speechToText } from "./speech";
 // Listening / Thinking on the island.
 import { showVoiceStatus, hideVoiceStatus, showVoiceWords, followMic } from "./popups/voiceStatus";
 
@@ -46,8 +48,7 @@ export function liveWords(sound: () => Blob | null, show: (words: string) => voi
     if (busy || !blob) return;
     if (++sent >= most) window.clearInterval(timer); // this is the last one
     busy = true;
-    blobToBase64(blob)
-      .then((audioBase64) => invoke<string>("engine_transcribe", { audioBase64, mime: blob.type, service: String(getSetting("voiceService")), hint: true })) // hint = send app and song names
+    speechToText(blob, true)
       .then((words) => {
         if (!over && words.trim()) show(words.trim());
       })
@@ -191,10 +192,8 @@ async function onUp(): Promise<void> {
   // Tell the user the sound is being worked on.
   showVoiceStatus("thinking");
   try {
-    // All the pieces as one sound, then as text for Rust.
-    const audio = await blobToBase64(new Blob(chunks, { type: mime }));
-    // Rust sends it to the chosen Whisper service and gives back the words.
-    const words: string = await invoke("engine_transcribe", { audioBase64: audio, mime, service: String(getSetting("voiceService")), hint: true }); // hint = send app and song names
+    // All the pieces as one sound, turned into words by the chosen service (speech.ts).
+    const words = await speechToText(new Blob(chunks, { type: mime }), true);
     // Nothing understood.
     if (!words.trim()) {
       hideVoiceStatus("thinking");

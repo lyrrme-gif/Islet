@@ -110,6 +110,7 @@ mod ghost;
 mod dictation;
 // Speech to text (task 103, E4b): enginestt.rs sends the recorded voice to a Whisper service and gives back the words.
 mod enginestt;
+mod parakeet; // offline speech to text (the Parakeet model on this PC)
 // The things the engine can DO (task 103, E5): enginetools.rs is the tool table and runs the tools. fastpath.rs (E7) runs plain commands without asking the model.
 mod enginemedia; // YouTube and Spotify search / play
 mod searchcards; // result cards

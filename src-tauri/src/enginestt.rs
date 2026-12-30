@@ -102,6 +102,10 @@ pub async fn engine_transcribe(audio_base64: String, mime: String, service: Stri
         if audio.len() > MAX_AUDIO_BYTES {
             return Err("The recording was too long.".to_string());
         }
+        // Offline: Parakeet on this PC (parakeet.rs), no key and no upload.
+        if service == "parakeet" {
+            return crate::parakeet::transcribe(&audio);
+        }
         // The key (locked on disk, unlocked only here).
         let key = crate::enginekeys::get_key(chosen.id).ok_or_else(|| format!("No {} key. Add it in Settings > Engine to use your voice.", chosen.id))?;
         // Build and send the upload.
