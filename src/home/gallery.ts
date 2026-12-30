@@ -4,7 +4,7 @@
 import { type SizeId, type Widget } from "./widgets";
 // The check picture of the top bar's Done button, so both Done buttons look the same.
 import { DONE_ICON } from "../tabs/tabs";
-import { isPlain } from "./modes"; // photo, cat and dog
+import { isPlain, paintMode } from "./modes"; // photo, cat and dog; the look of a preview
 
 // What home.ts has to give the gallery.
 export type GalleryHost = {
@@ -84,6 +84,7 @@ export function drawGallery(box: HTMLElement, host: GalleryHost): void {
     // The frame looks like a real tile, so the widget's own CSS works in it.
     const frame = el("div", "home-tile gal-frame");
     frame.dataset.size = sizeOf(widget);
+    frame.dataset.widget = widget.id; // the same name a Home tile has, so the CSS for this one widget works here too
     frame.style.width = `${wanted.w}px`;
     frame.style.height = `${wanted.h}px`;
     if (placed) {
@@ -99,6 +100,7 @@ export function drawGallery(box: HTMLElement, host: GalleryHost): void {
       frame.append(live);
       started.push(widget);
     }
+    if (frame.firstElementChild) paintMode(widget.id, frame.firstElementChild as HTMLElement); // the chosen look, on the box and its frame
     // The card: the preview, and its name under it. The whole card is one big button.
     const card = el("div", "gal-card");
     card.dataset.placed = String(placed);
