@@ -6,7 +6,7 @@ import type { Tab } from "./tabs";
 import { setOpenExtraWidth, setOpenExtraHeight } from "../notch";
 // How many pixels wider and taller than normal the island gets on this tab, so whole pictures fit.
 const EXTRA_WIDTH = 200;
-const EXTRA_HEIGHT = 70;
+const EXTRA_HEIGHT = 80;
 // True while this tab is the one that made the island bigger.
 let grown = false;
 // invoke = call a Rust command.

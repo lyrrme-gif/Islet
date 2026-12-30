@@ -1,12 +1,14 @@
 /* gallery.css: the widget gallery over the Home tab (gallery.ts). */
-.home-gallery { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 10px; padding: 14px 20px 10px; box-sizing: border-box; color: #fff; font: 12px "Segoe UI Variable Text", "Segoe UI", sans-serif; animation: gal-in 0.3s ease both; } /* covers the whole page */
+.home-gallery { position: absolute; inset: -30px 0 0; z-index: 30; display: flex; flex-direction: column; gap: 6px; padding: 13px 13px 10px; box-sizing: border-box; color: #fff; font: 12px "Segoe UI Variable Text", "Segoe UI", sans-serif; animation: gal-in 0.3s ease both; } /* covers the page and the top bar strip above it (30px), so its header sits where the top bar is */
 .home[data-gallery] .home-stage, .home[data-gallery] .home-bar { visibility: hidden; } /* the tiles step aside */
 #tab-area:has(.home[data-gallery]) .topbar-edit { visibility: hidden; } /* the gallery has its own Done, so Add and the check in the top bar step aside */
 .gal-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; } /* groups, sizes, Done */
 .gal-choices { display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: #141419; } /* one capsule of choices */
-.gal-choice, .gal-done { border: 0; border-radius: 999px; padding: 4px 11px; background: none; color: #8e8e97; font: inherit; cursor: pointer; } /* quiet buttons */
+.gal-choice { border: 0; border-radius: 999px; padding: 4px 11px; background: none; color: #8e8e97; font: inherit; cursor: pointer; } /* quiet buttons */
 .gal-choice[data-on="true"] { background: #26262e; color: #fff; } /* the chosen one */
-.gal-done { background: #2f6bff; color: #fff; box-shadow: 0 0 10px rgb(61 107 255 / 0.6); } /* the way out */
+.gal-done { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: rgb(255 255 255 / 0.08); color: #c9c9ce; cursor: pointer; } /* the way out: a small round button like the ones in the top bar */
+.gal-done:hover { background: rgb(255 255 255 / 0.18); color: #fff; } /* brighter under the pointer */
+.gal-done svg { width: 14px; height: 14px; filter: drop-shadow(0 0 0.5px currentColor); } /* the check, with a soft edge */
 .gal-cards { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 12px; } /* the previews, scrolling */
 .gal-card { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px; border-radius: 16px; cursor: pointer; } /* one preview and its name */
 .gal-card:hover, .gal-card:focus-visible { background: #16161c; outline: none; box-shadow: 0 0 14px rgb(61 107 255 / 0.45); } /* lights up */

@@ -2,6 +2,8 @@
 
 // The widget type and the three size names.
 import { type SizeId, type Widget } from "./widgets";
+// The check picture of the top bar's Done button, so both Done buttons look the same.
+import { DONE_ICON } from "../tabs/tabs";
 
 // What home.ts has to give the gallery.
 export type GalleryHost = {
@@ -58,7 +60,9 @@ export function stopPreviews(): void {
 export function drawGallery(box: HTMLElement, host: GalleryHost, note = ""): void {
   stopPreviews();
   // The top line: the groups and Done.
-  const done = el("button", "gal-done", "Done");
+  const done = el("button", "gal-done"); // a round button with a check
+  done.innerHTML = DONE_ICON; // the same picture as in the top bar
+  done.setAttribute("aria-label", "Done"); // its name for screen readers
   done.addEventListener("click", host.close);
   const head = el("div", "gal-head");
   head.append(

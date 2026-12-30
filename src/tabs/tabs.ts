@@ -31,7 +31,7 @@ export type Tab = {
 const WIDGET_ICON =
   '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.2" width="5.6" height="5.6" rx="1.7"/><rect x="11.2" y="3.2" width="5.6" height="5.6" rx="1.7"/><rect x="3.2" y="11.2" width="5.6" height="5.6" rx="1.7"/><path d="M14 11.4v5.2M11.4 14h5.2"/></svg>';
 // The check picture of the Done button and the plus picture of the Add button (both only while editing widgets).
-const DONE_ICON =
+export const DONE_ICON =
   '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10.5l3.4 3.4L15 7"/></svg>';
 const ADD_ICON =
   '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 4.5v11M4.5 10h11"/></svg>';
