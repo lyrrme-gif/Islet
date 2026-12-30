@@ -9,7 +9,7 @@
 .wwx[data-night="true"] .wwx-sun { background: radial-gradient(closest-side, #f2f4ff 0 46%, #cfd6f5 54%, rgb(190 200 255 / 0.25) 60%, transparent 100%); }
 
 /* The hill: the top of a very large see-through circle, so the sun shows faintly through it. */
-.wwx-hill { position: absolute; width: 190%; aspect-ratio: 1; left: -45%; top: 66%; background: radial-gradient(closest-side, rgb(46 46 52 / 0.82) 0 98.6%, rgb(255 255 255 / 0.28) 99.3%, transparent 100%); }
+.wwx-hill { position: absolute; width: 190%; aspect-ratio: 1; left: -45%; top: 66%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.25) 0 98.6%, rgb(255 255 255 / 0.28) 99.3%, transparent 100%); }
 
 /* "Day" or "Night", top left. */
 .wwx-day { position: absolute; left: 11px; top: 8px; font-size: 14cqmin; font-weight: 700; }

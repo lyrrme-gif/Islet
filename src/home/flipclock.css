@@ -1,0 +1,4 @@
+/* flipclock.css: the look of the flip clock (src/home/flipclock.ts). */
+.flip { position: relative; height: 100%; box-sizing: border-box; display: flex; gap: 4cqmin; padding: 9cqmin; container-type: size; font-family: system-ui, "Segoe UI", sans-serif; } /* two cards side by side */
+.flip b { flex: 1; display: grid; place-items: center; border-radius: 14cqmin; background: linear-gradient(#f4f4f2 0 49.2%, #c9c9c6 49.2% 50.8%, #fff 50.8%); color: #111; font-size: min(62cqh, 30cqw); font-weight: 800; font-variant-numeric: tabular-nums; } /* a light card with the fold line in the middle */
+.flip span { position: absolute; left: calc(9cqmin + 6px); top: calc(9cqmin + 3px); color: #555; font-size: max(8px, 9cqmin); font-weight: 700; } /* AM or PM on the hour card */
