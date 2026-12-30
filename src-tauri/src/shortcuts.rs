@@ -27,11 +27,13 @@ pub fn shortcut_open(target: String) -> Result<String, String> {
 
 // The real icon of an app or file as a PNG data URL, for the edge dock buttons (None = Windows has no icon for it, for example a folder or a web link: the page then shows a letter). Same lookup as the notification icons (icon.rs).
 #[tauri::command]
-pub fn shortcut_icon(target: String) -> Option<String> {
+pub fn shortcut_icon(target: String, large: Option<bool>) -> Option<String> { // large = the sharpest picture, for the pinned apps
     // The shell's icon lookup needs COM started on this thread.
     crate::icon::init_com();
     // Remove quote marks and spaces around the path first.
-    crate::icon::icon_data_url(target.trim().trim_matches('"'))
+    let target = target.trim().trim_matches('"'); // no spaces or quotes around it
+    if large == Some(true) { return crate::icon::icon_data_url_large(target); } // 256 pixels, or 48 when the app has no bigger one
+    crate::icon::icon_data_url(target)
 }
 // The icon of the app that plays the music (its Windows app id), for the corner of the cover on the Music tab (None = Windows has no icon for it).
 #[tauri::command]

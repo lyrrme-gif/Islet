@@ -1,34 +1,35 @@
 // pins.ts: your PINNED APPS. Search an app in the top bar, press the pin at its top left corner, and it sits under the Home widgets. Each one is a tile on Home (home.ts moves and groups them in edit mode), right click removes.
 import { invoke } from "@tauri-apps/api/core"; // Rust commands: list apps, get an icon, open
+import { shrink } from "../appIcon"; // makes a smooth copy of an icon at its exact size
 
 type App = { target: string; name: string }; // one app: what to open and its name
 export type Pin = App & { uid?: string; apps?: App[] }; // uid = the name of its tile; a pin with "apps" is a folder
 
 const KEY = "islet-home-apps"; // where the pins are saved
-export const APP_SIZE = 50; // one icon, in pixels (same as pins.css)
+export const APP_SIZE = 79; // one tile on Home, in pixels (same as pins.css): two on top of each other are as tall as a widget
 
 // Every installed app, asked once.
 let installed: Promise<App[]> | null = null;
 const allApps = (): Promise<App[]> => (installed ??= invoke<[string, string][]>("list_apps").then((list) => list.map(([name, target]) => ({ target, name }))).catch(() => { installed = null; return []; }));
 // Icons are asked once each.
 const icons = new Map<string, Promise<string | null>>();
-function picture(app: App): HTMLElement {
+function picture(app: App, size: number): HTMLElement { // size = the pixels the icon covers
   const face = document.createElement("i"); // the icon's box
   face.textContent = app.name.charAt(0).toUpperCase(); // the first letter until the icon is here
   let icon = icons.get(app.target); // already asked?
-  if (!icon) icons.set(app.target, (icon = invoke<string | null>("shortcut_icon", { target: app.target }).catch(() => null)));
-  void icon.then((src) => { if (src) face.replaceChildren(Object.assign(new Image(), { src, draggable: false })); }); // swap the letter for the icon
+  if (!icon) icons.set(app.target, (icon = invoke<string | null>("shortcut_icon", { target: app.target, large: true }).catch(() => null)));
+  void icon.then(async (big) => { if (big) face.replaceChildren(Object.assign(new Image(), { src: await shrink(big, size), draggable: false })); }).catch(() => {}); // swap the letter for the icon, shrunk smoothly to its exact size
   return face;
 }
 const open = (app: App): void => { invoke("shortcut_open", { target: app.target }).catch(() => {}); }; // start the app
 
 // One round-cornered button with the app's icon (and its name in lists).
-function appButton(app: App, named: boolean, press: () => void): HTMLButtonElement {
+function appButton(app: App, named: boolean, press: () => void, size = 42): HTMLButtonElement { // size = the icon's pixels
   const button = document.createElement("button");
   button.type = "button";
   button.className = named ? "tabfind-go pin-named" : "pin"; // a card in lists, a small plate in the row
   button.title = app.name; // the name on hover
-  button.append(picture(app));
+  button.append(picture(app, named ? 30 : size)); // lists use a smaller icon
   if (named) button.append(Object.assign(document.createElement("span"), { textContent: app.name }));
   button.addEventListener("click", press);
   return button;
@@ -144,10 +145,12 @@ export function paintPin(box: HTMLElement, pin: Pin): void {
   const look = JSON.stringify(pin); // what is drawn now
   if (box.dataset.pin === look) return; // nothing changed
   box.dataset.pin = look;
-  const button = appButton(pin, false, () => { if (pin.apps) openFolder(pinList().findIndex((p) => p.uid === pin.uid)); else open(pin); });
+  const button = appButton(pin, false, () => { if (pin.apps) openFolder(pinList().findIndex((p) => p.uid === pin.uid)); else open(pin); }, 67); // 67 = the tile without its padding
   if (pin.apps) {
     button.classList.add("pin-folder");
-    button.replaceChildren(...pin.apps.slice(0, 9).map(picture)); // up to nine little icons
+    const many = pin.apps.length > 4; // five or more need three columns
+    button.classList.toggle("pin-many", many); // pins.css draws the smaller grid
+    button.replaceChildren(...pin.apps.slice(0, 9).map((app) => picture(app, many ? 19 : 30))); // up to nine little icons
   }
   button.addEventListener("contextmenu", (e) => { e.preventDefault(); unpin(pin.uid!); window.dispatchEvent(new Event("home-apps-changed")); });
   box.replaceChildren(button);

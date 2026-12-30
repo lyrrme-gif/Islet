@@ -7,10 +7,13 @@
 /* The small tile gets a small remove button, and no card of its own. */
 .home-tile[data-widget^="app~"] .home-remove { width: 14px; height: 14px; top: -5px; right: -5px; padding: 0; }
 .home-tile[data-widget^="app~"] .home-remove svg { width: 14px; height: 14px; }
+/* On Home the tile is bigger than in the search results. */
+.app-tile .pin { width: 79px; height: 79px; padding: 6px; border-radius: 18px; }
 .pin i { width: 100%; height: 100%; display: grid; place-items: center; font-style: normal; }
 .pin img, .pin-named img { width: 100%; height: 100%; object-fit: contain; }
-/* A folder: up to nine little icons. */
-.app-tile .pin-folder { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 3px; padding: 7px; place-items: stretch; font-size: 7px; }
+/* A folder: four icons, or up to nine smaller ones. */
+.app-tile .pin-folder { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); gap: 5px; padding: 7px; place-items: stretch; font-size: 13px; }
+.app-tile .pin-many { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 4px; font-size: 9px; } /* five apps or more */
 .pin-folder i { min-width: 0; min-height: 0; overflow: hidden; }
 /* In a folder and the search results: the icon over the name. */
 .pin-named i { width: 30px; height: 30px; display: grid; place-items: center; font-style: normal; font-size: 16px; }
@@ -26,6 +29,6 @@
 .pin-toggle[aria-pressed="true"] { background: #fff; color: #000; } /* pinned */
 .pin-toggle svg { width: 9px; height: 9px; filter: drop-shadow(0 0 0.5px currentColor); }
 /* No card, ring or cut corners around an app tile (home.css gives every tile those), so the icon keeps its shape and the minus shows whole. */
-.home .home-grid > .home-tile[data-widget^="app~"] { background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; overflow: visible !important; border-radius: 12px !important; }
+.home .home-grid > .home-tile[data-widget^="app~"] { background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; overflow: visible !important; border-radius: 18px !important; }
 .home .home-grid > .home-tile[data-widget^="app~"]::before, .home .home-grid > .home-tile[data-widget^="app~"]::after { display: none !important; }
 .home .home-grid > .home-tile[data-widget^="app~"] > .app-tile { overflow: visible; background: none; box-shadow: none; }

@@ -282,7 +282,9 @@ export function loadLayout(catalog: Widget[], m: Metrics): Placement[] {
       // Not readable in either format: drop it.
       if (!place) continue;
       // Put it inside the allowed area and this widget's own size limits, and keep it.
+      const savedW = place.w; // the width it was saved with
       fit(place, m, limitsFor(widget, m));
+      if (id.startsWith("app~") && savedW < place.w) { place.y = Math.round(place.y * (place.w + APP_GAP) / (savedW + APP_GAP)); fit(place, m, limitsFor(widget, m)); } // app tiles grew: stacked ones move down so they do not overlap
       good.push(place);
     }
     // A layout saved while overlap was still allowed is pulled apart now (sideways pushing), so nothing ever lies on top of another widget.
