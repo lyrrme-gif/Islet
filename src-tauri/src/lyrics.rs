@@ -817,10 +817,58 @@ fn without_intro(lyrics: &mut Lyrics, key: &str) {
     });
 }
 
+// The music note shown while only instruments play.
+const NOTE: &str = "\u{266a}";
+
+// Puts a music note line wherever nobody sings: the intro, blank lines, long breaks, after the last line, and fully instrumental songs.
+fn with_notes(lyrics: &mut Lyrics) {
+    // A note line that starts at the given time.
+    let note = |t: i64| Line { t, text: NOTE.to_string(), words: None };
+    // A song with no singing at all: one note for the whole song.
+    if lyrics.lines.is_empty() {
+        // Only when the service really said "instrumental" (not just "nothing found").
+        if lyrics.found && lyrics.instrumental {
+            lyrics.lines.push(note(0));
+        }
+        // Nothing else to look at.
+        return;
+    }
+    // The new list, note lines included.
+    let mut out: Vec<Line> = Vec::new();
+    // An intro of 3 seconds or more gets a note.
+    if lyrics.lines[0].t >= 3000 {
+        out.push(note(0));
+    }
+    // Go through the lines, looking one ahead.
+    let mut lines = std::mem::take(&mut lyrics.lines).into_iter().peekable();
+    while let Some(mut line) = lines.next() {
+        // A blank line, or one made only of note signs, is a break.
+        if line.text.chars().all(|c| c.is_whitespace() || matches!(c, '\u{2669}'..='\u{266c}')) {
+            line.text = NOTE.to_string();
+            line.words = None;
+        }
+        // Where the singing of this line ends, at the latest: 1.5 s after its last word starts, or 7 s after the line starts when there are no word times.
+        let end = match line.words.as_ref().and_then(|words| words.last()) {
+            Some(word) => word.t + 1500,
+            None => line.t + 7000,
+        };
+        // A break is needed when 5 s or more of quiet follow (the last line always gets one). A note line needs none after it.
+        let quiet = line.text != NOTE && lines.peek().map_or(true, |next| next.t - end >= 5000);
+        out.push(line);
+        if quiet {
+            out.push(note(end));
+        }
+    }
+    // Hand the new list back.
+    lyrics.lines = out;
+}
+
 // Sends one answer to the page as the event "lyrics".
 fn send(app: &AppHandle, key: &str, mut lyrics: Lyrics, pending: bool, error: bool) {
     // Only the sung lines go to the page (this also cleans lyrics that were saved earlier).
     without_intro(&mut lyrics, key);
+    // Mark the parts with no singing.
+    with_notes(&mut lyrics);
     // Send it (a failure here only means the page is closed).
     let _ = app.emit("lyrics", LyricsEvent { key: key.to_string(), lyrics, pending, error });
 }
@@ -937,6 +985,17 @@ pub fn lyrics_get(app: AppHandle, key: String, title: String, artist: String, al
 mod tests {
     // Use everything from the file above.
     use super::*;
+
+    // Notes appear for the intro, a blank line, a long break and the ending.
+    #[test]
+    fn notes() {
+        // Made-up lines: a late start, a blank line, then a long quiet stretch.
+        let mut lyrics = Lyrics { found: true, lines: parse_lrc("[00:05.00]one\n[00:08.00]\n[00:20.00]two\n[00:45.00]three"), ..Default::default() };
+        with_notes(&mut lyrics);
+        // The start times of the note lines.
+        let times: Vec<i64> = lyrics.lines.iter().filter(|l| l.text == NOTE).map(|l| l.t).collect();
+        assert_eq!(times, vec![0, 8000, 27000, 52000]);
+    }
 
     // The introduction goes, sung lines stay.
     #[test]
