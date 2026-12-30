@@ -7,6 +7,7 @@ const VERTEX = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); 
 const PIXEL = `precision mediump float;
 uniform sampler2D pic, mask, field; uniform vec2 size, at, picSize; uniform float ratio, edge; // pictures, window size and place, screen scale, rim width
 vec3 look(vec2 p) { return texture2D(pic, (at + p) / picSize).rgb; } // one dot of the desktop picture
+uniform float bend, soft; // how far the rim pulls the picture, and how wide the blur is (page pixels)
 uniform float see; // 1 = transparent: no bending, only a faint body and the rim
 uniform float frost; // 1 = frost: black on top, glass at the bottom
 uniform vec3 swell; // the water edge: the cursor's place in this window + how strong (0 = off)
@@ -28,10 +29,10 @@ void main(){
     g = normalize(vec2(card(px + vec2(1.0, 0.0)) - card(px - vec2(1.0, 0.0)), card(px + vec2(0.0, 1.0)) - card(px - vec2(0.0, 1.0))) + 0.00001);
   }
   float lens = pow(smoothstep(-edge, 0.0, d), 1.5); // the curved border
-  vec2 p = px - g * lens * 18.0 * ratio; // bend the picture inward near the edge
+  vec2 p = px - g * lens * bend * ratio; // bend the picture inward near the edge
   vec3 sum = look(p); // a little blur: two rings of looks, 3 pixels wide
   for (int i = 0; i < 8; i++) {
-    float a = 6.2831853 * float(i) / 8.0; vec2 ring = vec2(cos(a), sin(a)) * 3.0 * ratio;
+    float a = 6.2831853 * float(i) / 8.0; vec2 ring = vec2(cos(a), sin(a)) * soft * ratio;
     sum += look(p + ring) + look(p + ring * 0.5);
   }
   vec3 c = sum / 17.0; // no tint, no brightening, no shadow
@@ -82,6 +83,8 @@ export function makeGlass(canvas: HTMLCanvasElement, frosted = false, clear = fa
   gl.linkProgram(program); gl.useProgram(program); // ready
   gl.uniform1f(gl.getUniformLocation(program, "frost"), frosted ? 1 : 0); // which glass
   gl.uniform1f(gl.getUniformLocation(program, "see"), clear ? 1 : 0);
+  gl.uniform1f(gl.getUniformLocation(program, "bend"), 18); // the island's own numbers
+  gl.uniform1f(gl.getUniformLocation(program, "soft"), 3);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); // the corners
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); // one big triangle
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); // hand them over
@@ -144,6 +147,12 @@ export function makeGlass(canvas: HTMLCanvasElement, frosted = false, clear = fa
       drawWallpaper(patch, video, look, left, top); // the wallpaper behind us
       put(0, patch); gl.uniform2f(uniform("picSize"), patch.width, patch.height); // upload it
       origin = [left, top]; filming = true; ready = true; draw(); // show
+    },
+    // Use any drawing as the picture, lined up with the canvas (the flip clock puts a picture of itself behind its glass).
+    still(picture: HTMLCanvasElement, bend = 18, soft = 3): void {
+      gl.uniform1f(uniform("bend"), bend); gl.uniform1f(uniform("soft"), soft);
+      put(0, picture); gl.uniform2f(uniform("picSize"), picture.width, picture.height); // upload it
+      origin = [0, 0]; place = [0, 0]; ready = true; draw(); // show
     },
     // Back to desktop pictures.
     unfilm(): void { filming = false; },
