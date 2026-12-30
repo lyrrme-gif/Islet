@@ -11,7 +11,7 @@ import { clockWidget } from "./clock";
 import { musicWidget } from "./musicwidget";
 // Bring in the Weather widget (a widget only, there is no Weather tab).
 import { weatherWidget } from "./weather";
-import { paintApps } from "./pins"; // the pinned apps row
+import { APP_SIZE, groupPins, paintPin, pinList, unpin, writePins, type Pin } from "./pins"; // pinned apps
 import { focusWidget } from "./focuswidget"; // Focus timer
 import { forecastWidget } from "./forecast"; // Forecast (temperature and the hours ahead)
 // The Shazam widget (listens to the PC's sound and finds the song).
@@ -99,6 +99,49 @@ function boxFor(widget: Widget): HTMLElement {
   return box;
 }
 
+// ---- Pinned apps: each one is a small tile on the board ----
+const isApp = (id: string): boolean => id.startsWith("app~");
+let pinsBefore: Pin[] | null = null; // the pins as they were when edit mode started
+// The widget of one pin, made the first time it is asked for.
+function appWidget(pin: Pin): Widget {
+  const id = `app~${pin.uid}`;
+  let widget = widgetById(id);
+  if (!widget) {
+    const m = metrics();
+    const cols = (APP_SIZE + GAP) / (m.cellW + GAP); // one icon, counted in cells
+    const rows = (APP_SIZE + GAP) / (m.cellH + GAP);
+    widget = {
+      id, label: pin.name,
+      sizes: [{ id: "small", cols, rows }, { id: "medium", cols, rows }, { id: "big", cols, rows }],
+      limits: { minCols: cols, minRows: rows, maxCols: cols, maxRows: rows },
+      build: () => Object.assign(document.createElement("div"), { className: "app-tile" }),
+    };
+    WIDGETS.push(widget);
+  }
+  return widget;
+}
+// Make the board match the pins: every pin has one tile, and no tile is left without a pin. A new one goes to the first free spot under the widgets.
+function syncApps(): void {
+  const pins = getSetting("homeApps") === "off" ? [] : pinList();
+  const count = layout.length;
+  layout = layout.filter((p) => !isApp(p.id) || pins.some((pin) => p.id === `app~${pin.uid}`));
+  let changed = layout.length !== count;
+  const m = metrics();
+  const under = usedHeight(layout.filter((p) => !isApp(p.id))); // the widgets' lowest edge
+  for (const pin of pins) {
+    const widget = appWidget(pin);
+    paintPin(boxFor(widget), pin);
+    if (layout.some((p) => p.id === widget.id)) continue;
+    const place = { id: widget.id, x: 0, y: 0, w: APP_SIZE, h: APP_SIZE };
+    const wide = Math.max(OPEN_SIZE.width - SIDE_PADDING, usedWidth(layout));
+    const rows = [under ? under + GAP : 0, ...layout.map((o) => o.y + o.h + GAP)].filter((y) => y >= under && y + APP_SIZE <= m.maxH).sort((a, b) => a - b);
+    const columns = [0, ...layout.map((o) => o.x + o.w + GAP)].filter((x) => x + APP_SIZE <= wide).sort((a, b) => a - b);
+    const free = rows.flatMap((y) => columns.map((x) => ({ x, y }))).find((at) => !layout.some((o) => overlaps({ ...place, ...at }, o)));
+    if (free) { layout.push(Object.assign(place, free)); changed = true; } // no room at all: it waits
+  }
+  if (changed && !editing) saveLayout(layout); // keep the new places
+}
+
 // There can be many Photo widgets: each extra one joins the list under its own id.
 function addPhotoCopy(id: string): void {
   if (!widgetById(id)) WIDGETS.push(makePhoto(id));
@@ -114,7 +157,7 @@ function galleryWidgets(): Widget[] {
     // A removed Photo left its picture behind: forget it, so the new one is blank.
     if (localStorage.getItem(photoKey(id))) { localStorage.removeItem(photoKey(id)); boxes.delete(id); }
   } catch { /* no storage: it is blank anyway */ }
-  return WIDGETS.filter((w) => !w.id.startsWith("photo~")).map((w) => (w.id === "photo" ? widgetById(id)! : w));
+  return WIDGETS.filter((w) => !w.id.startsWith("photo~") && !isApp(w.id)).map((w) => (w.id === "photo" ? widgetById(id)! : w));
 }
 
 // Find a widget by its id (undefined when there is none).
@@ -152,7 +195,6 @@ let grewIsland = false;
 let heldWidth: number | null = null;
 let heldHeight: number | null = null; // the same for the height
 let grewDown = false; // true while Home has made the island taller
-let appsRow: HTMLElement | null = null; // the pinned apps under the widgets
 // Hold the island wide enough for the tiles plus some room to move into (never past the widest Home).
 function holdWidth(room: number, tall = metrics().cellH): void { // tall = how much room to open under the widgets
   heldWidth = Math.min(metrics().maxW, Math.max(OPEN_SIZE.width - SIDE_PADDING, usedWidth(layout) + room)); // never narrower than the normal island
@@ -167,18 +209,7 @@ function applyWidth(): void {
   if (gallery) return;
   // The width of the widget area at the normal island size.
   // The height first: the island is as tall as the lowest widget needs.
-  const used = usedHeight(layout); // the widgets' lowest edge
-  const top = used ? used + GAP : 0; // the pinned apps start under it
-  const wide = Math.max(OPEN_SIZE.width - SIDE_PADDING, usedWidth(layout)); // as wide as Home is
-  let apps = 0; // the apps row's height
-  if (appsRow) {
-    appsRow.hidden = editing || getSetting("homeApps") === "off"; // out of the way while editing widgets
-    appsRow.style.top = `${top}px`;
-    appsRow.style.width = `${wide}px`;
-    if (!appsRow.hidden) apps = paintApps(appsRow, wide);
-    page.toggleAttribute("data-apps", apps > 0);
-  }
-  const down = state.tab === "home" ? Math.max(0, Math.round((heldHeight ?? (apps ? top + apps : used)) - metrics().baseH)) : 0;
+  const down = state.tab === "home" ? Math.max(0, Math.round((heldHeight ?? usedHeight(layout)) - metrics().baseH)) : 0;
   if (down > 0 || grewDown) setOpenExtraHeight(down); // leave other tabs' height alone
   grewDown = down > 0;
   const base = OPEN_SIZE.width - SIDE_PADDING;
@@ -203,7 +234,7 @@ function positionTile(tile: HTMLElement, place: Placement, widget: Widget): void
   const look = lookFor(widget, place.w, place.h, metrics());
   tile.dataset.size = look;
   boxFor(widget).dataset.size = look;
-  paintMode(widget.id, boxFor(widget)); // glass, dark or light
+  if (!isApp(widget.id)) paintMode(widget.id, boxFor(widget)); // glass, dark or light (an app icon has no looks)
 }
 
 // Take the positions and sizes of a trial layout (made while dragging or resizing) over into the real layout, and move every tile to its new place. The real placement objects are kept (the drag code holds them), only their numbers change.
@@ -306,6 +337,7 @@ function addWidget(widget: Widget, at?: { x: number; y: number }, wanted: SizeId
 
 // Remove the widget with this id from Home (its box is kept, in case it is added again). Not saved until the check.
 function removeWidget(id: string): void {
+  if (isApp(id)) unpin(id.slice(4)); // removing an app tile unpins it
   // Keep every placement except this one.
   layout = layout.filter((p) => p.id !== id);
   // Draw again (render also tells the widget it is no longer on screen, and the island may get narrower).
@@ -316,6 +348,7 @@ function removeWidget(id: string): void {
 function startEditing(): void {
   // Copy every placement.
   snapshot = layout.map((p) => ({ ...p }));
+  pinsBefore = pinList(); // so Escape can bring the pins back
   editing = true;
   render();
 }
@@ -329,6 +362,7 @@ function stopEditing(save: boolean): void {
   // Save the new layout, or go back to the copy made at the start.
   if (save) saveLayout(layout);
   else if (snapshot) layout = snapshot;
+  if (!save && pinsBefore) writePins(pinsBefore, false); // groups and removals are undone
   endLooks(save); // the chosen looks are kept or thrown away too
   endFace(save); // and the small Calendar's face
   // Edit mode is over; the copy is not needed any more.
@@ -370,6 +404,7 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
   tile.classList.add("dragging");
   // Where EVERY widget was when the drag started. Each move is worked out from this (not from the last move), so the widgets that were pushed aside glide back when the tile leaves them.
   const base = layout.map((p) => ({ ...p }));
+  let target = ""; // the app tile that the dragged app would make a folder with
   // Put the tile under the pointer (at the last pointer place), kept inside the area; every widget it covers is pushed sideways; the island width follows.
   const follow = (): void => {
     // A drag that came from the shelf: when the pointer has left the widget area, the drag is over and the caller takes the widget off Home again (it turns back into a ghost under the pointer).
@@ -389,7 +424,12 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
     const room = { ...m, maxW: heldWidth ?? m.maxW, maxH: heldHeight ?? m.maxH }; // tiles stay inside the width the island is holding, so none is cut off
     fit(me, room, lim);
     // Push the others away. When that is not possible (no room), the tile simply stays at its last good spot.
-    if (!pushApart(trial, place.id, room)) return;
+    // A dragged app does not push the apps it covers: close to the middle of one = a folder.
+    const near = isApp(me.id) ? trial.filter((p) => p !== me && isApp(p.id) && overlaps(me, p)) : [];
+    const hit = near.find((p) => Math.hypot(p.x - me.x, p.y - me.y) < APP_SIZE * 0.7);
+    target = hit?.id ?? "";
+    for (const tile of grid.querySelectorAll<HTMLElement>(".home-tile")) tile.toggleAttribute("data-over", tile.dataset.widget === target);
+    if (!pushApart(trial.filter((p) => !near.includes(p)), place.id, room)) return;
     // Show it.
     applyPlacements(trial);
     applyWidth();
@@ -412,7 +452,7 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
   };
   frame = requestAnimationFrame(loop);
   // The pointer is released or the press is cancelled: stop listening and drop the "lifted" look.
-  const onEnd = (): void => {
+  const onEnd = (event?: Event): void => {
     ended = true;
     cancelAnimationFrame(frame);
     window.removeEventListener("pointermove", onMove);
@@ -421,6 +461,15 @@ function startDrag(down: PointerEvent, place: Placement, widget: Widget, tile: H
     window.removeEventListener("blur", onEnd);
     tile.classList.remove("dragging");
     heldWidth = heldHeight = null; // let go: the island fits the tiles again
+    if (isApp(place.id)) {
+      if (target && event?.type === "pointerup") { // let go on an app: one folder
+        groupPins(place.id.slice(4), target.slice(4));
+        layout = layout.filter((p) => p.id !== place.id);
+        return render();
+      }
+      pushApart(layout, place.id, metrics()); // let go beside apps: they make room
+      applyPlacements(layout);
+    }
     settle();
     applyWidth();
   };
@@ -651,6 +700,7 @@ function makeHandle(className: string, axis: "x" | "y" | "xy", place: Placement,
 // Draw everything: the tiles, the shelf, and the width of the island. Also tell every widget whether it is on screen now.
 function render(): void {
   // The limits. Every placement is put inside them and inside its own widget's size limits (they change when the island size setting changes).
+  syncApps(); // one tile for every pinned app
   const m = metrics();
   for (const place of layout) {
     // A saved in-between size moves to the nearest of the widget's own sizes.
@@ -701,7 +751,7 @@ function render(): void {
       look.setAttribute("aria-label", `Change the look of ${widget.label}`);
       look.addEventListener("click", () => { nextLook(widget.id); render(); });
       look.addEventListener("pointerdown", (e) => e.stopPropagation()); // the press must not start a drag
-      if (!isPlain(widget.id)) tile.appendChild(look); // photo, cat and dog have no looks
+      if (!isPlain(widget.id) && !isApp(widget.id)) tile.appendChild(look); // photo, cat and dog have no looks
       // The Calendar's second button (bottom left, shown on its small size only): the date or the week.
       if (widget.id === "weekcal") {
         const face = document.createElement("button");
@@ -714,7 +764,7 @@ function render(): void {
         tile.appendChild(face);
       }
       // One resize handle, in the bottom-right corner (width and height together).
-      tile.appendChild(makeHandle("home-resize-c", "xy", place, widget, tile));
+      if (!isApp(widget.id)) tile.appendChild(makeHandle("home-resize-c", "xy", place, widget, tile));
       // Pressing anywhere else on the tile starts a drag.
       tile.addEventListener("pointerdown", (e) => startDrag(e, place, widget, tile));
     }
@@ -722,7 +772,7 @@ function render(): void {
     tiles.push(tile);
   }
   // No widgets at all: home.css shows the name and keeps the Edit button in sight.
-  page.toggleAttribute("data-empty", layout.length === 0 && !page.hasAttribute("data-apps")); // the name only when there are no apps either
+  page.toggleAttribute("data-empty", layout.length === 0);
   // Replace everything in the layer with the new tiles.
   grid.replaceChildren(...tiles);
   // Tell home.css what is going on: the edit look (dashed outlines, red minus, handles) is on while editing.
@@ -779,12 +829,11 @@ export const homeTab: Tab = {
     // The parts: a stage (the widget area; the tile layer lies exactly over it).
     page.innerHTML = `
       <div class="home-stage">
-        <div class="home-grid"></div><div class="home-apps" data-keep-open></div>
+        <div class="home-grid"></div>
       </div>
       <div class="home-word">${INTRO_WORD}</div>`;
     // Find the parts and remember them.
     grid = find(".home-grid");
-    appsRow = find(".home-apps");
     window.addEventListener("home-apps-changed", () => render()); // pinned, unpinned or grouped
     // The widget button of the top bar (tabs.ts) starts edit mode.
     // The Add (+) and Done (check) buttons of the top bar (tabs.ts), shown only while editing.
@@ -794,10 +843,10 @@ export const homeTab: Tab = {
     window.addEventListener("home-shuffle", () => {
       if (!editing) return;
       dropHeld?.(); // a widget in the hand goes back
-      layout = shuffled(WIDGETS.filter((w) => !GROUPS.System.includes(w.id) && (!w.id.startsWith("photo~") || layout.some((p) => p.id === w.id))), { ...metrics(), maxH: metrics().baseH }, layout, OPEN_SIZE.width - SIDE_PADDING); // no PC widgets
+      layout = shuffled(WIDGETS.filter((w) => !isApp(w.id) && !GROUPS.System.includes(w.id) && (!w.id.startsWith("photo~") || layout.some((p) => p.id === w.id))), { ...metrics(), maxH: metrics().baseH }, layout, OPEN_SIZE.width - SIDE_PADDING); // no PC widgets
       render();
     });
-    window.addEventListener("home-theme", () => { if (editing) { nextHomeLook(layout.map((p) => p.id)); render(); } }); // one theme for all
+    window.addEventListener("home-theme", () => { if (editing) { nextHomeLook(layout.map((p) => p.id).filter((id) => !isApp(id))); render(); } }); // one theme for all
     window.addEventListener("home-edit", () => { if (!editing) startEditing(); });
     let hold = 0;
     const release = () => clearTimeout(hold);
@@ -830,6 +879,7 @@ export const homeTab: Tab = {
     // Extra Photo widgets in the saved layout must be known before it is read.
     try { for (const id of (localStorage.getItem("islet-home-layout") ?? "").match(/photo~\d+/g) ?? []) addPhotoCopy(id); } catch { /* no storage */ }
     growSavedLayout(metrics()); // once: fit the saved places to the bigger island
+    pinList().forEach(appWidget); // the apps must be known before the layout is read
     layout = loadLayout(WIDGETS, metrics());
     // Line up a layout that was saved before the tidy-up existed.
     tidy(layout, metrics().maxW, metrics().maxH);
@@ -848,6 +898,7 @@ export const homeTab: Tab = {
       dropHeld?.(); // a widget in the hand is not placed
       closeGallery();
       if (snapshot) layout = snapshot;
+      if (pinsBefore) writePins(pinsBefore, false); // and the pins
       snapshot = null;
       editing = false;
     }

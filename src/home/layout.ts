@@ -10,8 +10,8 @@ export const MAX_COLS = 12;
 // The space between two columns / rows of the reference sizes, in pixels (the same space the widgets had when there was a grid).
 export const GAP = 12;
 // The smallest a widget may be made, in pixels (so it never disappears).
-export const MIN_W = 50;
-export const MIN_H = 40;
+export const MIN_W = 38; // a pinned app is this small
+export const MIN_H = 38;
 
 // One placed widget: which widget, its top-left corner (x, y) and its size (w, h), all in pixels.
 export type Placement = { id: string; x: number; y: number; w: number; h: number };
