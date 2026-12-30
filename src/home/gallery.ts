@@ -1,7 +1,7 @@
-// gallery.ts: the WIDGET GALLERY. A big view inside Home that shows every widget as a live preview, in groups, with a choice of size. home.ts opens it and does the adding.
+// gallery.ts: the WIDGET GALLERY. A big view inside Home that shows every widget as a live preview, in groups by type. home.ts opens it and does the adding.
 
 // The widget type and the three size names.
-import { SIZE_IDS, SIZE_LABELS, type SizeId, type Widget } from "./widgets";
+import { type SizeId, type Widget } from "./widgets";
 
 // What home.ts has to give the gallery.
 export type GalleryHost = {
@@ -22,9 +22,9 @@ const GROUPS: Record<string, string[]> = {
   Tools: ["todo", "listen", "memory"],
 };
 
-// The group on show and the size chosen (both stay while the app runs).
+// The group on show (it stays while the app runs).
 let group = "Time";
-let size: SizeId = "medium";
+const size: SizeId = "medium"; // every preview and new widget starts here, then resizes freely
 // The previews that run now, so they can be stopped.
 let running: Widget[] = [];
 
@@ -57,13 +57,12 @@ export function stopPreviews(): void {
 // Draw the whole gallery into "box".
 export function drawGallery(box: HTMLElement, host: GalleryHost, note = ""): void {
   stopPreviews();
-  // The top line: the groups, the sizes and Done.
+  // The top line: the groups and Done.
   const done = el("button", "gal-done", "Done");
   done.addEventListener("click", host.close);
   const head = el("div", "gal-head");
   head.append(
     choices(Object.keys(GROUPS).map((name) => [name, name]), group, (name) => { group = name; drawGallery(box, host); }),
-    choices(SIZE_IDS.map((id) => [id, SIZE_LABELS[id]]), size, (id) => { size = id as SizeId; drawGallery(box, host); }),
     done,
   );
   // The widgets of this group.

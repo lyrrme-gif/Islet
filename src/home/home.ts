@@ -43,7 +43,6 @@ import { OPEN_SIZE } from "../settings";
 import { pcWidget, speedWidget, listenWidget, memoryWidget } from "./aiwidgets";
 import { tidy } from "./tidy";
 import { modeButton, paintMode } from "./modes"; // dark / light per widget
-import { SIZE_IDS as SIZES } from "./widgets"; // small, medium, big
 // The widgets that go with the newest island cards.
 import { appsWidget, prayerWidget } from "./islandwidgets";
 import { nextWidget } from "./morewidgets"; // Next up, Disk, Today
@@ -461,7 +460,6 @@ function startResize(down: PointerEvent, place: Placement, widget: Widget, tile:
   bringToFront(place, tile);
   // Where EVERY widget was when the resize started (each move is worked out from this, so pushed widgets glide back when the tile gets smaller again).
   const base = layout.map((p) => ({ ...p }));
-  const startSize = SIZES.indexOf(lookFor(widget, startW, startH, m)); // 0 small, 1 medium, 2 big
   // While the pointer moves: the new width and / or height, kept between the minimum and the room that is left to the edge of the area. The widgets it now covers are pushed sideways; when that is not possible (no room) the size stays at its last good value.
   const onMove = (move: PointerEvent): void => {
     if (move.buttons === 0) return onEnd();
@@ -470,14 +468,17 @@ function startResize(down: PointerEvent, place: Placement, widget: Widget, tile:
     const trial = base.map((p) => ({ ...p }));
     const me = trial.find((p) => p.id === place.id);
     if (!me) return;
-    // A short pull (15 pixels) jumps to the next fixed size, every further 90 pixels one more.
-    const travel = (axis === "y" ? 0 : move.clientX - pointerX) + (axis === "x" ? 0 : move.clientY - pointerY);
-    const steps = Math.abs(travel) < 15 ? 0 : Math.sign(travel) * Math.ceil((Math.abs(travel) - 14) / 90);
-    Object.assign(me, footprint(widget, SIZES[Math.max(0, Math.min(2, startSize + steps))], m));
-    if (me.y + me.h > m.maxH) me.y = m.maxH - me.h; // no room below: it grows upwards
-    // Keep the whole box inside the area.
+    // WIDTH: the pointer's travel added to the start width, kept between this widget's own minimum and maximum (and not wider than the whole area).
+    if (axis !== "y") me.w = Math.round(Math.max(lim.minW, Math.min(lim.maxW, m.maxW, startW + (move.clientX - pointerX))));
+    // HEIGHT: the same, with the height limits.
+    if (axis !== "x") {
+      me.h = Math.round(Math.max(lim.minH, Math.min(lim.maxH, m.maxH, startH + (move.clientY - pointerY))));
+      // No room below: the tile grows upwards instead.
+      if (me.y + me.h > m.maxH) me.y = m.maxH - me.h;
+    }
+    // Keep the whole box inside the area and inside the limits.
     const room = { ...m, maxW: heldWidth ?? m.maxW }; // tiles stay inside the width the island is holding, so none is cut off
-    fit(me, room);
+    fit(me, room, lim);
     if (!pushApart(trial, place.id, room)) return;
     // Show it (the look switch and the island width follow).
     applyPlacements(trial);
@@ -613,11 +614,7 @@ function makeHandle(className: string, axis: "x" | "y" | "xy", place: Placement,
 function render(): void {
   // The limits. Every placement is put inside them and inside its own widget's size limits (they change when the island size setting changes).
   const m = metrics();
-  for (const place of layout) {
-    const widget = widgetById(place.id);
-    if (widget) Object.assign(place, footprint(widget, lookFor(widget, place.w, place.h, m), m)); // only the three fixed sizes exist
-    fit(place, m); // inside the area
-  }
+  for (const place of layout) fit(place, m, limitsOf(place.id));
   // Nothing may lie on top of another widget: pull apart anything that does (for example after the island size setting changed).
   separateAll(layout, m);
   // Some could not be pulled apart (no room that way): pack them all again, so no tile ever hides another.
