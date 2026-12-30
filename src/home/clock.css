@@ -9,23 +9,17 @@
 .wclk .minute { stroke-width: 2.4; }
 .wclk .second { stroke-width: 0.9; }
 .wclk[data-seconds="off"] .second { display: none; }
-/* The small chip text; too small to read on a 1 x 1 tile. */
-.wclk .chip { font-size: 6px; font-weight: 600; }
-.wclk[data-size="small"] .chip { display: none; }
 /* ART: dark plate, huge cream numbers, white hands, red second hand. */
 .wclk.art .plate { fill: url(#clock-glass); stroke: rgb(255 255 255 / 0.22); stroke-width: 0.8; } /* dark glass with a light rim */
 .wclk.art .big path { fill: none; stroke: #f1e9d2; stroke-width: 7.5; stroke-linecap: round; stroke-linejoin: round; } /* thick wavy cream numbers */
-.wclk.art .tag { fill: rgb(70 70 76 / 0.9); } /* the label's dark plate */
-.wclk.art[data-size="small"] .tag { display: none; } /* no label on the smallest size */
 .wclk.art .hand { stroke: #fff; }
 .wclk.art .second { stroke: #ff3b30; }
+.wclk.art .shine { display: none; } /* only the glass look shows it (modes.css) */
 .wclk.art .pin { fill: #ff3b30; }
-.wclk.art .chip { fill: #fff; }
 /* CLASSIC: white plate, black numbers and hands, orange second hand. */
 .wclk.classic .plate { fill: #fafafa; }
 .wclk.classic .mark { stroke: #222; stroke-width: 0.6; }
 .wclk.classic text { fill: #111; font-size: 8px; }
-.wclk.classic .chip { font-size: 5px; fill: #777; }
 .wclk.classic .hand { stroke: #111; }
 .wclk.classic .second { stroke: #f5a623; }
 .wclk.classic .pin { fill: #f5a623; }

@@ -29,10 +29,6 @@
 .home-look[data-look="dark"] { background: #0e0e10; }
 .home-look[data-look="light"] { background: linear-gradient(180deg, #8796e0, #e3a9a2); }
 /* Light details that stayed grey or coloured: all white. */
-.home-tile[data-look="light"] > .wclk .plate { fill: url(#clock-day); stroke: rgb(255 255 255 / 0.55); } /* the round face is coloured itself: outside edit mode it has no card */
-.home-tile[data-look="light"] > .wclk .big path { stroke: #fff; }
-.home-tile[data-look="light"] > .wclk .hand.second { stroke: #7a1f4f; }
-.home-tile[data-look="light"] > .wclk .pin { fill: #7a1f4f; }
 .home-tile[data-look="light"] .wwx :is(.wwx-cond, .wwx-range) { color: #fff; }
 .home-tile[data-look="light"] .iw-line { background: rgb(255 255 255 / 0.4); box-shadow: none; }
 .home-tile[data-look="light"] > [data-look] svg[stroke], .home-tile[data-look="light"] > [data-look] :is(b, span, small) svg { color: #fff; }
@@ -40,8 +36,15 @@
 .home .home-tile[data-widget]:is([data-widget="clock"], [data-widget="flipclock"]) { background: transparent; border-color: transparent; box-shadow: none; }
 .home .home-tile[data-widget]:is([data-widget="clock"], [data-widget="flipclock"])::after { display: none; }
 /* So their looks are painted on the shape itself. Dark: a flat near-black face and flaps. Light: the flip clock keeps its own white flaps with black numbers (flipclock.css). */
-.home-tile[data-look="dark"] > .wclk .plate { fill: #141416; }
 .home-tile[data-look="dark"] > .flip b { background: linear-gradient(#1c1c1f 0 49.2%, #000 49.2% 50.8%, #232327 50.8%); color: #fff; }
 /* The flip clock in the GLASS look: each card gets the same glass as the music widget's tile (the faint light plate of home.css plus the shine and thin bright rim of restyle.css), with the fold line and white numbers. */
 .home-tile[data-look="glass"] > .flip b { background: linear-gradient(transparent 0 49.2%, rgb(0 0 0 / 0.45) 49.2% 50.8%, transparent 50.8%), linear-gradient(160deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.03) 38%, transparent 60%, rgb(255 255 255 / 0.05)), rgb(255 255 255 / 0.12); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 0 0 1px rgb(255 255 255 / 0.1); color: #fff; }
 .home-tile[data-look="glass"] > .flip span { color: #fff; }
+/* The round clock. GLASS: the music widget's glass (see-through plate, shine, thin bright rim), white numbers. DARK: a flat black face. LIGHT: a white face with black numbers and hands. */
+.home-tile[data-look="glass"] > .wclk .plate { fill: rgb(255 255 255 / 0.12); stroke: rgb(255 255 255 / 0.3); stroke-width: 0.7; }
+.home-tile[data-look="glass"] > .wclk .shine { display: inline; fill: url(#clock-shine); pointer-events: none; }
+.home-tile[data-look="glass"] > .wclk .big path { stroke: #fff; }
+.home-tile[data-look="dark"] > .wclk .plate { fill: #1e1e21; stroke: none; }
+.home-tile[data-look="light"] > .wclk .plate { fill: #fff; stroke: none; }
+.home-tile[data-look="light"] > .wclk .big path { stroke: #111; }
+.home-tile[data-look="light"] > .wclk .hand:not(.second) { stroke: #111; }

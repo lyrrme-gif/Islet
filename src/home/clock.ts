@@ -1,4 +1,4 @@
-// clock.ts: the CLOCK Home widget. "Art clock" is a dark round face with huge cream numbers, drawn as SVG, so every edge is soft. The chip on the face shows the second city (Settings > Home), or the date when that is "None".
+// clock.ts: the CLOCK Home widget. "Art clock" is a dark round face with huge cream numbers, drawn as SVG, so every edge is soft.
 import type { Widget } from "./widgets"; // what a widget is
 import { getSetting } from "../settingsStore"; // one saved setting
 
@@ -7,16 +7,16 @@ const hand = (name: string, up: number, down: number) => `<line class="hand ${na
 // The three hands and the pin in the middle.
 const HANDS = `${hand("hour", 23, 4)}${hand("minute", 34, 5)}${hand("second", 39, 9)}<circle class="pin" cx="50" cy="50" r="2.4"/>`;
 
-// The art face: a glass plate, four very big wavy numbers (our own drawing) that run off the round edge, and a small dark label.
+// The art face: a glass plate, four very big wavy numbers (our own drawing) that run off the round edge, and the shine of the glass look.
 const digit = (d: string, x: number, y: number) => `<path transform="translate(${x} ${y}) scale(1.15)" d="${d}"/>`; // one number stroke, placed and enlarged
-const ART = `<defs><radialGradient id="clock-glass" cx="0.35" cy="0.2" r="0.9"><stop offset="0" stop-color="#4a4a50"/><stop offset="0.55" stop-color="#1c1c20"/><stop offset="1" stop-color="#101013"/></radialGradient><linearGradient id="clock-day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f39a78"/><stop offset="1" stop-color="#b466ae"/></linearGradient></defs><clipPath id="clock-art-cut"><circle cx="50" cy="50" r="49"/></clipPath><circle class="plate" cx="50" cy="50" r="49"/><g class="big" clip-path="url(#clock-art-cut)">` +
+const ART = `<defs><linearGradient id="clock-shine" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.14"/><stop offset="0.4" stop-color="#fff" stop-opacity="0.02"/><stop offset="0.62" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="0.06"/></linearGradient><radialGradient id="clock-glass" cx="0.35" cy="0.2" r="0.9"><stop offset="0" stop-color="#4a4a50"/><stop offset="0.55" stop-color="#1c1c20"/><stop offset="1" stop-color="#101013"/></radialGradient></defs><clipPath id="clock-art-cut"><circle cx="50" cy="50" r="49"/></clipPath><circle class="plate" cx="50" cy="50" r="49"/><g class="big" clip-path="url(#clock-art-cut)">` +
   digit("M2 6C6 6 9 3 10 1C7 9 11 17 8 25", 29, 1) + // 1
   digit("M2 7C3 0 15-1 14 7C13 14 4 17 2 24C7 21 10 27 16 23", 49, 1) + // 2
   digit("M3 3C10-2 18 5 8 12C19 11 17 28 2 23", 76, 35) + // 3
   digit("M13 2C4 5 0 17 4 22C9 29 18 21 13 15C10 11 4 14 3 18", 40, 70) + // 6
   digit("M13 8C12-1 1 2 3 10C5 16 13 13 13 7C15 15 11 23 3 25", 4, 35) + // 9
-  `</g><rect class="tag" x="32" y="61.5" width="36" height="9" rx="2.5"/>`;
-// Turn the hands to now and write the chip.
+  `</g><circle class="shine" cx="50" cy="50" r="49"/>`;
+// Turn the hands to now.
 function paint(box: HTMLElement): void {
   const now = new Date();
   const seconds = now.getSeconds();
@@ -25,12 +25,6 @@ function paint(box: HTMLElement): void {
   for (const name in turns) box.querySelector(`.hand.${name}`)!.setAttribute("transform", `rotate(${turns[name]} 50 50)`);
   // The second hand can be hidden in the settings.
   box.dataset.seconds = getSetting("clockSeconds") === "off" ? "off" : "on";
-  // The chip: the second city's time, or today's date.
-  const zone = String(getSetting("clockCity"));
-  const chip = zone === "off"
-    ? now.toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric" })
-    : `${zone.split("/")[1].replace("_", " ")} ${now.toLocaleTimeString("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: getSetting("clockFormat") === "12" })}`;
-  box.querySelector(".chip")!.textContent = chip;
 }
 
 // Make the clock.
@@ -45,7 +39,7 @@ function clock(id: string, label: string, look: string, face: string): Widget {
     build: () => {
       box = document.createElement("div");
       box.className = `wclk ${look}`;
-      box.innerHTML = `<svg viewBox="0 0 100 100">${face}<text class="chip" x="50" y="66"></text>${HANDS}</svg>`;
+      box.innerHTML = `<svg viewBox="0 0 100 100">${face}${HANDS}</svg>`;
       paint(box);
       return box;
     },

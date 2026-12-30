@@ -351,7 +351,6 @@ export const SETTINGS: Setting[] = [
   { id: "clockSeconds", section: "home", label: "Clock: seconds", kind: "choice", default: "on", options: [{ value: "on", label: "Show" }, { value: "off", label: "Hide" }] },
   // Clock widget: the face of the medium and big sizes.
   // Clock widget: the second city shown under the time on the Big time face.
-  { id: "clockCity", section: "home", label: "Clock: second city", kind: "choice", default: "Europe/London", options: [{ value: "off", label: "None" }, { value: "Europe/London", label: "London" }, { value: "Europe/Paris", label: "Paris" }, { value: "America/New_York", label: "New York" }, { value: "America/Los_Angeles", label: "Los Angeles" }, { value: "Asia/Dubai", label: "Dubai" }, { value: "Asia/Tokyo", label: "Tokyo" }] },
   // Weather widget (on the Home tab): the city (empty = found by the internet address, like Lyra) and the unit.
   { id: "weatherCity", section: "home", label: "Weather: city", kind: "text", default: "", help: "The city the Weather widget shows, for example Casablanca. Leave it empty to find the place automatically." },
   { id: "weatherUnit", section: "home", label: "Weather: unit", kind: "choice", default: "C", options: [{ value: "C", label: "Celsius (°C)" }, { value: "F", label: "Fahrenheit (°F)" }] },
