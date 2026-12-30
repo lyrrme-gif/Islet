@@ -24,6 +24,9 @@
 .home .home-tile > .iw-apps[data-look="light"] { color: #1c1c1e; }
 .home .home-tile > .iw-apps[data-look="light"] :is(b, .iw-sub) { color: #8a8a8e; } /* quieter words */
 .home .home-tile > .iw-apps[data-look="light"] .iw-app i:not(:has(img)) { background: #e9e9eb; } /* the letter's square */
+.home .home-tile > .iw-apps[data-look="light"] { padding-left: 6px; padding-right: 6px; } /* room for the rows' fills */
+.home .home-tile > .iw-apps[data-look="light"] .iw-app { flex-wrap: nowrap; padding: 0 6px; border-radius: 7px; background: linear-gradient(#e8f1ff, #e8f1ff) 0 / var(--part) 100% no-repeat; } /* a pale blue fill: how much memory, next to the biggest */
+.home .home-tile > .iw-apps[data-look="light"] .iw-app::after { display: none; } /* the fill replaces the bar */
 /* Photo, Cat and Dog: no card, no glass, no theme, on Home, in edit mode and in the gallery. */
 .home .home-tile:has(> .pix, > .fun-photo) { background: transparent; border-color: transparent; box-shadow: none; }
 .home .home-tile:has(> .pix, > .fun-photo)::after { display: none; }

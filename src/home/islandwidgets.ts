@@ -111,6 +111,7 @@ async function paintApps(): Promise<void> {
     row.querySelector("i")!.textContent = name.charAt(0); // a letter until the icon arrives
     row.querySelector("span")!.textContent = name;
     row.querySelector("b")!.textContent = size(app.bytes);
+    row.style.setProperty("--part", `${(app.bytes / apps.memory[0].bytes) * 100}%`); // its share of the biggest one, for the fill behind the row
     showIcon(app.name, row.querySelector("i")!);
     return row;
   });
