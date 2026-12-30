@@ -10,8 +10,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { getSetting } from "../settingsStore";
 // Bring in the drawing of the time line.
 import { createLine, type LineInput } from "../tabs/musicLine";
-// Bring in the switch to another tab (the expand button opens the Music tab).
-import { setTab } from "../tabs/tabs";
 
 // One icon from one path (20 x 20 picture, filled with the text colour).
 const svg = (d: string) => `<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -22,13 +20,6 @@ const PREV = svg("M9.500 6v8c0 .800-.800 1.200-1.400.800l-6-4c-.500-.400-.500-1.
 const NEXT = svg("M10.500 6v8c0 .800.800 1.200 1.400.800l6-4c.500-.400.500-1.200 0-1.600l-6-4c-.600-.400-1.400 0-1.400.800zM2 6v8c0 .800.800 1.200 1.400.800l6-4c.500-.400.500-1.200 0-1.600l-6-4C2.800 4.800 2 5.200 2 6z");
 // A music note, shown on the cover place while there is no cover.
 const NOTE = svg("M8 3h9v11a3 3 0 11-2-2.800V7h-5v9a3 3 0 11-2-2.800z");
-// One icon made of lines instead of a filled shape (shuffle and expand).
-const lines = (d: string) => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-// Two crossing arrows.
-const SHUFFLE = lines("M2 5h3c4 0 6 10 10 10h3M2 15h3c4 0 6-10 10-10h3M15.500 2.500L18 5l-2.500 2.500M15.500 12.500L18 15l-2.500 2.500");
-// Two arrows pointing away from each other.
-const EXPAND = lines("M11.500 4H16v4.500M16 4l-4.500 4.500M8.500 16H4v-4.500M4 16l4.500-4.500");
-
 // Milliseconds as minutes:seconds, like 3:07.
 function clockText(ms: number): string {
   // Whole seconds, never below zero.
@@ -112,8 +103,8 @@ function step(time: number): void {
   const left = now?.duration ? `-${clockText(now.duration - position)}` : "";
   if (times[0].textContent !== played) times[0].textContent = played;
   if (times[1].textContent !== left) times[1].textContent = left;
-  // This card always uses the plain thin bar; the line style in Settings still drives the Music tab.
-  drawLine({ progress: now?.duration ? position / now.duration : 0, playing, style: "bar", seed: now?.title ?? "", time });
+  // The look chosen in Settings > Music ("Music tab: time line").
+  drawLine({ progress: now?.duration ? position / now.duration : 0, playing, style: String(getSetting("tabMusicLine")), seed: now?.title ?? "", time });
 }
 
 // The Music widget: its id, its name, its sizes on the Home grid and the functions that build and run it.
@@ -145,11 +136,9 @@ export const musicWidget: Widget = {
         <div class="wmus-line" data-keep-open><canvas></canvas></div>
         <div class="wmus-times"><span></span><span></span></div>
         <div class="wmus-buttons">
-          <button type="button" data-do="shuffle" title="Shuffle">${SHUFFLE}</button>
           <button type="button" data-do="previous" title="Previous">${PREV}</button>
           <button type="button" data-do="toggle" title="Play or pause"></button>
           <button type="button" data-do="next" title="Next">${NEXT}</button>
-          <button type="button" class="wmus-expand" title="Open the Music tab">${EXPAND}</button>
         </div>
       </div>`;
     // Find the parts and remember them.
@@ -165,10 +154,6 @@ export const musicWidget: Widget = {
     drawLine = createLine(box.querySelector<HTMLCanvasElement>(".wmus-line canvas")!);
     // The buttons that talk to the player: each one sends its own action.
     box.querySelectorAll<HTMLElement>("[data-do]").forEach((button) => button.addEventListener("click", () => send(button.dataset.do!)));
-    // The last button opens the Music tab (when that tab is switched on in Settings).
-    box.querySelector(".wmus-expand")?.addEventListener("click", () => {
-      if (getSetting("tabOn_music") !== "off") setTab("music");
-    });
     // In the small size the cover is the only thing there is, so a click on it plays or pauses.
     box.querySelector(".wmus-art")?.addEventListener("click", () => {
       if (box?.dataset.size === "small") send("toggle");

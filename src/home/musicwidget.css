@@ -335,10 +335,10 @@
   line-height: 1.3;
 }
 
-/* The line reaches 6 px further out on each side, because the drawing keeps 6 px free at its ends. */
+/* Our time line: the same strip height as before, so every line look has room. It reaches 6 px further out on each side, because the drawing keeps 6 px free at its ends. */
 .wmus.wmus-card:not([data-size="small"]) .wmus-line {
   flex: none;
-  height: 12px;
+  height: 16px;
   margin: 0 -6px;
 }
 
@@ -353,25 +353,7 @@
   opacity: 0.65;
 }
 
-/* The five buttons, spread over the width. */
+/* Our three buttons keep their own sizes (play / pause bigger) and sit in the middle. */
 .wmus.wmus-card:not([data-size="small"]) .wmus-buttons {
-  justify-content: space-between;
-  gap: 0;
-  padding: 0 8px;
-}
-
-.wmus.wmus-card:not([data-size="small"]) .wmus-buttons button {
-  width: 22px;
-  height: 22px;
-}
-
-.wmus.wmus-card:not([data-size="small"]) .wmus-buttons svg {
-  width: 16px;
-  height: 16px;
-}
-
-/* Shuffle and expand are quieter than the three main buttons. */
-.wmus-buttons button[data-do="shuffle"],
-.wmus-buttons .wmus-expand {
-  opacity: 0.65;
+  justify-content: center;
 }

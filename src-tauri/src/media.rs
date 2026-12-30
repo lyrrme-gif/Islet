@@ -524,13 +524,6 @@ fn control(app: &str, action: &str, position_ms: f64) -> Result<()> {
                 };
                 session.TryChangeAutoRepeatModeAsync(next)?.get()?
             }
-            // Shuffle is an on / off switch: read where it is now, then ask the player for the opposite.
-            "shuffle" => {
-                // Is shuffle on? A player that does not say counts as off.
-                let on = session.GetPlaybackInfo()?.IsShuffleActive().ok().and_then(|value| value.Value().ok()).unwrap_or(false);
-                // Ask for the other state.
-                session.TryChangeShuffleActiveAsync(!on)?.get()?
-            }
             _ => false,
         };
         // Done.
