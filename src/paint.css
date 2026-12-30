@@ -1,0 +1,32 @@
+/* paint.css: the COLOUR THEMES (src/paint.ts). html[data-paint] is set by main.ts; the island then behaves like the Black theme but is painted. --p1 and --p2 are the wash, --p3 the bright light, --p4 the deep light. */
+
+html[data-paint="sunset"] { --p1: #a8360a; --p2: #e4600c; --p3: #ff9a2e; --p4: #7d2204; --notch-bg: #c2470a; } /* warm orange */
+html[data-paint="meadow"] { --p1: #0d6236; --p2: #179455; --p3: #63d68d; --p4: #05402a; --notch-bg: #127444; } /* leaf green */
+html[data-paint="blossom"] { --p1: #a23a68; --p2: #cc5f8b; --p3: #f59ab8; --p4: #742455; --notch-bg: #b34a78; } /* rose pink */
+html[data-paint="ocean"] { --p1: #0847a8; --p2: #1c84e4; --p3: #62c8ff; --p4: #052a74; --notch-bg: #0f64c4; } /* deep to sky blue */
+html[data-paint="aurora"] { --p1: #141c52; --p2: #46207a; --p3: #18b8a0; --p4: #a43ad8; --notch-bg: #2c2066; } /* night sky lights */
+html[data-paint="midnight"] { --p1: #070b1c; --p2: #151f40; --p3: #2c4d96; --p4: #43246a; --notch-bg: #0f1630; } /* quiet navy */
+html[data-paint="snow"] { --p1: #ffffff; --p2: #e9edf4; --p3: #dce8ff; --p4: #f6e4f0; --notch-bg: #f4f6fa; } /* white */
+
+/* The island itself. */
+html[data-paint] #notch-shape path { fill: url(#island-paint); }
+
+/* The small pills beside the island wear the same colours. */
+html[data-paint] .side-pill { background: linear-gradient(120deg, var(--p1), var(--p2)); }
+
+/* Home widgets and pinned apps become see-through panes, so the colour shows through. Light cards, the weather, clocks, pets and photos keep their own look. */
+html[data-paint]:not([data-paint="snow"]) .home .home-grid > .home-tile:not([data-look="light"]):not(:has([data-look="light"], .pix, .fun-photo, .wclk, .flip, .wwx)):not([data-widget^="app~"]) { background: rgb(255 255 255 / 0.14) !important; border-color: rgb(255 255 255 / 0.12); }
+html[data-paint]:not([data-paint="snow"]) .home-tile:not([data-look="light"]) :is(.iw, .ai-pc, .ai-speed, .wbt, .wtd, .ai-listen, .ai-memory, .wfc):not([data-look="light"]) { background: transparent !important; box-shadow: none; }
+
+/* The music pill's wave is white on a colour (the cover's colour could disappear into it). */
+html[data-paint] #music-popup .mu-wave i { background: #fff; box-shadow: 0 0 0.5px #fff; }
+
+/* SNOW: everything on the island was drawn white on black, so it is turned over (white becomes dark, colours keep their hue) ... */
+html[data-paint="snow"] :is(#notch, .side-pill, .sc-group) { filter: invert(1) hue-rotate(180deg); }
+html[data-paint="snow"] .side-pill { background: #0d0b06; } /* turned over, this is the white of the island */
+/* ... and pictures, covers and coloured cards are turned back, so they look normal. */
+html[data-paint="snow"] :is(#notch, .side-pill) :is(img, video, canvas:not(.mt-wave, .mt-aura), .wwx, .fc) { filter: invert(1) hue-rotate(180deg); }
+html[data-paint="snow"] :is(.wwx, .fc) :is(img, video, canvas) { filter: none; } /* already turned back with their card */
+
+/* The grey word "Search" is hard to read on a colour: make it light (not on a narrow pill, where it is hidden). */
+@container (min-width: 69px) { html[data-paint]:not([data-paint="snow"]) .tabfind input::placeholder { color: rgb(255 255 255 / 0.85); } }

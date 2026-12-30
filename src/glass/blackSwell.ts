@@ -103,7 +103,7 @@ function frame(now: number): void {
   }
   const neckNow = neckParams(rect); // the numbers of the thin neck between the island and the dock while the dock drops out (null = none now)
   waterNeck = neckNow; // share them with the glass shader (glass.ts), which draws them in the Glass and Frost themes
-  const black = document.documentElement.dataset.theme === "default"; // only the black theme is drawn here; the glass themes draw this water in their own shader
+  const black = document.documentElement.dataset.theme === "default" && !document.documentElement.dataset.paint; // only the black theme is drawn here (not the colour themes); the glass themes draw this water in their own shader
   const neck = black && neckNow ? waistPath(neckNow) : null; // the neck as a shape (black theme only)
   const dockBox = neckNow ? (document.getElementById("dock")?.getBoundingClientRect() ?? null) : null; // the dock's box, needed only while there is a neck
   if (bulgeK <= 0 && !neck) { // nothing swells, no neck: wipe the drawing once

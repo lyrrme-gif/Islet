@@ -13,6 +13,13 @@
 .tiles i::after { content: ""; position: absolute; top: 0; left: 27px; width: 50px; height: 15px; border-radius: 0 0 10px 10px; background: #000; } /* the little island */
 .tiles i[data-v="floating"]::after { top: 7px; border-radius: 999px; } /* floating: a pill with a gap */
 .tiles i[data-v="glass"]::after { background: rgba(255,255,255,0.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.7); } /* glass: see-through with a rim */
+.tiles i[data-v="sunset"]::after { background: linear-gradient(120deg, #a8360a, #ff9a2e); }
+.tiles i[data-v="meadow"]::after { background: linear-gradient(120deg, #0d6236, #63d68d); }
+.tiles i[data-v="blossom"]::after { background: linear-gradient(120deg, #a23a68, #f59ab8); }
+.tiles i[data-v="ocean"]::after { background: linear-gradient(120deg, #0847a8, #62c8ff); }
+.tiles i[data-v="aurora"]::after { background: linear-gradient(120deg, #141c52, #a43ad8, #18b8a0); }
+.tiles i[data-v="midnight"]::after { background: linear-gradient(120deg, #070b1c, #2c4d96); }
+.tiles i[data-v="snow"]::after { background: linear-gradient(120deg, #ffffff, #dce8ff); }
 .tiles i[data-v="frost"]::after { background: linear-gradient(#000 30%, rgba(225,240,255,0.85)); } /* frost: black top, milky bottom */
 #stage { position: sticky; top: 0; z-index: 10; margin: 0 0 8px; padding: 0 0 8px; background: var(--bg); max-width: 760px; } /* the live preview, as wide as the cards at most */
 #stage[hidden] { display: none; } /* pages without one */

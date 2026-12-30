@@ -75,6 +75,9 @@ import { initEngineActions, testEngineAction } from "./engineActions";
 import { initDoneSound } from "./doneSound";
 // The engine tools that live in the page (task 139): importing this registers them all with the bridge.
 import "./engineTools/index";
+// The colour themes: the painted island.
+import { PAINTS, initPaint } from "./paint";
+initPaint();
 
 // Bring in the game pill: initGameMode starts listening to game mode (which game runs, its FPS / CPU / GPU / RAM) and sends the list of games to Rust; testGameMode is for the console tests.
 import { initGameMode, testGameMode } from "./popups/gamemode";
@@ -167,6 +170,12 @@ function applySetting(id: string): void {
   else if (id === "theme") {
     // Read the current value of the "theme" setting.
     let theme = getSetting("theme");
+    // A colour theme is the solid island with a painted background: paint.css reads data-paint.
+    const paint = PAINTS.includes(String(theme)) ? String(theme) : "";
+    if (paint) {
+      document.documentElement.dataset.paint = paint;
+      theme = "default";
+    } else delete document.documentElement.dataset.paint;
     // Apply it only when it is one of the three.
     if (theme === "default" || theme === "glass" || theme === "frost") {
       document.documentElement.dataset.theme = theme;
