@@ -29,8 +29,8 @@ html[data-paint="snow"] .side-pill { background: var(--notch-bg); }
 html[data-paint="snow"] .ed-dock { color: #14161c; }
 html[data-paint="snow"] :is(.ed-btn:hover, .ed-letter) { background: rgb(0 0 0 / 0.1); }
 /* ... and pictures, covers and coloured cards are turned back, so they look normal. NOT the drawn waves and the time line: they are white, so they must turn dark with the rest. */
-html[data-paint="snow"] :is(#notch, .side-pill) :is(img, video, canvas:not(.mt-wave, .mt-aura, .mt-line canvas), .wwx, .fc) { filter: invert(1) hue-rotate(180deg); }
-html[data-paint="snow"] :is(#notch, .side-pill) :is(.wwx, .fc) :is(img, video, canvas) { filter: none; } /* already turned back with their card */
+html[data-paint="snow"] :is(#notch, .side-pill) :is(img, video, canvas:not(.mt-wave, .mt-aura, .mt-line canvas), .wwx, .fc, .wmus-card[data-art="yes"]:not([data-size="small"])) { filter: invert(1) hue-rotate(180deg); }
+html[data-paint="snow"] :is(#notch, .side-pill) :is(.wwx, .fc, .wmus-card[data-art="yes"]:not([data-size="small"])) :is(img, video, canvas) { filter: none; } /* already turned back with their card (the music card too: its words and buttons are white on the dark cover) */
 
 /* The grey word "Search" is hard to read on a colour: make it light (not on a narrow pill, where it is hidden). */
 @container (min-width: 69px) { html[data-paint]:not([data-paint="snow"]) .tabfind input::placeholder { color: rgb(255 255 255 / 0.85); } }
