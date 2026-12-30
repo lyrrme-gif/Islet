@@ -74,11 +74,18 @@ fn find_track(query: &str) -> Option<(String, String)> {
     pick_track(&String::from_utf8_lossy(&out.stdout), query)
 }
 
+// The model sometimes writes a search as Some+Song+Name: with no real space, the plus signs mean spaces.
+fn plain_words(query: &str) -> String {
+    if query.contains(' ') { query.trim().to_string() } else { query.replace('+', " ").trim().to_string() }
+}
+
 // Play a song, artist or playlist in the Spotify app. Takes a few seconds.
 pub fn spotify_play(query: &str) -> Result<String, String> {
+    let plain = plain_words(query); // real spaces
+    let query = plain.as_str();
     let (id, song) = find_track(query).unwrap_or_default(); // empty = no direct link
     let words = encode(query); // safe for the address
-    let out = powershell(include_str!("spotify_play.ps1"), &[("ISLET_QUERY", &words), ("ISLET_TRACK", &id), ("ISLET_SONG", &song)])?; // the script is built into the program
+    let out = powershell(include_str!("spotify_play.ps1"), &[("ISLET_QUERY", &words), ("ISLET_WORDS", query), ("ISLET_TRACK", &id), ("ISLET_SONG", &song)])?; // the script is built into the program
     let said = String::from_utf8_lossy(&out.stdout).trim().to_string(); // the script's one sentence
     if out.status.success() { Ok(said) } else { Err("Could not start the song in Spotify.".to_string()) }
 }
@@ -88,6 +95,11 @@ mod tests {
     use super::*;
     #[test]
     fn encodes_words() { assert_eq!(encode("a b&c"), "a%20b%26c"); } // spaces and & are escaped
+    #[test]
+    fn plus_signs_become_spaces() {
+        assert_eq!(plain_words("Hate+That+I"), "Hate That I");
+        assert_eq!(plain_words("love + war"), "love + war"); // a real plus stays
+    }
     #[test]
     fn picks_only_the_asked_song() {
         let page = r#"<a class="result__a" href="https://open.spotify.com/track/5Sg09MvHqNWPWsYeuY2toY">Blinding Lights - song and lyrics by The Weeknd | Spotify</a>"#; // a tiny fake result

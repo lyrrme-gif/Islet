@@ -22,6 +22,9 @@ if ($env:ISLET_TRACK) {                                                         
 Start-Process ('spotify:search:' + $env:ISLET_QUERY)                                           # open the search (words already encoded)
 $auto = [Windows.Automation.AutomationElement]                                                 # short name
 $only = New-Object Windows.Automation.PropertyCondition($auto::ControlTypeProperty, [Windows.Automation.ControlType]::Button)  # buttons only
+$skip = 'by', 'playlist', 'song'                                                               # glue words, not part of a name
+function Split-Words($text) { @([regex]::Split($text.ToLower(), '[^\p{L}\p{Nd}]+') | Where-Object { $_ -and $skip -notcontains $_ }) }  # text to small words
+$asked = Split-Words $env:ISLET_WORDS                                                          # what the user asked for
 $end = (Get-Date).AddSeconds(15)                                                               # give up after this
 Start-Sleep -Milliseconds 2500                                                                 # let the new results replace the old page
 while ((Get-Date) -lt $end) {                                                                  # keep looking until the results are there
@@ -30,8 +33,13 @@ while ((Get-Date) -lt $end) {                                                   
         $all = @($auto::FromHandle($app.MainWindowHandle).FindAll('Descendants', $only))       # every button in it
         $bar = $all | Where-Object { $_.Current.Name -eq 'Previous' } | Select-Object -First 1 # marks the bottom player bar
         $limit = if ($bar) { $bar.Current.BoundingRectangle.Y - 40 } else { 100000 }           # results are above the bar
-        $hit = $all | Where-Object { $_.Current.Name -match '^Play( |$)' -and $_.Current.BoundingRectangle.Y -lt $limit } |  # result Play buttons
-            Sort-Object { $_.Current.BoundingRectangle.Y } | Select-Object -First 1            # the highest one = top result
+        $plays = @($all | Where-Object { $_.Current.Name -match '^Play ' -and $_.Current.BoundingRectangle.Y -lt $limit } |  # Play buttons with a name
+            Sort-Object { $_.Current.BoundingRectangle.Y })                                    # highest first
+        # ONLY a button named like the request may be pressed (another one would start a wrong song). First: every word of its name was asked.
+        $hit = $plays | Where-Object { $n = Split-Words ($_.Current.Name.Substring(5) -replace '\s*[\(\[].*$|\s+-\s.*$', ''); $n.Count -and -not @($n | Where-Object { $asked -notcontains $_ }).Count } | Select-Object -First 1
+        if (-not $hit) {                                                                       # second: every asked word is in its name
+            $hit = $plays | Where-Object { $n = Split-Words $_.Current.Name.Substring(5); $asked.Count -and -not @($asked | Where-Object { $n -notcontains $_ }).Count } | Select-Object -First 1
+        }
         if ($hit) {                                                                            # found it
             $hit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()       # press it without moving the mouse
             Start-Sleep -Milliseconds 1500                                                     # let the song start
@@ -42,4 +50,4 @@ while ((Get-Date) -lt $end) {                                                   
     }
     Start-Sleep -Milliseconds 500                                                              # try again shortly
 }
-'Spotify showed no Play button.'; exit 1                                                       # nothing found
+'Spotify showed no result with that name.'; exit 1                                                       # nothing found
