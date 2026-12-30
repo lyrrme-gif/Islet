@@ -47,9 +47,11 @@ import { arrange } from "./arrange"; // places all widgets by itself (the arrang
 const WIDGETS: Widget[] = [clockWidget, musicWidget, weatherWidget, shazamWidget, recordWidget, batteryWidget, pcWidget, speedWidget, prayerWidget, networkWidget, appsWidget, diskWidget, monthDotsWidget, sayWidget, photoWidget, petWidget, dogWidget, cpuWidget, ramWidget, flipClockWidget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
-const SIDE_PADDING = 44;
+const SIDE_PADDING = 26; // 13 on each side (home.css)
+// The padding the natural widget sizes are worked out from. It stays 44, so the widgets keep the size they had.
+const CELL_PADDING = 44;
 // The space the tab page leaves above and below the widget area, in pixels (30 on top and 16 at the bottom, see home.css).
-const STAGE_VERTICAL = 36; // 18 on top + 18 below (home.css)
+const STAGE_VERTICAL = 36; // 19 on top + 17 below (home.css)
 
 // The small red circle with a white minus (the remove button on a tile in edit mode). Drawn as SVG, so its edge is smooth.
 const MINUS_ICON = `<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#ff453a"/><path d="M5 9h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`;
@@ -117,7 +119,7 @@ function limitsOf(id: string): Limits | undefined {
 // The numbers the layout tools need, worked out from the island size settings (NOT measured on screen, because the island is gliding while it opens and a measure then would be wrong). One reference cell is a quarter of the normal width and half of the normal height; the limits are the widest Home may become and the height of the widget area.
 function metrics(): Metrics {
   // The width of one reference column at the normal island size: the open width, minus the page padding and the three gaps, divided by the four columns.
-  const cellW = (OPEN_SIZE.width - SIDE_PADDING - (MIN_COLS - 1) * GAP) / MIN_COLS;
+  const cellW = (OPEN_SIZE.width - CELL_PADDING - (MIN_COLS - 1) * GAP) / MIN_COLS;
   // The height of the widget area, and from it the height of one of the two reference rows.
   const maxH = OPEN_SIZE.height - STAGE_VERTICAL;
   const cellH = (maxH - GAP) / 2;

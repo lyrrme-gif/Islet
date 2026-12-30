@@ -8,7 +8,7 @@ export const MIN_COLS = 4;
 // The widest Home may become, counted in the same columns (the island can grow up to this).
 export const MAX_COLS = 12;
 // The space between two columns / rows of the reference sizes, in pixels (the same space the widgets had when there was a grid).
-export const GAP = 10;
+export const GAP = 12;
 // The smallest a widget may be made, in pixels (so it never disappears).
 export const MIN_W = 50;
 export const MIN_H = 40;
@@ -263,12 +263,33 @@ export function loadLayout(catalog: Widget[], m: Metrics): Placement[] {
       good.push(place);
     }
     // A layout saved while overlap was still allowed is pulled apart now (sideways pushing), so nothing ever lies on top of another widget.
+    respace(good); // layouts saved with the old, smaller gap get the new one
     separateAll(good, m);
     // The checked list.
     return good;
   } catch {
     // Storage blocked or the text is broken: the default.
     return defaultLayout(catalog, m);
+  }
+}
+
+// Widen the old small gaps between widgets that sit side by side to today's GAP. Running it again changes nothing.
+function respace(list: Placement[]): void {
+  // The places as they were saved, so every gap is judged before anything moved.
+  const before = list.map((p) => ({ ...p }));
+  // Work from left to right.
+  const order = list.map((_, i) => i).sort((a, b) => before[a].x - before[b].x);
+  // How far each widget has to move to the right.
+  const shift = list.map(() => 0);
+  for (const i of order) {
+    for (const j of order) {
+      const a = before[j]; // a possible neighbour on the left
+      const b = before[i]; // the widget being placed
+      const space = b.x - (a.x + a.w); // the room between them
+      const sameRow = a.y < b.y + b.h && b.y < a.y + a.h; // do they overlap in height?
+      if (sameRow && space >= 0 && space < GAP) shift[i] = Math.max(shift[i], shift[j] + GAP - space);
+    }
+    list[i].x += shift[i];
   }
 }
 

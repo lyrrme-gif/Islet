@@ -36,17 +36,17 @@
 .topbar-side {
   /* Placed inside the tab area, in the strip above the pages. */
   position: absolute;
-  top: 7px;
+  top: 13px;
   /* Above the pages; this also keeps the pill (z-index -1) inside the bar. */
   z-index: 6;
 }
 .topbar-tabs {
-  left: 20px;
+  left: 13px;
 }
 .topbar-side {
-  right: 20px;
+  right: 13px;
   display: flex;
-  gap: 4px;
+  gap: 6px;
 }
 /* The icons in the bar are small circles on a faint plate. */
 .topbar-tabs .dock-item,
@@ -54,6 +54,10 @@
   width: 24px;
   border-radius: 999px;
   background: rgb(255 255 255 / 0.08);
+}
+/* The same space between the tab icons as between the two buttons on the right. */
+.topbar-tabs .dock-row {
+  gap: 6px;
 }
 /* A tab with a number badge stays wide enough for the number. */
 .topbar-tabs .dock-item[data-badge="true"] {
