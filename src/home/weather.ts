@@ -12,7 +12,7 @@ type Kind = "clear" | "partly" | "cloud" | "fog" | "rain" | "snow" | "storm";
 type Hour = { hour: number; temp: number; kind: Kind; night: boolean };
 
 // The weather, always in Celsius (the widget converts when it shows it).
-type Weather = { city: string; temp: number; condition: string; kind: Kind; night: boolean; hi: number; lo: number; hourly: Hour[]; at: number };
+type Weather = { city: string; temp: number; condition: string; kind: Kind; night: boolean; hi: number; lo: number; hourly: Hour[]; at: number; wind?: number };
 
 // The weather codes of Open-Meteo (WMO) turned into a word and a kind of picture (the same table as Lyra's).
 export const CODES: Record<number, [string, Kind]> = {
@@ -105,10 +105,10 @@ async function load(city: string): Promise<Weather> {
   }
   // The forecast: now, the next hours (with day / night) and today's high and low.
   const d = await getJson<{
-    current: { temperature_2m: number; weather_code: number; is_day: number; time: string };
+    current: { temperature_2m: number; weather_code: number; is_day: number; time: string; wind_speed_10m: number };
     hourly: { time: string[]; temperature_2m: number[]; weather_code: number[]; is_day: number[] };
     daily: { temperature_2m_max: number[]; temperature_2m_min: number[] };
-  }>(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=auto&forecast_days=2&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min`);
+  }>(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=auto&forecast_days=2&current=temperature_2m,weather_code,is_day,wind_speed_10m&hourly=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min`);
   // The word and the kind of picture for now.
   const [condition, kind] = CODES[d.current.weather_code] ?? ["", "cloud"];
   // The first hour after now (the forecast hours are named like "2026-12-11T14:00").
@@ -122,7 +122,7 @@ async function load(city: string): Promise<Weather> {
     night: !d.hourly.is_day[start + i],
   }));
   // Everything together.
-  return { city: name, temp: d.current.temperature_2m, condition, kind, night: !d.current.is_day, hi: d.daily.temperature_2m_max[0], lo: d.daily.temperature_2m_min[0], hourly, at: Date.now() };
+  return { city: name, temp: d.current.temperature_2m, condition, kind, night: !d.current.is_day, hi: d.daily.temperature_2m_max[0], lo: d.daily.temperature_2m_min[0], hourly, at: Date.now(), wind: d.current.wind_speed_10m };
 }
 
 // ---- The widget ----
@@ -404,6 +404,11 @@ export function setWeatherWanted(on: boolean): void {
   // Ask now if the data is old, and look again every minute.
   void refresh();
   pillTimer = window.setInterval(() => { void refresh(); }, 60_000);
+}
+// Everything we know (wind, high, low, the next hours), for the small weather tiles. null = nothing yet.
+export function getWeatherAll(): Weather | null {
+  ensureInit(); // read the saved answer first
+  return data; // the kept answer
 }
 // Fetch the weather when the kept answer is old (for other widgets that show it).
 export function askWeather(): void {
