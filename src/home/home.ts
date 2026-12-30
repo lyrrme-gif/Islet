@@ -180,7 +180,7 @@ function applyPlacements(trial: Placement[]): void {
 }
 
 // Put a widget on Home. Sizes are tried in this order: its NORMAL (medium) size where it is free, then its SMALLEST size where that is free, then the normal size with the others pushed sideways, then the smallest size with the others pushed sideways. "at" (optional) is a point on the widget area, used when the widget is dropped there by hand: the widget is centred on that point. Without "at" the free spot is searched: right behind the rightmost widget first (the island glides wider), then anywhere (first free place from the top-left). Gives back the new placement, or null when there is no room at all. Nothing is saved here (the check button saves).
-function addWidget(widget: Widget, at?: { x: number; y: number }, wanted: SizeId = "medium", onlyThere = false): Placement | null {
+function addWidget(widget: Widget, at?: { x: number; y: number }, wanted: SizeId = "medium", onlyThere = false, draw = true): Placement | null {
   // Already on Home: nothing to add.
   if (layout.some((p) => p.id === widget.id)) return null;
   // The limits, and the two sizes to try: the normal one and the smallest the widget allows.
@@ -228,7 +228,7 @@ function addWidget(widget: Widget, at?: { x: number; y: number }, wanted: SizeId
     const place = make(size);
     if (freeSpot(place)) {
       layout.push(place);
-      render();
+      if (draw) render();
       return place;
     }
   }
@@ -245,14 +245,14 @@ function addWidget(widget: Widget, at?: { x: number; y: number }, wanted: SizeId
     fit(place, m, lim);
     layout.push(place);
     if (pushApart(layout, place.id, m)) {
-      render();
+      if (draw) render();
       return place;
     }
     // No room that way: take it out again.
     layout.pop();
   }
   // A drop point that did not work: try again without it (right end, or any free place).
-  if (at && !onlyThere) return addWidget(widget, undefined, wanted);
+  if (at && !onlyThere) return addWidget(widget, undefined, wanted, false, draw);
   // No room at all.
   return null;
 }
@@ -470,9 +470,7 @@ function holdWidget(widget: Widget, wanted: SizeId, at?: { x: number; y: number 
   const box = boxFor(widget); // the widget's real box
   box.dataset.size = wanted;
   paintMode(widget.id, box); // dark or light
-  const words = document.createElement("span"); // the "No space" label (empty until needed)
-  words.className = "home-held-words";
-  ghost.append(box, words);
+  ghost.append(box);
   grid.append(ghost);
   widget.setActive?.(true); // it is on screen now, so it may run
   holdWidth(size.w + GAP); // room for one more tile of this size
@@ -490,8 +488,6 @@ function holdWidget(widget: Widget, wanted: SizeId, at?: { x: number; y: number 
   };
   moveTo(at ? onArea(at.x, at.y) : { x: size.w / 2, y: size.h / 2 }); // where it starts
   const onMove = (e: PointerEvent): void => {
-    delete ghost.dataset.full; // a new spot: forget "No space"
-    words.textContent = "";
     moveTo(onArea(e.clientX, e.clientY));
   };
   // A press on the widget area belongs to the held widget, so no tile below starts a drag.
@@ -506,12 +502,12 @@ function holdWidget(widget: Widget, wanted: SizeId, at?: { x: number; y: number 
     e.stopPropagation();
     e.preventDefault();
     const before = layout.map((p) => ({ ...p })); // a failed try may have pushed others
-    if (addWidget(widget, point, wanted, true)) return dropHeld?.(); // placed
-    layout = before; // nothing moves when there is no space
-    delete ghost.dataset.full;
-    void ghost.offsetWidth; // makes the wiggle start again on a second click
-    ghost.dataset.full = "on"; // gallery.css wiggles it
-    words.textContent = "No space";
+    // At the clicked spot; when it does not fit right there, at the nearest way there is (the gallery already checked there is room).
+    if (!addWidget(widget, point, wanted, true)) {
+      layout = before;
+      addWidget(widget, undefined, wanted);
+    }
+    dropHeld?.();
   };
   // Escape puts the widget away and stays in edit mode.
   const onKey = (e: KeyboardEvent): void => {
@@ -580,6 +576,13 @@ const galleryHost: GalleryHost = {
   liveBox: (widget) => boxFor(widget),
   tileBox: (id) => (layout.some((p) => p.id === id) ? (boxes.get(id) ?? null) : null),
   size: (widget, size) => footprint(widget, size, metrics()),
+  // Try to add it without drawing, then put the layout back as it was.
+  fits: (widget, size) => {
+    const before = layout.map((p) => ({ ...p }));
+    const ok = addWidget(widget, undefined, size, false, false) !== null;
+    layout = before;
+    return ok;
+  },
   pick: (widget, size, at) => { closeGallery(); holdWidget(widget, size, at); },
   close: () => closeGallery(),
 };

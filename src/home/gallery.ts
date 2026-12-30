@@ -12,6 +12,7 @@ export type GalleryHost = {
   liveBox: (widget: Widget) => HTMLElement; // its real box (only used while it is not on Home)
   tileBox: (id: string) => HTMLElement | null; // the box of a placed widget, to copy
   size: (widget: Widget, size: SizeId) => { w: number; h: number }; // how big it would be, in pixels
+  fits: (widget: Widget, size: SizeId) => boolean; // is there room for it on Home?
   pick: (widget: Widget, size: SizeId, at?: { x: number; y: number }) => void; // take it in the hand, at this screen point
   close: () => void; // the Done button
 };
@@ -104,7 +105,15 @@ export function drawGallery(box: HTMLElement, host: GalleryHost): void {
     card.append(frame, el("span", "gal-name", placed ? `${widget.label} \u2713` : widget.label));
     // Take this widget in the hand (not when it is on Home already).
     const pick = (at?: { x: number; y: number }): void => {
-      if (!host.isPlaced(widget.id)) host.pick(widget, size, at);
+      if (host.isPlaced(widget.id)) return;
+      if (host.fits(widget, size)) return host.pick(widget, size, at);
+      // No room: stay in the gallery, shake the card and say so in place of its name.
+      const name = card.querySelector(".gal-name") as HTMLElement;
+      delete card.dataset.full;
+      void card.offsetWidth; // makes the shake start again on a second click
+      card.dataset.full = "on";
+      name.textContent = "No space";
+      setTimeout(() => { delete card.dataset.full; name.textContent = widget.label; }, 1500); // then the name comes back
     };
     card.addEventListener("click", (e) => pick({ x: e.clientX, y: e.clientY })); // it starts under the pointer
     card.addEventListener("keydown", (e) => { if (e.key === "Enter") pick(); }); // by keyboard there is no pointer
