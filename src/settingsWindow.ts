@@ -23,6 +23,8 @@ import { makeMusicPanel, makeLyricsInfo } from "./musicPanel";
 import { onAppsChange } from "./musicList";
 // Bring in how the settings are arranged in cards and which control each one gets.
 import { groupOf, controlOf } from "./settingsGroups";
+// The colour themes' paintings, drawn small in the theme tiles.
+import { PAINTS, scenePreview } from "./paint";
 // The editor that builds a list of buttons by choosing them, and what is on the edge docks.
 import { makeListEditor, type Choice } from "./listEditor";
 import { BUILTIN, MAX_ITEMS, loadItems, saveValues, type Side } from "./edgeItems";
@@ -76,7 +78,7 @@ function makeSegments(setting: Setting): HTMLElement {
   // Look and theme are picked from little pictures.
   const tiles = setting.id === "look" || setting.id === "theme";
   // The box around the buttons.
-  const box = make("div", tiles ? "tiles" : "seg");
+  const box = make("div", setting.id === "theme" ? "tiles themes" : tiles ? "tiles" : "seg"); // theme tiles have a bigger little island
   // One button per option.
   for (const option of setting.options ?? []) {
     // The button, marked when it is the current value.
@@ -90,6 +92,7 @@ function makeSegments(setting: Setting): HTMLElement {
     if (tiles) {
       const picture = make("i");
       picture.dataset.v = option.value;
+      if (PAINTS.includes(option.value)) picture.innerHTML = scenePreview(option.value); // the theme's own scene
       button.prepend(picture);
     }
     box.append(button);

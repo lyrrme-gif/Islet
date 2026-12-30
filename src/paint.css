@@ -1,12 +1,12 @@
 /* paint.css: the COLOUR THEMES (src/paint.ts). html[data-paint] is set by main.ts; the island then behaves like the Black theme but is painted. --p1 and --p2 are the wash, --p3 the bright light, --p4 the deep light. */
 
-html[data-paint="sunset"] { --p1: #a8360a; --p2: #e4600c; --p3: #ff9a2e; --p4: #7d2204; --notch-bg: #c2470a; } /* warm orange */
-html[data-paint="meadow"] { --p1: #0d6236; --p2: #179455; --p3: #63d68d; --p4: #05402a; --notch-bg: #127444; } /* leaf green */
-html[data-paint="blossom"] { --p1: #a23a68; --p2: #cc5f8b; --p3: #f59ab8; --p4: #742455; --notch-bg: #b34a78; } /* rose pink */
-html[data-paint="ocean"] { --p1: #0847a8; --p2: #1c84e4; --p3: #62c8ff; --p4: #052a74; --notch-bg: #0f64c4; } /* deep to sky blue */
-html[data-paint="aurora"] { --p1: #141c52; --p2: #46207a; --p3: #18b8a0; --p4: #a43ad8; --notch-bg: #2c2066; } /* night sky lights */
-html[data-paint="midnight"] { --p1: #070b1c; --p2: #151f40; --p3: #2c4d96; --p4: #43246a; --notch-bg: #0f1630; } /* quiet navy */
-html[data-paint="snow"] { --p1: #ffffff; --p2: #e9edf4; --p3: #dce8ff; --p4: #f6e4f0; --notch-bg: #f4f6fa; } /* white */
+html[data-paint="sunset"], .themes i[data-v="sunset"] { --p1: #a8360a; --p2: #e4600c; --p3: #ff9a2e; --p4: #7d2204; --notch-bg: #c2470a; } /* warm orange */
+html[data-paint="meadow"], .themes i[data-v="meadow"] { --p1: #0d6236; --p2: #179455; --p3: #63d68d; --p4: #05402a; --notch-bg: #127444; } /* leaf green */
+html[data-paint="blossom"], .themes i[data-v="blossom"] { --p1: #a23a68; --p2: #cc5f8b; --p3: #f59ab8; --p4: #742455; --notch-bg: #b34a78; } /* rose pink */
+html[data-paint="ocean"], .themes i[data-v="ocean"] { --p1: #0847a8; --p2: #1c84e4; --p3: #62c8ff; --p4: #052a74; --notch-bg: #0f64c4; } /* deep to sky blue */
+html[data-paint="aurora"], .themes i[data-v="aurora"] { --p1: #141c52; --p2: #46207a; --p3: #18b8a0; --p4: #a43ad8; --notch-bg: #2c2066; } /* night sky lights */
+html[data-paint="midnight"], .themes i[data-v="midnight"] { --p1: #070b1c; --p2: #151f40; --p3: #2c4d96; --p4: #43246a; --notch-bg: #0f1630; } /* quiet navy */
+html[data-paint="snow"], .themes i[data-v="snow"] { --p1: #ffffff; --p2: #e9edf4; --p3: #dce8ff; --p4: #f6e4f0; --notch-bg: #f4f6fa; } /* white */
 
 /* The island itself. */
 html[data-paint] #notch-shape path { fill: url(#island-paint); }

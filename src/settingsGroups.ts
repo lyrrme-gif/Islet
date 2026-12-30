@@ -34,6 +34,8 @@ export function controlOf(setting: Setting): Setting["control"] {
   if (setting.kind !== "choice") return undefined;
   // The choices.
   const options = setting.options ?? [];
+  // Look and theme are picked from pictures, however many there are (settingsWindow.ts draws the tiles).
+  if (setting.id === "look" || setting.id === "theme") return "segments";
   // Exactly "on" and "off": a switch.
   if (options.length === 2 && options.every((o) => o.value === "on" || o.value === "off")) return "toggle";
   // A few short choices: a row of buttons. Longer lists stay a drop-down.

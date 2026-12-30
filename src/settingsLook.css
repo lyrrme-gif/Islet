@@ -21,6 +21,9 @@
 .tiles i[data-v="midnight"]::after { background: linear-gradient(120deg, #070b1c, #2c4d96); }
 .tiles i[data-v="snow"]::after { background: linear-gradient(120deg, #ffffff, #dce8ff); }
 .tiles i[data-v="frost"]::after { background: linear-gradient(#000 30%, rgba(225,240,255,0.85)); } /* frost: black top, milky bottom */
+.themes i::after { left: 8px; width: 88px; height: 42px; border-radius: 0 0 14px 14px; } /* theme tiles: a bigger island, so the theme can be seen */
+.themes i svg { position: absolute; top: 0; left: 8px; width: 88px; height: 42px; border-radius: 0 0 14px 14px; } /* a colour theme: its real scene as the little island */
+.themes i:has(svg)::after { display: none; } /* the scene replaces the plain shape */
 #stage { position: sticky; top: 0; z-index: 10; margin: 0 0 8px; padding: 0 0 8px; background: var(--bg); max-width: 760px; } /* the live preview, as wide as the cards at most */
 #stage[hidden] { display: none; } /* pages without one */
 #stage .screen { position: relative; margin: 0 auto; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: var(--side-bg); box-sizing: content-box; } /* the preview box, one fixed size set by settingsStage.ts */

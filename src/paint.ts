@@ -125,6 +125,13 @@ export function paintFill(pen: CanvasRenderingContext2D): CanvasPattern | null {
   return fill;
 }
 
+// A small picture of one theme's painting, for the theme tiles in Settings. The ids get the theme's name added, so many pictures can share one page. The colours come from the element it is put in (paint.css).
+export function scenePreview(name: string): string {
+  const defs = `${glow("pt-b", "var(--p3)")}<radialGradient id="pt-petal" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="20"><stop offset="0" stop-color="#ff8fb4"/><stop offset=".6" stop-color="#ffd3e1"/><stop offset="1" stop-color="#fff3f7"/></radialGradient>${SHAPES}<linearGradient id="paint-base" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--p1)"/><stop offset="1" style="stop-color:var(--p2)"/></linearGradient>`;
+  const svg = `<svg viewBox="0 0 460 234" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${defs}</defs><rect width="460" height="234" fill="url(#paint-base)"/>${SCENES[name] ?? ""}</svg>`;
+  return svg.replace(/(pt-[a-z]+|paint-base)/g, `$1-${name}`); // own ids
+}
+
 // main.ts calls this when the theme changes: draw that theme's scene ("" = no colour theme, draw nothing).
 export function showScene(name: string): void {
   const scene = document.querySelector("#paint-scene");
