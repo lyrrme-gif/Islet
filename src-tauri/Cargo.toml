@@ -48,6 +48,7 @@ flate2 = "1"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 # Real Windows file drags, so a Clipboard card can be pulled out of the island.
 drag = "2"
+# transcribe-rs runs the offline speech model Parakeet (parakeet.rs). "onnx" switches on the part that runs that kind of model file.
 transcribe-rs = { version = "0.3.12", features = ["onnx"] }
 
 # Windows-only libraries (this project is Windows only, but "cfg(windows)" keeps the build honest).
