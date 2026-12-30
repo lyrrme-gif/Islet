@@ -373,3 +373,24 @@
 .wmus-video.on {
   opacity: 1;
 }
+
+/* SMOOTH CORNERS of the card. A parent that cuts its children to a round shape (overflow: hidden) leaves stair-steps on a video or a big picture. So on the card nothing is cut by a parent: each layer rounds its OWN corners, which is drawn with a soft edge. */
+
+/* The tile around the card stops cutting, and drops its pale plate (the cover hides it anyway, and it would shine at the edge). */
+.home-tile:has(.wmus-card:not([data-size="small"])) {
+  overflow: visible;
+  background: none;
+}
+
+/* The card and the cover box stop cutting too. */
+.wmus.wmus-card:not([data-size="small"]),
+.wmus.wmus-card:not([data-size="small"]) .wmus-art {
+  overflow: visible;
+}
+
+/* The still picture, the moving cover and the dark veil: each takes the tile's round corners itself. */
+.wmus.wmus-card:not([data-size="small"]) .wmus-art img,
+.wmus.wmus-card:not([data-size="small"]) .wmus-video,
+.wmus.wmus-card:not([data-size="small"]) .wmus-art::after {
+  border-radius: inherit;
+}
