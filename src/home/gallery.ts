@@ -18,16 +18,19 @@ export type GalleryHost = {
   close: () => void; // the Done button
 };
 
-// The groups, in the order of the buttons. A widget that is in none of them is shown under "Tools".
+// The groups, in the order of the buttons; inside a group the widgets show in this order too. A widget in none of them is under "Fun".
 export const GROUPS: Record<string, string[]> = {
-  Time: ["clock", "flipclock", "prayer", "weather", "monthdots", "weekcal", "weathersay"],
-  Media: ["music", "shazam", "record"],
-  PC: ["cpu", "ram", "disk", "battery", "network", "apps"],
-  Tools: [], // whatever is in no other group, like the pets and the photo
+  Clock: ["clock", "flipclock", "monthdots", "weekcal", "prayer"], // the time and the date
+  Weather: ["weather", "weathersay"], // the sky
+  Music: ["music", "shazam", "record"], // sound and recording
+  System: ["cpu", "ram", "battery", "disk", "network", "apps"], // how the computer is doing
+  Fun: [], // whatever is in no other group, like the pets and the photo
 };
 
 // The group on show (it stays while the app runs).
-let group = "Time";
+let group = "Clock";
+// The group that was on show at the last drawing, so the lit pill can slide from there.
+let shown = group;
 // Every preview is shown (and placed) at the widget's biggest size, the last one in its list.
 const sizeOf = (widget: Widget): SizeId => widget.sizes[widget.sizes.length - 1].id;
 // The previews that run now, so they can be stopped.
@@ -41,9 +44,15 @@ function el(tag: string, cls: string, words = ""): HTMLElement {
   return made;
 }
 
-// A row of choice buttons; the chosen one is lit.
+// A segmented bar of choice buttons; a lit pill slides behind the chosen one.
 function choices(names: [string, string][], chosen: string, pick: (name: string) => void): HTMLElement {
   const row = el("div", "gal-choices");
+  const place = (name: string): string => String(names.findIndex(([n]) => n === name)); // its number in the row
+  const thumb = el("span", "gal-thumb"); // the lit pill
+  thumb.style.setProperty("--from", place(shown)); // where it starts sliding
+  thumb.style.setProperty("--at", place(chosen)); // where it stops
+  shown = chosen; // the next drawing starts from here
+  row.append(thumb);
   for (const [name, label] of names) {
     const button = el("button", "gal-choice", label);
     button.dataset.on = String(name === chosen);
@@ -82,7 +91,8 @@ export function drawGallery(box: HTMLElement, host: GalleryHost): void {
   );
   // The widgets of this group.
   const known = Object.values(GROUPS).flat();
-  const list = host.widgets.filter((w) => GROUPS[group].includes(w.id) || (group === "Tools" && !known.includes(w.id)));
+  const list = host.widgets.filter((w) => GROUPS[group].includes(w.id) || (group === "Fun" && !known.includes(w.id)))
+    .sort((a, b) => GROUPS[group].indexOf(a.id) - GROUPS[group].indexOf(b.id)); // the order written in the group
   const cards = el("div", "gal-cards");
   const started: Widget[] = [];
   for (const widget of list) {

@@ -765,7 +765,7 @@ export const homeTab: Tab = {
     window.addEventListener("home-shuffle", () => {
       if (!editing) return;
       dropHeld?.(); // a widget in the hand goes back
-      layout = shuffled(WIDGETS.filter((w) => !GROUPS.PC.includes(w.id) && (!w.id.startsWith("photo~") || layout.some((p) => p.id === w.id))), { ...metrics(), maxH: metrics().baseH }, layout, OPEN_SIZE.width - SIDE_PADDING); // no PC widgets
+      layout = shuffled(WIDGETS.filter((w) => !GROUPS.System.includes(w.id) && (!w.id.startsWith("photo~") || layout.some((p) => p.id === w.id))), { ...metrics(), maxH: metrics().baseH }, layout, OPEN_SIZE.width - SIDE_PADDING); // no PC widgets
       render();
     });
     window.addEventListener("home-theme", () => { if (editing) { nextHomeLook(layout.map((p) => p.id)); render(); } }); // one theme for all
