@@ -23,7 +23,7 @@ import { state } from "../state";
 import { setOpenExtraWidth } from "../notch";
 import { INTRO_WORD } from "../popups/introWord"; // the hand-written name, shown while Home has no widgets
 // Bring in the tab switch (a click on a widget opens its tab).
-import { setTab } from "../tabs/tabs";
+import { hasTab, setTab } from "../tabs/tabs";
 // The widget gallery, and the way to make the open island taller for it.
 import { drawGallery, stopPreviews, type GalleryHost } from "./gallery";
 import { shuffled } from "./shuffle"; // the random layout of the shuffle button
@@ -40,11 +40,12 @@ import { endLooks, isPlain, lookOf, nextLook, paintMode } from "./modes"; // gla
 // The widgets that go with the newest island cards.
 import { appsWidget, prayerWidget } from "./islandwidgets";
 import { monthDotsWidget } from "./monthdots"; // Month dots
+import { weekCalWidget } from "./weekcal"; // Calendar (one week and its events)
 import { flipClockWidget } from "./flipclock"; // the two-card clock
 import { sayWidget, photoWidget } from "./fun"; // sentence, photo
 import { petWidget, dogWidget } from "./pets"; // the pixel cat and dog
 import { arrange } from "./arrange"; // places all widgets by itself (the arrange button, and the rescue for piled tiles)
-const WIDGETS: Widget[] = [clockWidget, musicWidget, weatherWidget, shazamWidget, recordWidget, batteryWidget, prayerWidget, networkWidget, appsWidget, diskWidget, monthDotsWidget, sayWidget, photoWidget, petWidget, dogWidget, cpuWidget, ramWidget, flipClockWidget];
+const WIDGETS: Widget[] = [clockWidget, musicWidget, weatherWidget, shazamWidget, recordWidget, batteryWidget, prayerWidget, networkWidget, appsWidget, diskWidget, monthDotsWidget, sayWidget, photoWidget, petWidget, dogWidget, cpuWidget, ramWidget, flipClockWidget, weekCalWidget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
 const SIDE_PADDING = 26; // 13 on each side (home.css)
@@ -757,6 +758,7 @@ export const homeTab: Tab = {
       if (editing || target.closest('button, input, select, textarea, a, [data-keep-open], .ai-tap, .wtm-dial, .wmus[data-size="small"] .wmus-art')) return;
       // These widgets have a tab with the same name (and it is switched on in Settings).
       if (["music", "record"].includes(id) && getSetting(`tabOn_${id}`) !== "off") setTab(id);
+      if (id === "weekcal" && hasTab("calendar")) setTab("calendar"); // the Calendar tab, when the app has one
     });
     window.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || !editing) return;

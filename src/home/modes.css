@@ -25,9 +25,9 @@
 .home .home-tile > .iw-apps[data-look="light"] .iw-app { flex-wrap: nowrap; padding: 0 6px; border-radius: 7px; background: linear-gradient(#e8f1ff, #e8f1ff) 0 / var(--part) 100% no-repeat; } /* a pale blue fill: how much memory, next to the biggest */
 .home .home-tile > .iw-apps[data-look="light"] .iw-app::after { display: none; } /* the fill replaces the bar */
 /* Shazam, Record and Month dots in LIGHT, the Apple way: a white card, near-black words, grey details, no shine. */
-.home .home-tile:has(> :is(.wsz, .wrc, .mdots)[data-look="light"]) { background: #fff; border-color: transparent; }
-.home .home-tile:has(> :is(.wsz, .wrc, .mdots)[data-look="light"])::after { display: none; }
-.home .home-tile > :is(.wsz, .wrc, .mdots)[data-look="light"] { color: #1c1c1e; }
+.home .home-tile:has(> :is(.wsz, .wrc, .mdots, .wkc)[data-look="light"]) { background: #fff; border-color: transparent; }
+.home .home-tile:has(> :is(.wsz, .wrc, .mdots, .wkc)[data-look="light"])::after { display: none; }
+.home .home-tile > :is(.wsz, .wrc, .mdots, .wkc)[data-look="light"] { color: #1c1c1e; }
 .home .home-tile > :is(.wsz, .wrc)[data-look="light"] :is(.wsz-title, .wrc-time, .wsz-row-text b) { color: #1c1c1e; text-shadow: none; -webkit-text-fill-color: #1c1c1e; background: none; } /* the big words */
 /* Shazam: grey details and soft grey rows. */
 .home .home-tile > .wsz[data-look="light"] :is(.wsz-sub, .wsz-none, .wsz-row-text i) { color: #8a8a8e; }

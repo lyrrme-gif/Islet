@@ -8,6 +8,7 @@
 /* A day that is over. */
 .mdots-grid i.gone { opacity: 0.28; }
 /* The month left, the days left right. */
-.mdots-words { display: flex; justify-content: space-between; gap: 6px; font-size: max(8px, 7cqmin); white-space: nowrap; overflow: hidden; }
+.mdots-words { display: flex; justify-content: space-between; gap: 6px; font-family: "Cascadia Mono", Consolas, monospace; font-weight: 600; font-size: max(8px, 7cqmin); white-space: nowrap; overflow: hidden; }
 /* SMALL: only the dots. */
-.mdots[data-size="small"] .mdots-words { display: none; }
+.mdots[data-size="small"] .mdots-words { display: none; }/* Both words in the same weight. */
+.mdots-words b { font-weight: inherit; }
