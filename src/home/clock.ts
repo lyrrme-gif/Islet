@@ -41,14 +41,14 @@ function paint(box: HTMLElement): void {
 }
 
 // Make one of the two clocks.
-function clock(id: string, label: string, look: string, face: string): Widget {
+function clock(id: string, label: string, look: string, face: string, widest: number): Widget { // widest = the most columns it may cover
   let box: HTMLElement;
   let timer = 0;
   return {
     id,
     label,
-    sizes: [{ id: "small", cols: 1, rows: 1 }, { id: "medium", cols: 2, rows: 2 }, { id: "big", cols: 3, rows: 2 }],
-    limits: { minCols: 1, minRows: 1, maxCols: 3, maxRows: 2 },
+    sizes: [{ id: "small", cols: 1, rows: 1 }, { id: "medium", cols: 2, rows: 2 }, { id: "big", cols: widest, rows: 2 }], // when widest is 2, "big" is the same as "medium": one large size only
+    limits: { minCols: 1, minRows: 1, maxCols: widest, maxRows: 2 }, // never wider than that
     build: () => {
       box = document.createElement("div");
       box.className = `wclk ${look}`;
@@ -67,5 +67,5 @@ function clock(id: string, label: string, look: string, face: string): Widget {
 }
 
 // The id "clock" stays, so a saved layout keeps its place.
-export const clockWidget = clock("clock", "Art clock", "art", ART);
-export const classicClockWidget = clock("dialclock", "Classic clock", "classic", CLASSIC);
+export const clockWidget = clock("clock", "Art clock", "art", ART, 2); // round face: a wider tile only adds empty sides
+export const classicClockWidget = clock("dialclock", "Classic clock", "classic", CLASSIC, 3); // still has the wide size
