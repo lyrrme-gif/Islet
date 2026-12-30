@@ -1,0 +1,29 @@
+/* focuswidget.css: the Focus timer widget (src/home/focuswidget.ts). Orange on near black, like the user's picture. */
+.wfc { position: relative; height: 100%; box-sizing: border-box; border-radius: inherit; padding: 8cqh 10px 7cqh; display: grid; grid-template: minmax(0, 1fr) auto / 1fr 1fr; align-items: center; color: #fff; font-family: system-ui, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+/* The dark look: its own near black card. */
+.home-tile .wfc[data-look="dark"] { background: #101010; }
+/* The time, its name above and four session dots below. */
+.wfc-left { text-align: center; }
+.wfc-name { font-size: 10cqh; font-weight: 600; opacity: 0.85; }
+.wfc-time { font-size: 24cqh; font-weight: 700; line-height: 1.15; color: #ff8c00; }
+.wfc-dots { display: flex; justify-content: center; gap: 4px; }
+.wfc-dots i { width: 5px; height: 5px; border-radius: 50%; background: rgb(128 128 128 / 0.45); box-shadow: 0 0 0.5px #888; }
+.wfc-dots i[data-on="true"] { background: #ff8c00; }
+/* What is going on, and today's numbers. */
+.wfc-info { display: flex; flex-direction: column; text-align: left; padding-left: 8px; font-size: 9cqh; line-height: 1.3; }
+.wfc-info b { font-size: 11cqh; margin-bottom: 3cqh; }
+.wfc-info span { opacity: 0.65; white-space: nowrap; }
+/* Start / pause, and the three dots. */
+.wfc-bar { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: 10px; }
+.wfc button { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.wfc .wfc-go { width: 52%; height: 21cqh; border-radius: 999px; background: rgb(255 140 0 / 0.24); color: #ff8c00; font-size: 10cqh; font-weight: 700; }
+.wfc .wfc-more { font-size: 15px; font-weight: 700; }
+.wfc .wfc-gear { position: absolute; right: 8px; top: 5px; font-size: 13px; opacity: 0.6; }
+/* The square size: no numbers column. */
+.wfc[data-size="small"] { grid-template-columns: 1fr; }
+.wfc[data-size="small"] .wfc-info { display: none; }
+.wfc[data-size="small"] .wfc-go { width: 70%; }
+/* LIGHT: a white card with near black words. */
+.home-tile:has(> .wfc[data-look="light"]) { background: #fff !important; border-color: transparent; }
+.home-tile:has(> .wfc[data-look="light"])::after { display: none; }
+.home-tile .wfc.wfc[data-look="light"] { color: #1c1c1e; }

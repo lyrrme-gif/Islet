@@ -216,7 +216,7 @@
 /* MEDIUM look: button + texts (the base look above). Nothing more to change. */
 
 /* BIG look: the list appears on the right. */
-.wsz[data-size="big"] .wsz-list { display: flex; }
+.wsz[data-size="big"] .wsz-list { display: flex; justify-content: center; }
 /* BIG look: the button stands above the words, so the words get the full width of their half. */
 .wsz[data-size="big"] .wsz-main { flex-direction: column; justify-content: center; gap: 6px; text-align: center; } /* a column, centred */
 .wsz[data-size="big"] .wsz-orb { width: min(48px, 82cqmin); } /* a smaller button leaves room under it */

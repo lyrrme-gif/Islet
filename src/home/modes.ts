@@ -33,7 +33,7 @@ export function endLooks(keep: boolean): void {
 }
 
 // Photo, Cat and Dog have no look and no card: they are always just themselves.
-export const isPlain = (id: string): boolean => ["photo", "pet", "dog"].includes(id.split("~")[0]); // "photo~2" is a Photo too
+export const isPlain = (id: string): boolean => ["photo", "pet", "dog", "tree", "bunny", "fox"].includes(id.split("~")[0]); // "photo~2" is a Photo too
 
 // Show the chosen look on the widget's box and on its tile (modes.css and musicwidget.css draw it).
 export function paintMode(id: string, box: HTMLElement): void {
