@@ -25,7 +25,7 @@ const PAD = 4;
 const HIDE_DELAY = 450;
 
 // Icons on a 20 x 20 grid, drawn with the current colour. Round line ends, so the edges are soft.
-export const SHAZAM_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="14.5" r="2.4"/><path d="M9.4 14.5V4.5l5 1.6"/><path d="M13 10.5a3 3 0 0 1 0 4"/><path d="M15.5 9a5.2 5.2 0 0 1 0 7"/></svg>';
+export const SHAZAM_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 8.500v3M5 7v6M7.5 4.500v11M10 2.500v15M12.500 4.500v11M15 7v6M17.500 8.500v3"/></svg>'; // the same seven-bar sound wave as the Shazam widget
 export const RECORD_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3.6" fill="#ff453a" stroke="none"/></svg>';
 
 // What one button needs: a name for the tooltip, its icon (SVG text) or a letter, and what a click does.
