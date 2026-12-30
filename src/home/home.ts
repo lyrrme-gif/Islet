@@ -19,7 +19,7 @@ import { shazamWidget } from "./shazamwidget";
 // The Timer widget (the same timer as the Timer tab) and the Record widget (remote control of OBS, like the Record tab).
 import { timerWidget } from "./focus";
 // The Battery widget.
-import { batteryWidget } from "./batterywidget";
+import { batteryWidget, diskWidget, todayWidget, prayerWidget, networkWidget } from "./scenes"; // the sun-and-hill widgets
 import { recordWidget } from "./recordwidget";
 // Bring in the layout tools: the gap, the column counts, the "fit inside" rule, the natural size of a widget, the size limits of a widget, loading, the look chooser, the overlap check, the sideways pushing (one widget, and a whole layout), saving, the used-width count, and the types.
 import { GAP, MAX_COLS, MIN_COLS, fit, footprint, limitsFor, loadLayout, lookFor, overlaps, pushApart, saveLayout, separateAll, usedWidth, type Limits, type Metrics, type Placement } from "./layout";
@@ -42,8 +42,8 @@ import { OPEN_SIZE } from "../settings";
 import { pcWidget, speedWidget, listenWidget, memoryWidget } from "./aiwidgets";
 import { tidy } from "./tidy";
 // The widgets that go with the newest island cards.
-import { prayerWidget, networkWidget, appsWidget } from "./islandwidgets";
-import { nextWidget, diskWidget, todayWidget } from "./morewidgets"; // Next up, Disk, Today
+import { appsWidget } from "./islandwidgets";
+import { nextWidget } from "./morewidgets"; // Next up, Disk, Today
 import { monthDotsWidget } from "./monthdots"; // Month dots
 import { sayWidget, quoteWidget, photoWidget } from "./fun"; // sentence, quote, photo
 import { petWidget, dogWidget } from "./pets"; // the pixel cat and dog

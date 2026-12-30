@@ -1,5 +1,4 @@
-// morewidgets.ts: three more Home widgets: Next up (what is coming), Disk (free room) and Today (how much of the day and year is gone).
-import { invoke } from "@tauri-apps/api/core"; // call Rust commands
+// morewidgets.ts: the Next up Home widget (what is coming).
 import { el, widget } from "./islandwidgets"; // the shared widget frame
 import { nextEvent } from "../calendarStore"; // the next calendar event
 import { pendingReminders } from "../tabs/todoStore"; // to-dos with a reminder still to come
@@ -45,26 +44,3 @@ function paintNext(): void {
 }
 export const nextWidget = widget("nextup", "Next up", () => (nextBox = el("div", "iw iw-next")), 5000, paintNext);
 
-// ---- Disk: the free room on C: ----
-let diskBox: HTMLElement;
-async function paintDisk(): Promise<void> {
-  const text = await invoke<string>("pc_stats").catch(() => ""); // the PC facts as one text
-  const free = /Disk C: (\d+) GB free/.exec(text); // the part about the disk
-  diskBox.querySelector("strong")!.textContent = free ? `${free[1]} GB` : "\u2026";
-}
-export const diskWidget = widget("disk", "Disk", () => (diskBox = el("div", "iw iw-disk", `<span class="iw-sub">Disk C:</span><strong class="iw-count">\u2026</strong><span class="iw-sub">free</span>`)), 60_000, () => void paintDisk());
-
-// ---- Today: how far the day and the year are ----
-let dayBox: HTMLElement;
-function paintDay(): void {
-  const now = new Date(); // this moment
-  const day = (now.getHours() * 60 + now.getMinutes()) / 1440; // part of the day gone
-  const start = new Date(now.getFullYear(), 0, 1).getTime(); // 1 January
-  const year = (now.getTime() - start) / (new Date(now.getFullYear() + 1, 0, 1).getTime() - start); // part of the year gone
-  dayBox.querySelectorAll<HTMLElement>(".iw-bar").forEach((bar, i) => {
-    const percent = Math.floor((i ? year : day) * 100); // first bar = day, second = year
-    bar.querySelector("b")!.textContent = `${percent}%`;
-    bar.style.setProperty("--part", `${percent}%`);
-  });
-}
-export const todayWidget = widget("today", "Today", () => (dayBox = el("div", "iw iw-today", `<div class="iw-bar"><span>Day</span><b></b></div><div class="iw-bar"><span>Year</span><b></b></div>`)), 30_000, paintDay);
