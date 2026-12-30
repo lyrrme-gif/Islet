@@ -153,7 +153,7 @@ function openFolder(index: number): void {
   sheet.addEventListener("click", (e) => { if (e.target === sheet) closeSheet(); }); // beside the popup
   const card = Object.assign(document.createElement("div"), { className: "folder-card" }); // the popup: icons only
   const apps = pinList()[index]?.apps ?? [];
-  card.style.setProperty("--cols", String(Math.max(Math.min(apps.length, 4), Math.ceil(apps.length / 3)))); // up to four wide; never more than three rows
+  card.style.setProperty("--cols", String(Math.max(Math.min(apps.length, 6), Math.min(8, Math.ceil(apps.length / 2))))); // wider before taller: six in a row, then two rows up to eight wide
   card.append(...apps.map((app, n) => {
     const button = appButton(app, false, () => { closeSheet(); open(app); }, 36); // no name under it (it shows on hover)
     const leave = (x?: number, y?: number): void => { // out of the folder, on its own tile

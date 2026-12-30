@@ -53,7 +53,7 @@ export function initTabSearch(area: HTMLElement, tabs: Tab[], buttons: Map<strin
   // Work out the size for this many tab cards and app icons (the numbers match tabsearch.css and pins.css).
   const measure = (cards: number, apps: number): void => {
     const clamp = (value: number, low: number, high: number): number => Math.max(low, Math.min(high, value));
-    const wanted = apps ? clamp(Math.ceil(Math.sqrt(apps * 3)), 6, 12) * 58 - 5 : clamp(Math.ceil(Math.sqrt(cards * 2)), 3, 6) * 94 - 6; // the width of one row
+    const wanted = apps ? clamp(apps, 6, 12) * 58 - 5 : clamp(Math.ceil(Math.sqrt(cards * 2)), 3, 6) * 94 - 6; // the width of one row (many apps: wider before taller)
     const ends = ["topbar-tabs", "topbar-side"].reduce((sum, name) => sum + area.querySelector<HTMLElement>(`.${name}`)!.offsetWidth, 0); // the icons at both ends of the top bar
     const width = Math.max(wanted + 26, ends + 130 + 38, 340); // the top bar must still fit
     const inner = width - 26;
