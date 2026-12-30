@@ -19,7 +19,8 @@ import { shazamWidget } from "./shazamwidget";
 // The Timer widget (the same timer as the Timer tab) and the Record widget (remote control of OBS, like the Record tab).
 import { timerWidget } from "./focus";
 // The Battery widget.
-import { batteryWidget, diskWidget, todayWidget, prayerWidget, networkWidget } from "./scenes"; // the sun-and-hill widgets
+import { todayWidget, prayerWidget } from "./scenes"; // the sun-and-hill widgets
+import { cpuWidget, ramWidget, batteryWidget, diskWidget, networkWidget } from "./gauges"; // the system widgets
 import { recordWidget } from "./recordwidget";
 // Bring in the layout tools: the gap, the column counts, the "fit inside" rule, the natural size of a widget, the size limits of a widget, loading, the look chooser, the overlap check, the sideways pushing (one widget, and a whole layout), saving, the used-width count, and the types.
 import { GAP, MAX_COLS, MIN_COLS, fit, footprint, limitsFor, loadLayout, lookFor, overlaps, pushApart, saveLayout, separateAll, usedWidth, type Limits, type Metrics, type Placement } from "./layout";
@@ -48,7 +49,7 @@ import { monthDotsWidget } from "./monthdots"; // Month dots
 import { sayWidget, quoteWidget, photoWidget } from "./fun"; // sentence, quote, photo
 import { petWidget, dogWidget } from "./pets"; // the pixel cat and dog
 import { arrange } from "./arrange"; // places all widgets by itself (the arrange button, and the rescue for piled tiles)
-const WIDGETS: Widget[] = [clockWidget, classicClockWidget, dateWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget, batteryWidget, pcWidget, speedWidget, listenWidget, memoryWidget, prayerWidget, networkWidget, appsWidget, nextWidget, diskWidget, todayWidget, monthDotsWidget, sayWidget, quoteWidget, photoWidget, petWidget, dogWidget];
+const WIDGETS: Widget[] = [clockWidget, classicClockWidget, dateWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget, batteryWidget, pcWidget, speedWidget, listenWidget, memoryWidget, prayerWidget, networkWidget, appsWidget, nextWidget, diskWidget, todayWidget, monthDotsWidget, sayWidget, quoteWidget, photoWidget, petWidget, dogWidget, cpuWidget, ramWidget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
 const SIDE_PADDING = 44;

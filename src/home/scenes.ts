@@ -1,8 +1,6 @@
-// scenes.ts: Battery, Disk, Today, Prayer and Network in the same picture style as the Weather widget: a heavy name top left, the number top right, and a sun over a see-through hill. The sun climbs with the number.
-import { invoke } from "@tauri-apps/api/core"; // call Rust commands
+// scenes.ts: Today and Prayer in the same picture style as the Weather widget: a heavy name top left, the number top right, and a sun over a see-through hill. The sun climbs with the number.
 import { el, widget } from "./islandwidgets"; // the shared widget frame
 import { readPrayers } from "../engineTools/prayer"; // the prayer times
-import { speedText } from "../engineTools/views"; // "2.4 MB/s"
 import { getSetting } from "../settingsStore"; // the city and the prayer method
 
 // Make one scene widget. "read" gives the words and how high the sun stands (0 to 1).
@@ -22,21 +20,6 @@ function scene(id: string, label: string, color: string, every: number, read: ()
     return box;
   }, every, () => void paint().catch(() => {})); // no answer: keep what is shown
 }
-
-// Battery: this PC, and the first Bluetooth thing that reports its own.
-export const batteryWidget = scene("battery", "Battery", "#30d158", 10_000, async () => {
-  const pc = await (navigator as unknown as { getBattery?: () => Promise<{ level: number; charging: boolean }> }).getBattery?.();
-  const devices = await invoke<{ name: string; percent: number }[]>("bluetooth_batteries").catch(() => []);
-  const other = devices[0] ? `${devices[0].name} ${devices[0].percent}%` : "";
-  if (!pc) return { name: "Battery", value: "--", note: other, level: 0 };
-  return { name: pc.charging ? "Charging" : "Battery", value: `${Math.round(pc.level * 100)}%`, note: other, level: pc.level };
-});
-
-// Disk: the free room on C:.
-export const diskWidget = scene("disk", "Disk", "#bf5af2", 60_000, async () => {
-  const free = Number(/Disk C: (\d+) GB free/.exec(await invoke<string>("pc_stats"))?.[1] ?? NaN);
-  return { name: "Disk C:", value: Number.isNaN(free) ? "--" : `${free} GB`, note: "free", level: free / 500 };
-});
 
 // Today: how far the day and the year are.
 export const todayWidget = scene("today", "Today", "#ff9f0a", 30_000, () => {
@@ -65,16 +48,3 @@ export const prayerWidget = scene("prayer", "Prayer", "#5ee6a8", 1000, async () 
   return { name: times.next.name, value: minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`, note: times.next.text, level: 1 - minutes / 360 };
 });
 
-// Network: download speed, with upload under the name. The sun shows the speed beside the fastest seen.
-let before: { down: number; up: number; at: number } | null = null;
-let best = 10_000;
-export const networkWidget = scene("network", "Network", "#64d2ff", 1000, async () => {
-  const [down, up] = await invoke<[number, number]>("net_bytes");
-  const at = performance.now();
-  const seconds = before ? (at - before.at) / 1000 : 0;
-  const speed = seconds ? Math.max(0, down - before!.down) / seconds : 0;
-  const sent = seconds ? Math.max(0, up - before!.up) / seconds : 0;
-  before = { down, up, at };
-  best = Math.max(best, speed);
-  return { name: "Network", value: speedText(speed), note: `\u2191 ${speedText(sent)}`, level: speed / best };
-});

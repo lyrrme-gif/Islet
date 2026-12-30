@@ -18,7 +18,7 @@ export type GalleryHost = {
 const GROUPS: Record<string, string[]> = {
   Time: ["nextup", "today", "clock", "dialclock", "date", "timer", "prayer", "weather", "monthdots", "weathersay"],
   Media: ["music", "shazam", "record"],
-  PC: ["disk", "pc", "battery", "speed", "network", "apps"],
+  PC: ["cpu", "ram", "disk", "pc", "battery", "speed", "network", "apps"],
   Tools: ["todo", "listen", "memory"],
 };
 
