@@ -235,7 +235,7 @@ export const SETTINGS: Setting[] = [
   // How lyric lines are animated.
   { id: "musicLyricStyle", section: "music", label: "Lyrics style", kind: "choice", default: "dim", options: [{ value: "line", label: "Whole line" }, { value: "words", label: "Word by word" }, { value: "dim", label: "Word by word, rest of the line dim" }, { value: "grow", label: "Word by word, pill grows" }], help: "Used when Text shows is Lyrics. Songs without word timing show the whole line unless guessing is on." },
   // Show every song's lyrics earlier or later.
-  { id: "musicLyricOffset", section: "music", label: "Lyrics timing", kind: "number", default: 0, min: -10, max: 10, step: 0.25, unit: "sec", help: "For every song: above 0 = lyrics show earlier, below 0 = later. To fix just one song, use Earlier / Later on the Music tab's lyrics; it is remembered for that song." },
+  { id: "musicLyricOffset", section: "music", label: "Lyrics timing", kind: "number", default: 0, min: -10, max: 10, step: 0.25, unit: "sec", help: "For every song: above 0 = lyrics show earlier, below 0 = later. To fix just one song, use +.25 / −.25 on the Music tab's lyrics; it is remembered for that song." },
   // Keep found lyrics on this PC.
   { id: "musicLyricSave", section: "music", label: "Save lyrics", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Keep found lyrics on this PC, so a song is only searched once. Off = nothing new is saved; lyrics saved before stay and are still used." },
   // The playing app's icon on the Music tab's cover.

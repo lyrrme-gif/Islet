@@ -71,7 +71,7 @@ export function makeLyricsInfo(): HTMLElement {
     // What is kept.
     "Found lyrics are saved on this PC (%APPDATA%\\Islet\\lyrics), unless Save lyrics is off. A song saved as having no lyrics is searched again after a few days.",
     // How to fix wrong timing.
-    "These are free services, so some songs are missing or out of time. Move all songs with Lyrics timing, or one song with Later / Earlier on the Music tab.",
+    "These are free services, so some songs are missing or out of time. Move all songs with Lyrics timing, or one song with −.25 / +.25 on the Music tab.",
   ]) panel.append(make("div", "help", words));
   // Done.
   return panel;
