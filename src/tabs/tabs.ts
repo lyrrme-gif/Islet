@@ -40,6 +40,9 @@ const ADD_ICON =
 // The two crossing arrows of the shuffle button.
 const SHUFFLE_ICON =
   '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h2.5c4 0 5 8 9 8H17M3 14h2.5c4 0 5-8 9-8H17M14.5 3.5 17 6l-2.5 2.5M14.5 11.500 17 14l-2.5 2.5"/></svg>';
+// The half-filled circle of the theme button.
+const THEME_ICON =
+  '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="6.5"/><path d="M10 3.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg>';
 // The gear picture of the settings button.
 const GEAR_ICON =
   '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M17.53 8.94L17.53 11.06L15.60 11.50L15.02 12.90L16.07 14.57L14.57 16.07L12.90 15.02L11.50 15.60L11.06 17.53L8.94 17.53L8.50 15.60L7.10 15.02L5.43 16.07L3.93 14.57L4.98 12.90L4.40 11.50L2.47 11.06L2.47 8.94L4.40 8.50L4.98 7.10L3.93 5.43L5.43 3.93L7.10 4.98L8.50 4.40L8.94 2.47L11.06 2.47L11.50 4.40L12.90 4.98L14.57 3.93L16.07 5.43L15.02 7.10L15.60 8.50Z"/><circle cx="10" cy="10" r="2.4"/></svg>';
@@ -293,7 +296,9 @@ export function initTabs(tabs: Tab[], area: HTMLElement): void {
   done.addEventListener("click", () => window.dispatchEvent(new Event("home-done")));
   const shuffle = makeItem(SHUFFLE_ICON, "Shuffle widgets"); // random widgets, placed a new way
   shuffle.addEventListener("click", () => window.dispatchEvent(new Event("home-shuffle")));
-  editBar.append(shuffle, add, done);
+  const theme = makeItem(THEME_ICON, "Theme of all widgets"); // glass, dark, light for everything on Home
+  theme.addEventListener("click", () => window.dispatchEvent(new Event("home-theme")));
+  editBar.append(shuffle, theme, add, done);
   // Put both ends of the bar (and the edit buttons) into the tab area, above the pages.
   area.append(left, right, editBar);
   // A click on a button or a field inside the tab area must NOT reach the island, because a click on the island closes it. A click on an empty part still closes it.

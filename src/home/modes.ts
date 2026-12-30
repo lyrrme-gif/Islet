@@ -59,3 +59,11 @@ export function nextAllLook(ids: string[]): void {
     localStorage.setItem(ALL, next);
   } catch { /* blocked: the choice is lost */ }
 }
+
+// The theme button of edit mode: one look for the widgets on Home. Like the single buttons, it is kept by Done and forgotten by Escape.
+export function nextHomeLook(ids: string[]): void {
+  const now = (draft ?? saved())["*"] ?? "glass"; // "*" remembers what this button chose last
+  const next = LOOKS[(LOOKS.indexOf(now) + 1) % LOOKS.length]; // glass, dark, light, and round again
+  draft = { ...(draft ?? saved()), "*": next };
+  for (const id of ids) draft[id] = looksOf(id).includes(next) ? next : "dark"; // weather and prayer have no glass
+}

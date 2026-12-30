@@ -25,7 +25,7 @@ import { INTRO_WORD } from "../popups/introWord"; // the hand-written name, show
 // Bring in the tab switch (a click on a widget opens its tab).
 import { hasTab, setTab } from "../tabs/tabs";
 // The widget gallery, and the way to make the open island taller for it.
-import { drawGallery, stopPreviews, type GalleryHost } from "./gallery";
+import { GROUPS, drawGallery, stopPreviews, type GalleryHost } from "./gallery";
 import { shuffled } from "./shuffle"; // the random layout of the shuffle button
 import { setOpenExtraHeight } from "../notch";
 // Bring in the reader of one saved setting.
@@ -36,7 +36,7 @@ import { OPEN_SIZE } from "../settings";
 // Every widget that exists, in the order they are shown on the shelf.
 // The newest features' widgets, and the tidy-up after a drag.
 import { tidy } from "./tidy";
-import { endLooks, isPlain, lookOf, nextLook, paintMode } from "./modes"; // glass / dark / light per widget
+import { endLooks, isPlain, lookOf, nextLook, nextHomeLook, paintMode } from "./modes"; // glass / dark / light per widget
 // The widgets that go with the newest island cards.
 import { appsWidget, prayerWidget } from "./islandwidgets";
 import { monthDotsWidget } from "./monthdots"; // Month dots
@@ -747,9 +747,10 @@ export const homeTab: Tab = {
     window.addEventListener("home-shuffle", () => {
       if (!editing) return;
       dropHeld?.(); // a widget in the hand goes back
-      layout = shuffled(WIDGETS, { ...metrics(), maxH: metrics().baseH }, layout, OPEN_SIZE.width - SIDE_PADDING);
+      layout = shuffled(WIDGETS.filter((w) => !GROUPS.PC.includes(w.id)), { ...metrics(), maxH: metrics().baseH }, layout, OPEN_SIZE.width - SIDE_PADDING); // no PC widgets
       render();
     });
+    window.addEventListener("home-theme", () => { if (editing) { nextHomeLook(layout.map((p) => p.id)); render(); } }); // one theme for all
     window.addEventListener("home-edit", () => { if (!editing) startEditing(); });
     let hold = 0;
     const release = () => clearTimeout(hold);
