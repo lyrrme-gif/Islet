@@ -16,10 +16,10 @@ export type GalleryHost = {
 
 // The groups, in the order of the buttons. A widget that is in none of them is shown under "Tools".
 const GROUPS: Record<string, string[]> = {
-  Time: ["nextup", "today", "clock", "dialclock", "flipclock", "date", "timer", "prayer", "weather", "monthdots", "weathersay", "wind", "citynow", "hours"],
-  Media: ["music", "shazam", "record", "sound"],
+  Time: ["clock", "flipclock", "prayer", "weather", "monthdots", "weathersay"],
+  Media: ["music", "shazam", "record"],
   PC: ["cpu", "ram", "disk", "pc", "battery", "speed", "network", "apps"],
-  Tools: ["todo", "listen", "memory"],
+  Tools: [], // whatever is in no other group, like the pets and the photo
 };
 
 // The group on show (it stays while the app runs).

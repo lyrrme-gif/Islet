@@ -1,7 +1,6 @@
-// fun.ts: three Home widgets from the picture set: Weather sentence, Quote and Photo.
+// fun.ts: two Home widgets from the picture set: Weather sentence and Photo.
 import { el, widget } from "./islandwidgets"; // the shared widget frame
 import { askWeather, formatTemp, getWeatherNow } from "./weather"; // the weather the Weather widget uses
-import { getSetting } from "../settingsStore"; // one saved setting
 
 // ---- Weather sentence: "28° now in London, sunny" in big words ----
 let sayBox: HTMLElement;
@@ -13,15 +12,6 @@ function paintSay(): void {
   sayBox.replaceChildren(...parts.map((text, i) => { const word = el(i % 2 ? "span" : "b", ""); word.textContent = text; return word; }));
 }
 export const sayWidget = widget("weathersay", "Weather sentence", () => (sayBox = el("div", "fun-say")), 5000, paintSay);
-
-// ---- Quote: the user's own line, or one of ours that changes every day ----
-const LINES = ["Small steps still count", "Start before you feel ready", "One thing at a time", "You are doing better than you think", "Done is better than perfect", "Be kind to yourself today", "Keep going"];
-let quoteBox: HTMLElement;
-function paintQuote(): void {
-  const own = String(getSetting("quoteText") ?? "").trim();
-  quoteBox.textContent = own || LINES[Math.floor(Date.now() / 86_400_000) % LINES.length];
-}
-export const quoteWidget = widget("quote", "Quote", () => (quoteBox = el("div", "fun-quote")), 5000, paintQuote);
 
 // ---- Photo: a picture the user picks; a click picks another one ----
 const PHOTO_KEY = "islet-home-photo";

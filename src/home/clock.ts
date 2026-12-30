@@ -1,4 +1,4 @@
-// clock.ts: the two CLOCK Home widgets. "Art clock" is a dark round face with huge cream numbers; "Classic clock" is a white face with all twelve numbers. Both are drawn as SVG, so every edge is soft. The chip on the face shows the second city (Settings > Home), or the date when that is "None".
+// clock.ts: the CLOCK Home widget. "Art clock" is a dark round face with huge cream numbers, drawn as SVG, so every edge is soft. The chip on the face shows the second city (Settings > Home), or the date when that is "None".
 import type { Widget } from "./widgets"; // what a widget is
 import { getSetting } from "../settingsStore"; // one saved setting
 
@@ -6,8 +6,6 @@ import { getSetting } from "../settingsStore"; // one saved setting
 const hand = (name: string, up: number, down: number) => `<line class="hand ${name}" x1="50" y1="${50 + down}" x2="50" y2="${50 - up}"/>`;
 // The three hands and the pin in the middle.
 const HANDS = `${hand("hour", 23, 4)}${hand("minute", 34, 5)}${hand("second", 39, 9)}<circle class="pin" cx="50" cy="50" r="2.4"/>`;
-// The place of a point on a circle, "turn" being 0 to 1 starting at the top.
-const at = (turn: number, r: number) => ({ x: 50 + r * Math.sin(turn * 2 * Math.PI), y: 50 - r * Math.cos(turn * 2 * Math.PI) });
 
 // The art face: a glass plate, four very big wavy numbers (our own drawing) that run off the round edge, and a small dark label.
 const digit = (d: string, x: number, y: number) => `<path transform="translate(${x} ${y}) scale(1.15)" d="${d}"/>`; // one number stroke, placed and enlarged
@@ -18,11 +16,6 @@ const ART = `<defs><radialGradient id="clock-glass" cx="0.35" cy="0.2" r="0.9"><
   digit("M13 2C4 5 0 17 4 22C9 29 18 21 13 15C10 11 4 14 3 18", 40, 70) + // 6
   digit("M13 8C12-1 1 2 3 10C5 16 13 13 13 7C15 15 11 23 3 25", 4, 35) + // 9
   `</g><rect class="tag" x="32" y="61.5" width="36" height="9" rx="2.5"/>`;
-// The classic face: the plate, sixty small marks and the numbers 1 to 12.
-const CLASSIC = `<circle class="plate" cx="50" cy="50" r="49"/>` +
-  Array.from({ length: 60 }, (_, i) => { const a = at(i / 60, 46.5), b = at(i / 60, i % 5 ? 44.8 : 43); return `<line class="mark" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`; }).join("") +
-  Array.from({ length: 12 }, (_, i) => { const p = at((i + 1) / 12, 36); return `<text x="${p.x}" y="${p.y}">${i + 1}</text>`; }).join("");
-
 // Turn the hands to now and write the chip.
 function paint(box: HTMLElement): void {
   const now = new Date();
@@ -40,7 +33,7 @@ function paint(box: HTMLElement): void {
   box.querySelector(".chip")!.textContent = chip;
 }
 
-// Make one of the two clocks.
+// Make the clock.
 function clock(id: string, label: string, look: string, face: string): Widget {
   let box: HTMLElement;
   let timer = 0;
@@ -68,4 +61,3 @@ function clock(id: string, label: string, look: string, face: string): Widget {
 
 // The id "clock" stays, so a saved layout keeps its place.
 export const clockWidget = clock("clock", "Art clock", "art", ART);
-export const classicClockWidget = clock("dialclock", "Classic clock", "classic", CLASSIC);

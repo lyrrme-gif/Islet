@@ -7,19 +7,13 @@ import type { Tab } from "../tabs/tabs";
 import type { Widget } from "./widgets";
 import type { SizeId } from "./widgets";
 // Bring in the widgets.
-import { clockWidget, classicClockWidget } from "./clock";
-import { dateWidget } from "./date";
+import { clockWidget } from "./clock";
 import { musicWidget } from "./musicwidget";
-// Bring in the To-do widget (its list is the same one the To-do tab shows).
-import { todoWidget } from "./todowidget";
 // Bring in the Weather widget (a widget only, there is no Weather tab).
 import { weatherWidget } from "./weather";
 // The Shazam widget (listens to the PC's sound and finds the song).
 import { shazamWidget } from "./shazamwidget";
-// The Timer widget (the same timer as the Timer tab) and the Record widget (remote control of OBS, like the Record tab).
-import { timerWidget } from "./focus";
-// The Battery widget.
-import { todayWidget } from "./scenes"; // the sun-and-hill widgets
+// The Record widget (remote control of OBS, like the Record tab).
 import { cpuWidget, ramWidget, batteryWidget, diskWidget, networkWidget } from "./gauges"; // the system widgets
 import { recordWidget } from "./recordwidget";
 // Bring in the layout tools: the gap, the column counts, the "fit inside" rule, the natural size of a widget, the size limits of a widget, loading, the look chooser, the overlap check, the sideways pushing (one widget, and a whole layout), saving, the used-width count, and the types.
@@ -40,20 +34,17 @@ import { OPEN_SIZE } from "../settings";
 
 // Every widget that exists, in the order they are shown on the shelf.
 // The newest features' widgets, and the tidy-up after a drag.
-import { pcWidget, speedWidget, listenWidget, memoryWidget } from "./aiwidgets";
+import { pcWidget, speedWidget } from "./aiwidgets";
 import { tidy } from "./tidy";
 import { modeButton, paintMode } from "./modes"; // dark / light per widget
 // The widgets that go with the newest island cards.
 import { appsWidget, prayerWidget } from "./islandwidgets";
-import { nextWidget } from "./morewidgets"; // Next up, Disk, Today
 import { monthDotsWidget } from "./monthdots"; // Month dots
 import { flipClockWidget } from "./flipclock"; // the two-card clock
-import { windWidget, cityNowWidget, hoursWidget } from "./weathertiles"; // small weather tiles
-import { sayWidget, quoteWidget, photoWidget } from "./fun"; // sentence, quote, photo
+import { sayWidget, photoWidget } from "./fun"; // sentence, photo
 import { petWidget, dogWidget } from "./pets"; // the pixel cat and dog
 import { arrange } from "./arrange"; // places all widgets by itself (the arrange button, and the rescue for piled tiles)
-import { soundWidget } from "./sounds"; // the Rain / Fire sound player
-const WIDGETS: Widget[] = [clockWidget, classicClockWidget, dateWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget, batteryWidget, pcWidget, speedWidget, listenWidget, memoryWidget, prayerWidget, networkWidget, appsWidget, nextWidget, diskWidget, todayWidget, monthDotsWidget, sayWidget, quoteWidget, photoWidget, petWidget, dogWidget, cpuWidget, ramWidget, flipClockWidget, windWidget, cityNowWidget, hoursWidget, soundWidget];
+const WIDGETS: Widget[] = [clockWidget, musicWidget, weatherWidget, shazamWidget, recordWidget, batteryWidget, pcWidget, speedWidget, prayerWidget, networkWidget, appsWidget, diskWidget, monthDotsWidget, sayWidget, photoWidget, petWidget, dogWidget, cpuWidget, ramWidget, flipClockWidget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
 const SIDE_PADDING = 44;
@@ -770,7 +761,7 @@ export const homeTab: Tab = {
       // Editing, or a button, a field, a time line ... : nothing more to do.
       if (editing || target.closest('button, input, select, textarea, a, [data-keep-open], .ai-tap, .wtm-dial, .wmus[data-size="small"] .wmus-art')) return;
       // These widgets have a tab with the same name (and it is switched on in Settings).
-      if (["music", "timer", "todo", "record"].includes(id) && getSetting(`tabOn_${id}`) !== "off") setTab(id);
+      if (["music", "record"].includes(id) && getSetting(`tabOn_${id}`) !== "off") setTab(id);
     });
     window.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || !editing) return;

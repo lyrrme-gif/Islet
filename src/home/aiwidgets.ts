@@ -1,8 +1,6 @@
-// aiwidgets.ts: four Home widgets for the newest features: PC, Speed test, Listen and summarize, Memory.
+// aiwidgets.ts: two Home widgets: PC and Speed test.
 import { invoke } from "@tauri-apps/api/core";
 import type { Widget } from "./widgets";
-import { testEngineAction } from "../engineActions";
-import { facts } from "../memory";
 
 // One element with a class and plain text.
 function el(tag: string, cls: string, text = ""): HTMLElement {
@@ -117,60 +115,3 @@ export const speedWidget = shape("speed", "Speed", () => {
   if (on) speedRest();
 });
 
-// ---- Listen and summarize: mirrors the card of engineTools/listen.ts ----
-export const listenWidget = shape("listen", "Listen", () => {
-  const box = el("div", "ai-tap ai-listen");
-  const orb = el("i", "ai-orb");
-  orb.innerHTML = "<s></s><s></s><s></s><s></s><s></s>";
-  const title = el("b", "ai-title", "Summarize");
-  const text = el("p", "ai-text", "Tap to hear what is playing");
-  box.append(orb, title, text);
-  let running = false;
-  let summary = "";
-  window.addEventListener("listen-state", (event) => {
-    const state = (event as CustomEvent<{ head: string; text: string; running: boolean } | null>).detail;
-    running = !!state?.running;
-    summary = state?.head === "Summary" ? state.text : "";
-    box.dataset.busy = running ? "on" : "off";
-    box.dataset.done = summary ? "on" : "off";
-    title.textContent = state?.head ?? "Summarize";
-    text.textContent = !state ? "Tap to hear what is playing" : state.head === "Listening" ? "Tap to summarize now" : state.text;
-  });
-  // Tap: start, or finish early. With a summary on show: a new one.
-  onTap(box, () => void testEngineAction("listen_summary", { action: running ? "finish" : "start" }).then((r) => {
-    if (!r.ok) text.textContent = r.text;
-  }));
-  return box;
-});
-
-// ---- Memory: one fact at a time, tap for the next ----
-let memoryPaint = () => {};
-export const memoryWidget = shape("memory", "Memory", () => {
-  const box = el("div", "ai-tap ai-memory");
-  const dial = el("div", "ai-ring ai-dial"); // the same ring as on the PC widget
-  const words = el("div", "ai-words"); // heading and fact
-  const head = el("span", "ai-dim");
-  const text = el("p", "ai-text");
-  text.dir = "auto";
-  words.append(head, text);
-  box.append(dial, words);
-  let at = 0;
-  memoryPaint = () => {
-    // Pinned first, then newest.
-    const list = facts().sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.at - a.at);
-    const i = list.length ? at % list.length : 0;
-    const part = list.length ? Math.round((100 * (i + 1)) / list.length) : 0; // how far through the facts
-    dial.innerHTML = `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="${part} 100" style="stroke:#ffb340;color:#ffb340;opacity:${part ? 1 : 0}"/><text x="20" y="23.5">${list.length ? i + 1 : 0}</text></svg>`; // the ring with the fact's number
-    head.textContent = list.length && list[i].pinned ? "Pinned" : list.length > 1 ? `Memory of ${list.length}` : "Memory"; // the small heading
-    text.textContent = list[i]?.text ?? "Say: remember that …";
-  };
-  onTap(box, () => {
-    at++;
-    memoryPaint();
-  });
-  window.addEventListener("storage", () => memoryPaint());
-  memoryPaint();
-  return box;
-}, (on) => {
-  if (on) memoryPaint();
-});

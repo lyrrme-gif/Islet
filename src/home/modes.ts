@@ -1,6 +1,6 @@
 // modes.ts: every widget has a DARK and a LIGHT mode, chosen with a button on its tile in edit mode.
 const KEY = "islet.widgetModes"; // where the choices are kept
-const LIGHT_BY_NATURE = ["wind", "hours", "flipclock", "dialclock"]; // these are drawn light to begin with
+const LIGHT_BY_NATURE = ["flipclock"]; // these are drawn light to begin with
 
 // The saved choices: widget id -> "dark" or "light".
 function saved(): Record<string, string> {
