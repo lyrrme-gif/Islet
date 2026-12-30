@@ -20,7 +20,7 @@ export type GalleryHost = {
 const GROUPS: Record<string, string[]> = {
   Time: ["clock", "flipclock", "prayer", "weather", "monthdots", "weathersay"],
   Media: ["music", "shazam", "record"],
-  PC: ["cpu", "ram", "disk", "pc", "battery", "speed", "network", "apps"],
+  PC: ["cpu", "ram", "disk", "battery", "network", "apps"],
   Tools: [], // whatever is in no other group, like the pets and the photo
 };
 

@@ -34,7 +34,6 @@ import { OPEN_SIZE } from "../settings";
 
 // Every widget that exists, in the order they are shown on the shelf.
 // The newest features' widgets, and the tidy-up after a drag.
-import { pcWidget, speedWidget } from "./aiwidgets";
 import { tidy } from "./tidy";
 import { paintMode } from "./modes"; // dark / light per widget
 // The widgets that go with the newest island cards.
@@ -44,7 +43,7 @@ import { flipClockWidget } from "./flipclock"; // the two-card clock
 import { sayWidget, photoWidget } from "./fun"; // sentence, photo
 import { petWidget, dogWidget } from "./pets"; // the pixel cat and dog
 import { arrange } from "./arrange"; // places all widgets by itself (the arrange button, and the rescue for piled tiles)
-const WIDGETS: Widget[] = [clockWidget, musicWidget, weatherWidget, shazamWidget, recordWidget, batteryWidget, pcWidget, speedWidget, prayerWidget, networkWidget, appsWidget, diskWidget, monthDotsWidget, sayWidget, photoWidget, petWidget, dogWidget, cpuWidget, ramWidget, flipClockWidget];
+const WIDGETS: Widget[] = [clockWidget, musicWidget, weatherWidget, shazamWidget, recordWidget, batteryWidget, prayerWidget, networkWidget, appsWidget, diskWidget, monthDotsWidget, sayWidget, photoWidget, petWidget, dogWidget, cpuWidget, ramWidget, flipClockWidget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
 const SIDE_PADDING = 26; // 13 on each side (home.css)
