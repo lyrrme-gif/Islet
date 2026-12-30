@@ -21,3 +21,5 @@
 @keyframes held-wiggle { 20%, 60% { translate: -7px 0; } 40%, 80% { translate: 7px 0; } } /* left, right, left, right */
 @keyframes gal-in { from { opacity: 0; transform: translateY(8px); } } /* rises in */
 @media (prefers-reduced-motion: reduce) { .home-gallery, .gal-card[data-full] { animation: none; } } /* Windows "less motion" */
+
+.gal-buttons { display: flex; gap: 6px; } /* the theme button and Done */

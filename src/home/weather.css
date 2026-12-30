@@ -67,3 +67,7 @@ html .wwx.wwx[data-night="true"]:not([data-look="dark"]) { background: linear-gr
 /* The Prayer widget (islandwidgets.ts) is the same scene: its own words go where "Day" and the degrees are. */
 .wwx.wpr { cursor: default; } /* a click does nothing on it */
 .wwx.wpr .wwx-day::before { content: none; } /* the prayer's name is written by the code instead of "Day" / "Night" */
+
+/* Prayer at night: its clock time is top left, so the moon sits on the right side of the hill. */
+.wwx.wpr[data-size][data-look][data-night="true"] .wwx-sun { left: 80%; top: 60%; }
+.wwx.wpr[data-size="big"][data-look="light"][data-night="true"] .wwx-sun { left: 80%; top: 80%; } /* the low hill of big light */

@@ -4,7 +4,7 @@
 import { type SizeId, type Widget } from "./widgets";
 // The check picture of the top bar's Done button, so both Done buttons look the same.
 import { DONE_ICON } from "../tabs/tabs";
-import { isPlain, paintMode } from "./modes"; // photo, cat and dog; the look of a preview
+import { allLook, isPlain, nextAllLook, paintMode } from "./modes"; // photo, cat and dog; the look of a preview
 
 // What home.ts has to give the gallery.
 export type GalleryHost = {
@@ -68,10 +68,18 @@ export function drawGallery(box: HTMLElement, host: GalleryHost): void {
   done.innerHTML = DONE_ICON; // the same picture as in the top bar
   done.setAttribute("aria-label", "Done"); // its name for screen readers
   done.addEventListener("click", host.close);
+  // The theme button: every click gives all widgets the next look.
+  const theme = el("button", "gal-done"); // the same round button as Done
+  theme.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>`; // a half-filled circle
+  theme.title = `Theme: ${allLook()}`; // says which one is on
+  theme.setAttribute("aria-label", `Change the theme of all widgets (now ${allLook()})`);
+  theme.addEventListener("click", () => { nextAllLook(host.widgets.map((w) => w.id)); drawGallery(box, host); }); // draw again in the new look
+  const buttons = el("div", "gal-buttons"); // theme and Done, side by side
+  buttons.append(theme, done);
   const head = el("div", "gal-head");
   head.append(
     choices(Object.keys(GROUPS).map((name) => [name, name]), group, (name) => { group = name; drawGallery(box, host); }),
-    done,
+    buttons,
   );
   // The widgets of this group.
   const known = Object.values(GROUPS).flat();

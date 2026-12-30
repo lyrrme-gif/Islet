@@ -43,3 +43,19 @@ export function paintMode(id: string, box: HTMLElement): void {
   const tile = box.closest<HTMLElement>(".home-tile");
   if (tile) tile.dataset.look = look;
 }
+
+// The gallery's theme button: one look for every widget at once, saved right away.
+const ALL = "islet.widgetTheme"; // the theme the button chose last
+export function allLook(): Look { // what the button shows now
+  try { return LOOKS.find((look) => look === localStorage.getItem(ALL)) ?? "glass"; } catch { return "glass"; } // none or blocked: glass
+}
+export function nextAllLook(ids: string[]): void {
+  const next = LOOKS[(LOOKS.indexOf(allLook()) + 1) % LOOKS.length]; // glass, dark, light, and round again
+  const chosen: Record<string, Look> = {};
+  for (const id of ids) chosen[id] = looksOf(id).includes(next) ? next : "dark"; // weather and prayer have no glass: dark is the closest
+  if (draft) draft = { ...draft, ...chosen }; // in edit mode too, so Done does not bring the old looks back
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...saved(), ...chosen }));
+    localStorage.setItem(ALL, next);
+  } catch { /* blocked: the choice is lost */ }
+}
