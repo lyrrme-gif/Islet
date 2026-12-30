@@ -357,3 +357,19 @@
 .wmus.wmus-card:not([data-size="small"]) .wmus-buttons {
   justify-content: center;
 }
+
+/* The moving cover: lies exactly over the still picture, invisible until it runs, then fades in. */
+.wmus-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+
+.wmus-video.on {
+  opacity: 1;
+}

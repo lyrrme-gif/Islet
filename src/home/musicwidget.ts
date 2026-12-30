@@ -49,6 +49,37 @@ let frame = 0;
 let lastTitle = "";
 let lastArtist = "";
 let lastIcon = "";
+// The moving cover: its video element, and the song it was asked for.
+let video: HTMLVideoElement | undefined;
+let videoSong = "";
+
+// Show the song's moving cover when there is one: ask on a new song, then run it only while the song plays.
+function moving(song: { title: string; artist: string; album: string } | null, playing: boolean): void {
+  if (!video) return;
+  // Which song this is ("" = none, or moving covers are switched off).
+  const key = song && getSetting("musicMovingCover") !== "off" ? `${song.artist}|${song.title}|${song.album}` : "";
+  // A new song: drop the old video (the still picture shows again) and ask for this one.
+  if (key !== videoSong) {
+    videoSong = key;
+    video.removeAttribute("src");
+    video.load();
+    video.classList.remove("on");
+    if (key) {
+      invoke<string>("motion_get", { artist: song!.artist, title: song!.title, album: song!.album })
+        .then((address) => {
+          // Only if it is still the same song.
+          if (address && video && videoSong === key) video.src = address;
+        })
+        .catch(() => {});
+    }
+  }
+  // No video: nothing to run.
+  if (!video.getAttribute("src")) return;
+  // Play with the song, stand still with it.
+  if (playing && video.paused) video.play().catch(() => {});
+  else if (!playing && !video.paused) video.pause();
+  // A paused song whose video never ran stays on the still picture.
+}
 let lastAlbum = "";
 
 // Tell the player what to do (previous, toggle, next, seek).
@@ -96,6 +127,8 @@ function step(time: number): void {
     lastIcon = icon;
     toggle.innerHTML = playing ? PAUSE : PLAY;
   }
+  // The moving cover, if this song has one.
+  moving(now, playing);
   // The time line: how far the song is (0 to 1), and the look chosen in the settings.
   const position = now ? Math.min(now.position, now.duration) : 0;
   // The two times: played on the left, left over (with a minus) on the right. Written only when the text changes.
@@ -129,7 +162,7 @@ export const musicWidget: Widget = {
     box.className = "wmus wmus-card";
     // The cover (with the note behind it), then the main part: small cover + artist and album, the song name, the time line with its two times, the buttons. "data-keep-open" on the line keeps a click there from closing the island.
     box.innerHTML = `
-      <div class="wmus-art"><span class="wmus-note">${NOTE}</span><img alt=""></div>
+      <div class="wmus-art"><span class="wmus-note">${NOTE}</span><img alt=""><video class="wmus-video" muted loop playsinline></video></div>
       <div class="wmus-main">
         <div class="wmus-head"><img class="wmus-thumb" alt=""><div class="wmus-names"><b></b><span></span></div></div>
         <div class="wmus-song"></div>
@@ -150,6 +183,11 @@ export const musicWidget: Widget = {
     times = box.querySelectorAll<HTMLElement>(".wmus-times span");
     line = box.querySelector<HTMLElement>(".wmus-line") ?? undefined;
     toggle = box.querySelector<HTMLElement>('[data-do="toggle"]') ?? undefined;
+    // The video lies over the still picture and fades in only once it really runs.
+    video = box.querySelector<HTMLVideoElement>(".wmus-video") ?? undefined;
+    // "muted" written in the page text is not always enough to allow playing by itself.
+    if (video) video.muted = true;
+    video?.addEventListener("playing", () => video?.classList.add("on"));
     // The drawing of the time line, on the canvas inside the line box.
     drawLine = createLine(box.querySelector<HTMLCanvasElement>(".wmus-line canvas")!);
     // The buttons that talk to the player: each one sends its own action.
@@ -174,6 +212,8 @@ export const musicWidget: Widget = {
     // Always stop an old loop first, so there is never more than one.
     cancelAnimationFrame(frame);
     frame = 0;
+    // Off screen the video must not keep running.
+    if (!on) video?.pause();
     // On screen: start the loop.
     if (on) frame = requestAnimationFrame(step);
   },
