@@ -1,4 +1,4 @@
-// fun.ts: four Home widgets from the picture set: Weather sentence, Quote, Photo and Pet.
+// fun.ts: three Home widgets from the picture set: Weather sentence, Quote and Photo.
 import { el, widget } from "./islandwidgets"; // the shared widget frame
 import { askWeather, formatTemp, getWeatherNow } from "./weather"; // the weather the Weather widget uses
 import { getSetting } from "../settingsStore"; // one saved setting
@@ -49,7 +49,3 @@ function buildPhoto(): HTMLElement {
 }
 export const photoWidget = widget("photo", "Photo", buildPhoto, 3_600_000, () => {});
 
-// ---- Pet: our own cat, drawn with smooth shapes. It blinks, and wears a red hat in December ----
-const CAT = `<svg viewBox="0 0 100 100"><path class="tail" d="M70 86q22 2 16-22"/><ellipse class="fur" cx="50" cy="74" rx="24" ry="20"/><path class="fur" d="M24 46V16l18 12h16l18-12v30z"/><ellipse class="fur" cx="50" cy="44" rx="28" ry="23"/><g class="eyes"><ellipse cx="39" cy="43" rx="4" ry="5.5"/><ellipse cx="61" cy="43" rx="4" ry="5.5"/></g><path class="nose" d="M46 52h8l-4 4z"/><path class="mouth" d="M43 59q3.5 4 7 0q3.5 4 7 0"/><g class="hat"><path d="M30 27q18-30 46-10l-8 4 4 8z"/><circle cx="76" cy="17" r="5"/></g></svg>`;
-let petBox: HTMLElement;
-export const petWidget = widget("pet", "Pet", () => (petBox = el("div", "fun-pet", CAT)), 60_000, () => { petBox.dataset.hat = new Date().getMonth() === 11 ? "yes" : "no"; });

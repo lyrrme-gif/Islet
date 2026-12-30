@@ -17,7 +17,7 @@ import { weatherWidget } from "./weather";
 // The Shazam widget (listens to the PC's sound and finds the song).
 import { shazamWidget } from "./shazamwidget";
 // The Timer widget (the same timer as the Timer tab) and the Record widget (remote control of OBS, like the Record tab).
-import { timerWidget } from "./timerwidget";
+import { timerWidget } from "./focus";
 // The Battery widget.
 import { batteryWidget } from "./batterywidget";
 import { recordWidget } from "./recordwidget";
@@ -45,9 +45,10 @@ import { tidy } from "./tidy";
 import { prayerWidget, networkWidget, appsWidget } from "./islandwidgets";
 import { nextWidget, diskWidget, todayWidget } from "./morewidgets"; // Next up, Disk, Today
 import { monthDotsWidget } from "./monthdots"; // Month dots
-import { sayWidget, quoteWidget, photoWidget, petWidget } from "./fun"; // sentence, quote, photo, pet
+import { sayWidget, quoteWidget, photoWidget } from "./fun"; // sentence, quote, photo
+import { petWidget, dogWidget } from "./pets"; // the pixel cat and dog
 import { arrange } from "./arrange"; // places all widgets by itself (the arrange button, and the rescue for piled tiles)
-const WIDGETS: Widget[] = [clockWidget, classicClockWidget, dateWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget, batteryWidget, pcWidget, speedWidget, listenWidget, memoryWidget, prayerWidget, networkWidget, appsWidget, nextWidget, diskWidget, todayWidget, monthDotsWidget, sayWidget, quoteWidget, photoWidget, petWidget];
+const WIDGETS: Widget[] = [clockWidget, classicClockWidget, dateWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget, batteryWidget, pcWidget, speedWidget, listenWidget, memoryWidget, prayerWidget, networkWidget, appsWidget, nextWidget, diskWidget, todayWidget, monthDotsWidget, sayWidget, quoteWidget, photoWidget, petWidget, dogWidget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
 const SIDE_PADDING = 44;

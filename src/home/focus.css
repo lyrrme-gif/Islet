@@ -1,0 +1,10 @@
+/* focus.css: the look of the Focus timer widget (src/home/focus.ts): a small name, a big orange time, a soft orange Start pill. */
+.foc { height: 100%; box-sizing: border-box; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: system-ui, "Segoe UI", sans-serif; color: #fff; }
+.foc-name { font-size: max(9px, 9cqmin); font-weight: 600; }
+.foc strong { color: #ff9f0a; font-size: 26cqmin; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.foc-round { font-size: max(8px, 7cqmin); opacity: 0.5; }
+.foc div { display: flex; gap: 6px; margin-top: 4px; }
+.foc button { border: 0; border-radius: 999px; padding: 4px 16px; font: 700 11px system-ui, "Segoe UI", sans-serif; cursor: pointer; background: rgb(255 159 10 / 0.22); color: #ff9f0a; }
+.foc .foc-stop { background: rgb(255 255 255 / 0.12); color: #fff; }
+.foc [hidden], .foc[data-size="small"] .foc-round, .foc[data-size="small"] div, .foc[data-size="small"] .foc-name { display: none; }
+.foc[data-size="small"] strong { font-size: 28cqmin; }
