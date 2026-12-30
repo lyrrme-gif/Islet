@@ -796,7 +796,12 @@ function render(): void {
     // The dock changed its size and content: tell clickthrough.ts to look at the dock's box again.
     window.dispatchEvent(new Event("notch-reshaped"));
   }
-  // Tell every built widget: on screen (Home is on and it is placed) or not.
+  // Tell the widgets whether they are on screen.
+  tellWidgets();
+}
+
+// Tell every built widget: on screen (Home is on and it is placed) or not.
+function tellWidgets(): void {
   for (const widget of WIDGETS) {
     // A widget that was never built has nothing running, so it is skipped.
     if (!boxes.has(widget.id)) continue;
@@ -901,6 +906,8 @@ export const homeTab: Tab = {
     homeOn = on;
     // Not built yet: nothing to update.
     if (!grid) return;
+    // Remember whether edit mode was on, before the lines below may end it.
+    const wasEditing = editing;
     // Leaving Home (or closing the island) while editing: back to the saved layout.
     if (!on && editing) {
       dropHeld?.(); // a widget in the hand is not placed
@@ -910,7 +917,12 @@ export const homeTab: Tab = {
       snapshot = null;
       editing = false;
     }
-    // Draw again, which also tells the widgets and gives the island the right width (the normal width when another tab is chosen).
-    render();
+    // Edit mode was on: the tiles must be drawn again (the edit buttons, or the layout going back).
+    if (wasEditing) return render();
+    // A normal tab switch: the tiles are already built, so keep them (rebuilding all of them made the switch lag).
+    // Give the island the size Home needs (the normal size when another tab is chosen).
+    applyWidth();
+    // Tell the widgets whether they are on screen.
+    tellWidgets();
   },
 };
