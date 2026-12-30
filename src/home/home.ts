@@ -1,5 +1,5 @@
 // home.ts: the Home tab. It is a FREE board of widget tiles: there is no grid. Every widget has its own place (x, y) and its own size (w, h) in pixels, so it can sit anywhere and be any size (layout.ts holds the numbers and saves them). The island grows wider when a widget reaches further right than the normal island, and glides back when it leaves. While a widget is resized its LOOK (small, medium or big) switches to the nearest one by itself (the widget's own CSS reads data-size). Every widget lives in its own file in this folder; a new widget = one new line in WIDGETS below. The look is in home.css.
-// EDIT MODE (Droppy style): the "Edit" button (top right) turns it on. Then every tile gets a dashed outline and a red minus, and the SHELF takes the place of the dock under the island: one round icon per widget (a blue check on the ones already on Home), a round X (throw the changes away) and a round check (save). Tapping a shelf icon puts that widget at the right end and the island glides wider. A tile can be dragged ANYWHERE, and resized by its right edge, its bottom edge or its bottom-right corner. Widgets NEVER lie on top of each other: when a tile is dragged or resized onto others, those others are pushed sideways (left or right, see pushApart in layout.ts) and glide back when the tile moves away again during the same drag. NOTHING is saved until the check is pressed.
+// EDIT MODE (Droppy style): the widget button of the top bar (top right) turns it on. Then every tile gets a dashed outline and a red minus, and the SHELF takes the place of the dock under the island: one round icon per widget (a blue check on the ones already on Home), a round X (throw the changes away) and a round check (save). Tapping a shelf icon puts that widget at the right end and the island glides wider. A tile can be dragged ANYWHERE, and resized by its right edge, its bottom edge or its bottom-right corner. Widgets NEVER lie on top of each other: when a tile is dragged or resized onto others, those others are pushed sideways (left or right, see pushApart in layout.ts) and glide back when the tile moves away again during the same drag. NOTHING is saved until the check is pressed.
 
 // Bring in the Tab type (what a tab must have) from the tab system.
 import type { Tab } from "../tabs/tabs";
@@ -76,8 +76,6 @@ let editing = false;
 let page: HTMLElement;
 // The layer that holds the tiles (it covers the whole widget area).
 let grid: HTMLElement;
-// The Edit button at the top right (it hides while editing, because the shelf has the X and the check then).
-let editButton: HTMLElement;
 // The shelf: a box that is put INTO the dock the first time edit mode starts (null until then). The dock's glass, its place under the island and its click-through already work, so the shelf only has to fill it.
 let shelf: HTMLElement | null = null;
 
@@ -678,8 +676,6 @@ function render(): void {
   page.dataset.edit = editing ? "on" : "off";
   // A click inside the page must not close the island while editing (tabs.ts looks for this attribute).
   page.toggleAttribute("data-keep-open", editing);
-  // The Edit button only shows when not editing.
-  editButton.hidden = editing;
   // Tell the whole page (home.css and clickthrough.ts read it) whether the shelf has taken the dock's place. Only while Home is really on screen.
   const shelfOn = editing && homeOn;
   const root = document.documentElement;
@@ -729,20 +725,16 @@ export const homeTab: Tab = {
     page = document.createElement("div");
     // Its class, so home.css can style it.
     page.className = "home";
-    // The parts: a stage (the widget area; the tile layer lies exactly over it), and the Edit button at the top right.
+    // The parts: a stage (the widget area; the tile layer lies exactly over it).
     page.innerHTML = `
       <div class="home-stage">
         <div class="home-grid"></div>
       </div>
-      <div class="home-word">${INTRO_WORD}</div>
-      <div class="home-bar">
-        <button type="button" class="home-btn" data-act="edit">Edit</button>
-      </div>`;
+      <div class="home-word">${INTRO_WORD}</div>`;
     // Find the parts and remember them.
     grid = find(".home-grid");
-    editButton = find('[data-act="edit"]');
-    // The Edit button starts edit mode.
-    editButton.addEventListener("click", startEditing);
+    // The widget button of the top bar (tabs.ts) starts edit mode.
+    window.addEventListener("home-edit", () => { if (!editing) startEditing(); });
     let hold = 0;
     const release = () => clearTimeout(hold);
     grid.addEventListener("pointerdown", (e) => {

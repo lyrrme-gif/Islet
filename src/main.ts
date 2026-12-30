@@ -229,7 +229,7 @@ listen("island-tap", () => islandTapFromRust()).catch(() => {});
 // Choose the tab to start on (the "Start tab" setting). tabs.ts falls back to the first tab if this id does not exist.
 state.tab = String(getSetting("tabStart"));
 // Build all tabs and the dock.
-initTabs(allTabs, tabArea, dock);
+initTabs(allTabs, tabArea);
 // Now switch off the tabs and the dock that the settings say are off (if the start tab is one of them, the first tab that is on is shown instead).
 applyTabs();
 // Start the dock drop (task 127): from now on the dock drops out of the island a moment after it opens, and lifts back in when it closes.

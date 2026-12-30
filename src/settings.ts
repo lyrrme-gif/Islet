@@ -99,7 +99,7 @@ export const SETTINGS: Setting[] = [
   { id: "dockDrop", section: "island", label: "Dock drop", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "The dock under the open island drops out of it like a drop of water, with a little bounce. Off = it only slides down, no bounce. Windows' \"Show animations\" off = it just appears." }, // dock drop look (user, 2026-12-20)
   // Task 133: the dock reacts to the cursor like water (a swell toward it, a bridge to the island, a small lean). Its own switch, in every theme.
   // Task 133: the little slides inside the dock: the lighter pill that glides to the chosen item, and the other tabs sliding out of the grid button.
-  { id: "dockSlide", section: "island", label: "Dock slide effects", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "The lighter pill glides (with a little overshoot) to the tab you choose, and the other tabs slide out when you press the grid button. Off = they jump straight to their place." },
+  { id: "dockSlide", section: "island", label: "Tab slide effects", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "The lighter pill glides (with a little overshoot) to the tab you choose. Off = it jumps straight there." },
   // The island's sizes are NOT settings (user, 2026-12-12): they always stay at the defaults written in style.css.
   // Task 99: optional auto-close of the OPEN island. 0 = off (only a click closes it).
   { id: "autoCloseSeconds", section: "island", label: "Close automatically after", kind: "number", default: 0, min: 0, max: 600, step: 1, unit: "sec", help: "0 = off: only a click closes the open island. Any other number: the open island also closes by itself after that many seconds. The count only runs while the cursor is off the island, and typing in it starts the count again." },
@@ -269,7 +269,7 @@ export const SETTINGS: Setting[] = [
   // Task 133: the faint coloured glow under the dock on the Music tab, apart from the colour wash.
   // ---- Tabs section ----
   // Show the dock (the bar of icons under the open island that switches tabs) or hide it. It also hides by itself when fewer than two tabs are on, because one tab needs no bar to choose from.
-  { id: "tabsDock", section: "tabs", label: "Dock", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "The bar of icons under the open island. It hides by itself when only one tab is on." },
+  { id: "tabsDock", section: "tabs", label: "Tab icons", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "The tab icons at the top left of the open island. They hide by themselves when only one tab is on." },
   // Whether the Home tab exists in the open island. (The id is "tabOn_" + the tab's id: main.ts finds the switch of every tab by that name, so a new tab = one new entry like this one.)
   { id: "tabOn_home", section: "tabs", label: "Home tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "At least one tab always stays on." },
   // Whether the Music tab exists.

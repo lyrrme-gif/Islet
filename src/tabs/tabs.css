@@ -31,11 +31,64 @@
   transition: opacity 0.25s ease 0.18s;
 }
 
+/* THE TOP BAR: tab icons at the top left, widget and settings buttons at the top right. tabs.ts builds both ends. */
+.topbar-tabs,
+.topbar-side {
+  /* Placed inside the tab area, in the strip above the pages. */
+  position: absolute;
+  top: 7px;
+  /* Above the pages; this also keeps the pill (z-index -1) inside the bar. */
+  z-index: 6;
+}
+.topbar-tabs {
+  left: 20px;
+}
+.topbar-side {
+  right: 20px;
+  display: flex;
+  gap: 4px;
+}
+/* The icons in the bar are small circles on a faint plate. */
+.topbar-tabs .dock-item,
+.topbar-side .dock-item {
+  width: 24px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+}
+/* A tab with a number badge stays wide enough for the number. */
+.topbar-tabs .dock-item[data-badge="true"] {
+  width: auto;
+}
+/* A hidden widget button (Home tab off) really disappears. */
+.topbar-side .dock-item[hidden] {
+  display: none;
+}
+/* While pointing at a button of the right end: brighter. */
+.topbar-side .dock-item:hover {
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+}
+/* The pill starts at the top of the bar (the old dock had 3 pixels of padding). */
+.topbar-tabs .dock-pill {
+  top: 0;
+  background: rgb(255 255 255 / 0.2);
+}
+/* Tab icons switched off in Settings (or only one tab on). */
+html[data-tabicons="off"] .topbar-tabs {
+  display: none;
+}
+/* While editing widgets the whole bar steps away: the shelf below has the X and the check, and switching tabs would throw the changes away. */
+html[data-home-edit="on"] .topbar-tabs,
+html[data-home-edit="on"] .topbar-side {
+  visibility: hidden;
+}
+
 /* One tab page. Only the chosen one is shown. */
 .tab-view {
   /* The page fills the tab area. */
   position: absolute;
-  inset: 0;
+  /* Starts 16 pixels down, under the top bar (the open island is 16 pixels taller for it). */
+  inset: 16px 0 0;
   /* A little room around the content, so it keeps away from the rounded corners. */
   padding: 18px 22px;
   /* Padding counts inside the size above. */
@@ -188,17 +241,6 @@ html[data-dock="off"]:not([data-home-edit="on"]) #dock {
 /* The chosen item is white (the lighter pill sits behind it). */
 .dock-item[data-active="true"] {
   color: #fff;
-}
-/* The tabs behind the grid button (data-group="more"): tabs.ts writes data-more="open" or "closed" on the dock. Folded: no width, no fade, no clicks, and a negative margin that cancels the 2 pixel gap of the row. Unfolded: they slide out to their normal size. */
-.dock-item[data-group="more"] {
-  /* Cut off while the item is narrower than its icon. */
-  overflow: hidden;
-}
-#dock[data-more="closed"] .dock-item[data-group="more"] {
-  width: 0;
-  margin-left: -2px;
-  opacity: 0;
-  pointer-events: none;
 }
 /* An item with a number badge (the Clipboard): wider, icon and number side by side, like the chosen chip in the picture. */
 .dock-item[data-badge="true"] {

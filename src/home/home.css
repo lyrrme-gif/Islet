@@ -245,44 +245,6 @@ html[data-home-edit="on"] #notch[data-mode="open"] #tab-area {
 }
 /* ---- Edit mode (Droppy style) ---- */
 
-/* The Edit button at the top right. It lies in the empty strip above the tiles (the page has 30 pixels of padding at the top, see .home above), so it never covers a widget. home.ts hides it while editing. */
-.home-bar {
-  /* Placed freely inside the page (the page is the tab page, which is positioned). */
-  position: absolute;
-  top: 4px;
-  right: 22px;
-  /* Above the tiles. */
-  z-index: 5;
-}
-
-/* The Edit button: a soft pill with easy-to-read text (22 pixels high). */
-.home-btn {
-  /* A 22 pixel high pill with room left and right of the text. */
-  height: 22px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 11px;
-  /* Faint light plate, dim text. */
-  background: rgb(255 255 255 / 0.12);
-  color: rgb(255 255 255 / 0.7);
-  /* Bold text in the island's font, 12 pixels. */
-  font: 600 12px/22px system-ui, "Segoe UI", sans-serif;
-  /* One line. */
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-/* A button with the [hidden] attribute (the Edit button while editing) must really disappear: this wins over the display rule of the button. */
-.home-btn[hidden] {
-  display: none;
-}
-
-/* Hover: a little brighter. */
-.home-btn:hover {
-  background: rgb(255 255 255 / 0.2);
-  color: #fff;
-}
-
 /* In edit mode a tile can be dragged anywhere: a grab hand, and everything inside it ignores the pointer, so a press always lands on the tile itself. */
 .home[data-edit="on"] .home-grid > .home-tile {
   cursor: grab;
@@ -725,19 +687,13 @@ html[data-home-edit="on"] #dock {
 .wcal[data-size="big"] .wcal-side-next:empty {
   display: none;
 }
-/* The Edit button lives in the thin strip above the tiles and only shows while the pointer is over Home. */
-.home-bar { top: 1px; opacity: 0; transition: opacity 0.15s; }
-.home:hover .home-bar, .home-bar:focus-within { opacity: 1; }
-.home-bar .home-btn { height: 15px; padding: 0 10px; border-radius: 8px; font-size: 10px; line-height: 15px; }
-
 /* The one button on the edit shelf that opens the widget gallery. */
-.shelf-add { border: 0; border-radius: 999px; padding: 7px 16px; background: #2f6bff; color: #fff; font: 600 12px "Segoe UI", sans-serif; white-space: nowrap; cursor: pointer; box-shadow: 0 0 10px rgb(61 107 255 / 0.6); }
+.shelf-add { border: 0; border-radius: 999px; padding: 7px 16px; background: #2f6bff; color: #fff; font: 600 12px "Segoe UI", sans-serif; white-space: nowrap; cursor: pointer; }
 
-/* Home with no widgets (a first start): the hand-written name in the middle, and the Edit button always in sight. */
+/* Home with no widgets (a first start): the hand-written name in the middle, the widget button of the top bar fills it. */
 .home-word { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: none; } /* clicks pass through it */
 .home-word svg { width: 148px; height: 70px; fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px #fff); } /* white, with a soft edge */
 .home[data-empty][data-edit="off"] .home-word { display: flex; } /* only while empty and not being edited */
-.home[data-empty] .home-bar { opacity: 1; } /* no need to hover to find Edit */
 /* The Date widget: a red weekday beside the month, and a day number that grows with the tile. */
 .wdate-weekday { color: #fff; text-transform: none; font-size: 14cqmin; font-weight: 700; }
 .wdate-weekday b { color: #ff453a; }
