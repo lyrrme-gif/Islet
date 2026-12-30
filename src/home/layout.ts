@@ -17,7 +17,7 @@ export const MIN_H = 40;
 export type Placement = { id: string; x: number; y: number; w: number; h: number };
 
 // The numbers the page measures and hands in: the width and height of one reference cell, and the biggest width and height a widget may use. (Reference cells are only used for the "natural" size of a widget; nothing snaps to them.)
-export type Metrics = { cellW: number; cellH: number; maxW: number; maxH: number };
+export type Metrics = { cellW: number; cellH: number; maxW: number; maxH: number; baseH: number }; // baseH = the two normal rows; maxH = as far down as Home may grow
 
 // The name under which the layout is saved in the browser storage.
 const KEY = "islet-home-layout";
@@ -190,6 +190,11 @@ export function pushApart(list: Placement[], activeId: string, m: Metrics): bool
 // Make a whole layout free of overlaps (used for a saved layout that was made when overlap was still allowed): every widget in turn is treated as the active one. A widget that cannot be separated is left where it is.
 export function separateAll(list: Placement[], m: Metrics): void {
   for (const p of [...list]) pushApart(list, p.id, m);
+}
+
+// How many pixels the placed widgets use from the top: the bottom edge of the lowest one.
+export function usedHeight(list: Placement[]): number {
+  return list.reduce((used, place) => Math.max(used, place.y + place.h), 0); // 0 when nothing is placed
 }
 
 // How many pixels the placed widgets use from the left: the right edge of the rightmost one. 0 when nothing is placed.
