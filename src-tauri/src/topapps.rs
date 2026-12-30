@@ -21,11 +21,19 @@ pub struct App {
     percent: f64,
 }
 
-// Both lists, biggest first.
+// One app and the memory it holds, in bytes.
+#[derive(Debug, serde::Serialize)]
+pub struct Held {
+    name: String, // the program
+    bytes: f64,   // all its copies together
+}
+
+// The lists, biggest first.
 #[derive(Debug, serde::Serialize)]
 pub struct TopApps {
     cpu: Vec<App>,
     gpu: Vec<App>,
+    memory: Vec<Held>, // who holds the most memory
 }
 
 // The name without the "#2" Windows adds to the second copy of a program.
@@ -49,6 +57,18 @@ fn cpu_totals(rows: &[(String, f64)], processors: f64) -> HashMap<String, f64> {
         *totals.entry(base(name).to_string()).or_insert(0.0) += value / processors;
     }
     totals
+}
+
+// Memory per app: add up the copies, leave out the rows that are not apps, keep the biggest "count".
+fn memory_top(rows: &[(String, f64)], count: usize) -> Vec<Held> {
+    let mut totals: HashMap<String, f64> = HashMap::new(); // name -> bytes
+    for (name, value) in rows.iter().filter(|(n, _)| n != "_Total" && n != "Idle" && n != "Memory Compression") {
+        *totals.entry(base(name).to_string()).or_insert(0.0) += value; // add this copy
+    }
+    let mut list: Vec<Held> = totals.into_iter().map(|(name, bytes)| Held { name, bytes }).collect(); // table -> list
+    list.sort_by(|a, b| b.bytes.total_cmp(&a.bytes)); // biggest first
+    list.truncate(count); // only as many as asked
+    list
 }
 
 // Graphics share per app: add up each app's use of each engine, then take the app's busiest engine (like Task Manager).
@@ -105,6 +125,9 @@ fn measure(count: usize) -> Result<TopApps, String> {
     // Processor time, program number, graphics use.
     let (mut time, mut id, mut graphics) = (PDH_HCOUNTER::default(), PDH_HCOUNTER::default(), PDH_HCOUNTER::default());
     let has_cpu = unsafe { PdhAddEnglishCounterW(query, w!("\\Process(*)\\% Processor Time"), 0, &mut time) == 0 && PdhAddEnglishCounterW(query, w!("\\Process(*)\\ID Process"), 0, &mut id) == 0 };
+    // The memory only this program uses (Task Manager's "Memory" column).
+    let mut held = PDH_HCOUNTER::default();
+    let has_memory = unsafe { PdhAddEnglishCounterW(query, w!("\\Process(*)\\Working Set - Private"), 0, &mut held) } == 0;
     // A PC may have no graphics counter: then that list stays empty.
     let has_gpu = unsafe { PdhAddEnglishCounterW(query, w!("\\GPU Engine(*)\\Utilization Percentage"), 0, &mut graphics) } == 0;
     // Rates need two readings.
@@ -117,7 +140,8 @@ fn measure(count: usize) -> Result<TopApps, String> {
         let names: HashMap<u32, String> = rows(id, PDH_FMT_DOUBLE).iter().map(|(n, pid)| (*pid as u32, base(n).to_string())).collect();
         let cpu = cpu_totals(&rows(time, PDH_FMT(PDH_FMT_DOUBLE.0 | NO_CAP)), processors);
         let gpu = if has_gpu { gpu_totals(&rows(graphics, PDH_FMT_DOUBLE), &names) } else { HashMap::new() };
-        Ok(TopApps { cpu: top(cpu, count), gpu: top(gpu, count) })
+        let memory = if has_memory { memory_top(&rows(held, PDH_FMT_DOUBLE), count) } else { Vec::new() }; // empty when Windows gives none
+        Ok(TopApps { cpu: top(cpu, count), gpu: top(gpu, count), memory })
     } else {
         Err(fail())
     };
@@ -153,5 +177,6 @@ mod tests {
         let apps = measure(4).unwrap();
         println!("{apps:?}");
         assert!(!apps.cpu.is_empty());
+        assert!(!apps.memory.is_empty()); // memory is read too
     }
 }

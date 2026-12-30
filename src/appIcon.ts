@@ -31,7 +31,7 @@ export function appIconFor(app: string, title: string, size: number, ready: () =
 }
 
 // Letting the page squeeze a big picture into a corner looks jagged, so shrink it here, in halves, to exactly the screen pixels it covers.
-async function shrink(source: string, size: number): Promise<string> {
+export async function shrink(source: string, size: number): Promise<string> {
   const image = new Image(); // the big picture
   image.src = source;
   await image.decode(); // wait until it can be drawn

@@ -17,15 +17,18 @@
 .iw-row.up span, polyline.up { color: #6cb4ff; } /* upload is blue */
 .iw-net svg { flex: 1; min-height: 0; width: 100%; overflow: visible; } /* the lines take the room left */
 .iw-net polyline { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px currentColor); } /* a line that glows */
-/* Top apps: each row is filled as far as its share. */
-.iw-apps { gap: 4px; align-items: stretch; justify-content: flex-start; background: radial-gradient(100% 80% at 0% 0%, rgb(141 150 255 / 0.28), transparent 70%); } /* a glow from the corner */
-.iw-app { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex: 1; min-height: 0; max-height: 26px; padding: 0 8px; border-radius: 9px; font-size: 11px; background: linear-gradient(90deg, rgb(125 110 255 / 0.55), rgb(191 90 242 / 0.35)) 0 / var(--part) 100% no-repeat rgb(255 255 255 / 0.06); } /* name, share and its bar */
-.iw-app span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* long names are cut */
-.iw-app:first-child { box-shadow: 0 0 10px rgb(141 110 255 / 0.45); } /* the busiest one glows */
+/* Top apps: a plain list of icon, name and memory size. */
+.iw-apps { gap: 2px; align-items: stretch; justify-content: center; padding: 6px 10px; } /* rows in the middle */
+.iw-app { display: flex; align-items: center; gap: 7px; flex: none; height: 20px; font-size: 11px; font-weight: 700; } /* one row */
+.iw-app i { flex: none; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 4px; background: rgb(255 255 255 / 0.14); font-style: normal; font-size: 9px; overflow: hidden; } /* the icon's square, a letter until the icon is there */
+.iw-app i:has(img) { background: none; } /* a real icon needs no square */
+.iw-app img { width: 16px; height: 16px; } /* the icon itself */
+.iw-app span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* long names are cut */
+.iw-app b { font-weight: 600; white-space: nowrap; color: rgb(255 255 255 / 0.6); } /* the size, quieter */
 @keyframes iw-wave { to { transform: translateX(-50%); } } /* one wave width, then it loops */
 @keyframes iw-beat { 0%, 100% { box-shadow: 0 0 2px var(--sky); } 50% { box-shadow: 0 0 9px 2px var(--sky); transform: scale(1.3); } } /* glow in, glow out */
-@container (max-height: 90px) { .iw-dots { display: none; } .iw-app:nth-child(n+3) { display: none; } } /* a low tile shows less */
+@container (max-height: 90px) { .iw-dots { display: none; } .iw-app:nth-child(n+4) { display: none; } } /* a low tile shows less */
 @container (max-width: 120px) { .iw-row { font-size: 11px; } .iw-app b { display: none; } } /* a narrow tile too */
 @media (prefers-reduced-motion: reduce) { .iw-water svg, .iw-dots i.next { animation: none; } } /* Windows "less motion": keep it still */
 
-@container (max-height: 120px) { .iw-apps .iw-gpu { display: none; } } /* a low tile has no room for the graphics chip */
+@container (max-height: 120px) { .iw-app:nth-child(n+5) { display: none; } } /* four rows at most on a middle tile */
