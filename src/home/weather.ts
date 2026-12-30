@@ -12,7 +12,7 @@ type Kind = "clear" | "partly" | "cloud" | "fog" | "rain" | "snow" | "storm";
 type Hour = { hour: number; temp: number; kind: Kind; night: boolean };
 
 // The weather, always in Celsius (the widget converts when it shows it).
-type Weather = { city: string; temp: number; condition: string; kind: Kind; night: boolean; hi: number; lo: number; hourly: Hour[]; at: number; wind?: number };
+type Weather = { city: string; temp: number; condition: string; kind: Kind; night: boolean; hi: number; lo: number; hourly: Hour[]; later?: Hour[]; at: number; wind?: number };
 
 // The weather codes of Open-Meteo (WMO) turned into a word and a kind of picture (the same table as Lyra's).
 export const CODES: Record<number, [string, Kind]> = {
@@ -121,8 +121,15 @@ async function load(city: string): Promise<Weather> {
     kind: (CODES[d.hourly.weather_code[start + i]] ?? ["", "cloud"])[1],
     night: !d.hourly.is_day[start + i],
   }));
+  // Every fourth hour, five times, for the Forecast widget.
+  const later: Hour[] = [0, 4, 8, 12, 16].map((ahead) => start + ahead).map((i) => ({
+    hour: Number(d.hourly.time[i].slice(11, 13)), // its clock hour
+    temp: d.hourly.temperature_2m[i], // its temperature
+    kind: (CODES[d.hourly.weather_code[i]] ?? ["", "cloud"])[1], // its picture
+    night: !d.hourly.is_day[i], // sun or moon
+  }));
   // Everything together.
-  return { city: name, temp: d.current.temperature_2m, condition, kind, night: !d.current.is_day, hi: d.daily.temperature_2m_max[0], lo: d.daily.temperature_2m_min[0], hourly, at: Date.now(), wind: d.current.wind_speed_10m };
+  return { city: name, temp: d.current.temperature_2m, condition, kind, night: !d.current.is_day, hi: d.daily.temperature_2m_max[0], lo: d.daily.temperature_2m_min[0], hourly, later, at: Date.now(), wind: d.current.wind_speed_10m };
 }
 
 // ---- The widget ----
@@ -246,7 +253,7 @@ function loadSaved(): void {
     if (!raw) return;
     const saved = JSON.parse(raw) as { city: string; data: Weather };
     // Only use it when it is for the same city and looks right.
-    if (saved.city === wantedCity().toLowerCase() && typeof saved.data?.temp === "number" && Array.isArray(saved.data?.hourly)) {
+    if (saved.city === wantedCity().toLowerCase() && typeof saved.data?.temp === "number" && Array.isArray(saved.data?.later)) {
       data = saved.data;
       dataCity = saved.city;
     }

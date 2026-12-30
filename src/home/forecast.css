@@ -1,0 +1,23 @@
+/* forecast.css: the Forecast widget (src/home/forecast.ts). DARK is black, LIGHT is cream. No glass. */
+.fc { position: relative; height: 100%; box-sizing: border-box; border-radius: inherit; padding: 8cqh 12px 6cqh; display: flex; flex-direction: column; color: #fff; font-family: system-ui, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; text-align: left; }
+/* "html" and the doubled class make these win over the see-through rules of modes.css. */
+html .fc.fc { background: #000 !important; }
+html .fc.fc[data-look="light"] { background: #fdf0e6 !important; color: #111; }
+/* The widget is its own card: the tile behind it adds nothing. */
+.home .home-tile:has(> .fc) { background: transparent; border-color: transparent; }
+.home .home-tile:has(> .fc)::after { display: none; }
+/* The big temperature, and today's high and low under it. */
+.fc-temp { font-size: 27cqh; font-weight: 700; line-height: 1; }
+.fc-range { margin-top: 3cqh; font-size: 9.5cqh; font-weight: 600; white-space: pre; opacity: 0.65; }
+/* The sun, top right, with a soft glow. */
+.fc-sun { position: absolute; right: 12px; top: 9cqh; width: 30cqh; height: 30cqh; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #ffc21f, #ff8400); box-shadow: 0 0 10px rgb(255 140 0 / 0.45); }
+/* At night: a pale moon. */
+.fc[data-night="true"] .fc-sun { background: radial-gradient(circle at 40% 40%, #f4f6ff, #aab4dd); box-shadow: 0 0 10px rgb(160 175 230 / 0.45); }
+/* The hours in a row at the bottom. */
+.fc-hours { margin-top: auto; display: flex; justify-content: space-around; }
+.fc-hours div { display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
+.fc-hours svg { width: 13cqh; height: 13cqh; filter: drop-shadow(0 0 0.5px currentColor); }
+.fc-hours b { font-size: 9.5cqh; }
+.fc-hours span { font-size: 9.5cqh; opacity: 0.6; }
+/* The square size has room for three hours. */
+.fc[data-size="small"] .fc-hours div:nth-child(n+4) { display: none; }

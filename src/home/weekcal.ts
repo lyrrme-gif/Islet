@@ -17,6 +17,10 @@ const clock = (ms: number): string => new Date(ms).toLocaleTimeString("en-GB", {
 // Draw the month, the week and the events.
 function paint(): void {
   if (followToday) picked = new Date(); // midnight passed: move with it
+  // The small size: weekday, month and day number only.
+  box.querySelector(".wkc-date em")!.textContent = picked.toLocaleDateString("en-US", { weekday: "short" });
+  box.querySelector(".wkc-date span")!.textContent = picked.toLocaleDateString("en-US", { month: "short" });
+  box.querySelector(".wkc-date strong")!.textContent = String(picked.getDate());
   box.querySelector("b")!.textContent = picked.toLocaleDateString("en-US", { month: "short", year: "numeric" });
   const sunday = dayAt(picked, -picked.getDay()); // the week starts on Sunday
   box.querySelector(".wkc-week")!.replaceChildren(...Array.from({ length: 7 }, (_, i) => {
@@ -61,7 +65,7 @@ export const weekCalWidget: Widget = {
   build: () => {
     box = document.createElement("div");
     box.className = "wkc";
-    box.innerHTML = `<div class="wkc-head"><b></b>${arrow(-7, "Previous week", "M7.5 2.5 4 6l3.500 3.500")}${arrow(7, "Next week", "M4.500 2.500 8 6l-3.500 3.500")}</div><div class="wkc-week"></div><div class="wkc-list"></div>`;
+    box.innerHTML = `<div class="wkc-date"><div><em></em> <span></span></div><strong></strong></div><div class="wkc-head"><b></b>${arrow(-7, "Previous week", "M7.5 2.5 4 6l3.500 3.500")}${arrow(7, "Next week", "M4.500 2.500 8 6l-3.500 3.500")}</div><div class="wkc-week"></div><div class="wkc-list"></div>`;
     box.querySelectorAll<HTMLElement>(".wkc-arrow").forEach((button) => button.addEventListener("click", () => choose(dayAt(picked, Number(button.dataset.days)))));
     onEvents(paint); // an event was added or removed
     paint();

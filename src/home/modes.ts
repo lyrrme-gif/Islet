@@ -9,12 +9,12 @@ let draft: Record<string, Look> | null = null; // choices made in edit mode, not
 function saved(): Record<string, Look> {
   try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } // broken or blocked: no choices
 }
-const looksOf = (id: string): readonly Look[] => (["weather", "prayer"].includes(id) ? ["dark", "light"] : LOOKS); // weather and prayer have no glass
+const looksOf = (id: string): readonly Look[] => (["weather", "prayer", "forecast"].includes(id) ? ["dark", "light"] : LOOKS); // weather and prayer have no glass
 // The chosen look. A missing or not allowed choice gives the widget's normal one (weather and prayer: light).
 export function lookOf(id: string): Look {
   const look = (draft ?? saved())[id]; // what was chosen
   if (look && looksOf(id).includes(look)) return look; // allowed: use it
-  return ["weather", "prayer"].includes(id) ? "light" : "glass"; // else the normal look
+  return ["weather", "prayer", "forecast"].includes(id) ? "light" : "glass"; // else the normal look
 }
 
 // The button: go to the next look (only remembered for now).
