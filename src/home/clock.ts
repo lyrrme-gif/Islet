@@ -9,8 +9,15 @@ const HANDS = `${hand("hour", 23, 4)}${hand("minute", 34, 5)}${hand("second", 39
 // The place of a point on a circle, "turn" being 0 to 1 starting at the top.
 const at = (turn: number, r: number) => ({ x: 50 + r * Math.sin(turn * 2 * Math.PI), y: 50 - r * Math.cos(turn * 2 * Math.PI) });
 
-// The art face: four very big numbers that run off the round edge.
-const ART = `<clipPath id="clock-art-cut"><circle cx="50" cy="50" r="49"/></clipPath><circle class="plate" cx="50" cy="50" r="49"/><g class="big" clip-path="url(#clock-art-cut)"><text x="50" y="17">12</text><text x="86" y="52">3</text><text x="50" y="87">6</text><text x="14" y="52">9</text></g>`;
+// The art face: a glass plate, four very big wavy numbers (our own drawing) that run off the round edge, and a small dark label.
+const digit = (d: string, x: number, y: number) => `<path transform="translate(${x} ${y}) scale(1.15)" d="${d}"/>`; // one number stroke, placed and enlarged
+const ART = `<defs><radialGradient id="clock-glass" cx="0.35" cy="0.2" r="0.9"><stop offset="0" stop-color="#4a4a50"/><stop offset="0.55" stop-color="#1c1c20"/><stop offset="1" stop-color="#101013"/></radialGradient></defs><clipPath id="clock-art-cut"><circle cx="50" cy="50" r="49"/></clipPath><circle class="plate" cx="50" cy="50" r="49"/><g class="big" clip-path="url(#clock-art-cut)">` +
+  digit("M2 6C6 6 9 3 10 1C7 9 11 17 8 25", 29, 1) + // 1
+  digit("M2 7C3 0 15-1 14 7C13 14 4 17 2 24C7 21 10 27 16 23", 49, 1) + // 2
+  digit("M3 3C10-2 18 5 8 12C19 11 17 28 2 23", 76, 35) + // 3
+  digit("M13 2C4 5 0 17 4 22C9 29 18 21 13 15C10 11 4 14 3 18", 40, 70) + // 6
+  digit("M13 8C12-1 1 2 3 10C5 16 13 13 13 7C15 15 11 23 3 25", 4, 35) + // 9
+  `</g><rect class="tag" x="32" y="61.5" width="36" height="9" rx="2.5"/>`;
 // The classic face: the plate, sixty small marks and the numbers 1 to 12.
 const CLASSIC = `<circle class="plate" cx="50" cy="50" r="49"/>` +
   Array.from({ length: 60 }, (_, i) => { const a = at(i / 60, 46.5), b = at(i / 60, i % 5 ? 44.8 : 43); return `<line class="mark" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`; }).join("") +

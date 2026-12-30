@@ -13,8 +13,10 @@
 .wclk .chip { font-size: 6px; font-weight: 600; }
 .wclk[data-size="small"] .chip { display: none; }
 /* ART: dark plate, huge cream numbers, white hands, red second hand. */
-.wclk.art .plate { fill: none; } /* no grey face (user 2026-12-30) */
-.wclk.art .big text { fill: #f1e9d2; font-size: 34px; font-weight: 900; }
+.wclk.art .plate { fill: url(#clock-glass); stroke: rgb(255 255 255 / 0.22); stroke-width: 0.8; } /* dark glass with a light rim */
+.wclk.art .big path { fill: none; stroke: #f1e9d2; stroke-width: 7.5; stroke-linecap: round; stroke-linejoin: round; } /* thick wavy cream numbers */
+.wclk.art .tag { fill: rgb(70 70 76 / 0.9); } /* the label's dark plate */
+.wclk.art[data-size="small"] .tag { display: none; } /* no label on the smallest size */
 .wclk.art .hand { stroke: #fff; }
 .wclk.art .second { stroke: #ff3b30; }
 .wclk.art .pin { fill: #ff3b30; }
