@@ -260,6 +260,7 @@ export function loadLayout(catalog: Widget[], m: Metrics): Placement[] {
     if (!Array.isArray(data)) return defaultLayout(catalog, m);
     // Build the good list one entry at a time.
     const good: Placement[] = [];
+    const before = new Map<string, Placement>(); // the places of the app tiles as they were saved
     for (const item of data) {
       // Each entry must be an object with an id.
       const p = item as Record<string, unknown> | null;
@@ -283,11 +284,13 @@ export function loadLayout(catalog: Widget[], m: Metrics): Placement[] {
       if (!place) continue;
       // Put it inside the allowed area and this widget's own size limits, and keep it.
       const savedW = place.w; // the width it was saved with
+      if (id.startsWith("app~")) before.set(id, { ...place });
       fit(place, m, limitsFor(widget, m));
       if (id.startsWith("app~") && savedW < place.w) { place.y = Math.round(place.y * (place.w + APP_GAP) / (savedW + APP_GAP)); fit(place, m, limitsFor(widget, m)); } // app tiles grew: stacked ones move down so they do not overlap
       good.push(place);
     }
     // A layout saved while overlap was still allowed is pulled apart now (sideways pushing), so nothing ever lies on top of another widget.
+    closeUp(good, before); // app tiles that became smaller move back together
     respace(good); // layouts saved with the old, smaller gap get the new one
     separateAll(good, m);
     // The checked list.
@@ -295,6 +298,19 @@ export function loadLayout(catalog: Widget[], m: Metrics): Placement[] {
   } catch {
     // Storage blocked or the text is broken: the default.
     return defaultLayout(catalog, m);
+  }
+}
+
+// App tiles that sat one gap apart stay one gap apart after they become smaller. before = their saved places.
+function closeUp(list: Placement[], before: Map<string, Placement>): void {
+  for (const side of ["x", "y"] as const) { // first side by side, then on top of each other
+    const size = side === "x" ? "w" : "h";
+    const other = side === "x" ? "y" : "x";
+    for (const p of list.filter((item) => before.has(item.id)).sort((a, b) => a[side] - b[side])) {
+      const was = before.get(p.id)!;
+      const near = list.find((q) => { const old = before.get(q.id); return !!old && old[size] > q[size] && Math.abs(old[other] - was[other]) < old[size] / 2 && Math.abs(old[side] + old[size] + APP_GAP - was[side]) <= 2; }); // a shrunk tile just before this one
+      if (near) p[side] = near[side] + near[size] + APP_GAP;
+    }
   }
 }
 

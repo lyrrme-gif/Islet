@@ -6,7 +6,7 @@ type App = { target: string; name: string }; // one app: what to open and its na
 export type Pin = App & { uid?: string; apps?: App[] }; // uid = the name of its tile; a pin with "apps" is a folder
 
 const KEY = "islet-home-apps"; // where the pins are saved
-export const APP_SIZE = 79; // one tile on Home, in pixels (same as pins.css): two on top of each other are as tall as a widget
+export const APP_SIZE = 72; // one tile on Home, in pixels (same as pins.css): two on top of each other are as tall as a widget
 
 // Every installed app, asked once.
 let installed: Promise<App[]> | null = null;
@@ -191,12 +191,12 @@ export function paintPin(box: HTMLElement, pin: Pin): void {
   const look = JSON.stringify(pin); // what is drawn now
   if (box.dataset.pin === look) return; // nothing changed
   box.dataset.pin = look;
-  const button = appButton(pin, false, () => { if (pin.apps) openFolder(pinList().findIndex((p) => p.uid === pin.uid)); else open(pin); }, 67); // 67 = the tile without its padding
+  const button = appButton(pin, false, () => { if (pin.apps) openFolder(pinList().findIndex((p) => p.uid === pin.uid)); else open(pin); }, 60); // 60 = the tile without its padding
   if (pin.apps) {
     button.classList.add("pin-folder");
     const many = pin.apps.length > 4; // five or more need three columns
     button.classList.toggle("pin-many", many); // pins.css draws the smaller grid
-    button.replaceChildren(...pin.apps.slice(0, 9).map((app) => picture(app, many ? 19 : 30))); // up to nine little icons
+    button.replaceChildren(...pin.apps.slice(0, 9).map((app) => picture(app, many ? 17 : 27))); // up to nine little icons
   }
   button.addEventListener("contextmenu", (e) => { e.preventDefault(); unpin(pin.uid!); window.dispatchEvent(new Event("home-apps-changed")); });
   box.replaceChildren(button);
