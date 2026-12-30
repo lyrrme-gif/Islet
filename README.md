@@ -7,7 +7,7 @@ It sits at the top of your screen, shows what is happening on your PC, and opens
 
 Built with Tauri 2, TypeScript and Rust. Windows only.
 
-<img src="docs/screenshots/closed.png" alt="Islet closed: a small black notch with a clock, the date and a battery ring" width="560">
+<img src="docs/screenshots/pill-music.png" alt="Islet closed, showing the song that is playing" width="760">
 
 </div>
 
@@ -15,56 +15,91 @@ Built with Tauri 2, TypeScript and Rust. Windows only.
 
 ## What it looks like
 
+### Pills
+
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/home.png" alt="Open island with the Home widgets"></td>
-    <td width="50%"><img src="docs/screenshots/dock.png" alt="The dock unfolded to show every tab"></td>
+    <td width="50%"><img src="docs/screenshots/pill-closed.png" alt="the closed island"></td>
+    <td width="50%"><img src="docs/screenshots/pill-music.png" alt="cover and synced lyrics"></td>
   </tr>
   <tr>
-    <td align="center"><b>Home</b>: widgets you can move, resize and swap</td>
-    <td align="center"><b>Dock</b>: unfolds to every tab</td>
+    <td align="center"><b>Idle</b>: the closed island</td>
+    <td align="center"><b>Music</b>: cover and synced lyrics</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/timer.png" alt="Timer tab with a round dial"></td>
-    <td width="50%"><img src="docs/screenshots/settings.png" alt="The settings window"></td>
+    <td width="50%"><img src="docs/screenshots/pill-timer.png" alt="counting down, with stop"></td>
+    <td width="50%"><img src="docs/screenshots/pill-record.png" alt="time and stop button"></td>
   </tr>
   <tr>
-    <td align="center"><b>Timer</b>: timer, pomodoro and stopwatch</td>
-    <td align="center"><b>Settings</b>: almost everything is a switch</td>
+    <td align="center"><b>Timer</b>: counting down, with stop</td>
+    <td align="center"><b>Recording</b>: time and stop button</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/pill-shazam.png" alt="the song it found"></td>
+    <td width="50%"><img src="docs/screenshots/pill-bluetooth.png" alt="a device connecting"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Shazam</b>: the song it found</td>
+    <td align="center"><b>Bluetooth</b>: a device connecting</td>
   </tr>
 </table>
 
-<div align="center">
+### Tabs
 
-<img src="docs/screenshots/music-pill.png" alt="The music pill opened on hover with previous, pause and next buttons" width="420">
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/music.png" alt="cover, time line and controls"></td>
+    <td width="50%"><img src="docs/screenshots/timer.png" alt="timer, pomodoro and stopwatch"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Music</b>: cover, time line and controls</td>
+    <td align="center"><b>Timer</b>: timer, pomodoro and stopwatch</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/wallpaper.png" alt="live videos and pictures"></td>
+    <td width="50%"><img src="docs/screenshots/controls.png" alt="brightness, volume and switches"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Wallpaper</b>: live videos and pictures</td>
+    <td align="center"><b>Controls</b>: brightness, volume and switches</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/todo.png" alt="your list and reminders"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>To-do</b>: your list and reminders</td>
+  </tr>
+</table>
 
-<b>Music pill</b>: hover for the controls
+### Web search
 
-### Desktop widgets
+<table>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/search-web.png" alt="top results"></td>
+    <td width="33%"><img src="docs/screenshots/search-youtube.png" alt="pick a video"></td>
+    <td width="33%"><img src="docs/screenshots/search-movies.png" alt="and where to watch"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Web</b>: top results</td>
+    <td align="center"><b>YouTube</b>: pick a video</td>
+    <td align="center"><b>Movies</b>: and where to watch</td>
+  </tr>
+</table>
 
-<img src="docs/screenshots/widget-music.png" alt="Glass music widget on the desktop" width="420">
+### Themes
 
-<b>Music</b>: cover, time line and controls on glass
-
-<img src="docs/screenshots/widget-day.png" alt="Large spaced day name with date and time" width="560">
-
-<b>Day</b>: the day, date and time
-
-<img src="docs/screenshots/widget-wave.png" alt="A white sound wave widget" width="560">
-
-<b>Wave</b>: moves with your music
-
-### Windows taskbar looks
-
-<img src="docs/screenshots/taskbar-frost.png" alt="The Windows taskbar with the Frost look, in two rounded pieces" width="900">
-
-<b>Frost</b>
-
-<img src="docs/screenshots/taskbar-glass.png" alt="The Windows taskbar with the Glass look" width="900">
-
-<b>Glass</b>
-
-</div>
+<table>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/theme-black.png" alt="solid notch"></td>
+    <td width="33%"><img src="docs/screenshots/theme-glass.png" alt="your desktop through it"></td>
+    <td width="33%"><img src="docs/screenshots/theme-frost.png" alt="blurred glass"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Black</b>: solid notch</td>
+    <td align="center"><b>Glass</b>: your desktop through it</td>
+    <td align="center"><b>Frost</b>: blurred glass</td>
+  </tr>
+</table>
 
 ## Features
 
@@ -163,4 +198,4 @@ SETTINGS.md          the running list of every setting
 
 ## Status
 
-Islet started as a learning project and grows one small step at a time. It runs from source (`npm run tauri dev`); there is no installer yet. Some screenshots above are rendered from the page in a browser with placeholder or sample values. On a real PC they are live.
+Islet started as a learning project and grows one small step at a time. It runs from source (`npm run tauri dev`); there is no installer yet. The screenshots are rendered from the island's preview mode, with sample data.
