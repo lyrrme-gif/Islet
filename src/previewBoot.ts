@@ -27,6 +27,8 @@ export async function startPreview(): Promise<void> {
   Storage.prototype.getItem = function (key: string) { // every read in this frame goes through here
     const text = read.call(this, key); // what is really saved
     if (key === "islet-home-layout") return "[]"; // no widgets in the preview: Home shows only the islet name (user wants it so; your saved layout is not touched)
+    if (key === "islet-home-apps") return "[]"; // no pinned apps in the preview either, so the name really is alone (your pins are not touched)
+    if (key === "islet.unpinnedTabs") return JSON.stringify(["music", "timer", "clipboard", "record", "todo", "calendar", "controls", "wallpaper"]); // only the Home icon at the top left (the tab being shown still gets its own)
     return key === "islet-settings" ? JSON.stringify({ ...JSON.parse(text || "{}"), ...forced() }) : text; // settings get the preview's changes on top
   };
 
