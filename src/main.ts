@@ -6,7 +6,7 @@ import { initWhatsappPhoto } from "./popups/whatsappPhoto";
 // Bring in initNotch (makes the island work) and the functions that change its size, roundness, gap, idle delay and look, from notch.ts.
 // Bring in setGlassTheme (draws the Glass and Frost themes, or stops them) from glass.ts.
 import { setGlassTheme } from "./glass/glass";
-import { initNotch, setSize, setIdleDelay, setAutoClose, setLook, setIdleLook, setEdgeTouch, setWakeDwell, islandTapFromRust } from "./notch";
+import { initNotch, setSize, setIdleDelay, setAutoClose, setClickCloses, setLook, setIdleLook, setEdgeTouch, setWakeDwell, islandTapFromRust } from "./notch";
 // Bring in the list of every setting, so applyAllSettings can walk through all of them.
 import { SETTINGS } from "./settings";
 // Bring in the settings store: load the saved values, read one, change one, and hear about changes (also the ones made in the settings window).
@@ -198,6 +198,8 @@ function applySetting(id: string): void {
   else if (id === "idleSeconds") setIdleDelay(num("idleSeconds") * 1000);
   // The auto-close time of the open island: the setting is in seconds (0 = off), setAutoClose wants milliseconds.
   else if (id === "autoCloseSeconds") setAutoClose(num("autoCloseSeconds") * 1000);
+  // Whether a click closes the open island (only matters with an auto-close time).
+  else if (id === "clickToClose") setClickCloses(getSetting("clickToClose") !== "off");
   // The idle look: plain text, so check it is one of the two allowed words before using it.
   else if (id === "idleLook") {
     // Read the current value of the "idleLook" setting.

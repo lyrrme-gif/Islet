@@ -12,6 +12,11 @@ let idleTimer: number | undefined;
 
 // How long the OPEN island stays open by itself before it closes, in milliseconds. 0 = never (only a click closes it). Set by the "Close automatically after" setting (setAutoClose below).
 let autoCloseMs = 0;
+// May a click on the island close it? Only asked when auto-close has a time; with 0 a click is the only way to close, so it always does.
+let clickCloses = true;
+export function setClickCloses(on: boolean): void {
+  clickCloses = on;
+}
 
 // The browser's number for the waiting auto-close timer, so we can cancel it. undefined = no timer is waiting.
 let closeTimer: number | undefined;
@@ -231,6 +236,8 @@ function toggle(): void {
   }
   // A mini or hidden island with no pop-up does not react to clicks (only the hover / top edge wake-up brings it back), so do nothing.
   if (state.mode === "mini" || state.mode === "hidden") return;
+  // An open island stays open on a click when it closes by itself and the user switched click to close off.
+  if (state.mode === "open" && autoCloseMs > 0 && !clickCloses) return;
   // Choose the opposite mode and set it.
   setMode(state.mode === "closed" ? "open" : "closed");
 }

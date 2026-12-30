@@ -31,7 +31,7 @@ export const PAGES: Page[] = [ // in sidebar order
 ];
 
 const MOVES: [string, RegExp, string][] = [ // [old section, ids, new page]: everything else stays on its section's page
-  ["island", /^(islandVisibility|islandFullscreenHide|islandGhost|islandScreen|autoClose)/, "visibility"],
+  ["island", /^(islandVisibility|islandFullscreenHide|islandGhost|islandScreen|autoClose|clickToClose)/, "visibility"],
   ["desktop", /^(winBarLook|winBarWater|startLook|startWater)$/, "windows"],
   ["tabs", /^(dropOpen|clipboard)/, "clipboard"],
   ["tabs", /^(timer|pomodoro)/, "timer"],

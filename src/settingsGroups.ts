@@ -6,7 +6,7 @@ import type { Setting } from "./settings";
 // For each section: the card names, each with a pattern that matches the ids belonging to it. The first match wins.
 const GROUPS: Record<string, [string, RegExp][]> = {
   // Task 106: the three "Island visibility" settings get a card of their own under Style.
-  island: [["Style", /^(look|theme|blackSwell|dockDrop|dockSlide|autoClose)/], ["Visibility", /./]],
+  island: [["Style", /^(look|theme|blackSwell|dockDrop|dockSlide|autoClose|clickToClose)/], ["Visibility", /./]],
   idle: [["Part styles", /(Style|Format)$/], ["Closed pill", /Place$/], ["When idle", /./]],
   popups: [["System", /^(volume|brightness|bluetooth|power|wifi|lockKeys)/], ["Pill activities", /^(todoReminder|copied|timer|record|shazam)/], ["Alerts", /^alert/], ["Notifications and downloads", /./]],
   gamemode: [["Game mode", /^gameMode(Enabled|Hide|Look)$/], ["What it shows", /./]],
