@@ -53,7 +53,8 @@ struct Def {
 }
 
 // All the tools. Descriptions are short and say WHEN to use the tool, because the model picks by reading them.
-const DEFS: [Def; 19] = [
+const DEFS: [Def; 20] = [
+    Def { name: "screen_controls", permission: Permission::Safe, description: "List the names of the buttons, links and fields in the app window in front, for \"what can I click here\" or \"is there a save button\". It only reads; it cannot click or type.", schema: r#"{"type":"object","properties":{}}"# },
     Def { name: "volume_set", permission: Permission::Safe, description: "Set the speaker volume to an exact percent (0 to 100).", schema: r#"{"type":"object","properties":{"percent":{"type":"number","description":"0 to 100"}},"required":["percent"]}"# },
     Def { name: "volume_change", permission: Permission::Safe, description: "Make the speaker volume louder or quieter by an amount in percent points (positive = louder, negative = quieter). Use 10 when the user gives no amount.", schema: r#"{"type":"object","properties":{"delta":{"type":"number","description":"-100 to 100"}},"required":["delta"]}"# },
     Def { name: "mute", permission: Permission::Safe, description: "Mute (on = true) or unmute (on = false) the speakers.", schema: r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"# },
@@ -244,6 +245,11 @@ pub fn run_plain(name: &str, args: &Value) -> Outcome {
         // Music.
         "media" => media_action(text(args, "action").unwrap_or("")),
         // The selected text: copy it quietly (never in a terminal, where Ctrl+C could stop a program).
+        // The buttons and fields of the window in front (read only).
+        "screen_controls" => match crate::screencontrols::read_front() {
+            Ok(list) => good(list),
+            Err(why) => bad(why),
+        },
         "selected_text" => {
             if crate::windowsctl::front_is_terminal() {
                 return bad("The window in front is a terminal, and Ctrl+C there could stop a running program. Copy the text yourself, then ask again.");

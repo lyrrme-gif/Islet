@@ -122,6 +122,7 @@ mod appvolume;
 mod engineundo;
 // Window and desktop control (minimize, snap, lock ...) for the voice engine.
 mod windowsctl;
+mod screencontrols; // reads the names of the buttons of the window in front (engine tool screen_controls)
 mod fastpath;
 // Summarize what the PC is playing.
 mod listen;
