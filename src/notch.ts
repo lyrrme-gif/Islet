@@ -295,14 +295,30 @@ export function setClosedHeight(height: number): void {
   applyMode(state.mode);
 }
 
+// The extra size the tabs asked for, and the size the search page holds over it while it is open (null = no search).
+const wantedExtra = { w: 0, h: 0 };
+let searchExtra: { w: number; h: number } | null = null;
+// Write the extra size that counts now on the page root, and let the island glide to it.
+function writeExtra(): void {
+  const extra = searchExtra ?? wantedExtra; // the search wins while it is open
+  document.documentElement.style.setProperty("--notch-open-extra", `${extra.w}px`);
+  document.documentElement.style.setProperty("--notch-open-extra-h", `${extra.h}px`);
+  applyMode(state.mode);
+}
+// The search page takes its own size; null gives the tab its size back.
+export function setSearchExtra(extra: { w: number; h: number } | null): void {
+  searchExtra = extra;
+  writeExtra();
+}
+
 // Make the OPEN island wider (or normal again) by some extra pixels, on top of the open width setting. Only the Home tab uses it: when it holds many widgets it asks for more width. Example: setOpenExtraWidth(96) = 96 pixels wider, setOpenExtraWidth(0) = the normal width. The island glides to the new width.
 export function setOpenExtraWidth(extra: number): void {
   // Refuse numbers that make no sense (not a number, infinite, or below 0), with a clear message.
   if (!Number.isFinite(extra) || extra < 0) throw new Error(`setOpenExtraWidth needs 0 or more pixels, got ${extra}`);
   // Write the extra width on the page root. sizeOf (above) adds it to the open width, and tabs.css adds it to the width of the tab area.
-  document.documentElement.style.setProperty("--notch-open-extra", `${extra}px`);
+  wantedExtra.w = extra;
   // Write the size again: if the island is open it glides to the new width, otherwise nothing visible happens now (the next opening uses it).
-  applyMode(state.mode);
+  writeExtra();
 }
 
 // Make the OPEN island taller (or normal again) by some extra pixels, on top of the open height. Like setOpenExtraWidth, but for the height. Example: setOpenExtraHeight(70) = 70 pixels taller, setOpenExtraHeight(0) = the normal height. The island glides to the new height.
@@ -310,9 +326,9 @@ export function setOpenExtraHeight(extra: number): void {
   // Refuse numbers that make no sense (not a number, infinite, or below 0), with a clear message.
   if (!Number.isFinite(extra) || extra < 0) throw new Error(`setOpenExtraHeight needs 0 or more pixels, got ${extra}`);
   // Write the extra height on the page root. sizeOf adds it to the open height, and tabs.css adds it to the height of the tab area and moves the dock down.
-  document.documentElement.style.setProperty("--notch-open-extra-h", `${extra}px`);
+  wantedExtra.h = extra;
   // Write the size again: if the island is open it glides to the new height.
-  applyMode(state.mode);
+  writeExtra();
 }
 
 // Change how round the bottom corners of the OPEN island are. Example: setOpenRadius(40). sizeOf still keeps it from getting rounder than half the open size.

@@ -127,19 +127,25 @@ function syncApps(): void {
   layout = layout.filter((p) => !isApp(p.id) || pins.some((pin) => p.id === `app~${pin.uid}`));
   let changed = layout.length !== count;
   const m = metrics();
-  const under = usedHeight(layout.filter((p) => !isApp(p.id))); // the widgets' lowest edge
+
   for (const pin of pins) {
     const widget = appWidget(pin);
     paintPin(boxFor(widget), pin);
     if (layout.some((p) => p.id === widget.id)) continue;
     const place = { id: widget.id, x: 0, y: 0, w: APP_SIZE, h: APP_SIZE };
     const wide = Math.max(OPEN_SIZE.width - SIDE_PADDING, usedWidth(layout));
-    const rows = [under ? under + GAP : 0, ...layout.map((o) => o.y + o.h + gapBetween(o, widget))].filter((y) => y >= under && y + APP_SIZE <= m.maxH).sort((a, b) => a - b);
-    const columns = [0, ...layout.map((o) => o.x + o.w + gapBetween(o, widget))].filter((x) => x + APP_SIZE <= wide).sort((a, b) => a - b);
+    const tall = Math.max(m.baseH, usedHeight(layout)); // the height Home has now
+    // Every place beside or under something, inside the given width and height, top row first.
+    const spots = (w: number, h: number): { x: number; y: number }[] => {
+      const rows = [0, ...layout.map((o) => o.y + o.h + gapBetween(o, widget))].filter((y) => y + APP_SIZE <= h).sort((a, b) => a - b);
+      const columns = [0, ...layout.map((o) => o.x + o.w + gapBetween(o, widget))].filter((x) => x + APP_SIZE <= w).sort((a, b) => a - b);
+      return rows.flatMap((y) => columns.map((x) => ({ x, y })));
+    };
     const drop = takeDrop(pin.uid!); // was it dragged out of a folder?
     const corner = drop && grid?.getBoundingClientRect(); // tile places are counted from here
     const wished = drop && corner ? [{ x: Math.max(0, Math.min(wide - APP_SIZE, Math.round(drop.x - corner.left - APP_SIZE / 2))), y: Math.max(0, Math.min(m.maxH - APP_SIZE, Math.round(drop.y - corner.top - APP_SIZE / 2))) }] : []; // the spot under the pointer, tried first
-    const free = [...wished, ...rows.flatMap((y) => columns.map((x) => ({ x, y })))].find((at) => !layout.some((o) => overlaps({ ...place, ...at }, o)));
+    // A gap first, then wider; taller only when nothing else is left.
+    const free = [...wished, ...spots(wide, tall), ...spots(m.maxW, tall), ...spots(wide, m.maxH)].find((at) => !layout.some((o) => overlaps({ ...place, ...at }, o)));
     if (free) { layout.push(Object.assign(place, free)); changed = true; } // no room at all: it waits
   }
   if (changed && !editing) saveLayout(layout); // keep the new places

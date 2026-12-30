@@ -26,7 +26,7 @@ pub fn shortcut_open(target: String) -> Result<String, String> {
 }
 
 // The real icon of an app or file as a PNG data URL, for the edge dock buttons (None = Windows has no icon for it, for example a folder or a web link: the page then shows a letter). Same lookup as the notification icons (icon.rs).
-#[tauri::command]
+#[tauri::command(async)] // async = runs beside the window, so the island does not freeze while Windows looks
 pub fn shortcut_icon(target: String, large: Option<bool>) -> Option<String> { // large = the sharpest picture, for the pinned apps
     // The shell's icon lookup needs COM started on this thread.
     crate::icon::init_com();

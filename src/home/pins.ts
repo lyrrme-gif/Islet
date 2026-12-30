@@ -11,13 +11,22 @@ export const APP_SIZE = 79; // one tile on Home, in pixels (same as pins.css): t
 // Every installed app, asked once.
 let installed: Promise<App[]> | null = null;
 const allApps = (): Promise<App[]> => (installed ??= invoke<[string, string][]>("list_apps").then((list) => list.map(([name, target]) => ({ target, name }))).catch(() => { installed = null; return []; }));
+// Only a few icons are fetched at the same time, so the island stays smooth.
+let running = 0;
+const waiting: (() => void)[] = [];
+const queued = <T>(job: () => Promise<T>): Promise<T> => new Promise((done) => {
+  const start = (): void => { running++; void job().then(done).finally(() => { running--; waiting.shift()?.(); }); }; // finished: the next one starts
+  if (running < 4) start(); else waiting.push(start);
+});
 // Icons are asked once each.
 const icons = new Map<string, Promise<string | null>>();
 function picture(app: App, size: number): HTMLElement { // size = the pixels the icon covers
   const face = document.createElement("i"); // the icon's box
   face.textContent = app.name.charAt(0).toUpperCase(); // the first letter until the icon is here
-  let icon = icons.get(app.target); // already asked?
-  if (!icon) icons.set(app.target, (icon = invoke<string | null>("shortcut_icon", { target: app.target, large: true }).catch(() => null)));
+  const large = size > 48; // only the big Home tile needs the 256 pixel picture; the small one is much quicker
+  const key = `${app.target}|${large}`;
+  let icon = icons.get(key); // already asked?
+  if (!icon) icons.set(key, (icon = queued(() => invoke<string | null>("shortcut_icon", { target: app.target, large })).catch(() => null)));
   void icon.then(async (big) => { if (big) face.replaceChildren(Object.assign(new Image(), { src: await shrink(big, size), draggable: false })); }).catch(() => {}); // swap the letter for the icon, shrunk smoothly to its exact size
   return face;
 }

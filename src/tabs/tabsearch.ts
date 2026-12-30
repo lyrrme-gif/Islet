@@ -2,6 +2,9 @@
 import type { Tab } from "./tabs"; // what a tab is
 import { findApps } from "../home/pins"; // the installed apps
 import { state } from "../state"; // which tab is on screen, and is the island open
+import { setSearchExtra } from "../notch"; // the search page's own island size
+
+const PAGE = { w: 140, h: 60 }; // the search page is this much bigger than the normal island, whatever tab you came from
 
 const KEY = "islet.unpinnedTabs"; // the tabs that are NOT pinned (so a new tab starts pinned)
 const RECENT = "islet.recentTabs"; // the tabs opened lately, newest first
@@ -41,7 +44,7 @@ export function initTabSearch(area: HTMLElement, tabs: Tab[], buttons: Map<strin
   // Nothing typed: the tabs opened lately (all others until there are some). Typed: every tab whose name holds the words.
   const paint = (): void => {
     const words = input.value.trim().toLowerCase();
-    const others = tabs.filter((tab) => isOn(tab.id) && tab.id !== state.tab);
+    const others = tabs.filter((tab) => isOn(tab.id)); // all of them: the search belongs to no tab
     const recent = saved(RECENT).flatMap((id) => others.filter((tab) => tab.id === id));
     const found = words ? tabs.filter((tab) => isOn(tab.id) && tab.label.toLowerCase().includes(words)) : recent.length ? recent : others;
     panel.replaceChildren(...found.map((tab) => {
@@ -61,10 +64,14 @@ export function initTabSearch(area: HTMLElement, tabs: Tab[], buttons: Map<strin
     });
     else if (!found.length) panel.textContent = "No other tab";
   };
-  // Show the panel over the page.
-  const show = (): void => { panel.hidden = false; area.dataset.finding = "on"; paint(); };
+  // The island grows only after the mouse button is let go: growing while it is held moves the pill from under the pointer, and that click then closes the island.
+  let pressing = false; // the pill is being pressed right now
+  bar.addEventListener("pointerdown", () => { pressing = true; });
+  window.addEventListener("pointerup", () => { if (!pressing) return; setTimeout(() => { pressing = false; if (!panel.hidden) setSearchExtra(PAGE); }); }); // after the click has happened
+  // Open the search page.
+  const show = (): void => { panel.hidden = false; area.dataset.finding = "on"; if (!pressing) setSearchExtra(PAGE); paint(); };
   // Put everything back.
-  const close = (): void => { panel.hidden = true; delete area.dataset.finding; input.value = ""; input.blur(); };
+  const close = (): void => { if (!panel.hidden) setSearchExtra(null); panel.hidden = true; delete area.dataset.finding; input.value = ""; input.blur(); };
 
   input.addEventListener("focus", show);
   input.addEventListener("input", show);

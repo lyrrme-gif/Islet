@@ -10,6 +10,9 @@
 .tabfind-panel[hidden] { display: none; }
 /* While searching, the page behind is hidden. */
 #tab-area[data-finding="on"] .tab-view { visibility: hidden; }
+/* The search is its own page: no tab is lit, and the tab's own top right button steps aside. */
+#tab-area[data-finding="on"] .dock-pill { visibility: hidden; }
+#tab-area[data-finding="on"] .topbar-side > :not(:last-child) { display: none; } /* the last one is Settings */
 /* One suggested tab. */
 .tabfind-go { border: 0; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 14px; background: rgb(255 255 255 / 0.08); color: #fff; font: inherit; }
 .tabfind-go:is(:hover, :focus-visible) { background: rgb(255 255 255 / 0.18); }
