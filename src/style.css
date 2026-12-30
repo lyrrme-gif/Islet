@@ -1798,3 +1798,5 @@ html[data-gameclear="true"] #app:has(> #notch:not([data-mode="open"])) :is(.gm-l
 html[data-gameclear="true"] #app:has(> #notch:not([data-mode="open"])) :is(#black-swell, #glass) {
   opacity: 0;
 }
+/* The island page never scrolls: it is exactly the screen, so nothing may add a scroll bar (only this page has the side layer, Settings still scrolls). */
+html:has(#side-layer), html:has(#side-layer) body { overflow: hidden; }

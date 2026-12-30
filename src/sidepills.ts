@@ -12,6 +12,8 @@ export type SidePill = { id: string; element: HTMLElement; width: number; height
 export const SIDE_HEIGHT = 26;
 // The empty space between the main pill and a side pill, in pixels.
 const GAP = 8;
+// How close a pill may come to the screen's side edge.
+const EDGE = 6;
 // The pills line up with this much of the island's top, so beside an open (tall) island they sit at the top, not half way down.
 const TOP_ROW = 40;
 // How many frames in a row nothing may move before we stop watching the island (it has landed).
@@ -58,6 +60,29 @@ function layout(): boolean {
   // Where the next pill on each side starts: the right ones line up outward from the main pill's right edge, the left ones from its left edge (so any number of pills fits).
   let rightEdge = rect.right;
   let leftEdge = rect.left;
+  let underEdge = rect.right - 24; // where the next pill in the row UNDER the island ends
+  let underTop = rect.bottom + GAP; // that row's top (a full row starts another one below)
+  // Find the place for one pill: beside the island on its own side, else on the other side, else (a very wide island) in a row under it. Nothing ever leaves the screen.
+  const place = (width: number, height: number, preferRight: boolean): { left: number; top: number } => {
+    const fitsRight = rightEdge + GAP + width <= window.innerWidth - EDGE;
+    const fitsLeft = leftEdge - GAP - width >= EDGE;
+    if (!fitsRight && !fitsLeft) {
+      if (underEdge - width < EDGE) { // this row is full
+        underEdge = rect.right - 24;
+        underTop += SIDE_HEIGHT + GAP;
+      }
+      const left = underEdge - width;
+      underEdge = left - GAP;
+      return { left, top: underTop };
+    }
+    const onRight = preferRight ? fitsRight : !fitsLeft;
+    const left = onRight ? rightEdge + GAP : leftEdge - GAP - width;
+    // The next pill on this side goes beyond this one.
+    if (onRight) rightEdge = left + width;
+    else leftEdge = left;
+    // Centre it up and down on the main pill (or on the top row of a tall island).
+    return { left, top: rect.top + (Math.min(rect.height, TOP_ROW) - height) / 2 };
+  };
   // Go through the order: index 0 = first right, index 1 = first left, index 2 = second right, and so on (right, left, right, left ...).
   order.forEach((id, index) => {
     // The pill's box.
@@ -67,14 +92,8 @@ function layout(): boolean {
     // Its width and height (written when it was set; the height is the usual one when the activity asked for none).
     const width = parseFloat(box.dataset.w ?? "0");
     const height = parseFloat(box.dataset.h ?? String(SIDE_HEIGHT));
-    // Even index = right side, odd index = left side. A right pill starts after the last right pill's edge; a left pill ends before the last left pill's edge.
-    const onRight = index % 2 === 0;
-    const left = onRight ? rightEdge + GAP : leftEdge - GAP - width;
-    // The next pill on this side goes beyond this one.
-    if (onRight) rightEdge = left + width;
-    else leftEdge = left;
-    // Centre it up and down on the main pill (or on the top row of a tall island).
-    const top = rect.top + (Math.min(rect.height, TOP_ROW) - height) / 2;
+    // Even index = right side, odd index = left side.
+    const { left, top } = place(width, height, index % 2 === 0);
     // Write the place (left and top, not a transform, so the edges stay sharp).
     box.style.left = `${left.toFixed(2)}px`;
     box.style.top = `${top.toFixed(2)}px`;
@@ -90,10 +109,7 @@ function layout(): boolean {
     // Its size (written by shortcuts.ts).
     const width = parseFloat(group.dataset.w ?? "0");
     const height = parseFloat(group.dataset.h ?? String(SIDE_HEIGHT));
-    // The right group starts after the right edge so far, the left group ends before the left edge so far.
-    const onRight = group === shortcutRight;
-    const left = onRight ? rightEdge + GAP : leftEdge - GAP - width;
-    const top = rect.top + (Math.min(rect.height, TOP_ROW) - height) / 2;
+    const { left, top } = place(width, height, group === shortcutRight);
     group.style.left = `${left.toFixed(2)}px`;
     group.style.top = `${top.toFixed(2)}px`;
     text += `|s${left.toFixed(1)},${top.toFixed(1)},${width},${height}`;
