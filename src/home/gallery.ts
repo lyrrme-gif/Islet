@@ -4,6 +4,7 @@
 import { type SizeId, type Widget } from "./widgets";
 // The check picture of the top bar's Done button, so both Done buttons look the same.
 import { DONE_ICON } from "../tabs/tabs";
+import { isPlain } from "./modes"; // photo, cat and dog
 
 // What home.ts has to give the gallery.
 export type GalleryHost = {
@@ -28,6 +29,8 @@ const GROUPS: Record<string, string[]> = {
 // The group on show (it stays while the app runs).
 let group = "Time";
 const size: SizeId = "medium"; // every preview and new widget starts here, then resizes freely
+// Photo, Cat, Dog, Prayer, Weather sentence and Flip clock are the exception: they are shown (and placed) big.
+const sizeOf = (widget: Widget): SizeId => (isPlain(widget.id) || ["prayer", "weathersay", "flipclock"].includes(widget.id) ? "big" : size);
 // The previews that run now, so they can be stopped.
 let running: Widget[] = [];
 
@@ -77,22 +80,22 @@ export function drawGallery(box: HTMLElement, host: GalleryHost): void {
   const started: Widget[] = [];
   for (const widget of list) {
     const placed = host.isPlaced(widget.id);
-    const wanted = host.size(widget, size);
+    const wanted = host.size(widget, sizeOf(widget));
     // The frame looks like a real tile, so the widget's own CSS works in it.
     const frame = el("div", "home-tile gal-frame");
-    frame.dataset.size = size;
+    frame.dataset.size = sizeOf(widget);
     frame.style.width = `${wanted.w}px`;
     frame.style.height = `${wanted.h}px`;
     if (placed) {
       // Its real box is on Home, so show a still copy of it.
       const copy = host.tileBox(widget.id)?.cloneNode(true) as HTMLElement | undefined;
       if (copy) {
-        copy.dataset.size = size;
+        copy.dataset.size = sizeOf(widget);
         frame.append(copy);
       }
     } else {
       const live = host.liveBox(widget);
-      live.dataset.size = size;
+      live.dataset.size = sizeOf(widget);
       frame.append(live);
       started.push(widget);
     }
@@ -106,7 +109,7 @@ export function drawGallery(box: HTMLElement, host: GalleryHost): void {
     // Take this widget in the hand (not when it is on Home already).
     const pick = (at?: { x: number; y: number }): void => {
       if (host.isPlaced(widget.id)) return;
-      if (host.fits(widget, size)) return host.pick(widget, size, at);
+      if (host.fits(widget, sizeOf(widget))) return host.pick(widget, sizeOf(widget), at);
       // No room: stay in the gallery, shake the card and say so in place of its name.
       const name = card.querySelector(".gal-name") as HTMLElement;
       delete card.dataset.full;

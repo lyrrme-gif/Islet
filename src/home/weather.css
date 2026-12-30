@@ -1,43 +1,69 @@
-/* weather.css: the SKY look of the Weather widget (src/home/weather.ts). small = sun and temperature, medium = "Day" / "Night", the sky words and the temperature over a sun behind a hill, big = the forecast: big temperature, high / low and the next hours. The sun and the hill are gradients, so their edges are soft. */
+/* weather.css: the Weather widget (src/home/weather.ts), drawn like the user's pictures. Two looks only, LIGHT (sky colours) and DARK (near black), no glass. Every size is the same scene: "Day" / "Night", the sky words, the temperature and a sun (or moon) behind a frosted hill. */
 
-/* The box fills the tile and takes its round corners. A click asks for new weather. */
-.wwx { position: relative; height: 100%; box-sizing: border-box; border-radius: inherit; overflow: hidden; font-family: system-ui, "Segoe UI", sans-serif; color: #fff; cursor: pointer; }
+/* The box fills the tile and takes its round corners. LIGHT is the base: a sky from blue-violet to peach. A click asks for new weather. */
+.wwx { position: relative; height: 100%; box-sizing: border-box; border-radius: inherit; overflow: hidden; font-family: system-ui, "Segoe UI", sans-serif; color: #fff; cursor: pointer; font-variant-numeric: tabular-nums; }
+/* The light sky. "html" and the doubled class make it win over the see-through rule of modes.css. */
+html .wwx.wwx { background: linear-gradient(180deg, #8d9be0, #bfa3c4 45%, #eda893) !important; }
+/* The dark card: flat near black. */
+html .wwx.wwx[data-look="dark"] { background: #151518 !important; }
+/* At night the light sky is a deeper blue. */
+html .wwx.wwx[data-night="true"]:not([data-look="dark"]) { background: linear-gradient(180deg, #4c5ca8, #a995cc) !important; }
 
-/* The sun: a warm ball with a soft rim and a soft glow. */
-.wwx-sun { position: absolute; width: 62cqmin; height: 62cqmin; left: 50%; top: 34%; translate: -50% 0; background: radial-gradient(closest-side, #ff5a1f 0 56%, #ff2d0a 62%, rgb(255 60 20 / 0.35) 68%, transparent 100%); }
-/* At night it is a pale moon. */
-.wwx[data-night="true"] .wwx-sun { background: radial-gradient(closest-side, #f2f4ff 0 46%, #cfd6f5 54%, rgb(190 200 255 / 0.25) 60%, transparent 100%); }
+/* The sun: a red-orange ball with a thin soft glow. Its middle is placed by left / top. */
+.wwx-sun { position: absolute; width: 55cqmin; height: 55cqmin; left: 58%; top: 45%; translate: -50% -50%; background: radial-gradient(closest-side, #ff4a0c 0 56%, #ff2a05 61%, rgb(255 60 20 / 0.3) 66%, transparent 100%); }
+/* At night it is a white moon, as big as the sun. */
+.wwx[data-night="true"] .wwx-sun { background: radial-gradient(closest-side, #fff 0 56%, #e8ecff 62%, rgb(200 210 255 / 0.25) 68%, transparent 100%); }
 
-/* The hill: the top of a very large see-through circle, so the sun shows faintly through it. */
-.wwx-hill { position: absolute; width: 190%; aspect-ratio: 1; left: -45%; top: 66%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.25) 0 98.6%, rgb(255 255 255 / 0.28) 99.3%, transparent 100%); }
+/* The hill: the top of a very large circle. It blurs what is behind it, so the sun shows softly through. */
+.wwx-hill { position: absolute; width: 135%; aspect-ratio: 1; left: -12%; top: 47%; border-radius: 50%; background: rgb(176 134 128 / 0.6); box-shadow: inset 0 1.5px 1px rgb(255 214 190 / 0.7); backdrop-filter: blur(5px); }
+/* Dark: a grey see-through hill with a fine rim. */
+.wwx[data-look="dark"] .wwx-hill { width: 180%; left: -50%; background: rgb(255 255 255 / 0.09); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.22); }
+/* Night: the hill is a little blue. */
+.wwx[data-night="true"] .wwx-hill { width: 140%; left: -15%; top: 50%; background: rgb(130 145 200 / 0.3); }
 
 /* "Day" or "Night", top left. */
 .wwx-day { position: absolute; left: 11px; top: 8px; font-size: 14cqmin; font-weight: 700; }
+/* The word itself. */
 .wwx-day::before { content: "Day"; }
+/* The night word. */
 .wwx[data-night="true"] .wwx-day::before { content: "Night"; }
 
-/* The texts lie over the picture: the temperature top right, the sky words under "Day". */
+/* The texts lie over the picture. */
 .wwx-info, .wwx-text { position: static; }
-.wwx-temp { position: absolute; right: 11px; top: 8px; font-size: 14cqmin; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* The temperature, top right. */
+.wwx-temp { position: absolute; right: 11px; top: 8px; font-size: 14cqmin; font-weight: 700; }
+/* The sky words under "Day". */
 .wwx-cond { position: absolute; left: 11px; top: calc(10px + 17cqmin); right: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: max(9px, 8cqmin); font-weight: 600; opacity: 0.85; }
+/* Parts this look does not use. */
 .wwx-icon, .wwx-city, .wwx-range, .wwx-hours { display: none; }
 
 /* SMALL: only the temperature over the picture. */
 .wwx[data-size="small"] .wwx-day, .wwx[data-size="small"] .wwx-cond { display: none; }
+/* It sits in the middle. */
 .wwx[data-size="small"] .wwx-temp { left: 0; right: 0; text-align: center; font-size: 22cqmin; }
+
+/* BIG light: a low flat hill, the sun just rising over it. */
+.wwx[data-size="big"] .wwx-hill { width: 140%; left: -16%; top: 70%; }
+/* Its sun. */
+.wwx[data-size="big"] .wwx-sun { left: 58%; top: 73%; }
+/* BIG dark: a very wide hill and the sun on the left. */
+.wwx[data-size="big"][data-look="dark"] .wwx-hill { width: 245%; left: -82%; top: 42%; }
+/* Its sun. */
+.wwx[data-size="big"][data-look="dark"] .wwx-sun { left: 19%; top: 59%; }
+/* Dark medium: the sun a little more right and lower. */
+.wwx[data-size="medium"][data-look="dark"] .wwx-sun { left: 64%; top: 57%; }
+/* The moon sits ON the hill's edge, half behind it, never alone in the sky. The hill differs per size and look, so the moon does too. */
+.wwx[data-size][data-look][data-night="true"] .wwx-sun { left: 20%; top: 59%; }
+/* BIG light: its hill is low and narrow at the sides, so the moon is lower and further in. */
+.wwx[data-size="big"][data-look="light"][data-night="true"] .wwx-sun { left: 25%; top: 82%; }
+/* BIG dark: its hill is very wide, so the edge is higher. */
+.wwx[data-size="big"][data-look="dark"][data-night="true"] .wwx-sun { left: 13%; top: 48%; }
 
 /* No weather yet: no "Day" word, and the city line says what is going on. */
 .wwx[data-state="empty"] .wwx-day { display: none; }
+/* The message line. */
 .wwx[data-state="empty"] .wwx-city { display: block; position: absolute; left: 11px; bottom: 8px; font-size: 11px; }
 
-/* BIG: the forecast. No hill, a small sun top right. */
-.wwx[data-size="big"] .wwx-hill, .wwx[data-size="big"] .wwx-day, .wwx[data-size="big"] .wwx-cond { display: none; }
-.wwx[data-size="big"] .wwx-sun { width: 34cqmin; height: 34cqmin; left: auto; right: 8px; top: 6px; translate: none; }
-.wwx[data-size="big"] .wwx-temp { left: 13px; right: auto; font-size: 24cqmin; line-height: 1.1; }
-.wwx[data-size="big"] .wwx-range { display: block; position: absolute; left: 13px; top: calc(9px + 28cqmin); font-size: 10px; white-space: pre; opacity: 0.75; }
-.wwx[data-size="big"] .wwx-hours { display: flex; justify-content: space-between; position: absolute; left: 13px; right: 13px; bottom: 8px; }
-/* One hour: its name, its picture and its temperature, stacked. */
-.wwx-hour { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; }
-.wwx-hour i { width: 16cqmin; height: 16cqmin; }
-.wwx-hour i svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 0.5px rgb(255 255 255 / 0.6)); }
-.wwx-hour b { opacity: 0.6; font-weight: 500; }
+/* The Prayer widget (islandwidgets.ts) is the same scene: its own words go where "Day" and the degrees are. */
+.wwx.wpr { cursor: default; } /* a click does nothing on it */
+.wwx.wpr .wwx-day::before { content: none; } /* the prayer's name is written by the code instead of "Day" / "Night" */

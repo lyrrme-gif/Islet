@@ -1,4 +1,4 @@
-// weather.ts: the WEATHER WIDGET of the Home tab (a widget only, there is no Weather tab). It shows the weather of one city: a picture, the temperature, the city, the condition and today's high and low. Three looks (home.ts writes the size name on the box as data-size, weather.css shows the right parts): small (1 x 1: picture and temperature), medium (2 x 2: city, picture, temperature, condition, high and low) and big (3 x 2: the same, and the next hours in a row under it). The data comes from Open-Meteo (free, no key), the same service Lyra uses, asked straight from the page. The answer is kept 15 minutes, and also saved, so the widget is never empty at start. Settings (Settings > Home): the city (empty = found by the internet address, like Lyra) and Celsius / Fahrenheit.
+// weather.ts: the WEATHER WIDGET of the Home tab (a widget only, there is no Weather tab). It shows the weather of one city: a picture, the temperature, the city, the condition and today's high and low. Every size shows the same scene (weather.css): "Day" or "Night", the sky words, the temperature and a sun or moon behind a hill; small (1 x 1) shows only the temperature over it, medium (2 x 2) is the square one, big (3 x 2) the wide one. The data comes from Open-Meteo (free, no key), the same service Lyra uses, asked straight from the page. The answer is kept 15 minutes, and also saved, so the widget is never empty at start. Settings (Settings > Home): the city (empty = found by the internet address, like Lyra) and Celsius / Fahrenheit.
 
 // Bring in the Widget type, so the checker knows what a Home widget must have.
 import type { Widget } from "./widgets";
@@ -259,7 +259,7 @@ export const weatherWidget: Widget = {
   id: "weather",
   // The name people read.
   label: "Weather",
-  // The three sizes on the Home grid (columns x rows): small 1 x 1 (picture and temperature), medium 2 x 2 (city, temperature, condition, high and low), big 3 x 2 (and the next hours).
+  // The three sizes on the Home grid (columns x rows): small 1 x 1 (temperature over the scene), medium 2 x 2 (square scene), big 3 x 2 (wide scene).
   sizes: [
     { id: "small", cols: 1, rows: 1 },
     { id: "medium", cols: 2, rows: 2 },

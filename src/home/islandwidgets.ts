@@ -4,7 +4,6 @@ import { invoke } from "@tauri-apps/api/core";
 // What a widget is.
 import type { Widget } from "./widgets";
 import { readPrayers } from "../engineTools/prayer"; // where the prayer times come from
-import { SKIES } from "../engineTools/views"; // the sky colour of each prayer
 import { getSetting } from "../settingsStore"; // the city and the method
 import { shrink } from "../appIcon"; // makes a small smooth copy of an icon
 
@@ -53,31 +52,26 @@ function paintPrayer(): void {
   }
   const find = (cls: string): HTMLElement => prayerBox.querySelector<HTMLElement>(cls)!;
   if (!prayers) {
-    find(".iw-count").textContent = "\u2026";
-    find(".iw-sub").textContent = prayerBusy ? "Getting the times" : "No times yet";
+    prayerBox.dataset.state = "empty"; // no name yet
+    find(".wwx-temp").textContent = "\u2026";
+    find(".wwx-city").textContent = prayerBusy ? "Getting the times" : "No times yet";
     return;
   }
   const { shown, next } = prayers;
   const at = shown.findIndex((p) => p.name === next.name);
   const seconds = Math.max(0, Math.round((next.at - Date.now()) / 1000));
   const hours = Math.floor(seconds / 3600);
-  // Minutes of the day from "HH:MM", to know how long the whole wait is.
-  const minutes = (text: string): number => Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5));
-  const whole = ((minutes(next.text) - minutes(shown[(at + 4) % 5].text) + 1440) % 1440) * 60;
-  prayerBox.style.setProperty("--sky", SKIES[at]);
-  // The part of the wait that has passed, and from it the place of the light on the line.
-  const part = Math.max(0, Math.min(1, 1 - seconds / whole));
-  const from = at === 0 ? 0 : (at - 0.5) * 20;
-  prayerBox.style.setProperty("--now", `${from + ((at + 0.5) * 20 - from) * part}%`);
-  find(".iw-count").textContent = hours ? `${hours}h ${Math.floor(seconds / 60) % 60}m` : `${Math.floor(seconds / 60)} min`;
-  find(".iw-sub").textContent = `${next.name} ${next.text}`;
-  // One dot per prayer: past ones dim, the next one glows.
-  prayerBox.querySelectorAll<HTMLElement>(".iw-dots i").forEach((dot, i) => {
-    dot.style.setProperty("--sky", SKIES[i]);
-    dot.className = i === at ? "next" : i < at ? "past" : "";
-  });
+  prayerBox.dataset.state = "ok"; // there are times
+  prayerBox.dataset.night = String(at === 0 || at === 4); // waiting for Fajr or Isha: it is dark outside, so the moon
+  find(".wwx-day").textContent = next.name; // where the weather says "Day"
+  find(".wwx-temp").textContent = hours ? `${hours}h ${Math.floor(seconds / 60) % 60}m` : `${Math.floor(seconds / 60)} min`; // the time left, where the degrees are
+  find(".wwx-cond").textContent = next.text; // the clock time of the prayer
 }
-export const prayerWidget = widget("prayer", "Prayer", () => (prayerBox = el("div", "iw iw-prayer", `<strong class="iw-count">\u2026</strong><span class="iw-sub"></span><div class="iw-line"><i class="iw-lit"></i><i class="iw-orb"></i></div><div class="iw-dots"><i></i><i></i><i></i><i></i><i></i></div>`)), 1000, () => paintPrayer());
+// It is drawn like the Weather widget (weather.css), and has the same sizes.
+export const prayerWidget: Widget = {
+  ...widget("prayer", "Prayer", () => (prayerBox = el("div", "wwx wpr", `<i class="wwx-sun"></i><i class="wwx-hill"></i><div class="wwx-day"></div><div class="wwx-temp"></div><div class="wwx-cond"></div><div class="wwx-city"></div>`)), 1000, () => paintPrayer()),
+  sizes: [{ id: "small", cols: 1, rows: 1 }, { id: "medium", cols: 2, rows: 2 }, { id: "big", cols: 3, rows: 2 }],
+};
 
 // ---- Top apps: who holds the most memory (icon, name, size) ----
 let appsBox: HTMLElement; // the tile

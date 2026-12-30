@@ -36,7 +36,7 @@ import { OPEN_SIZE } from "../settings";
 // Every widget that exists, in the order they are shown on the shelf.
 // The newest features' widgets, and the tidy-up after a drag.
 import { tidy } from "./tidy";
-import { endLooks, lookOf, nextLook, paintMode } from "./modes"; // glass / dark / light per widget
+import { endLooks, isPlain, lookOf, nextLook, paintMode } from "./modes"; // glass / dark / light per widget
 // The widgets that go with the newest island cards.
 import { appsWidget, prayerWidget } from "./islandwidgets";
 import { monthDotsWidget } from "./monthdots"; // Month dots
@@ -654,7 +654,7 @@ function render(): void {
       look.setAttribute("aria-label", `Change the look of ${widget.label}`);
       look.addEventListener("click", () => { nextLook(widget.id); render(); });
       look.addEventListener("pointerdown", (e) => e.stopPropagation()); // the press must not start a drag
-      tile.appendChild(look);
+      if (!isPlain(widget.id)) tile.appendChild(look); // photo, cat and dog have no looks
       // One resize handle, in the bottom-right corner (width and height together).
       tile.appendChild(makeHandle("home-resize-c", "xy", place, widget, tile));
       // Pressing anywhere else on the tile starts a drag.

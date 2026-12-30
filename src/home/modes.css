@@ -14,14 +14,21 @@
 .home-tile[data-look="light"][data-widget="network"] { --top: #45bfae; --low: #3a86c0; }
 .home-tile[data-look="light"][data-widget="apps"] { --top: #7689ea; --low: #a574d2; }
 .home-tile[data-look="light"][data-widget="monthdots"] { --top: #ee7f7a; --low: #c35c98; }
-.home-tile[data-look="light"][data-widget="say"] { --top: #559fe0; --low: #5cc2b6; }
-.home-tile[data-look="light"]:is([data-widget="pet"], [data-widget="dog"]) { --top: #ffc06c; --low: #f58670; }
+/* Weather sentence in LIGHT, the Apple way: a white card, near-black facts, grey joining words, no shine. */
+.home .home-tile:has(> .fun-say[data-look="light"]) { background: #fff; border-color: transparent; }
+.home .home-tile:has(> .fun-say[data-look="light"])::after { display: none; }
+.home .home-tile > .fun-say[data-look="light"] { color: #1c1c1e; }
+.home .home-tile > .fun-say[data-look="light"] span { color: #8a8a8e; opacity: 1; }
+/* Photo, Cat and Dog: no card, no glass, no theme, on Home, in edit mode and in the gallery. */
+.home .home-tile:has(> .pix, > .fun-photo) { background: transparent; border-color: transparent; box-shadow: none; }
+.home .home-tile:has(> .pix, > .fun-photo)::after { display: none; }
 /* The widget's own box lets the card's colours through, and its bright colour becomes white (it would vanish on the colours). */
 .home-tile[data-look="light"] > [data-look] { background: transparent !important; --accent: #fff; --sky: #fff; }
 
-/* The weather in the light look: a solid rounded hill with a warm rim, as in the user's picture. At night the sky is a deeper blue. */
-.home-tile[data-look="light"] .wwx-hill { background: radial-gradient(closest-side, #9a7480 0 96%, #c98a78 98.6%, #ffc3a0 99.3%, transparent 100%); }
-.home-tile[data-look="light"]:has(.wwx[data-night="true"]) { --top: #5566b8; --low: #a995cc; }
+/* Weather and Prayer paint their own sky, hill and sun in both looks (weather.css): no card and no shine behind, also in the gallery. */
+.home-tile[data-widget="weather"][data-look] { background: transparent; border-color: transparent; }
+.home .home-tile:has(> .wwx) { background: transparent; border-color: transparent; }
+.home .home-tile:has(> .wwx)::after { display: none; }
 
 /* The look button (edit mode): top-left corner, a small circle painted like the look it shows. */
 .home-look { position: absolute; top: 4px; left: 4px; z-index: 3; width: 18px; height: 18px; padding: 0; cursor: pointer; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 2px rgb(0 0 0 / 0.7); }

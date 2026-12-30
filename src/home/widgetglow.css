@@ -1,5 +1,5 @@
 /* widgetglow.css: the Home widgets that have a matching island card (views.css) in the same style: near-black, big glowing numbers, thin lit lines. Loaded after their own files, so it wins. */
-.home-tile :is(.iw, .ai-pc, .ai-speed, .wwx, .wbt, .wtd) { --glow: linear-gradient(90deg, #22b8ff, #3d6bff 55%, #8a4dff); border-radius: inherit; background: #08080b; box-shadow: 0 0 0.5px #08080b; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; } /* one dark surface for all of them */
+.home-tile :is(.iw, .ai-pc, .ai-speed, .wbt, .wtd) { --glow: linear-gradient(90deg, #22b8ff, #3d6bff 55%, #8a4dff); border-radius: inherit; background: #08080b; box-shadow: 0 0 0.5px #08080b; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; } /* one dark surface for all of them */
 /* Prayer */
 .home-tile .iw-prayer { gap: 0; padding: 6px 12px; } /* countdown, words, line */
 .home-tile .iw-count { font-size: min(32cqh, 18cqw); font-weight: 700; text-shadow: 0 0 16px color-mix(in srgb, var(--sky, #8b8cff) 85%, transparent); } /* the glowing countdown */
@@ -24,12 +24,6 @@
 .home-tile .ai-speed .ai-big { text-shadow: 0 0 18px rgb(90 140 255 / 0.85); } /* glowing number */
 .home-tile .ai-speed::after { content: ""; flex: none; width: 70%; height: 4px; margin-top: 3px; border-radius: 2px; background: var(--glow); box-shadow: 0 0 9px #3d6bff; } /* the lit bar */
 .home-tile .ai-speed[data-busy="on"]::after { animation: ai-pulse 1s ease-in-out infinite alternate; } /* blinks while testing */
-/* Weather */
-.home-tile .wwx .wwx-icon svg { filter: drop-shadow(0 0 7px rgb(108 196 255 / 0.65)); } /* glowing picture */
-.home-tile .wwx .wwx-temp { text-shadow: 0 0 18px rgb(90 140 255 / 0.75); } /* glowing temperature */
-.home-tile .wwx .wwx-city { color: #6cc4ff; } /* the city in colour */
-.home-tile .wwx :is(.wwx-cond, .wwx-range) { color: #8e8e97; } /* grey details */
-.home-tile .wwx .wwx-hours { background: none; padding: 7px 0 0; border-radius: 0; border-top: 2px solid #1d3566; } /* a blue line over the hours, no box */
 /* Battery */
 .home-tile .wbt-row { --wbt-tone: var(--glow); } /* blue to violet */
 .home-tile .wbt-row[data-state="charging"] { --wbt-tone: #34d158; } /* green while charging */
