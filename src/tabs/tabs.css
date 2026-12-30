@@ -70,7 +70,8 @@
 .topbar-side .dock-item[hidden] {
   display: none;
 }
-/* While pointing at a button of the right end: brighter. */
+/* While pointing at a button of either end: brighter. The chosen tab is left out, because the lighter pill already sits behind it. */
+.topbar-tabs .dock-item:not([data-active="true"]):hover,
 .topbar-side .dock-item:hover,
 .topbar-edit .dock-item:hover {
   background: rgb(255 255 255 / 0.18);
