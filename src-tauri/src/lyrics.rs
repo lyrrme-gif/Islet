@@ -820,25 +820,21 @@ fn without_intro(lyrics: &mut Lyrics, key: &str) {
 // The music note shown while only instruments play.
 const NOTE: &str = "\u{266a}";
 
-// Puts a music note line wherever nobody sings: the intro, blank lines, long breaks, after the last line, and fully instrumental songs.
+// Puts a music note line wherever nobody sings: blank lines, long breaks, after the last line, and fully instrumental songs.
 fn with_notes(lyrics: &mut Lyrics) {
     // A note line that starts at the given time.
     let note = |t: i64| Line { t, text: NOTE.to_string(), words: None };
-    // A song with no singing at all: one note for the whole song.
+    // A song with no singing at all: the song name for 10 s, then one note.
     if lyrics.lines.is_empty() {
         // Only when the service really said "instrumental" (not just "nothing found").
         if lyrics.found && lyrics.instrumental {
-            lyrics.lines.push(note(0));
+            lyrics.lines.push(note(10000));
         }
         // Nothing else to look at.
         return;
     }
     // The new list, note lines included.
     let mut out: Vec<Line> = Vec::new();
-    // An intro of 3 seconds or more gets a note.
-    if lyrics.lines[0].t >= 3000 {
-        out.push(note(0));
-    }
     // Go through the lines, looking one ahead.
     let mut lines = std::mem::take(&mut lyrics.lines).into_iter().peekable();
     while let Some(mut line) = lines.next() {
@@ -846,6 +842,10 @@ fn with_notes(lyrics: &mut Lyrics) {
         if line.text.chars().all(|c| c.is_whitespace() || matches!(c, '\u{2669}'..='\u{266c}')) {
             line.text = NOTE.to_string();
             line.words = None;
+        }
+        // No note before the first sung line: the pill shows the song name there.
+        if line.text == NOTE && out.is_empty() {
+            continue;
         }
         // Where the singing of this line ends, at the latest: 1.5 s after its last word starts, or 7 s after the line starts when there are no word times.
         let end = match line.words.as_ref().and_then(|words| words.last()) {
@@ -986,7 +986,7 @@ mod tests {
     // Use everything from the file above.
     use super::*;
 
-    // Notes appear for the intro, a blank line, a long break and the ending.
+    // Notes appear for a blank line, a long break and the ending.
     #[test]
     fn notes() {
         // Made-up lines: a late start, a blank line, then a long quiet stretch.
@@ -994,7 +994,7 @@ mod tests {
         with_notes(&mut lyrics);
         // The start times of the note lines.
         let times: Vec<i64> = lyrics.lines.iter().filter(|l| l.text == NOTE).map(|l| l.t).collect();
-        assert_eq!(times, vec![0, 8000, 27000, 52000]);
+        assert_eq!(times, vec![8000, 27000, 52000]);
     }
 
     // The introduction goes, sung lines stay.
