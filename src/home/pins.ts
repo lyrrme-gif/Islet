@@ -61,7 +61,7 @@ function togglePin(app: App): void {
 
 const PIN = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5h5l-.7 4 2.2 2.5h-8L6.2 6.5zM8 9v4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 
-// One search result: the app's card, with the pin button in its top left corner.
+// One search result: the app's small icon, with the pin button on its top left corner.
 function result(app: App): HTMLElement {
   const box = document.createElement("div");
   box.className = "pin-result";
@@ -78,12 +78,14 @@ function result(app: App): HTMLElement {
   };
   pin.addEventListener("click", () => { togglePin(app); sync(); });
   sync();
-  box.append(appButton(app, true, () => open(app)), pin);
+  box.append(appButton(app, false, () => open(app)), pin); // the same small icon as on Home
   return box;
 }
 // The installed apps whose name holds the words (for the top search bar).
 export async function findApps(words: string): Promise<HTMLElement[]> {
-  return (await allApps()).filter((app) => app.name.toLowerCase().includes(words)).slice(0, 12).map(result);
+  const row = Object.assign(document.createElement("div"), { className: "pin-results" }); // one row of small icons
+  row.append(...(await allApps()).filter((app) => app.name.toLowerCase().includes(words)).slice(0, 24).map(result));
+  return row.childElementCount ? [row] : []; // nothing found: no empty row
 }
 
 // A sheet over the island's page: the inside of a folder.

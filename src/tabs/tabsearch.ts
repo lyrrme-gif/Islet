@@ -70,7 +70,7 @@ export function initTabSearch(area: HTMLElement, tabs: Tab[], buttons: Map<strin
   input.addEventListener("input", show);
   input.addEventListener("keydown", (event) => {
     if (event.key === "Escape") close();
-    if (event.key === "Enter") panel.querySelector<HTMLButtonElement>(".tabfind-go")?.click(); // the first one found
+    if (event.key === "Enter") panel.querySelector<HTMLButtonElement>(".tabfind-go, .pin")?.click(); // the first one found
   });
   // Escape also works after a pin button was pressed (the typing field no longer has the focus then).
   window.addEventListener("keydown", (event) => { if (event.key === "Escape" && !panel.hidden) close(); });
