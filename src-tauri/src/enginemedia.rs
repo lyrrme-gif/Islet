@@ -37,25 +37,36 @@ fn words_of(text: &str) -> Vec<String> {
     text.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(String::from).collect()
 }
 
+// Is this Spotify page headline surely the asked song? Gives the song's name if so. The headline looks like "Song - song and lyrics by Artist | Spotify".
+fn sure_song(title: &str, query: &str) -> Option<String> {
+    let asked: Vec<String> = words_of(query).into_iter().filter(|w| w != "by").collect(); // "by" is only glue
+    let title = title.replace("&#x27;", "'").replace("&#39;", "'").replace("&quot;", "\"").replace("&amp;", "&"); // undo the web escapes
+    let at = title.to_ascii_lowercase().find(" - song")?; // Spotify writes "song" or "Song"
+    let (song, by) = (&title[..at], &title[at..]); // the name, and the rest
+    let song = song.split(" (").next().unwrap_or(song).split(" - ").next().unwrap_or(song).trim(); // drop "(feat. X)" and "- Remastered"
+    let by = by.split_once("by ").map_or("", |(_, a)| a.split(" | ").next().unwrap_or(a)); // the artist
+    let (name, artist) = (words_of(song), words_of(by));
+    let all_found = asked.iter().all(|w| name.contains(w) || artist.contains(w)); // nothing asked for is missing
+    let song_asked = !name.is_empty() && name.iter().all(|w| asked.contains(w)); // the song was named, not only the artist
+    (all_found && song_asked).then(|| song.to_string())
+}
+
 // Find the asked song in a DuckDuckGo results page: its Spotify track id and its name.
 pub fn pick_track(page: &str, query: &str) -> Option<(String, String)> {
-    let asked: Vec<String> = words_of(query).into_iter().filter(|w| w != "by").collect(); // "by" is only glue
     for link in page.split("class=\"result__a\"").skip(1) { // one piece per result
         let Some(at) = link.find("open.spotify.com/track/") else { continue }; // not a song link
         let id: String = link[at + "open.spotify.com/track/".len()..].chars().take_while(|c| c.is_ascii_alphanumeric()).collect(); // read the id
         let Some(title) = link.split_once('>').and_then(|(_, rest)| rest.split_once("</a>")).map(|(t, _)| t) else { continue }; // the result's headline
-        let title = title.replace("&#x27;", "'").replace("&#39;", "'").replace("&quot;", "\"").replace("&amp;", "&"); // undo the web escapes
-        let Some((song, by)) = title.split_once(" - song") else { continue }; // "Song - song and lyrics by Artist | Spotify"
-        let song = song.split(" (").next().unwrap_or(song).split(" - ").next().unwrap_or(song).trim(); // drop "(feat. X)" and "- Remastered"
-        let by = by.split_once("by ").map_or("", |(_, a)| a.split(" | ").next().unwrap_or(a)); // the artist
-        let (name, artist) = (words_of(song), words_of(by));
-        let all_found = asked.iter().all(|w| name.contains(w) || artist.contains(w)); // nothing asked for is missing
-        let song_asked = !name.is_empty() && name.iter().all(|w| asked.contains(w)); // the song was named, not only the artist
-        if id.len() == 22 && all_found && song_asked { return Some((id, song.to_string())); } // a sure match
+        let Some(song) = sure_song(title, query) else { continue }; // not surely the asked song
+        if id.len() == 22 { return Some((id, song)); } // a sure match
     }
-    None // not sure: the Play button does it instead
+    None // not sure
 }
 
+// Read lines of "id <tab> headline" and take the first one that is surely the asked song.
+fn pick_line(lines: &str, query: &str) -> Option<(String, String)> {
+    lines.lines().filter_map(|line| line.split_once('\t')).find_map(|(id, title)| sure_song(title, query).map(|song| (id.to_string(), song)))
+}
 // Run a short PowerShell script without a window; the values are handed over as data, never as script text.
 pub fn powershell(script: &str, values: &[(&str, &str)]) -> Result<std::process::Output, String> {
     use std::os::windows::process::CommandExt; // to hide the console window
@@ -70,9 +81,12 @@ pub fn powershell(script: &str, values: &[(&str, &str)]) -> Result<std::process:
 // PowerShell fetches the page: DuckDuckGo answers the app's own web client with a robot check.
 fn find_track(query: &str) -> Option<(String, String)> {
     let script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $ProgressPreference = 'SilentlyContinue'; (Invoke-WebRequest -UseBasicParsing -Method Post -Uri 'https://html.duckduckgo.com/html/' -Body @{q=('site:open.spotify.com/track ' + $env:ISLET_WORDS)} -UserAgent 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' -TimeoutSec 5).Content";
-    let out = powershell(script, &[("ISLET_WORDS", query)]).ok()?;
-    pick_track(&String::from_utf8_lossy(&out.stdout), query)
+    let ask = |script: &str| powershell(script, &[("ISLET_WORDS", query)]).map(|out| String::from_utf8_lossy(&out.stdout).into_owned()).unwrap_or_default();
+    pick_track(&ask(script), query).or_else(|| pick_line(&ask(YAHOO), query)) // DuckDuckGo often shows a robot check: then ask Yahoo
 }
+
+// The second search: Yahoo gives song links, then each link's own Spotify page gives its headline (so a cover is not taken by mistake). Prints "id <tab> headline" lines.
+const YAHOO: &str = r#"[Console]::OutputEncoding = [Text.Encoding]::UTF8; $ProgressPreference = 'SilentlyContinue'; $page = (Invoke-WebRequest -UseBasicParsing -Uri ('https://search.yahoo.com/search?p=' + [uri]::EscapeDataString('site:open.spotify.com/track ' + $env:ISLET_WORDS)) -UserAgent 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' -TimeoutSec 5).Content; [regex]::Matches([uri]::UnescapeDataString($page), 'open\.spotify\.com/(?:intl-[a-z]+/)?track/([A-Za-z0-9]{22})') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique -First 4 | ForEach-Object { $r = Invoke-WebRequest -UseBasicParsing -Uri ('https://open.spotify.com/track/' + $_) -UserAgent 'Islet' -TimeoutSec 4; $html = [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()); $_ + [char]9 + [regex]::Match($html, '<title>(.*?)</title>').Groups[1].Value }"#;
 
 // The model sometimes writes a search as Some+Song+Name: with no real space, the plus signs mean spaces.
 fn plain_words(query: &str) -> String {
@@ -109,7 +123,12 @@ mod tests {
     }
     #[test]
     #[ignore] // needs the internet: cargo test live_track -- --ignored --nocapture
-    fn live_track() { println!("{:?}", find_track("blinding lights the weeknd")); }
+    fn live_track() { println!("FOUND {:?} {:?}", find_track("Hate That I Made You Love Me"), find_track("blinding lights the weeknd")); }
+    #[test]
+    fn picks_from_lines() {
+        let lines = "AAA\tSong - song and lyrics by Someone Else | Spotify\nBBB\thate that i made you love me - Song, Lyrics, and Music Video by Ariana Grande | Spotify"; // a tiny fake answer
+        assert_eq!(pick_line(lines, "Hate That I Made You Love Me"), Some(("BBB".to_string(), "hate that i made you love me".to_string())));
+    }
     #[test]
     fn reads_first_video() {
         let page = r#"x"videoRenderer":{"videoId":"abcdefghijk","title":{"runs":[{"text":"Song"}]}"#; // a tiny fake page
