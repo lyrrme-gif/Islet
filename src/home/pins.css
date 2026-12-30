@@ -32,3 +32,10 @@
 .home .home-grid > .home-tile[data-widget^="app~"] { background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; overflow: visible !important; border-radius: 18px !important; }
 .home .home-grid > .home-tile[data-widget^="app~"]::before, .home .home-grid > .home-tile[data-widget^="app~"]::after { display: none !important; }
 .home .home-grid > .home-tile[data-widget^="app~"] > .app-tile { overflow: visible; background: none; box-shadow: none; }
+
+/* An open folder: the page behind goes soft, and a small popup of icons sits in the middle. */
+#tab-area[data-folder] > :not(.folder-sheet) { filter: blur(9px) brightness(0.7); pointer-events: none; }
+.folder-sheet { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; }
+.folder-card { display: grid; grid-template-columns: repeat(var(--cols), 46px); grid-auto-rows: 46px; gap: 6px; padding: 8px; border-radius: 18px; background: rgb(40 40 42 / 0.82); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 8px 24px rgb(0 0 0 / 0.5); }
+.folder-card .pin { width: 46px; height: 46px; padding: 5px; box-sizing: border-box; border: 0; border-radius: 11px; background: transparent; color: #fff; font: 700 15px system-ui, sans-serif; cursor: pointer; display: grid; place-items: center; }
+.folder-card .pin:hover { background: rgb(255 255 255 / 0.12); }

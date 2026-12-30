@@ -94,26 +94,28 @@ export async function findApps(words: string): Promise<HTMLElement[]> {
   return row.childElementCount ? [row] : []; // nothing found: no empty row
 }
 
-// A sheet over the island's page: the inside of a folder.
+// The popup of one folder, over the blurred island.
 let sheet: HTMLElement | null = null;
-function closeSheet(): void { if (!sheet) return; sheet.remove(); sheet = null; delete document.getElementById("tab-area")?.dataset.finding; } // no folder open: leave the search alone
+function closeSheet(): void { if (!sheet) return; sheet.remove(); sheet = null; delete document.getElementById("tab-area")?.dataset.folder; } // the page gets sharp again
 window.addEventListener("notch-mode-changed", closeSheet); // the island closed
 window.addEventListener("tab-changed", closeSheet);
 window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+window.addEventListener("focusin", (e) => { if (sheet && !sheet.contains(e.target as Node)) closeSheet(); }); // typing in the search bar leaves the folder
 
-// Inside a folder: a press opens the app, a right click takes it out of the folder.
+// Inside a folder: a press opens the app, a right click takes it out of the folder, a press beside the popup closes it.
 function openFolder(index: number): void {
   closeSheet();
   const area = document.getElementById("tab-area")!;
-  area.dataset.finding = "on"; // hides the page behind
+  area.dataset.folder = "on"; // pins.css blurs the page behind
   sheet = document.createElement("div");
-  sheet.className = "tabfind-panel";
+  sheet.className = "folder-sheet"; // covers the page
   sheet.dataset.keepOpen = ""; // a press here must not close the island
-  const back = Object.assign(document.createElement("button"), { type: "button", className: "tabfind-go", textContent: "\u2190 Back" });
-  back.addEventListener("click", closeSheet);
+  sheet.addEventListener("click", (e) => { if (e.target === sheet) closeSheet(); }); // beside the popup
+  const card = Object.assign(document.createElement("div"), { className: "folder-card" }); // the popup: icons only
   const apps = pinList()[index]?.apps ?? [];
-  sheet.append(back, ...apps.map((app, n) => {
-    const button = appButton(app, true, () => { closeSheet(); open(app); });
+  card.style.setProperty("--cols", String(Math.max(Math.min(apps.length, 4), Math.ceil(apps.length / 3)))); // up to four wide; never more than three rows
+  card.append(...apps.map((app, n) => {
+    const button = appButton(app, false, () => { closeSheet(); open(app); }, 36); // no name under it (it shows on hover)
     button.addEventListener("contextmenu", (e) => {
       e.preventDefault(); // no browser menu
       const pins = pinList();
@@ -123,6 +125,7 @@ function openFolder(index: number): void {
     });
     return button;
   }));
+  sheet.append(card);
   area.append(sheet);
 }
 
