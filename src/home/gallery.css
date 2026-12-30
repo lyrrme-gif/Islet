@@ -1,6 +1,7 @@
 /* gallery.css: the widget gallery over the Home tab (gallery.ts). */
 .home-gallery { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 10px; padding: 14px 20px 10px; box-sizing: border-box; color: #fff; font: 12px "Segoe UI Variable Text", "Segoe UI", sans-serif; animation: gal-in 0.3s ease both; } /* covers the whole page */
 .home[data-gallery] .home-stage, .home[data-gallery] .home-bar { visibility: hidden; } /* the tiles step aside */
+#tab-area:has(.home[data-gallery]) .topbar-edit { visibility: hidden; } /* the gallery has its own Done, so Add and the check in the top bar step aside */
 .gal-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; } /* groups, sizes, Done */
 .gal-choices { display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: #141419; } /* one capsule of choices */
 .gal-choice, .gal-done { border: 0; border-radius: 999px; padding: 4px 11px; background: none; color: #8e8e97; font: inherit; cursor: pointer; } /* quiet buttons */
@@ -13,7 +14,5 @@
 .home .gal-frame { position: relative; left: auto; top: auto; flex: none; pointer-events: none; } /* a tile that sits in the list and takes no clicks itself */
 .gal-name { color: #c9c9ce; } /* the widget's name */
 .gal-note { min-height: 14px; text-align: center; color: #ff8a80; } /* "no room" */
-.home-plus { position: absolute; display: grid; place-items: center; padding: 0; border: 1.5px dashed rgb(255 255 255 / 0.35); border-radius: 14px; background: none; color: #fff; font: 300 26px/1 "Segoe UI", sans-serif; cursor: pointer; opacity: 0.7; } /* the + tile in free space */
-.home-plus:hover { opacity: 1; box-shadow: 0 0 12px rgb(61 107 255 / 0.5); } /* lights up */
 @keyframes gal-in { from { opacity: 0; transform: translateY(8px); } } /* rises in */
 @media (prefers-reduced-motion: reduce) { .home-gallery { animation: none; } } /* Windows "less motion" */

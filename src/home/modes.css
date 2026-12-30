@@ -3,4 +3,3 @@
 .mode-flip { filter: invert(1) hue-rotate(180deg); } /* dark becomes light and the other way round, colours keep their hue */
 .mode-flip :is(img, video, canvas) { filter: invert(1) hue-rotate(180deg); } /* pictures are flipped back, so they look normal */
 .wclk.mode-flip { background-color: transparent; } /* a round clock stays without a card */
-.home-mode { position: absolute; top: 4px; left: 4px; z-index: 4; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: #3a3a40; color: #fff; font-size: 12px; cursor: pointer; } /* the button, top left */
