@@ -15,6 +15,10 @@
 .gal-card[data-placed="true"] { cursor: default; opacity: 0.5; box-shadow: none; } /* already on Home */
 .home .gal-frame { position: relative; left: auto; top: auto; flex: none; pointer-events: none; } /* a tile that sits in the list and takes no clicks itself */
 .gal-name { color: #c9c9ce; } /* the widget's name */
-.gal-note { min-height: 14px; text-align: center; color: #ff8a80; } /* "no room" */
+.home .home-held { z-index: 20; pointer-events: none; opacity: 0.92; } /* the widget in the hand: on top, clicks go through it */
+.home-held-words { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); padding: 3px 9px; border-radius: 999px; background: #ff453a; color: #fff; font: 12px "Segoe UI", sans-serif; white-space: nowrap; } /* the "No space" label */
+.home-held-words:empty { display: none; } /* hidden until there is something to say */
+.home-held[data-full] { animation: held-wiggle 0.4s ease; } /* shakes when it does not fit */
+@keyframes held-wiggle { 20%, 60% { translate: -7px 0; } 40%, 80% { translate: 7px 0; } } /* left, right, left, right */
 @keyframes gal-in { from { opacity: 0; transform: translateY(8px); } } /* rises in */
-@media (prefers-reduced-motion: reduce) { .home-gallery { animation: none; } } /* Windows "less motion" */
+@media (prefers-reduced-motion: reduce) { .home-gallery, .home-held[data-full] { animation: none; } } /* Windows "less motion" */

@@ -12,7 +12,7 @@ export type GalleryHost = {
   liveBox: (widget: Widget) => HTMLElement; // its real box (only used while it is not on Home)
   tileBox: (id: string) => HTMLElement | null; // the box of a placed widget, to copy
   size: (widget: Widget, size: SizeId) => { w: number; h: number }; // how big it would be, in pixels
-  add: (widget: Widget, size: SizeId) => boolean; // put it on Home; false = no room
+  pick: (widget: Widget, size: SizeId, at?: { x: number; y: number }) => void; // take it in the hand, at this screen point
   close: () => void; // the Done button
 };
 
@@ -57,7 +57,7 @@ export function stopPreviews(): void {
 }
 
 // Draw the whole gallery into "box".
-export function drawGallery(box: HTMLElement, host: GalleryHost, note = ""): void {
+export function drawGallery(box: HTMLElement, host: GalleryHost): void {
   stopPreviews();
   // The top line: the groups and Done.
   const done = el("button", "gal-done"); // a round button with a check
@@ -102,16 +102,15 @@ export function drawGallery(box: HTMLElement, host: GalleryHost, note = ""): voi
     card.setAttribute("role", "button");
     card.setAttribute("aria-label", placed ? `${widget.label}, on Home` : `Add ${widget.label}`);
     card.append(frame, el("span", "gal-name", placed ? `${widget.label} \u2713` : widget.label));
-    const add = (): void => {
-      if (host.isPlaced(widget.id)) return;
-      const ok = host.add(widget, size);
-      drawGallery(box, host, ok ? "" : "No room left on Home");
+    // Take this widget in the hand (not when it is on Home already).
+    const pick = (at?: { x: number; y: number }): void => {
+      if (!host.isPlaced(widget.id)) host.pick(widget, size, at);
     };
-    card.addEventListener("click", add);
-    card.addEventListener("keydown", (e) => { if (e.key === "Enter") add(); });
+    card.addEventListener("click", (e) => pick({ x: e.clientX, y: e.clientY })); // it starts under the pointer
+    card.addEventListener("keydown", (e) => { if (e.key === "Enter") pick(); }); // by keyboard there is no pointer
     cards.append(card);
   }
-  box.replaceChildren(head, cards, el("div", "gal-note", note));
+  box.replaceChildren(head, cards);
   // Start the previews once they are on the page.
   running = started;
   for (const widget of running) widget.setActive?.(true);

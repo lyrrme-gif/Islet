@@ -180,7 +180,7 @@ function applyPlacements(trial: Placement[]): void {
 }
 
 // Put a widget on Home. Sizes are tried in this order: its NORMAL (medium) size where it is free, then its SMALLEST size where that is free, then the normal size with the others pushed sideways, then the smallest size with the others pushed sideways. "at" (optional) is a point on the widget area, used when the widget is dropped there by hand: the widget is centred on that point. Without "at" the free spot is searched: right behind the rightmost widget first (the island glides wider), then anywhere (first free place from the top-left). Gives back the new placement, or null when there is no room at all. Nothing is saved here (the check button saves).
-function addWidget(widget: Widget, at?: { x: number; y: number }, wanted: SizeId = "medium"): Placement | null {
+function addWidget(widget: Widget, at?: { x: number; y: number }, wanted: SizeId = "medium", onlyThere = false): Placement | null {
   // Already on Home: nothing to add.
   if (layout.some((p) => p.id === widget.id)) return null;
   // The limits, and the two sizes to try: the normal one and the smallest the widget allows.
@@ -252,7 +252,7 @@ function addWidget(widget: Widget, at?: { x: number; y: number }, wanted: SizeId
     layout.pop();
   }
   // A drop point that did not work: try again without it (right end, or any free place).
-  if (at) return addWidget(widget, undefined, wanted);
+  if (at && !onlyThere) return addWidget(widget, undefined, wanted);
   // No room at all.
   return null;
 }
@@ -277,6 +277,7 @@ function startEditing(): void {
 function stopEditing(save: boolean): void {
   // Not editing: nothing to end.
   if (!editing) return;
+  dropHeld?.(); // a widget in the hand is not placed
   closeGallery();
   // Save the new layout, or go back to the copy made at the start.
   if (save) saveLayout(layout);
@@ -451,6 +452,90 @@ function startResize(down: PointerEvent, place: Placement, widget: Widget, tile:
   window.addEventListener("pointercancel", onEnd);
 }
 
+// ---- A widget in the hand (picked in the gallery, not placed yet) ----
+// Puts the held widget away (null = nothing is held).
+let dropHeld: (() => void) | null = null;
+
+// Take a widget in the hand: it follows the pointer until a click on the widget area places it. Escape or a top bar button puts it away.
+function holdWidget(widget: Widget, wanted: SizeId, at?: { x: number; y: number }): void {
+  dropHeld?.(); // only one at a time
+  const m = metrics(); // the limits of the widget area
+  const size = footprint(widget, wanted, m); // how big it will be
+  // The floating tile. It has no data-widget, so it never counts as a placed one.
+  const ghost = document.createElement("div");
+  ghost.className = "home-tile home-held";
+  ghost.dataset.size = wanted;
+  ghost.style.width = `${size.w}px`;
+  ghost.style.height = `${size.h}px`;
+  const box = boxFor(widget); // the widget's real box
+  box.dataset.size = wanted;
+  paintMode(widget.id, box); // dark or light
+  const words = document.createElement("span"); // the "No space" label (empty until needed)
+  words.className = "home-held-words";
+  ghost.append(box, words);
+  grid.append(ghost);
+  widget.setActive?.(true); // it is on screen now, so it may run
+  holdWidth(size.w + GAP); // room for one more tile of this size
+  // A screen point as a point on the widget area.
+  const onArea = (x: number, y: number) => {
+    const area = grid.getBoundingClientRect(); // read every time: the island glides
+    return { x: x - area.left, y: y - area.top, inside: x >= area.left && x <= area.right && y >= area.top && y <= area.bottom };
+  };
+  // Put the floating tile with its middle on this point, kept inside the area.
+  const moveTo = (point: { x: number; y: number }): void => {
+    const place = { id: widget.id, x: point.x - size.w / 2, y: point.y - size.h / 2, w: size.w, h: size.h };
+    fit(place, { ...m, maxW: heldWidth ?? m.maxW }, limitsFor(widget, m));
+    ghost.style.left = `${place.x}px`;
+    ghost.style.top = `${place.y}px`;
+  };
+  moveTo(at ? onArea(at.x, at.y) : { x: size.w / 2, y: size.h / 2 }); // where it starts
+  const onMove = (e: PointerEvent): void => {
+    delete ghost.dataset.full; // a new spot: forget "No space"
+    words.textContent = "";
+    moveTo(onArea(e.clientX, e.clientY));
+  };
+  // A press on the widget area belongs to the held widget, so no tile below starts a drag.
+  const onDown = (e: PointerEvent): void => {
+    if (onArea(e.clientX, e.clientY).inside) e.stopPropagation();
+  };
+  const onClick = (e: MouseEvent): void => {
+    // A top bar button: put the widget away and let the button do its job.
+    if ((e.target as Element).closest("button")?.closest(".home-tile") === null) return dropHeld?.();
+    const point = onArea(e.clientX, e.clientY);
+    if (!point.inside) return; // beside the area: nothing to place
+    e.stopPropagation();
+    e.preventDefault();
+    const before = layout.map((p) => ({ ...p })); // a failed try may have pushed others
+    if (addWidget(widget, point, wanted, true)) return dropHeld?.(); // placed
+    layout = before; // nothing moves when there is no space
+    delete ghost.dataset.full;
+    void ghost.offsetWidth; // makes the wiggle start again on a second click
+    ghost.dataset.full = "on"; // gallery.css wiggles it
+    words.textContent = "No space";
+  };
+  // Escape puts the widget away and stays in edit mode.
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key !== "Escape") return;
+    e.stopImmediatePropagation();
+    dropHeld?.();
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerdown", onDown, true);
+  window.addEventListener("click", onClick, true);
+  window.addEventListener("keydown", onKey, true);
+  dropHeld = () => {
+    dropHeld = null;
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerdown", onDown, true);
+    window.removeEventListener("click", onClick, true);
+    window.removeEventListener("keydown", onKey, true);
+    ghost.remove();
+    if (!layout.some((p) => p.id === widget.id)) widget.setActive?.(false); // not placed: stop it
+    heldWidth = null; // the island fits the tiles again
+    applyWidth();
+  };
+}
+
 // ---- The widget gallery ----
 // How much the open island grows for it, and the widest it gets.
 const GALLERY_GROW = 230;
@@ -461,6 +546,7 @@ let gallery: HTMLElement | null = null;
 // Open the gallery over the page.
 function openGallery(): void {
   if (gallery || !editing) return;
+  dropHeld?.(); // a widget in the hand goes back
   gallery = document.createElement("div");
   gallery.className = "home-gallery";
   // A click in it must not close the island.
@@ -494,7 +580,7 @@ const galleryHost: GalleryHost = {
   liveBox: (widget) => boxFor(widget),
   tileBox: (id) => (layout.some((p) => p.id === id) ? (boxes.get(id) ?? null) : null),
   size: (widget, size) => footprint(widget, size, metrics()),
-  add: (widget, size) => addWidget(widget, undefined, size) !== null,
+  pick: (widget, size, at) => { closeGallery(); holdWidget(widget, size, at); },
   close: () => closeGallery(),
 };
 
@@ -673,6 +759,7 @@ export const homeTab: Tab = {
     if (!grid) return;
     // Leaving Home (or closing the island) while editing: back to the saved layout.
     if (!on && editing) {
+      dropHeld?.(); // a widget in the hand is not placed
       closeGallery();
       if (snapshot) layout = snapshot;
       snapshot = null;
