@@ -1,17 +1,40 @@
-/* modes.css: the dark / light switch of a widget (src/home/modes.ts). */
-:where(.mode-flip) { height: 100%; border-radius: inherit; background-color: #151517; } /* a widget without its own colour gets a card to flip */
-.mode-flip { filter: invert(1) hue-rotate(180deg); } /* dark becomes light and the other way round, colours keep their hue */
-.mode-flip :is(img, video, canvas) { filter: invert(1) hue-rotate(180deg); } /* pictures are flipped back, so they look normal */
-.wclk.mode-flip { background-color: transparent; } /* a round clock stays without a card */
-/* The three looks of a tile. GLASS is the normal one (restyle.css). DARK = a solid near-black card, LIGHT = a solid white card: both without the glass shine. */
+/* modes.css: the three looks of a Home widget (src/home/modes.ts). GLASS is the normal one (restyle.css). DARK = the same without glass. LIGHT = a colourful card like a daytime sky, with white words. */
 .home-tile[data-look="dark"] { background: #0e0e10; }
-.home-tile[data-look="light"] { background: #eaeae8; border-color: transparent; }
-.home-tile:is([data-look="dark"], [data-look="light"])::after { display: none; }
-/* The flip clock is light by nature: this card colour flips to a dark one. */
-.home-tile[data-look="dark"] .mode-flip { background-color: #f1f1ef; }
+.home-tile:is([data-look="dark"], [data-look="light"])::after { display: none; } /* no glass shine */
+
+/* LIGHT: every widget has its own two colours, from top (--top) to bottom (--low). */
+.home-tile[data-look="light"] { --top: #8796e0; --low: #e3a9a2; background: linear-gradient(180deg, var(--top), var(--low)); border-color: transparent; }
+.home-tile[data-look="light"][data-widget="clock"] { --top: #7f8fdc; --low: #c9a0c4; }
+.home-tile[data-look="light"][data-widget="flipclock"] { --top: #ffae78; --low: #f0708a; }
+.home-tile[data-look="light"][data-widget="music"] { --top: #ff7f9c; --low: #8a63c8; }
+.home-tile[data-look="light"][data-widget="shazam"] { --top: #ff9f7c; --low: #d95f92; }
+.home-tile[data-look="light"][data-widget="record"] { --top: #48b4c6; --low: #4d6cc9; }
+.home-tile[data-look="light"][data-widget="battery"] { --top: #55c58c; --low: #1f958c; }
+.home-tile[data-look="light"][data-widget="cpu"] { --top: #4eaae6; --low: #5c6ad2; }
+.home-tile[data-look="light"][data-widget="ram"] { --top: #f2a65a; --low: #df6a5c; }
+.home-tile[data-look="light"][data-widget="disk"] { --top: #b486ee; --low: #7466d0; }
+.home-tile[data-look="light"][data-widget="network"] { --top: #45bfae; --low: #3a86c0; }
+.home-tile[data-look="light"][data-widget="apps"] { --top: #7689ea; --low: #a574d2; }
+.home-tile[data-look="light"][data-widget="monthdots"] { --top: #ee7f7a; --low: #c35c98; }
+.home-tile[data-look="light"][data-widget="say"] { --top: #559fe0; --low: #5cc2b6; }
+.home-tile[data-look="light"]:is([data-widget="pet"], [data-widget="dog"]) { --top: #ffc06c; --low: #f58670; }
+/* The widget's own box lets the card's colours through, and its bright colour becomes white (it would vanish on the colours). */
+.home-tile[data-look="light"] > [data-look] { background: transparent !important; --accent: #fff; --sky: #fff; }
+
+/* The weather in the light look: a solid rounded hill with a warm rim, as in the user's picture. At night the sky is a deeper blue. */
+.home-tile[data-look="light"] .wwx-hill { background: radial-gradient(closest-side, #9a7480 0 96%, #c98a78 98.6%, #ffc3a0 99.3%, transparent 100%); }
+.home-tile[data-look="light"]:has(.wwx[data-night="true"]) { --top: #5566b8; --low: #a995cc; }
+
 /* The look button (edit mode): top-left corner, a small circle painted like the look it shows. */
 .home-look { position: absolute; top: 4px; left: 4px; z-index: 3; width: 18px; height: 18px; padding: 0; cursor: pointer; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 2px rgb(0 0 0 / 0.7); }
 .home-look[data-look="glass"] { background: linear-gradient(135deg, #fff, #7fb8e6 45%, #2b3a4a); }
 .home-look[data-look="dark"] { background: #0e0e10; }
-.home-look[data-look="light"] { background: #fff; border-color: #8e8e93; }
-.mode-flip .wwx-sun { filter: invert(1) hue-rotate(180deg) drop-shadow(0 0 4px rgb(255 255 255 / 0.55)); } /* the sun and moon of the weather are flipped back: a dark moon looked wrong */
+.home-look[data-look="light"] { background: linear-gradient(180deg, #8796e0, #e3a9a2); }
+/* Light details that stayed grey or coloured: all white. */
+.home-tile[data-look="light"] > .wclk .plate { fill: url(#clock-day); stroke: rgb(255 255 255 / 0.55); } /* the round face is coloured itself: outside edit mode it has no card */
+.home-tile[data-look="light"] > .wclk .big path { stroke: #fff; }
+.home-tile[data-look="light"] > .wclk .hand.second { stroke: #7a1f4f; }
+.home-tile[data-look="light"] > .wclk .pin { fill: #7a1f4f; }
+.home-tile[data-look="light"] .wwx :is(.wwx-cond, .wwx-range) { color: #fff; }
+.home-tile[data-look="light"] .iw-line { background: rgb(255 255 255 / 0.4); box-shadow: none; }
+.home-tile[data-look="light"] > [data-look] svg[stroke], .home-tile[data-look="light"] > [data-look] :is(b, span, small) svg { color: #fff; }

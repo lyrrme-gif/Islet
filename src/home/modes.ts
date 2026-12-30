@@ -2,8 +2,6 @@
 const KEY = "islet.widgetLooks"; // where the choices are kept
 const LOOKS = ["glass", "dark", "light"] as const; // the order of the button
 export type Look = (typeof LOOKS)[number]; // one of the three words
-const LIGHT_BY_NATURE = ["flipclock"]; // these are drawn light to begin with
-const OWN_COLOURS = ["music"]; // these colour themselves for each look (flipping a cover picture would look wrong)
 
 let draft: Record<string, Look> | null = null; // choices made in edit mode, not saved yet
 
@@ -33,7 +31,4 @@ export function paintMode(id: string, box: HTMLElement): void {
   box.dataset.look = look;
   const tile = box.closest<HTMLElement>(".home-tile");
   if (tile) tile.dataset.look = look;
-  // Flip the colours when the wanted look is the opposite of how the widget is drawn.
-  const flip = LIGHT_BY_NATURE.includes(id) ? look === "dark" : look === "light";
-  box.classList.toggle("mode-flip", flip && !OWN_COLOURS.includes(id));
 }

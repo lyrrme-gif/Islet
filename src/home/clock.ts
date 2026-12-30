@@ -9,7 +9,7 @@ const HANDS = `${hand("hour", 23, 4)}${hand("minute", 34, 5)}${hand("second", 39
 
 // The art face: a glass plate, four very big wavy numbers (our own drawing) that run off the round edge, and a small dark label.
 const digit = (d: string, x: number, y: number) => `<path transform="translate(${x} ${y}) scale(1.15)" d="${d}"/>`; // one number stroke, placed and enlarged
-const ART = `<defs><radialGradient id="clock-glass" cx="0.35" cy="0.2" r="0.9"><stop offset="0" stop-color="#4a4a50"/><stop offset="0.55" stop-color="#1c1c20"/><stop offset="1" stop-color="#101013"/></radialGradient></defs><clipPath id="clock-art-cut"><circle cx="50" cy="50" r="49"/></clipPath><circle class="plate" cx="50" cy="50" r="49"/><g class="big" clip-path="url(#clock-art-cut)">` +
+const ART = `<defs><radialGradient id="clock-glass" cx="0.35" cy="0.2" r="0.9"><stop offset="0" stop-color="#4a4a50"/><stop offset="0.55" stop-color="#1c1c20"/><stop offset="1" stop-color="#101013"/></radialGradient><linearGradient id="clock-day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f39a78"/><stop offset="1" stop-color="#b466ae"/></linearGradient></defs><clipPath id="clock-art-cut"><circle cx="50" cy="50" r="49"/></clipPath><circle class="plate" cx="50" cy="50" r="49"/><g class="big" clip-path="url(#clock-art-cut)">` +
   digit("M2 6C6 6 9 3 10 1C7 9 11 17 8 25", 29, 1) + // 1
   digit("M2 7C3 0 15-1 14 7C13 14 4 17 2 24C7 21 10 27 16 23", 49, 1) + // 2
   digit("M3 3C10-2 18 5 8 12C19 11 17 28 2 23", 76, 35) + // 3
