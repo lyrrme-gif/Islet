@@ -39,8 +39,6 @@
 /* The round clock and the flip clock are their own shape: NO card behind them, in every look, also in edit mode (user 2026-12-30). */
 .home .home-tile[data-widget]:is([data-widget="clock"], [data-widget="flipclock"]) { background: transparent; border-color: transparent; box-shadow: none; }
 .home .home-tile[data-widget]:is([data-widget="clock"], [data-widget="flipclock"])::after { display: none; }
-/* So their looks are painted on the shape itself. Dark: a flat near-black face and flaps. Light: coloured flaps (the fold line stays) with white numbers. */
+/* So their looks are painted on the shape itself. Dark: a flat near-black face and flaps. Light: the flip clock keeps its own white flaps with black numbers (flipclock.css). */
 .home-tile[data-look="dark"] > .wclk .plate { fill: #141416; }
 .home-tile[data-look="dark"] > .flip b { background: linear-gradient(#1c1c1f 0 49.2%, #000 49.2% 50.8%, #232327 50.8%); color: #fff; }
-.home-tile[data-look="light"] > .flip b { background: linear-gradient(#f39a78 0 49.2%, rgb(255 255 255 / 0.6) 49.2% 50.8%, #e2708f 50.8%); color: #fff; }
-.home-tile[data-look="light"] > .flip span { color: #fff; }
