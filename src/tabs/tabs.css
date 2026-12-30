@@ -58,6 +58,21 @@
   border-radius: 999px;
   background: rgb(255 255 255 / 0.08);
 }
+/* THE NAME of the open tab, beside its icon: the circle grows into a pill. The other tabs stay icons only. */
+.topbar-tabs .dock-name {
+  display: none; /* not the open tab (or switched off): no name */
+}
+html:not([data-tabname="off"]) .topbar-tabs .dock-item[data-active="true"] {
+  width: auto; /* as wide as the icon and the name */
+  padding: 0 10px; /* room at both round ends */
+  flex-direction: row; /* side by side */
+  gap: 5px; /* between the icon and the name */
+}
+html:not([data-tabname="off"]) .topbar-tabs .dock-item[data-active="true"] .dock-name {
+  display: inline; /* the open tab: show it */
+  font: 600 11.5px/1 system-ui, "Segoe UI", sans-serif; /* small and bold, like the picture */
+  white-space: nowrap; /* one line */
+}
 /* The same space between the tab icons as between the two buttons on the right. */
 .topbar-tabs .dock-row {
   gap: 6px;

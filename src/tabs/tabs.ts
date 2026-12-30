@@ -235,6 +235,12 @@ export function setTabOptions(enabledIds: string[], dockOn: boolean, homeFirst =
   window.dispatchEvent(new Event("notch-reshaped"));
 }
 
+// Show or hide the name of the chosen tab (the setting "Name of the open tab"; main.ts calls this).
+export function setTabName(value: string): void {
+  document.documentElement.dataset.tabname = value; // tabs.css reads it
+  placePill(); // the chosen button changed width, so the pill follows
+}
+
 // Build the tab system. main.ts calls this once with the list of tabs and the area inside the island (where the pages and the top bar go).
 export function initTabs(tabs: Tab[], area: HTMLElement): void {
   // Remember the list.
@@ -262,6 +268,11 @@ export function initTabs(tabs: Tab[], area: HTMLElement): void {
   for (const tab of tabs) {
     // The button with the tab's icon.
     const button = makeItem(tab.icon, tab.label);
+    // The tab's name beside the icon (tabs.css shows it only on the chosen tab).
+    const name = document.createElement("span"); // its own box
+    name.className = "dock-name"; // the class for tabs.css
+    name.textContent = tab.label; // the tab's name
+    button.append(name); // after the icon
     // A press (mouse or keyboard) chooses the tab.
     button.addEventListener("click", () => pick(tab.id));
     // Put the button into the row and remember it by its id.

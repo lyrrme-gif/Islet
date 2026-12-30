@@ -272,6 +272,7 @@ export const SETTINGS: Setting[] = [
   // Task 133: the faint coloured glow under the dock on the Music tab, apart from the colour wash.
   // ---- Tabs section ----
   // Show the dock (the bar of icons under the open island that switches tabs) or hide it. It also hides by itself when fewer than two tabs are on, because one tab needs no bar to choose from.
+  { id: "tabName", section: "tabs", label: "Name of the open tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "Shows the tab's name beside its icon in the top bar." }, // tabs.ts
   { id: "tabsDock", section: "tabs", label: "Tab icons", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "The tab icons at the top left of the open island. They hide by themselves when only one tab is on." },
   // Whether the Home tab exists in the open island. (The id is "tabOn_" + the tab's id: main.ts finds the switch of every tab by that name, so a new tab = one new entry like this one.)
   { id: "tabOn_home", section: "tabs", label: "Home tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "At least one tab always stays on." },

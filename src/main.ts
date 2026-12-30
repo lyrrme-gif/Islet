@@ -89,7 +89,7 @@ import { initMusic, testMusic } from "./popups/music";
 import { initBlackSwell } from "./glass/blackSwell";
 
 // Bring in the tab system (initTabs) and the tabs themselves (Home, Timer). New tabs are added to the list in the initTabs call below.
-import { initTabs, setTabOptions, setTab, hasTab } from "./tabs/tabs";
+import { initTabs, setTabOptions, setTab, hasTab, setTabName } from "./tabs/tabs";
 import { homeTab } from "./home/home";
 import { timerTab } from "./tabs/timer";
 // The To-do tab (a list with ticks; its list is kept in src/tabs/todoStore.ts).
@@ -167,6 +167,7 @@ function applySetting(id: string): void {
     if ((look === "attached" || look === "floating") && look !== state.look) setLook(look);
   }
   // The theme: write it on the page's top element as data-theme, so the CSS (and later the glass drawing) can follow it. Only the three known words are accepted.
+  else if (id === "tabName") setTabName(String(getSetting("tabName"))); // the open tab's name beside its icon (tabs.ts)
   else if (id === "paintFall") document.documentElement.dataset.fall = String(getSetting("paintFall")); // falling petals / snow on or off (paint.css)
   else if (id === "theme") {
     // Read the current value of the "theme" setting.
