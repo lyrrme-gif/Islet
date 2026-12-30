@@ -1,23 +1,4 @@
-/* TIMER ON THE PILL (src/popups/timer.ts): a small ring and the time of a running timer, pomodoro or stopwatch. There are two forms: the MAIN form (the box inside the island) and the SIDE form (the content of a small side pill, see sidepills.ts and style.css). The main form has a ring and a time, the side form is a round orange dial. */
-
-/* The colour of the ring and the time. White by default; timer.ts writes data-tone on both forms: urgent / alert = amber (last minute, "Time's up"), break = green (a pomodoro break). */
-#timer-pill,
-.tp-side {
-  /* The default: plain white, like the other pop-ups. */
-  --tp-color: #fff;
-}
-#timer-pill[data-tone="urgent"],
-#timer-pill[data-tone="alert"],
-.tp-side[data-tone="urgent"],
-.tp-side[data-tone="alert"] {
-  /* A warm amber. */
-  --tp-color: #ffb340;
-}
-#timer-pill[data-tone="break"],
-.tp-side[data-tone="break"] {
-  /* The same green as the other green things on the island. */
-  --tp-color: #30d158;
-}
+/* TIMER ON THE PILL (src/popups/timer.ts): a small orange dial and the time of a running timer, pomodoro or stopwatch. There are two forms: the MAIN form (the box inside the island) and the SIDE form (the content of a small round side pill, see sidepills.ts and style.css). */
 
 /* The main form. Written as "#notch > #timer-pill" (two ids) so it is stronger than the shared "#notch > .activity" rules in style.css. timer.ts gives the box exactly the width of its content plus 14 pixels on both sides, so centring the content leaves an equal space on both ends. */
 #notch > #timer-pill {
@@ -32,10 +13,19 @@
   /* No extra line space under the drawing, so the dial sits exactly in the middle. */
   display: flex;
 }
-/* The dial fills the whole 26 pixel pill. */
+/* The dial fills the whole 26 pixel side pill. */
 .tp-dial {
   width: 26px;
   height: 26px;
+}
+/* In the main form the empty rim is cut off, so the same dial takes 18 pixels. */
+#timer-pill .tp-dial {
+  width: 18px;
+  height: 18px;
+  /* The row must not squeeze it. */
+  flex: none;
+  /* The soft edge of the orange may reach a little outside the drawing. */
+  overflow: visible;
 }
 /* All its parts are lines with the same thickness. */
 .tp-dial circle,
@@ -64,46 +54,12 @@
   transition: transform 250ms linear;
 }
 
-/* The ring: a dim track and a bright arc on top. */
-.tp-ring {
-  /* 20 pixels in the main form. */
-  width: 20px;
-  height: 20px;
-  /* The row must not squeeze it. */
-  flex: none;
-  /* Its colour (the track and the arc use "currentColor"). */
-  color: var(--tp-color);
-  /* The round ends of the arc may reach a little outside the drawing. */
-  overflow: visible;
-  /* A very soft edge in its own colour: nothing may look pixelated (the rule of the project). */
-  filter: drop-shadow(0 0 0.5px currentColor);
-}
-/* Both circles are lines, not filled. */
-.tp-ring circle {
-  fill: none;
-  stroke-width: 2.6;
-}
-/* The track: the whole circle, dim. */
-.tp-track {
-  stroke: currentColor;
-  opacity: 0.22;
-}
-/* The arc: the part of the circle that is full. timer.ts writes its length (stroke-dasharray). It glides between the updates so the ring moves smoothly. */
-.tp-arc {
-  stroke: currentColor;
-  /* Round ends. */
-  stroke-linecap: round;
-  /* Empty until timer.ts writes the length. */
-  stroke-dasharray: 0 100;
-  /* Glide. */
-  transition: stroke-dasharray 250ms linear, opacity 150ms ease;
-}
-
 /* The time. Same width for every digit (tabular), so the text does not wobble while it counts. */
 .tp-time {
   font: 600 15px/1 system-ui, "Segoe UI", sans-serif;
   font-variant-numeric: tabular-nums;
-  color: var(--tp-color);
+  /* The same orange as the dial. */
+  color: #ff9005;
   /* Never wrap into two lines. */
   white-space: nowrap;
 }
@@ -122,7 +78,7 @@
   display: none;
 }
 
-/* The "Time's up" flash: the ring and the message pulse softly while the alert shows (also on the side pill). */
+/* The "Time's up" flash: the dial and the message pulse softly while the alert shows (also on the side pill). */
 @keyframes tp-flash {
   from {
     opacity: 1;
@@ -131,14 +87,14 @@
     opacity: 0.4;
   }
 }
-#timer-pill[data-kind="alert"] .tp-ring,
+#timer-pill[data-kind="alert"] .tp-dial,
 #timer-pill[data-kind="alert"] .tp-time,
 .tp-side[data-kind="alert"] {
   animation: tp-flash 650ms ease-in-out infinite alternate;
 }
-/* People who asked their system for less motion get no pulse (the amber colour and the message are enough). */
+/* People who asked their system for less motion get no pulse (the message is enough). */
 @media (prefers-reduced-motion: reduce) {
-  #timer-pill[data-kind="alert"] .tp-ring,
+  #timer-pill[data-kind="alert"] .tp-dial,
   #timer-pill[data-kind="alert"] .tp-time,
   .tp-side[data-kind="alert"] {
     animation: none;
