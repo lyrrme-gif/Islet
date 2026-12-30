@@ -136,14 +136,33 @@ function dragOut(button: HTMLElement, card: HTMLElement, out: (x: number, y: num
   button.addEventListener("pointercancel", stop); // Windows took the pointer: nothing changes
   button.addEventListener("click", (e) => { if (dragged) e.stopImmediatePropagation(); }, true); // a drag must not open the app
 }
-function closeSheet(): void { ghost?.remove(); ghost = null; if (!sheet) return; sheet.remove(); sheet = null; delete document.getElementById("tab-area")?.dataset.folder; } // the page gets sharp again
+let flyFrom = { x: 0, y: 0 }; // from the middle of the island to the folder's tile: the popup grows out of it and shrinks back
+const SMALL = (): Keyframe => ({ transform: `translate(${flyFrom.x}px, ${flyFrom.y}px) scale(0.3)`, opacity: 0 }); // the popup, folded into its tile
+const FULL: Keyframe = { transform: "none", opacity: 1 }; // the popup, open
+// Fade the blur of the page behind in (soft = true) or out.
+function blurPage(area: HTMLElement, soft: boolean): void {
+  const sharp = { filter: "blur(0px) brightness(1)" };
+  const blurred = { filter: "blur(9px) brightness(0.7)" }; // the same as in pins.css
+  for (const part of area.querySelectorAll(":scope > :not(.folder-sheet)")) part.animate(soft ? [sharp, blurred] : [blurred, sharp], { duration: soft ? 240 : 170, easing: "ease-out" });
+}
+function closeSheet(): void {
+  ghost?.remove();
+  ghost = null;
+  if (!sheet) return;
+  const leaving = sheet; // it stays on screen while it shrinks
+  sheet = null;
+  leaving.style.pointerEvents = "none"; // presses already go to the page
+  const area = document.getElementById("tab-area")!;
+  if ("folder" in area.dataset) { delete area.dataset.folder; blurPage(area, false); } // the page gets sharp again
+  leaving.firstElementChild!.animate([FULL, SMALL()], { duration: 170, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" }).finished.finally(() => leaving.remove());
+}
 window.addEventListener("notch-mode-changed", closeSheet); // the island closed
 window.addEventListener("tab-changed", closeSheet);
 window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
 window.addEventListener("focusin", (e) => { if (sheet && !sheet.contains(e.target as Node)) closeSheet(); }); // typing in the search bar leaves the folder
 
 // Inside a folder: a press opens the app, dragging it out (or a right click) takes it out of the folder, a press beside the popup closes it.
-function openFolder(index: number): void {
+function openFolder(index: number, tile: HTMLElement): void {
   closeSheet();
   const area = document.getElementById("tab-area")!;
   area.dataset.folder = "on"; // pins.css blurs the page behind
@@ -161,6 +180,7 @@ function openFolder(index: number): void {
       const uid = newUid(); // the new tile's name
       if (x !== undefined && y !== undefined) dropAt = { uid, x, y }; // dragged: Home puts it there
       pins.splice(index, 1, ...folderOf(pins[index], apps.filter((_, i) => i !== n)), { ...app, uid });
+      if (x !== undefined) delete area.dataset.folder; // dragged out: the page is already sharp
       closeSheet();
       writePins(pins);
     };
@@ -170,6 +190,12 @@ function openFolder(index: number): void {
   }));
   sheet.append(card);
   area.append(sheet);
+  // Grow out of the tile that was pressed.
+  const from = tile.getBoundingClientRect();
+  const to = card.getBoundingClientRect();
+  flyFrom = { x: from.x + from.width / 2 - to.x - to.width / 2, y: from.y + from.height / 2 - to.y - to.height / 2 };
+  card.animate([SMALL(), FULL], { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+  blurPage(area, true);
 }
 
 // Take one tile's pin away (an app or a whole folder).
@@ -191,7 +217,7 @@ export function paintPin(box: HTMLElement, pin: Pin): void {
   const look = JSON.stringify(pin); // what is drawn now
   if (box.dataset.pin === look) return; // nothing changed
   box.dataset.pin = look;
-  const button = appButton(pin, false, () => { if (pin.apps) openFolder(pinList().findIndex((p) => p.uid === pin.uid)); else open(pin); }, 52); // 52 = the tile without its padding
+  const button = appButton(pin, false, () => { if (pin.apps) openFolder(pinList().findIndex((p) => p.uid === pin.uid), button); else open(pin); }, 52); // 52 = the tile without its padding
   if (pin.apps) {
     button.classList.add("pin-folder");
     const many = pin.apps.length > 4; // five or more need three columns
