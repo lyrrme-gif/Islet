@@ -65,7 +65,7 @@ const SIDE = 14;
 // How wide the album part is for each art style (the cover plus the record that sticks out). style.css uses the same numbers. Unknown style = plain cover.
 const ART_WIDTH: Record<string, number> = { rounded: 24, sleeve: 34, label: 30 };
 // How wide the wave is for each wave style (style.css uses the same numbers). Unknown style = 18.
-const WAVE_WIDTH: Record<string, number> = { bars: 18, equalizer: 18, sine: 22, pulse: 14 };
+const WAVE_WIDTH: Record<string, number> = { bars: 18, equalizer: 18, sine: 22, pulse: 14, lines: 17 };
 // The space between the picture, the text and the wave.
 const GAP = 10;
 // The most width the text may take; longer titles get "..." at the end.
@@ -85,7 +85,7 @@ const box = document.createElement("div");
 // Give it an id, so style.css can style it.
 box.id = "music-popup";
 // Its content: the album part (a wrapper with a record behind and the cover with its image inside), the text (title on top), and the wave (4 small elements the css draws as bars, a line or ripples). paint() fills them.
-box.innerHTML = '<div class="mu-artwrap"><i class="mu-disc"></i><div class="mu-art"><img alt=""></div><i class="mu-app"></i></div><span class="mu-text"></span><div class="mu-wave"><i></i><i></i><i></i><i></i></div>';
+box.innerHTML = '<div class="mu-artwrap"><i class="mu-disc"></i><div class="mu-art"><img alt=""></div><i class="mu-app"></i></div><span class="mu-text"></span><div class="mu-wave"><i></i><i></i><i></i><i></i><i></i><i></i></div>';
 // The whole album part: record behind + cover. This is the part the user moves between the places.
 const artWrap = box.querySelector<HTMLElement>(".mu-artwrap")!;
 // The cover box (it shows a grey square with a note while there is no picture).
@@ -428,7 +428,7 @@ function paint(): void {
   // Lyrics slide instead of ending in three dots (song names keep the dots).
   text.classList.toggle("lyric", currentLine(shown) !== "");
   lightWords();
-  // The look of the album picture and of the wave: style.css reads these two words (data-art = rounded / circle / sharp / vinyl, data-wave = bars / equalizer / sine / pulse). Written only when different, so nothing restarts.
+  // The look of the album picture and of the wave: style.css reads these two words (data-art = rounded / circle / sharp / vinyl, data-wave = bars / equalizer / sine / pulse / lines). Written only when different, so nothing restarts.
   const artStyle = String(getSetting("musicArtStyle"));
   // Same word as before: skip the write.
   if (box.dataset.art !== artStyle) box.dataset.art = artStyle;

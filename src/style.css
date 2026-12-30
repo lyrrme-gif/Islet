@@ -1550,6 +1550,27 @@ html[data-touched="true"] #gamemode-light {
   to { transform: rotate(360deg); }
 }
 
+/* The 5th and 6th bar belong to "Thin lines" only: the other waves keep their four. */
+#music-popup .mu-wave i:nth-child(n + 5) { display: none; }
+
+/* WAVE: THIN LINES (saved as "lines") = six thin bars of different heights, each moving in its own time. */
+#music-popup[data-wave="lines"] .mu-wave { width: 17px; } /* six bars of 2px with 1px between them */
+#music-popup[data-wave="lines"] .mu-wave i {
+  display: block; /* all six are shown */
+  width: 2px; /* very thin */
+  animation: mu-line 620ms ease-in-out infinite alternate; /* shorter and taller, moved with transform only = smooth */
+}
+#music-popup[data-wave="lines"] .mu-wave i:nth-child(2) { height: 45%; animation-delay: -430ms; } /* the short one */
+#music-popup[data-wave="lines"] .mu-wave i:nth-child(3) { height: 68%; animation-delay: -170ms; } /* a middle one */
+#music-popup[data-wave="lines"] .mu-wave i:nth-child(4) { height: 90%; animation-delay: -520ms; } /* nearly full */
+#music-popup[data-wave="lines"] .mu-wave i:nth-child(5) { height: 75%; animation-delay: -290ms; } /* a bit lower */
+#music-popup[data-wave="lines"] .mu-wave i:nth-child(6) { height: 88%; animation-delay: -80ms; } /* nearly full */
+#music-popup.paused[data-wave="lines"] .mu-wave i { animation: none; transform: scaleY(0.3); } /* paused: six short resting lines */
+@keyframes mu-line {
+  from { transform: scaleY(0.4); } /* short */
+  to { transform: scaleY(1); } /* its own full height */
+}
+
 /* WAVE: EQUALIZER = thin bars that grow from the bottom line, a bit faster than the default bars. */
 #music-popup[data-wave="equalizer"] .mu-wave {
   /* Bars stand on the bottom. */
