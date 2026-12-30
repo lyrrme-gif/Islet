@@ -122,6 +122,8 @@ function paint(): void {
   pen.fillRect(0, 0, width, height);
   // Keep only what lies inside the rounded shape (the same radius as the tile).
   pen.globalCompositeOperation = "destination-in";
+  // A SOLID colour here: with the veil's see-through one the whole picture would fade.
+  pen.fillStyle = "#000";
   pen.beginPath();
   pen.roundRect(0, 0, width, height, (parseFloat(getComputedStyle(box).borderTopLeftRadius) || 18) * sharp);
   pen.fill();
