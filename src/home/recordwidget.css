@@ -187,3 +187,5 @@
 .wrc[data-size="big"] .wrc-time {
   font-size: min(26px, 11cqw);
 }
+
+.wrc[data-size="medium"]:has(.wrc-obs:not([hidden])) .wrc-stat { display: none; } /* with "Start OBS" showing there is no room for the status line too */

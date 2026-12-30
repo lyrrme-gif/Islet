@@ -222,3 +222,5 @@
 .wsz[data-size="big"] .wsz-orb { width: min(48px, 82cqmin); } /* a smaller button leaves room under it */
 .wsz[data-size="big"] .wsz-copy { flex: 0 0 auto; align-items: center; max-width: 100%; } /* only as tall as the words */
 .wsz[data-size="big"] :is(.wsz-title, .wsz-sub) { -webkit-line-clamp: 1; } /* one line each, then "..." */
+
+.wsz-row:nth-child(n+4) { display: none; } /* three whole songs fit, a fourth would be cut in half */

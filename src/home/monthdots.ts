@@ -10,8 +10,8 @@ function paint(): void {
   const today = now.getDate(); // day of the month
   const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(); // how many days the month has
   const left = days - today; // days after today
-  // One dot per day; "gone" marks the days before today.
-  box.querySelector(".mdots-grid")!.innerHTML = Array.from({ length: days }, (_, i) => `<i${i + 1 < today ? ' class="gone"' : ""}></i>`).join("");
+  // One dot per day; "gone" marks the days before today, "today" marks today.
+  box.querySelector(".mdots-grid")!.innerHTML = Array.from({ length: days }, (_, i) => `<i${i + 1 < today ? ' class="gone"' : i + 1 === today ? ' class="today"' : ""}></i>`).join("");
   box.querySelector("b")!.textContent = now.toLocaleDateString("en", { month: "long" });
   box.querySelector("span")!.textContent = `${left} ${left === 1 ? "day" : "days"} left`;
 }
