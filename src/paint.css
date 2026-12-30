@@ -23,7 +23,11 @@ html[data-paint] #music-popup .mu-wave i { background: #fff; box-shadow: 0 0 0.5
 
 /* SNOW: everything on the island was drawn white on black, so it is turned over (white becomes dark, colours keep their hue) ... */
 html[data-paint="snow"] :is(#notch, .side-pill, .sc-group) { filter: invert(1) hue-rotate(180deg); }
-html[data-paint="snow"] .side-pill { background: #0d0b06; } /* turned over, this is the white of the island */
+html[data-paint="snow"] :is(#notch, .side-pill, .sc-group) { --notch-bg: #0d0b06; } /* turned over, this is the white of the island */
+html[data-paint="snow"] .side-pill { background: var(--notch-bg); }
+/* The edge docks are not turned over (their app icons stay as they are): they get dark icons instead. */
+html[data-paint="snow"] .ed-dock { color: #14161c; }
+html[data-paint="snow"] :is(.ed-btn:hover, .ed-letter) { background: rgb(0 0 0 / 0.1); }
 /* ... and pictures, covers and coloured cards are turned back, so they look normal. */
 html[data-paint="snow"] :is(#notch, .side-pill) :is(img, video, canvas:not(.mt-wave, .mt-aura), .wwx, .fc) { filter: invert(1) hue-rotate(180deg); }
 html[data-paint="snow"] :is(.wwx, .fc) :is(img, video, canvas) { filter: none; } /* already turned back with their card */
