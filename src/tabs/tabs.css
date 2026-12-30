@@ -101,6 +101,13 @@ html[data-home-edit="on"] .topbar-side {
   font-family: system-ui, "Segoe UI", sans-serif;
 }
 
+/* Some pages ask for "height: 100%" in their own css. That is the WHOLE island, so with the 30 pixels on top their bottom would stick out below it. "auto" makes every page end where the island ends (the inset above does it). The #tab-area in front makes this rule win over the page's own. */
+#tab-area .tab-view {
+  height: auto;
+  /* The Clipboard page says "relative" in its own css, which would stop the inset from stretching it. */
+  position: absolute;
+}
+
 /* Every page that is not the chosen one is hidden. The :not(...) form is more specific than a page's own display rule (for example .clk { display: flex } in clock.css), so a page's own layout can never keep it on screen. */
 .tab-view:not([data-active="true"]) {
   display: none;
