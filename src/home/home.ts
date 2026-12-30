@@ -45,8 +45,9 @@ import { tidy } from "./tidy";
 import { prayerWidget, networkWidget, appsWidget } from "./islandwidgets";
 import { nextWidget, diskWidget, todayWidget } from "./morewidgets"; // Next up, Disk, Today
 import { monthDotsWidget } from "./monthdots"; // Month dots
+import { sayWidget, quoteWidget, photoWidget, petWidget } from "./fun"; // sentence, quote, photo, pet
 import { arrange } from "./arrange"; // places all widgets by itself (the arrange button, and the rescue for piled tiles)
-const WIDGETS: Widget[] = [clockWidget, classicClockWidget, dateWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget, batteryWidget, pcWidget, speedWidget, listenWidget, memoryWidget, prayerWidget, networkWidget, appsWidget, nextWidget, diskWidget, todayWidget, monthDotsWidget];
+const WIDGETS: Widget[] = [clockWidget, classicClockWidget, dateWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget, batteryWidget, pcWidget, speedWidget, listenWidget, memoryWidget, prayerWidget, networkWidget, appsWidget, nextWidget, diskWidget, todayWidget, monthDotsWidget, sayWidget, quoteWidget, photoWidget, petWidget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
 const SIDE_PADDING = 44;

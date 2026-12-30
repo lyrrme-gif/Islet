@@ -319,7 +319,7 @@ export const weatherWidget: Widget = {
 
 // ---- Shared with the idle pill (src/idle.ts): the weather can also be shown on the CLOSED pill, even when no Weather widget is on Home. ----
 // The weather a listener may read (temperature in Celsius, the kind of picture, day or night, the city), or null when there is none yet.
-export type WeatherNow = { temp: number; kind: string; night: boolean; city: string };
+export type WeatherNow = { temp: number; kind: string; night: boolean; city: string; condition: string };
 
 // The functions that want to hear when the weather (or how it is shown) changed.
 const listeners = new Set<() => void>();
@@ -368,7 +368,7 @@ export function getWeatherNow(): WeatherNow | null {
   // Nothing yet.
   if (!data) return null;
   // The parts a listener needs.
-  return { temp: data.temp, kind: data.kind, night: data.night, city: data.city };
+  return { temp: data.temp, kind: data.kind, night: data.night, city: data.city, condition: data.condition };
 }
 
 // Ask to be told when the weather changes. Gives back a function that stops the listening.
@@ -404,4 +404,9 @@ export function setWeatherWanted(on: boolean): void {
   // Ask now if the data is old, and look again every minute.
   void refresh();
   pillTimer = window.setInterval(() => { void refresh(); }, 60_000);
+}
+// Fetch the weather when the kept answer is old (for other widgets that show it).
+export function askWeather(): void {
+  ensureInit(); // read the saved answer first
+  void refresh(); // asks the internet only when it is time
 }

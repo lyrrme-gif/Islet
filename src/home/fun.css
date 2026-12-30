@@ -1,0 +1,25 @@
+/* fun.css: the look of the Weather sentence, Quote, Photo and Pet widgets (src/home/fun.ts). */
+.fun-say, .fun-quote, .fun-photo, .fun-pet { height: 100%; box-sizing: border-box; font-family: system-ui, "Segoe UI", sans-serif; color: #fff; overflow: hidden; }
+/* The sentence: big words, the joining words dim. */
+.fun-say { padding: 8px 12px; display: block; align-content: center; font-size: 17cqmin; line-height: 1.25; font-weight: 700; }
+.fun-say span { opacity: 0.55; }
+/* The quote: centred capitals. */
+.fun-quote { padding: 8px; display: flex; align-items: center; justify-content: center; text-align: center; text-transform: uppercase; font-size: 12cqmin; line-height: 1.25; font-weight: 900; }
+/* The photo fills the tile with its round corners; the hint shows only while there is none. */
+.fun-photo { position: relative; display: flex; align-items: center; justify-content: center; border-radius: inherit; cursor: pointer; font-size: 11px; text-align: center; }
+.fun-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.fun-photo img:not([src]) { display: none; }
+.fun-photo[data-has="yes"] span { display: none; }
+/* The cat. */
+.fun-pet { padding: 6cqmin; }
+.fun-pet svg { display: block; width: 100%; height: 100%; }
+.fun-pet .fur { fill: #f4dfb8; }
+.fun-pet .tail { fill: none; stroke: #e2a85c; stroke-width: 9; stroke-linecap: round; }
+.fun-pet .eyes { fill: #2b6fd6; transform-origin: 50px 43px; animation: fun-blink 4s infinite; }
+.fun-pet .nose { fill: #e8798a; }
+.fun-pet .mouth { fill: none; stroke: #7a5a45; stroke-width: 1.6; stroke-linecap: round; }
+.fun-pet .hat { fill: #e53935; display: none; }
+.fun-pet .hat circle { fill: #fff; }
+.fun-pet[data-hat="yes"] .hat { display: block; }
+@keyframes fun-blink { 0%, 93%, 100% { scale: 1 1; } 96% { scale: 1 0.1; } }
+@media (prefers-reduced-motion: reduce) { .fun-pet .eyes { animation: none; } }
