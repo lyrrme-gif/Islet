@@ -160,6 +160,7 @@ const SHORTCUT_CHOICES: Choice[] = [
   { value: "music", label: "Music tab" },
   { value: "timer", label: "Timer tab" },
   { value: "todo", label: "To-do tab" },
+  { value: "calendar", label: "Calendar tab" }, // opens the Calendar tab
   { value: "clipboard", label: "Clipboard tab" },
   { value: "tab:record", label: "Record tab" },
   { value: "controls", label: "Controls tab" },

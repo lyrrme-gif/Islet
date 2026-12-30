@@ -1,0 +1,43 @@
+/* calendar.css: the look of the Calendar tab (src/tabs/calendar.ts). Same style as the Calendar widget: dark card, bold month, round arrows, red circle. */
+#tab-area .cal { display: flex; gap: 12px; padding: 12px 13px 13px; color: #fff; font-family: system-ui, "Segoe UI", sans-serif; } /* two cards side by side */
+.cal-card { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 10px 12px; border-radius: 18px; background: #111113; } /* one card */
+.cal-month { flex: 1; } /* the month takes half */
+.cal-day { flex: 1.2; } /* the day gets a bit more, so the form fits */
+.cal header { display: flex; align-items: center; gap: 6px; min-height: 24px; } /* the title line */
+.cal header b { flex: 1; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* month or day in bold */
+.cal .cal-round { width: 24px; height: 24px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / 0.1); color: rgb(255 255 255 / 0.75); cursor: pointer; } /* round buttons */
+.cal .cal-round:hover { background: rgb(255 255 255 / 0.2); color: #fff; } /* brighter under the pointer */
+.cal .cal-round[hidden] { display: none; } /* gone while the form is open */
+.cal svg { width: 11px; height: 11px; filter: drop-shadow(0 0 0.5px currentColor); } /* line pictures with a soft edge */
+.cal-week, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; } /* seven columns */
+.cal-week { margin-top: 4px; font-size: 9px; font-weight: 700; opacity: 0.5; } /* the day letters */
+.cal-week i { font-style: normal; } /* upright letters */
+.cal-grid { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); } /* the weeks share the height */
+.cal-grid button { position: relative; display: grid; place-items: center; min-height: 0; padding: 0; border: 0; background: none; color: #fff; font: 700 11px system-ui, "Segoe UI", sans-serif; cursor: pointer; } /* one day */
+.cal-grid span { width: 20px; line-height: 20px; border-radius: 50%; } /* the round spot behind the number */
+.cal-grid button:hover span { background: rgb(255 255 255 / 0.1); } /* under the pointer */
+.cal-grid button[data-out="true"] { opacity: 0.25; } /* days of the months beside */
+.cal-grid button[data-today="true"] span { color: #ff453a; } /* today in red */
+.cal-grid button[data-on="true"] span { background: radial-gradient(closest-side, #ff1f1f 92%, transparent 100%); color: #fff; } /* chosen: red circle, soft edge */
+.cal-grid button[data-busy="true"]::after { content: ""; position: absolute; bottom: -1px; width: 4px; height: 4px; background: radial-gradient(closest-side, #ff453a 70%, transparent 100%); } /* has events: a dot */
+.cal-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 6px; padding-top: 8px; } /* the events, scrolling */
+.cal-list[hidden], .cal-form[hidden] { display: none; } /* only one of the two shows */
+.cal-none { margin: auto; font-size: 12px; opacity: 0.45; } /* a free day */
+.cal-event { flex: none; display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 0; } /* one event */
+.cal-event::before { content: ""; align-self: stretch; width: 3px; border-radius: 2px; background: #7f9cc4; } /* its coloured bar */
+.cal-event p { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; } /* title over time */
+.cal-event strong { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* title, cut with dots */
+.cal-event small { font-size: 10px; font-weight: 600; opacity: 0.55; } /* time */
+.cal-event button { padding: 4px; border: 0; background: none; color: #8e8e93; cursor: pointer; } /* the delete x */
+.cal-event button:hover { color: #ff453a; } /* red under the pointer */
+.cal-form { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding-top: 4px; font-size: 12px; color-scheme: dark; } /* the add form, with dark system pickers */
+.cal-form input, .cal-form select { border: 0; border-radius: 8px; background: #2c2c2e; color: #fff; font: inherit; padding: 2px 8px; outline: none; } /* the fields */
+.cal-form input:focus-visible, .cal-form select:focus-visible { box-shadow: 0 0 0 2px #ff453a; } /* the field in use */
+.cal-form :disabled { opacity: 0.35; } /* not used for a whole day */
+.cal-title { flex: none; } /* the title field keeps its height */
+.cal-when { display: flex; flex-direction: column; gap: 4px; } /* start over length, both full width */
+.cal-form label { margin-right: auto; display: flex; align-items: center; gap: 5px; color: #aeaeb2; white-space: nowrap; } /* All day, at the left of the buttons */
+.cal-form input[type="checkbox"] { width: 14px; height: 14px; accent-color: #ff453a; margin: 0; } /* the All day tick */
+.cal-form footer { margin-top: auto; display: flex; justify-content: flex-end; gap: 6px; } /* the two buttons at the bottom */
+.cal-form footer button { border: 0; border-radius: 999px; padding: 5px 12px; background: #2c2c2e; color: #fff; font: inherit; cursor: pointer; } /* Cancel */
+.cal-form footer .cal-save { background: #ff453a; font-weight: 700; } /* Add, in red */

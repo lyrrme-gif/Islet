@@ -278,6 +278,8 @@ export const SETTINGS: Setting[] = [
   { id: "tabOn_timer", section: "tabs", label: "Timer tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // Whether the To-do tab exists in the open island.
   { id: "tabOn_todo", section: "tabs", label: "To-do tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+  // Whether the Calendar tab exists in the open island.
+  { id: "tabOn_calendar", section: "tabs", label: "Calendar tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // Whether the Clipboard tab exists in the open island (cards of the files you dropped on it).
   { id: "tabOn_clipboard", section: "tabs", label: "Clipboard tab", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   // Keep the copied things after the app is closed. Off (the default) = the list starts empty every time and the saved copies of files and pictures are deleted at the start.
@@ -342,7 +344,7 @@ export const SETTINGS: Setting[] = [
   // The folder the recordings are listed from. Empty = the folder OBS itself records into.
   { id: "recordFolder", section: "tabs", label: "Recordings folder", kind: "text", default: "", control: "folder", maxLength: 1000, help: "OBS records into this folder. Reset gives OBS its old folder back." },
   // Which tab is shown when the app starts.
-  { id: "tabStart", section: "tabs", label: "Start tab", kind: "choice", default: "home", options: [{ value: "home", label: "Home" }, { value: "music", label: "Music" }, { value: "timer", label: "Timer" }, { value: "todo", label: "To-do" }, { value: "clipboard", label: "Clipboard" }, { value: "record", label: "Record" }, { value: "controls", label: "Controls" }, { value: "wallpaper", label: "Wallpaper" }], help: "The tab shown when the app starts. If that tab is switched off, the first tab that is on is shown." },
+  { id: "tabStart", section: "tabs", label: "Start tab", kind: "choice", default: "home", options: [{ value: "home", label: "Home" }, { value: "music", label: "Music" }, { value: "timer", label: "Timer" }, { value: "todo", label: "To-do" }, { value: "calendar", label: "Calendar" }, { value: "clipboard", label: "Clipboard" }, { value: "record", label: "Record" }, { value: "controls", label: "Controls" }, { value: "wallpaper", label: "Wallpaper" }], help: "The tab shown when the app starts. If that tab is switched off, the first tab that is on is shown." },
   // Does the island open on the Home tab every time (yes), or on the tab you used last (no)?
   { id: "tabSearch", section: "tabs", label: "Tab search", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "The search pill at the top of the open island. Pin a tab there to keep its icon at the top left." }, // the search pill
   { id: "tabStartHome", section: "tabs", label: "Open on Home every time", kind: "choice", default: "on", options: [{ value: "on", label: "Yes" }, { value: "off", label: "No, open on the last tab" }] },

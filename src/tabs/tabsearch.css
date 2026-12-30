@@ -22,3 +22,6 @@ html[data-tabsearch="off"] .topbar-side .tabpin { display: none; } /* no search:
 /* Switched off in Settings, or while editing widgets. */
 html[data-tabsearch="off"] .tabfind, html[data-home-edit="on"] .tabfind { display: none; }
 html[data-tabsearch="off"] .topbar-tabs .dock-item[data-unpinned="true"] { display: grid; } /* no search: every icon must be reachable */
+/* Too narrow for the whole word: hide it, so it is never cut in half (the magnifier stays). */
+.tabfind { container-type: inline-size; } /* lets the rule below see the pill's width */
+@container (max-width: 68px) { .tabfind input::placeholder { color: transparent; } } /* no half word */

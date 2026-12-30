@@ -17,6 +17,7 @@ const TABS: Record<string, string> = {
   music: "Music",
   timer: "Timer",
   todo: "To-do",
+  calendar: "Calendar", // the Calendar tab
   clipboard: "Clipboard",
   record: "Record",
   controls: "Controls",

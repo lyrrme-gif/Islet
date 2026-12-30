@@ -165,7 +165,7 @@ export async function startPreview(): Promise<void> {
     music: [["Playing", () => playSample()], ["Paused", () => playSample("paused")], ["Music tab", musicTab]],
     gamemode: [["In a game", () => n.gamemode()]],
     discord: [["Voice call", () => n.discord(4)]],
-    tabs: [["Home", tab("home")], ["Music", musicTab], ["Timer", tab("timer")], ["Clipboard", tab("clipboard")], ["To-do", tab("todo")], ["Record", tab("record")], ["Controls", tab("controls")], ["Wallpaper", () => { if (!getSetting("wallpaperFolder")) setSetting("wallpaperFolder", "Wallpapers"); tab("wallpaper")(); }], ["Music pill", () => playSample()], ["Timer pill", timerPill], ["Recording pill", () => testRecordPill("run")], ["Shazam pill", shazam]],
+    tabs: [["Home", tab("home")], ["Music", musicTab], ["Timer", tab("timer")], ["Clipboard", tab("clipboard")], ["To-do", tab("todo")], ["Calendar", tab("calendar")], ["Record", tab("record")], ["Controls", tab("controls")], ["Wallpaper", () => { if (!getSetting("wallpaperFolder")) setSetting("wallpaperFolder", "Wallpapers"); tab("wallpaper")(); }], ["Music pill", () => playSample()], ["Timer pill", timerPill], ["Recording pill", () => testRecordPill("run")], ["Shazam pill", shazam]],
     home: [["Home", tab("home")]],
     clipboard: [["Clipboard tab", tab("clipboard")]],
     timer: [["Timer tab", tab("timer")], ["Timer pill", timerPill]],
