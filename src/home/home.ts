@@ -17,7 +17,6 @@ import { forecastWidget } from "./forecast"; // Forecast (temperature and the ho
 // The Shazam widget (listens to the PC's sound and finds the song).
 import { shazamWidget } from "./shazamwidget";
 // The Record widget (remote control of OBS, like the Record tab).
-import { cpuWidget, ramWidget, batteryWidget, diskWidget, networkWidget } from "./gauges"; // the system widgets
 import { recordWidget } from "./recordwidget";
 // Bring in the layout tools: the gap, the column counts, the "fit inside" rule, the natural size of a widget, the size limits of a widget, loading, the look chooser, the overlap check, the sideways pushing (one widget, and a whole layout), saving, the used-width count, and the types.
 import { GAP, gapBetween, MAX_COLS, MIN_COLS, fit, footprint, growSavedLayout, limitsFor, loadLayout, lookFor, overlaps, pushApart, saveLayout, separateAll, snapSize, usedHeight, usedWidth, type Limits, type Metrics, type Placement } from "./layout";
@@ -28,7 +27,7 @@ import { INTRO_WORD } from "../popups/introWord"; // the hand-written name, show
 // Bring in the tab switch (a click on a widget opens its tab).
 import { hasTab, setTab } from "../tabs/tabs";
 // The widget gallery, and the way to make the open island taller for it.
-import { GROUPS, drawGallery, stopPreviews, type GalleryHost } from "./gallery";
+import { drawGallery, stopPreviews, type GalleryHost } from "./gallery";
 import { shuffled } from "./shuffle"; // the random layout of the shuffle button
 import { setOpenExtraHeight } from "../notch";
 // Bring in the reader of one saved setting.
@@ -41,14 +40,14 @@ import { OPEN_SIZE } from "../settings";
 import { tidy } from "./tidy";
 import { endLooks, isPlain, lookOf, nextLook, nextHomeLook, paintMode } from "./modes"; // glass / dark / light per widget
 // The widgets that go with the newest island cards.
-import { appsWidget, prayerWidget } from "./islandwidgets";
+import { prayerWidget } from "./islandwidgets";
 import { monthDotsWidget } from "./monthdots"; // Month dots
 import { endFace, nextFace, weekCalWidget } from "./weekcal"; // Calendar (one week and its events)
 import { flipClockWidget } from "./flipclock"; // the two-card clock
 import { sayWidget, photoWidget, makePhoto, photoKey } from "./fun"; // sentence, photo
 import { petWidget, dogWidget, treeWidget, bunnyWidget, foxWidget } from "./pets"; // the pixel cat and dog
 import { arrange } from "./arrange"; // places all widgets by itself (the arrange button, and the rescue for piled tiles)
-const WIDGETS: Widget[] = [clockWidget, musicWidget, weatherWidget, shazamWidget, recordWidget, batteryWidget, prayerWidget, networkWidget, appsWidget, diskWidget, monthDotsWidget, sayWidget, photoWidget, petWidget, dogWidget, cpuWidget, ramWidget, flipClockWidget, weekCalWidget, forecastWidget, focusWidget, treeWidget, bunnyWidget, foxWidget];
+const WIDGETS: Widget[] = [clockWidget, musicWidget, weatherWidget, shazamWidget, recordWidget, prayerWidget, monthDotsWidget, sayWidget, photoWidget, petWidget, dogWidget, flipClockWidget, weekCalWidget, forecastWidget, focusWidget, treeWidget, bunnyWidget, foxWidget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
 const SIDE_PADDING = 26; // 13 on each side (home.css)
@@ -852,7 +851,7 @@ export const homeTab: Tab = {
     window.addEventListener("home-shuffle", () => {
       if (!editing) return;
       dropHeld?.(); // a widget in the hand goes back
-      layout = shuffled(WIDGETS.filter((w) => !isApp(w.id) && !GROUPS.System.includes(w.id) && (!w.id.startsWith("photo~") || layout.some((p) => p.id === w.id))), { ...metrics(), maxH: metrics().baseH }, layout, OPEN_SIZE.width - SIDE_PADDING); // no PC widgets
+      layout = shuffled(WIDGETS.filter((w) => !isApp(w.id) && (!w.id.startsWith("photo~") || layout.some((p) => p.id === w.id))), { ...metrics(), maxH: metrics().baseH }, layout, OPEN_SIZE.width - SIDE_PADDING); // every widget but the pinned apps
       render();
     });
     window.addEventListener("home-theme", () => { if (editing) { nextHomeLook(layout.map((p) => p.id).filter((id) => !isApp(id))); render(); } }); // one theme for all

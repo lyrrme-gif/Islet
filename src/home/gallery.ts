@@ -23,7 +23,6 @@ export const GROUPS: Record<string, string[]> = {
   Clock: ["clock", "flipclock", "monthdots", "weekcal", "focus", "prayer"], // the time and the date
   Weather: ["weather", "forecast", "weathersay"], // the sky
   Music: ["music", "shazam", "record"], // sound and recording
-  System: ["cpu", "ram", "battery", "disk", "network", "apps"], // how the computer is doing
   Fun: [], // whatever is in no other group, like the pets and the photo
 };
 

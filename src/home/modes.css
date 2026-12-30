@@ -16,14 +16,6 @@
 .home .home-tile > .fun-say[data-look="light"] { color: #1c1c1e; }
 .home .home-tile > .fun-say[data-look="light"] span { color: #8a8a8e; opacity: 1; }
 /* Top apps in LIGHT, the Apple way: a white card, near-black names, grey sizes, no shine. */
-.home .home-tile:has(> .iw-apps[data-look="light"]) { background: #fff; border-color: transparent; }
-.home .home-tile:has(> .iw-apps[data-look="light"])::after { display: none; }
-.home .home-tile > .iw-apps[data-look="light"] { color: #1c1c1e; }
-.home .home-tile > .iw-apps[data-look="light"] :is(b, .iw-sub) { color: #8a8a8e; } /* quieter words */
-.home .home-tile > .iw-apps[data-look="light"] .iw-app i:not(:has(img)) { background: #e9e9eb; } /* the letter's square */
-.home .home-tile > .iw-apps[data-look="light"] { padding-left: 6px; padding-right: 6px; } /* room for the rows' fills */
-.home .home-tile > .iw-apps[data-look="light"] .iw-app { flex-wrap: nowrap; padding: 0 6px; border-radius: 7px; background: linear-gradient(#e8f1ff, #e8f1ff) 0 / var(--part) 100% no-repeat; } /* a pale blue fill: how much memory, next to the biggest */
-.home .home-tile > .iw-apps[data-look="light"] .iw-app::after { display: none; } /* the fill replaces the bar */
 /* Shazam, Record and Month dots in LIGHT, the Apple way: a white card, near-black words, grey details, no shine. */
 .home .home-tile:has(> :is(.wsz, .wrc, .mdots, .wkc)[data-look="light"]) { background: #fff; border-color: transparent; }
 .home .home-tile:has(> :is(.wsz, .wrc, .mdots, .wkc)[data-look="light"])::after { display: none; }

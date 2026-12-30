@@ -14,10 +14,6 @@
 .home-tile .iw-row.down span, .home-tile polyline.down { color: #3fd6e0; } /* download colour, as on the card */
 .home-tile .iw-row.up span, .home-tile polyline.up { color: #9a78ff; } /* upload colour */
 /* Top apps: name and share with a thin glowing bar under them */
-.home-tile .iw-apps { gap: 2px; justify-content: space-evenly; padding: 7px 12px; } /* rows spread over the tile */
-.home-tile .iw-app { flex: none; flex-wrap: wrap; gap: 1px 6px; max-height: none; padding: 0; border-radius: 0; background: none; box-shadow: none; } /* no pill behind a row */
-.home-tile .iw-app span { max-width: 70%; } /* long names are cut */
-.home-tile .iw-app::after { content: ""; width: 100%; height: 3px; border-radius: 2px; background: var(--glow) 0 / var(--part) 100% no-repeat #222229; box-shadow: 0 0 0.5px #222229; } /* the bar */
 /* PC: glowing rings */
 .home-tile .ai-ring circle + circle { filter: drop-shadow(0 0 3px currentColor); } /* each arc shines in its colour */
 /* Speed test */
