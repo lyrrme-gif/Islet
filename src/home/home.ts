@@ -11,6 +11,7 @@ import { clockWidget } from "./clock";
 import { musicWidget } from "./musicwidget";
 // Bring in the Weather widget (a widget only, there is no Weather tab).
 import { weatherWidget } from "./weather";
+import { pins2Widget, pinsWidget } from "./pins"; // pinned apps
 import { focusWidget } from "./focuswidget"; // Focus timer
 import { forecastWidget } from "./forecast"; // Forecast (temperature and the hours ahead)
 // The Shazam widget (listens to the PC's sound and finds the song).
@@ -47,7 +48,7 @@ import { flipClockWidget } from "./flipclock"; // the two-card clock
 import { sayWidget, photoWidget, makePhoto, photoKey } from "./fun"; // sentence, photo
 import { petWidget, dogWidget, treeWidget, bunnyWidget, foxWidget } from "./pets"; // the pixel cat and dog
 import { arrange } from "./arrange"; // places all widgets by itself (the arrange button, and the rescue for piled tiles)
-const WIDGETS: Widget[] = [clockWidget, musicWidget, weatherWidget, shazamWidget, recordWidget, batteryWidget, prayerWidget, networkWidget, appsWidget, diskWidget, monthDotsWidget, sayWidget, photoWidget, petWidget, dogWidget, cpuWidget, ramWidget, flipClockWidget, weekCalWidget, forecastWidget, focusWidget, treeWidget, bunnyWidget, foxWidget];
+const WIDGETS: Widget[] = [clockWidget, musicWidget, weatherWidget, shazamWidget, recordWidget, batteryWidget, prayerWidget, networkWidget, appsWidget, diskWidget, monthDotsWidget, sayWidget, photoWidget, petWidget, dogWidget, cpuWidget, ramWidget, flipClockWidget, weekCalWidget, forecastWidget, focusWidget, treeWidget, bunnyWidget, foxWidget, pinsWidget, pins2Widget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
 const SIDE_PADDING = 26; // 13 on each side (home.css)

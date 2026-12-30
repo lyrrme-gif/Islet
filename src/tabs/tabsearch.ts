@@ -1,5 +1,6 @@
 // tabsearch.ts: the SEARCH pill in the top bar and the PIN button. The pill suggests the tabs you opened lately (type to search them all). The pin, top right on every tab but Home, keeps that tab's icon at the top left.
 import type { Tab } from "./tabs"; // what a tab is
+import { findApps } from "../home/pins"; // the installed apps
 import { state } from "../state"; // which tab is on screen, and is the island open
 
 const KEY = "islet.unpinnedTabs"; // the tabs that are NOT pinned (so a new tab starts pinned)
@@ -24,7 +25,7 @@ export function initTabSearch(area: HTMLElement, tabs: Tab[], buttons: Map<strin
   const bar = document.createElement("label"); // the pill: a press anywhere on it starts typing
   bar.className = "tabfind";
   bar.dataset.keepOpen = ""; // a press here must not close the island
-  bar.innerHTML = `${SEARCH}<input type="text" placeholder="Search" aria-label="Search tabs" spellcheck="false">`;
+  bar.innerHTML = `${SEARCH}<input type="text" placeholder="Search" aria-label="Search tabs and apps" spellcheck="false">`;
   const input = bar.querySelector("input")!;
   const panel = document.createElement("div"); // the results
   panel.className = "tabfind-panel";
@@ -52,7 +53,13 @@ export function initTabSearch(area: HTMLElement, tabs: Tab[], buttons: Map<strin
       card.addEventListener("click", () => { close(); open(tab.id); });
       return card;
     }));
-    if (!found.length) panel.textContent = "No tab has that name";
+    // Typed words also find installed apps (they arrive a moment later).
+    if (words) void findApps(words).then((apps) => {
+      if (panel.hidden || input.value.trim().toLowerCase() !== words) return; // typed further meanwhile
+      panel.append(...apps);
+      if (!found.length && !apps.length) panel.textContent = "Nothing has that name";
+    });
+    else if (!found.length) panel.textContent = "No other tab";
   };
   // Show the panel over the page.
   const show = (): void => { panel.hidden = false; area.dataset.finding = "on"; paint(); };
