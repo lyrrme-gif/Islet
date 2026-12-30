@@ -189,3 +189,29 @@
 }
 
 .wrc[data-size="medium"]:has(.wrc-obs:not([hidden])) .wrc-stat { display: none; } /* with "Start OBS" showing there is no room for the status line too */
+
+/* The videos on the right, like the Record tab. Only the big size has them. */
+.wrc-side { display: contents; } /* small and medium stay as they were */
+.wrc-list { display: none; }
+.wrc[data-size="big"] { gap: 8px; padding: 10px; }
+.wrc[data-size="big"] .wrc-side { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
+.wrc[data-size="big"] .wrc-big { width: 48px; }
+.wrc[data-size="big"] .wrc-info { align-items: center; text-align: center; }
+.wrc[data-size="big"] .wrc-time { font-size: 15px; }
+.wrc[data-size="big"] .wrc-list { display: flex; flex-direction: column; gap: 5px; flex: 0 0 63%; min-width: 0; height: 124px; overflow-y: auto; scrollbar-width: none; scroll-snap-type: y mandatory; } /* three whole rows, the rest by scrolling */
+.wrc-row { flex: none; display: flex; align-items: center; gap: 4px; height: 38px; box-sizing: border-box; padding: 0 5px; border-radius: 10px; background: rgb(255 255 255 / 0.07); scroll-snap-align: start; }
+.wrc-row button { flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; background: none; color: rgb(255 255 255 / 0.6); }
+.wrc-row .wrc-play { background: rgb(var(--wrc-accent) / 0.3); color: #fff; }
+.wrc-row svg { width: 11px; height: 11px; filter: drop-shadow(0 0 0.5px currentColor); }
+.wrc-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.wrc-text :is(b, i) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-style: normal; }
+.wrc-text b { font-size: 10px; letter-spacing: -0.1px; font-weight: 600; }
+.wrc-text i { font-size: 10px; color: rgb(255 255 255 / 0.5); }
+.wrc-none { margin: auto; font-size: 11px; color: rgb(255 255 255 / 0.45); text-align: center; }
+/* LIGHT: the same list, the Apple way. */
+.home .home-tile > .wrc[data-look="light"] .wrc-row { background: #f2f2f7; }
+.home .home-tile > .wrc[data-look="light"] .wrc-row button { color: #8a8a8e; }
+.home .home-tile > .wrc[data-look="light"] .wrc-row .wrc-play { background: #ffe5e3; color: #ff3b30; }
+.home .home-tile > .wrc[data-look="light"] .wrc-row svg { color: inherit; }
+.home .home-tile > .wrc[data-look="light"] :is(.wrc-text b) { color: #1c1c1e; }
+.home .home-tile > .wrc[data-look="light"] :is(.wrc-text i, .wrc-none) { color: #8a8a8e; }

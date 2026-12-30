@@ -3,13 +3,45 @@
 // Bring in the Widget type, so the checker knows what a Home widget must have.
 import type { Widget } from "./widgets";
 // Bring in the shared recording state and the OBS connection.
-import { holdObs, launchAndRecord, onRec, recLinkMessage, recSeconds, recState, togglePause } from "../tabs/recordStore";
+import { holdObs, launchAndRecord, onRec, onRecSaved, recLinkMessage, recSeconds, recState, togglePause } from "../tabs/recordStore";
+// The recordings folder, found the same way as on the Record tab.
+import { findFolder } from "../tabs/record";
 // invoke = call a Rust command (to start OBS).
 import { invoke } from "@tauri-apps/api/core";
 
 // Small icons (14 x 14 grid, drawn in the text colour).
 const PAUSE = `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.6 3v8M9.4 3v8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 const PLAY = `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 3.2v7.6l6.2-3.8z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
+
+// One recording, as record.rs sends it.
+type Rec = { name: string; mtime: number };
+let list: HTMLElement | undefined; // the videos on the right (big size only)
+let lastLink = ""; // a new OBS connection can bring a new folder
+
+// Read the folder and draw the newest videos: a press plays one, the small button shows it in Explorer.
+async function refreshList(): Promise<void> {
+  const folder = await findFolder();
+  const items = folder ? await invoke<Rec[]>("record_list", { folder }).catch(() => [] as Rec[]) : [];
+  if (!list) return;
+  if (!items.length) {
+    list.replaceChildren(Object.assign(document.createElement("div"), { className: "wrc-none", textContent: "Your recordings show up here" }));
+    return;
+  }
+  list.replaceChildren(...items.slice(0, 12).map((item) => {
+    const row = document.createElement("div"); // one video
+    row.className = "wrc-row";
+    row.innerHTML = `<button type="button" class="wrc-play" title="Play">${PLAY}</button><span class="wrc-text"><b></b><i></i></span><button type="button" class="wrc-show" title="Show in Explorer">${FOLDER}</button>`;
+    row.querySelector("b")!.textContent = item.name.replace(/\.[a-z0-9]{2,4}$/i, ""); // without its ending
+    row.querySelector("i")!.textContent = new Date(item.mtime * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    const act = (action: string): void => void invoke("record_action", { folder, name: item.name, action }).catch(() => {});
+    row.querySelector(".wrc-play")!.addEventListener("click", () => act("open"));
+    row.querySelector(".wrc-show")!.addEventListener("click", () => act("reveal"));
+    return row;
+  }));
+}
+
+// The folder picture on a row.
+const FOLDER = `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4.2a1 1 0 0 1 1-1h2.4l1.2 1.3H11a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>`;
 
 // The box and its parts (found once, in build()).
 let box: HTMLElement | undefined;
@@ -126,6 +158,7 @@ export const recordWidget: Widget = {
     box = document.createElement("div");
     box.className = "wrc";
     box.innerHTML = `
+      <div class="wrc-side">
       <button type="button" class="wrc-big" aria-label="Start recording"><i class="wrc-dot"></i></button>
       <div class="wrc-info">
         <div class="wrc-time">OBS</div>
@@ -134,8 +167,11 @@ export const recordWidget: Widget = {
           <button type="button" class="wrc-pause" hidden></button>
           <button type="button" class="wrc-obs" hidden>Start OBS</button>
         </div>
-      </div>`;
+      </div>
+      </div>
+      <div class="wrc-list"></div>`;
     // Find the parts and remember them.
+    list = box.querySelector<HTMLElement>(".wrc-list") ?? undefined;
     bigBtn = box.querySelector<HTMLButtonElement>(".wrc-big") ?? undefined;
     timeText = box.querySelector<HTMLElement>(".wrc-time") ?? undefined;
     statText = box.querySelector<HTMLElement>(".wrc-stat") ?? undefined;
@@ -156,7 +192,13 @@ export const recordWidget: Widget = {
       });
     });
     // Hear every change of the shared recording state.
-    onRec(paint);
+    onRec(() => {
+      paint();
+      const { link } = recState();
+      if (active && link !== lastLink) void refreshList(); // just connected (or lost): read again
+      lastLink = link;
+    });
+    onRecSaved(() => window.setTimeout(() => active && void refreshList(), 900)); // the new video needs a moment
     paint();
     return box;
   },
@@ -164,6 +206,7 @@ export const recordWidget: Widget = {
   setActive: (on) => {
     active = on;
     holdObs("widget", on);
+    if (on) void refreshList();
     paint();
   },
 };

@@ -125,7 +125,7 @@ function paint(): void {
 }
 
 // Find the recordings folder: the setting if it has one, else the folder OBS itself records into.
-async function findFolder(): Promise<string> {
+export async function findFolder(): Promise<string> { // the Record widget asks this too
   const chosen = String(getSetting("recordFolder") ?? "").trim();
   if (chosen) return chosen;
   // No folder chosen: first let OBS get its own folder back (after a reset), then ask for it.
