@@ -47,7 +47,7 @@ export function liveWords(sound: () => Blob | null, show: (words: string) => voi
     if (++sent >= most) window.clearInterval(timer); // this is the last one
     busy = true;
     blobToBase64(blob)
-      .then((audioBase64) => invoke<string>("engine_transcribe", { audioBase64, mime: blob.type, service: String(getSetting("voiceService")) }))
+      .then((audioBase64) => invoke<string>("engine_transcribe", { audioBase64, mime: blob.type, service: String(getSetting("voiceService")), hint: true })) // hint = send app and song names
       .then((words) => {
         if (!over && words.trim()) show(words.trim());
       })
@@ -194,7 +194,7 @@ async function onUp(): Promise<void> {
     // All the pieces as one sound, then as text for Rust.
     const audio = await blobToBase64(new Blob(chunks, { type: mime }));
     // Rust sends it to the chosen Whisper service and gives back the words.
-    const words: string = await invoke("engine_transcribe", { audioBase64: audio, mime, service: String(getSetting("voiceService")) });
+    const words: string = await invoke("engine_transcribe", { audioBase64: audio, mime, service: String(getSetting("voiceService")), hint: true }); // hint = send app and song names
     // Nothing understood.
     if (!words.trim()) {
       hideVoiceStatus("thinking");

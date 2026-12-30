@@ -22,20 +22,51 @@ struct Service {
 
 // The two services we support. Groq is very fast and cheap; OpenAI is the classic one.
 const SERVICES: [Service; 2] = [
-    Service { id: "groq", url: "https://api.groq.com/openai/v1/audio/transcriptions", model: "whisper-large-v3-turbo" },
+    Service { id: "groq", url: "https://api.groq.com/openai/v1/audio/transcriptions", model: "whisper-large-v3" },
     Service { id: "openai", url: "https://api.openai.com/v1/audio/transcriptions", model: "whisper-1" },
 ];
 
 // The fixed line that separates the parts of the upload ("multipart/form-data"). It only has to be a text that never appears inside the sound.
 const BOUNDARY: &str = "----IsletBoundary7f3a9c21d4e85b60";
 
+// The longest hint we send, in characters (Groq accepts at most 896).
+const MAX_HINT_CHARS: usize = 600;
+
+// Build the hint: example sentences with names, so Whisper knows how to spell them. Whisper listens most to the END of a hint, so the playing song comes last. Pure function, easy to test.
+fn build_hint(apps: &[String], track: Option<(String, String)>) -> String {
+    // The song part (empty when nothing is playing).
+    let song = match track {
+        Some((title, artist)) => format!(" Play {title} by {artist} on Spotify."),
+        None => String::new(),
+    };
+    // How many characters are left for the app names.
+    let room = MAX_HINT_CHARS.saturating_sub(song.chars().count());
+    // Add app names one by one while they fit.
+    let mut names = String::new();
+    for app in apps {
+        // Each name becomes a tiny command.
+        let next = format!(" Open {app}.");
+        // Full: stop here.
+        if names.chars().count() + next.chars().count() > room {
+            break;
+        }
+        names.push_str(&next);
+    }
+    // Both parts, cut to the limit in case the song title is huge.
+    format!("{names}{song}").trim().chars().take(MAX_HINT_CHARS).collect()
+}
+
 // Build the body of the upload: a "model" part, a "response_format" part and the "file" part with the sound. Pure function, easy to test.
-fn build_multipart(model: &str, mime: &str, audio: &[u8]) -> Vec<u8> {
+fn build_multipart(model: &str, mime: &str, audio: &[u8], hint: &str) -> Vec<u8> {
     // The body is bytes (the sound is not text).
     let mut body: Vec<u8> = Vec::with_capacity(audio.len() + 512);
     // Two simple text parts.
     for (name, value) in [("model", model), ("response_format", "json")] {
         body.extend_from_slice(format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n").as_bytes());
+    }
+    // The hint part, only when there is one (the services call it "prompt").
+    if !hint.is_empty() {
+        body.extend_from_slice(format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"prompt\"\r\n\r\n{hint}\r\n").as_bytes());
     }
     // The file part: the file name ends with the right ending so the service knows the format.
     let ending = if mime.contains("ogg") { "ogg" } else if mime.contains("mp4") { "mp4" } else if mime.contains("wav") { "wav" } else { "webm" };
@@ -57,7 +88,7 @@ fn parse_text(answer: &str) -> Result<String, String> {
 
 // The page hands over the recording. Gives back the words (an empty text = nothing was understood) or a short error.
 #[tauri::command]
-pub async fn engine_transcribe(audio_base64: String, mime: String, service: String) -> Result<String, String> {
+pub async fn engine_transcribe(audio_base64: String, mime: String, service: String, hint: Option<bool>) -> Result<String, String> {
     // Waiting for the web belongs on a thread meant for waiting.
     tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
         // The chosen service (anything unknown falls back to Groq).
@@ -74,7 +105,17 @@ pub async fn engine_transcribe(audio_base64: String, mime: String, service: Stri
         // The key (locked on disk, unlocked only here).
         let key = crate::enginekeys::get_key(chosen.id).ok_or_else(|| format!("No {} key. Add it in Settings > Engine to use your voice.", chosen.id))?;
         // Build and send the upload.
-        let body = build_multipart(chosen.model, &mime, &audio);
+        // The names hint, only for voice commands (dictation sends none, so its text is not pushed towards app names).
+        let words = if hint == Some(true) {
+            // The names of the installed apps.
+            let apps: Vec<String> = crate::picker::installed_apps().into_iter().map(|(name, _path)| name).collect();
+            // The song that is playing now, if any (title and artist).
+            let track = crate::media::playing_track().map(|(_app, title, artist)| (title, artist));
+            build_hint(&apps, track)
+        } else {
+            String::new()
+        };
+        let body = build_multipart(chosen.model, &mime, &audio, &words);
         let request = crate::engineapi::agent()
             .post(chosen.url)
             .set("Authorization", &format!("Bearer {key}"))
@@ -104,7 +145,8 @@ mod tests {
     #[test]
     fn multipart_has_all_parts() {
         // Four fake sound bytes.
-        let body = build_multipart("whisper-1", "audio/webm;codecs=opus", &[1, 2, 3, 4]);
+        let body = build_multipart("whisper-1", "audio/webm;codecs=opus", &[1, 2, 3, 4], "Open Discord.");
+        assert!(text_of(&body).contains("name=\"prompt\"\r\n\r\nOpen Discord."));
         // As text (lossy: the sound bytes may not be text, the rest is).
         let text = String::from_utf8_lossy(&body).to_string();
         assert!(text.contains("name=\"model\"\r\n\r\nwhisper-1"));
@@ -114,6 +156,23 @@ mod tests {
         assert!(text.ends_with(&format!("--{BOUNDARY}--\r\n")));
         // The four sound bytes sit in the body unchanged.
         assert!(body.windows(4).any(|w| w == [1, 2, 3, 4]));
+    }
+
+    // The upload as text, for the check above.
+    fn text_of(body: &[u8]) -> String {
+        String::from_utf8_lossy(body).to_string()
+    }
+
+    // The hint ends with the song, and never passes the limit.
+    #[test]
+    fn hint_fits_and_ends_with_the_song() {
+        // Far more apps than fit.
+        let apps: Vec<String> = (0..200).map(|n| format!("App number {n}")).collect();
+        let hint = build_hint(&apps, Some(("Song".to_string(), "Singer".to_string())));
+        assert!(hint.chars().count() <= MAX_HINT_CHARS);
+        assert!(hint.ends_with("Play Song by Singer on Spotify."));
+        // Nothing to say = no hint.
+        assert_eq!(build_hint(&[], None), "");
     }
 
     // The words are read out of a normal answer, and trimmed.
