@@ -23,7 +23,7 @@ import { todayWidget } from "./scenes"; // the sun-and-hill widgets
 import { cpuWidget, ramWidget, batteryWidget, diskWidget, networkWidget } from "./gauges"; // the system widgets
 import { recordWidget } from "./recordwidget";
 // Bring in the layout tools: the gap, the column counts, the "fit inside" rule, the natural size of a widget, the size limits of a widget, loading, the look chooser, the overlap check, the sideways pushing (one widget, and a whole layout), saving, the used-width count, and the types.
-import { GAP, MAX_COLS, MIN_COLS, fit, footprint, limitsFor, loadLayout, lookFor, overlaps, pushApart, saveLayout, separateAll, usedWidth, type Limits, type Metrics, type Placement } from "./layout";
+import { GAP, MAX_COLS, MIN_COLS, fit, footprint, limitsFor, loadLayout, lookFor, overlaps, pushApart, saveLayout, separateAll, snapSize, usedWidth, type Limits, type Metrics, type Placement } from "./layout";
 // Bring in the island state (which tab is chosen), the function that makes the open island wider, and the settings reader.
 import { state } from "../state";
 import { setOpenExtraWidth } from "../notch";
@@ -468,16 +468,16 @@ function startResize(down: PointerEvent, place: Placement, widget: Widget, tile:
     const trial = base.map((p) => ({ ...p }));
     const me = trial.find((p) => p.id === place.id);
     if (!me) return;
-    // WIDTH: the pointer's travel added to the start width, kept between this widget's own minimum and maximum (and not wider than the whole area).
-    if (axis !== "y") me.w = Math.round(Math.max(lim.minW, Math.min(lim.maxW, m.maxW, startW + (move.clientX - pointerX))));
-    // HEIGHT: the same, with the height limits.
-    if (axis !== "x") {
-      me.h = Math.round(Math.max(lim.minH, Math.min(lim.maxH, m.maxH, startH + (move.clientY - pointerY))));
-      // No room below: the tile grows upwards instead.
-      if (me.y + me.h > m.maxH) me.y = m.maxH - me.h;
-    }
-    // Keep the whole box inside the area and inside the limits.
-    const room = { ...m, maxW: heldWidth ?? m.maxW }; // tiles stay inside the width the island is holding, so none is cut off
+    // The size the pointer asks for (an edge that is not pulled keeps its start value).
+    const wantW = axis === "y" ? startW : startW + (move.clientX - pointerX);
+    const wantH = axis === "x" ? startH : startH + (move.clientY - pointerY);
+    // Tiles stay inside the width the island is holding, so none is cut off.
+    const room = { ...m, maxW: heldWidth ?? m.maxW };
+    // It jumps to the nearest of this widget's own sizes, never in between.
+    Object.assign(me, snapSize(widget, wantW, wantH, room, axis));
+    // No room below: the tile grows upwards instead.
+    if (me.y + me.h > m.maxH) me.y = m.maxH - me.h;
+    // Keep the whole box inside the area.
     fit(me, room, lim);
     if (!pushApart(trial, place.id, room)) return;
     // Show it (the look switch and the island width follow).
@@ -614,7 +614,12 @@ function makeHandle(className: string, axis: "x" | "y" | "xy", place: Placement,
 function render(): void {
   // The limits. Every placement is put inside them and inside its own widget's size limits (they change when the island size setting changes).
   const m = metrics();
-  for (const place of layout) fit(place, m, limitsOf(place.id));
+  for (const place of layout) {
+    // A saved in-between size moves to the nearest of the widget's own sizes.
+    const widget = widgetById(place.id);
+    if (widget) Object.assign(place, snapSize(widget, place.w, place.h, m));
+    fit(place, m, limitsOf(place.id)); // inside the area
+  }
   // Nothing may lie on top of another widget: pull apart anything that does (for example after the island size setting changed).
   separateAll(layout, m);
   // Some could not be pulled apart (no room that way): pack them all again, so no tile ever hides another.

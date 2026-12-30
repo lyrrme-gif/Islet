@@ -38,6 +38,18 @@ export function footprint(widget: Widget, size: SizeId, m: Metrics): { w: number
   return { w: Math.round(s.cols * m.cellW + (s.cols - 1) * GAP), h: Math.round(s.rows * m.cellH + (s.rows - 1) * GAP) };
 }
 
+// The size a resize snaps to: the one from the widget's own list that is nearest to the size the pointer asks for, so a tile is never left at an in-between size. axis says which edge is pulled ("x" the side, "y" the bottom, "xy" the corner): the pulled direction decides, the other one only breaks a tie.
+export function snapSize(widget: Widget, w: number, h: number, m: Metrics, axis: "x" | "y" | "xy" = "xy"): { w: number; h: number } {
+  // The list in pixels (the same maths as footprint).
+  const all = (widget.shapes ?? widget.sizes).map((s) => ({ w: Math.round(s.cols * m.cellW + (s.cols - 1) * GAP), h: Math.round(s.rows * m.cellH + (s.rows - 1) * GAP) }));
+  // Only the sizes that fit in the area; on a tiny page the whole list is kept.
+  const inside = all.filter((s) => s.w <= m.maxW && s.h <= m.maxH);
+  // How far a size is from the asked one (ratios, so "twice" is as far as "half").
+  const far = (s: { w: number; h: number }): number => Math.abs(Math.log(Math.max(1, w) / s.w)) * (axis === "y" ? 0.01 : 1) + Math.abs(Math.log(Math.max(1, h) / s.h)) * (axis === "x" ? 0.01 : 1);
+  // The nearest one.
+  return (inside.length ? inside : all).reduce((best, s) => (far(s) < far(best) ? s : best));
+}
+
 // Which of the widget's three looks (small, medium, big) fits a box of this width and height best? Only looks that really FIT are allowed: the box must be at least 70 percent of the look's natural width AND height (so the medium month calendar or the music cover + names never get squeezed into a one-column tile); the small look is always allowed. Of the allowed looks, the one whose natural size is NEAREST wins (the distance is measured in ratios, so "twice as wide" is as far as "half as wide"). This is how a widget changes its look by itself when it is made smaller or bigger.
 export function lookFor(widget: Widget, w: number, h: number, m: Metrics): SizeId {
   // Start with the small look as the answer (it is always allowed).

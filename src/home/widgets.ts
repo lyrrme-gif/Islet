@@ -25,6 +25,8 @@ export type Widget = {
   sizes: [WidgetSize, WidgetSize, WidgetSize];
   // The smallest and the biggest this widget may be (see SizeLimits). Every widget has its own.
   limits: SizeLimits;
+  // Optional. Every size (columns, rows) a resize may snap to, when this widget looks good in more than its three sizes. Without it the three sizes are the list.
+  shapes?: { cols: number; rows: number }[];
   // Builds the box of this widget. It is called once, at start.
   build: () => HTMLElement;
   // Optional. Called with true when the Home tab is on screen (the island is open AND Home is chosen) and with false when it is not. A widget uses it to stop its own work (timers, animations) while nobody sees it.
