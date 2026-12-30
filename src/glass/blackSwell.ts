@@ -1,7 +1,8 @@
-// blackSwell.ts: the "water" effect of the black theme (task 50, kept on the user's request): the island's edge swells out toward the cursor like a drop, the same way the glass themes do it. It can be switched off in Settings > Island ("Water edge").
+// blackSwell.ts: the "water" effect of the black and colour themes (task 50, kept on the user's request): the island's edge swells out toward the cursor like a drop, the same way the glass themes do it. It can be switched off in Settings > Island ("Water edge").
 import { listen } from "@tauri-apps/api/event"; // hears the messages Rust sends (here the cursor place)
 import { getSetting } from "../settingsStore"; // the saved settings (here: is the water edge switched on)
 import { dockDrop, dockWanted } from "../dockWater"; // how far the dock has dropped, and whether it is on its way out (the neck is drawn from these)
+import { paintFill } from "../paint"; // the colour themes' painting, so their water wears it
 
 const SWELL_PX = 16; // how far the edge swells out at most, in pixels (the same number as glass.ts)
 const SWELL_SPREAD = 40; // how wide the swell is (the same bell shape as glass.ts)
@@ -103,7 +104,7 @@ function frame(now: number): void {
   }
   const neckNow = neckParams(rect); // the numbers of the thin neck between the island and the dock while the dock drops out (null = none now)
   waterNeck = neckNow; // share them with the glass shader (glass.ts), which draws them in the Glass and Frost themes
-  const black = document.documentElement.dataset.theme === "default" && !document.documentElement.dataset.paint; // only the black theme is drawn here (not the colour themes); the glass themes draw this water in their own shader
+  const black = document.documentElement.dataset.theme === "default" && !document.documentElement.dataset.paint; // the neck is drawn in the black theme only; the glass themes draw this water in their own shader
   const neck = black && neckNow ? waistPath(neckNow) : null; // the neck as a shape (black theme only)
   const dockBox = neckNow ? (document.getElementById("dock")?.getBoundingClientRect() ?? null) : null; // the dock's box, needed only while there is a neck
   if (bulgeK <= 0 && !neck) { // nothing swells, no neck: wipe the drawing once
@@ -122,7 +123,21 @@ function frame(now: number): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // draw in CSS pixels
   ctx.clearRect(0, 0, w, h); // wipe the last frame
   ctx.fillStyle = document.querySelector(".cb[data-drop=\"true\"]") ? "color-mix(in srgb, #000 88%, rgb(251 146 60) 12%)" : "#000"; // the island's black, or the warm tint the island shape wears while files are dragged over the Clipboard tab (the same mix as clipboard.css)
-  if (bulgeK > 0) ctx.fill(swollenOutline(island, { x: bulgeX, y: bulgeY, k: bulgeK })); // the island outline, pushed out toward the cursor
+  const painted = !!document.documentElement.dataset.paint; // a colour theme?
+  const skin = painted ? paintFill(ctx) : null; // its painting, carried past the edge
+  if (skin) ctx.fillStyle = skin; // the water wears the theme instead of black
+  if (bulgeK > 0 && (!painted || skin)) ctx.fill(swollenOutline(island, { x: bulgeX, y: bulgeY, k: bulgeK })); // the island outline, pushed out toward the cursor (a colour theme waits until its picture is ready, never black)
+  canvas.style.zIndex = skin ? "1" : ""; // a colour theme's water lies OVER the island's shadow (still under its content), or the shadow draws a dark line across it
+  if (skin && bulgeK > 0) { // then keep only what sticks out past the island
+    const plain = swollenOutline(island, { x: bulgeX, y: bulgeY, k: 0 }); // the island without any swell
+    ctx.globalCompositeOperation = "destination-out"; // the next fill rubs out
+    ctx.fillStyle = "#000"; // any solid colour rubs out fully
+    ctx.fill(plain); // the inside is the island's own painting
+    ctx.globalCompositeOperation = "source-over"; // back to normal drawing
+    ctx.strokeStyle = skin; // the same painting
+    ctx.lineWidth = 1.5; // just enough to close the hair line between the water and the island
+    ctx.stroke(plain);
+  }
   if (neck) { ctx.fill(neck); } // the neck of the dock drop, in the island's black
   drawn = true; // something is on the canvas now
 }

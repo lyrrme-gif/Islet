@@ -73,6 +73,58 @@ export function initPaint(): void {
   document.querySelector("#notch")?.insertAdjacentHTML("afterbegin", `<div id="paint-fall" aria-hidden="true">${FALL}</div>`);
 }
 
+// ---- The painting as a canvas picture, for the water edge (glass/blackSwell.ts), which draws beside the island and cannot use the SVG fill. ----
+const MARGIN = 24; // how far the picture reaches past the island's shape: more than the water ever swells
+let sceneImage: HTMLImageElement | null = null; // the current theme's painting as a picture
+let sceneName = ""; // which theme that picture shows
+let skin: HTMLCanvasElement | null = null; // the painting at the island's size, with its edge colours carried outward
+let skinKey = ""; // the theme and size the canvas was made for
+
+// Turn the painting (wash and scene) into a picture. The colour names are replaced by their real values, because a picture cannot read the page's CSS.
+function loadScene(name: string): void {
+  sceneName = name; // remember which one is being made
+  sceneImage = null; // the old one is wrong now
+  const style = getComputedStyle(document.documentElement); // holds --p1 to --p4
+  const defs = document.querySelector("#paint-base")?.parentElement?.innerHTML.replace(/<pattern[\s\S]*<\/pattern>/, "") ?? ""; // the gradients and small drawings
+  const text = `<svg xmlns="http://www.w3.org/2000/svg" width="920" height="468" viewBox="0 0 460 234"><defs>${defs}</defs><rect width="460" height="234" fill="url(#paint-base)"/>${SCENES[name] ?? ""}</svg>`
+    .replace(/var\((--p\d)\)/g, (_, word: string) => style.getPropertyValue(word).trim()); // the real colours
+  const image = new Image(); // the picture
+  image.onload = () => { if (sceneName === name) sceneImage = image; }; // usable once loaded
+  image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(text); // made from the text above
+}
+
+// The painting around the island's shape, as a fill for a canvas (null = not a colour theme, or the picture is not ready yet).
+export function paintFill(pen: CanvasRenderingContext2D): CanvasPattern | null {
+  const name = document.documentElement.dataset.paint ?? ""; // the colour theme now
+  const box = document.querySelector("#notch-shape path")?.getBoundingClientRect(); // the painted shape
+  if (!name || !box || box.width < 1 || box.height < 1) return null; // nothing to copy
+  if (name !== sceneName) loadScene(name); // another theme: make its picture
+  if (!sceneImage) return null; // still loading
+  const dpr = window.devicePixelRatio || 1; // screen pixel density
+  const w = Math.round(box.width * dpr); // the shape's width in real pixels
+  const h = Math.round(box.height * dpr); // and height
+  const m = Math.round(MARGIN * dpr); // the margin in real pixels
+  if (skinKey !== `${name} ${w} ${h}`) { // another theme or size: make the canvas again
+    skinKey = `${name} ${w} ${h}`;
+    const core = document.createElement("canvas"); // exactly what the island shows
+    core.width = w;
+    core.height = h;
+    const scale = Math.max(w / 920, h / 468); // fill the shape and cut what sticks out, like "slice"
+    core.getContext("2d")!.drawImage(sceneImage, (w - 920 * scale) / 2, (h - 468 * scale) / 2, 920 * scale, 468 * scale);
+    skin = document.createElement("canvas"); // the same with a margin all round
+    skin.width = w + 2 * m;
+    skin.height = h + 2 * m;
+    const out = skin.getContext("2d")!;
+    // Nine pieces: the middle as it is, and the outermost row, column or corner pixel stretched into the margin, so no seam shows at the edge.
+    const across: [number, number, number, number][] = [[0, 1, 0, m], [0, w, m, w], [w - 1, 1, m + w, m]]; // from x, from width, to x, to width
+    const down: [number, number, number, number][] = [[0, 1, 0, m], [0, h, m, h], [h - 1, 1, m + h, m]]; // the same downwards
+    for (const [sx, sw, x, dw] of across) for (const [sy, sh, y, dh] of down) out.drawImage(core, sx, sy, sw, sh, x, y, dw, dh);
+  }
+  const fill = pen.createPattern(skin!, "no-repeat"); // the canvas as a fill
+  fill?.setTransform(new DOMMatrix([1 / dpr, 0, 0, 1 / dpr, box.left - MARGIN, box.top - MARGIN])); // laid exactly over the island
+  return fill;
+}
+
 // main.ts calls this when the theme changes: draw that theme's scene ("" = no colour theme, draw nothing).
 export function showScene(name: string): void {
   const scene = document.querySelector("#paint-scene");
