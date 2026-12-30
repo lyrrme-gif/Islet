@@ -15,7 +15,7 @@
   /* EXTRA height added to the open island while a tab wants to be taller (the Wallpaper tab does). 0 = the normal open height. notch.ts writes it with setOpenExtraHeight. */
   --notch-open-extra-h: 0px;
   /* The height of the OPEN island. */
-  --notch-open-h: 196px;
+  --notch-open-h: 210px;
   /* How round the corners of the open island are. notch.ts makes sure it never gets bigger than half of the open size. */
   --notch-open-r: 32px;
   /* The width of the MINI pill (the tiny empty pill after some idle minutes). */

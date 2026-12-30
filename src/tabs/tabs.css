@@ -87,8 +87,8 @@ html[data-home-edit="on"] .topbar-side {
 .tab-view {
   /* The page fills the tab area. */
   position: absolute;
-  /* Starts 16 pixels down, under the top bar (the open island is 16 pixels taller for it). */
-  inset: 16px 0 0;
+  /* Starts 30 pixels down, leaving room under the top bar (the open island is 30 pixels taller for it). */
+  inset: 30px 0 0;
   /* A little room around the content, so it keeps away from the rounded corners. */
   padding: 18px 22px;
   /* Padding counts inside the size above. */
