@@ -82,6 +82,51 @@ function moving(song: { title: string; artist: string; album: string } | null, p
 }
 let lastAlbum = "";
 
+// The canvas that shows the card's cover, and what is painted on it now (so we only paint when something changed).
+let face: HTMLCanvasElement | undefined;
+let painted = "";
+
+// Paint the card's background: the moving cover (or the still one), the dark veil, then cut to round corners with a soft edge.
+function paint(): void {
+  if (!box || !art || !face || box.dataset.size === "small") return;
+  // The canvas size in real screen pixels.
+  const sharp = window.devicePixelRatio || 1;
+  const width = Math.round(face.clientWidth * sharp);
+  const height = Math.round(face.clientHeight * sharp);
+  // Not on screen yet.
+  if (!width || !height) return;
+  // The video once it runs, otherwise the still picture once it has loaded.
+  const film = video?.classList.contains("on") && video.readyState >= 2 ? video : undefined;
+  const source = film ?? (art.getAttribute("src") && art.complete && art.naturalWidth ? art : undefined);
+  // The same picture, moment and size as last time: nothing to do.
+  const key = `${width}x${height}|${source ? (film ? `${film.src}@${film.currentTime}` : art.src) : ""}`;
+  if (key === painted) return;
+  painted = key;
+  const pen = face.getContext("2d");
+  if (!pen) return;
+  // Setting the size also wipes the canvas.
+  face.width = width;
+  face.height = height;
+  if (!source) return;
+  // Fill the whole card and cut off what sticks out (like "object-fit: cover").
+  const sw = film ? film.videoWidth : art.naturalWidth;
+  const sh = film ? film.videoHeight : art.naturalHeight;
+  const scale = Math.max(width / sw, height / sh);
+  pen.drawImage(source, (width - sw * scale) / 2, (height - sh * scale) / 2, sw * scale, sh * scale);
+  // The dark veil, so white text can be read on any picture.
+  const veil = pen.createLinearGradient(0, 0, 0, height);
+  veil.addColorStop(0, "rgb(0 0 0 / 0.55)");
+  veil.addColorStop(0.4, "rgb(0 0 0 / 0.15)");
+  veil.addColorStop(1, "rgb(0 0 0 / 0.75)");
+  pen.fillStyle = veil;
+  pen.fillRect(0, 0, width, height);
+  // Keep only what lies inside the rounded shape (the same radius as the tile).
+  pen.globalCompositeOperation = "destination-in";
+  pen.beginPath();
+  pen.roundRect(0, 0, width, height, (parseFloat(getComputedStyle(box).borderTopLeftRadius) || 18) * sharp);
+  pen.fill();
+}
+
 // Tell the player what to do (previous, toggle, next, seek).
 function send(action: string, positionMs = 0): void {
   // Which app plays right now (no lyrics needed, so it is cheap).
@@ -129,6 +174,8 @@ function step(time: number): void {
   }
   // The moving cover, if this song has one.
   moving(now, playing);
+  // Paint the card's cover.
+  paint();
   // The time line: how far the song is (0 to 1), and the look chosen in the settings.
   const position = now ? Math.min(now.position, now.duration) : 0;
   // The two times: played on the left, left over (with a minus) on the right. Written only when the text changes.
@@ -162,7 +209,7 @@ export const musicWidget: Widget = {
     box.className = "wmus wmus-card";
     // The cover (with the note behind it), then the main part: small cover + artist and album, the song name, the time line with its two times, the buttons. "data-keep-open" on the line keeps a click there from closing the island.
     box.innerHTML = `
-      <div class="wmus-art"><span class="wmus-note">${NOTE}</span><img alt=""><video class="wmus-video" muted loop playsinline></video></div>
+      <div class="wmus-art"><span class="wmus-note">${NOTE}</span><img alt=""><video class="wmus-video" muted loop playsinline></video><canvas class="wmus-face"></canvas></div>
       <div class="wmus-main">
         <div class="wmus-head"><img class="wmus-thumb" alt=""><div class="wmus-names"><b></b><span></span></div></div>
         <div class="wmus-song"></div>
@@ -183,6 +230,7 @@ export const musicWidget: Widget = {
     times = box.querySelectorAll<HTMLElement>(".wmus-times span");
     line = box.querySelector<HTMLElement>(".wmus-line") ?? undefined;
     toggle = box.querySelector<HTMLElement>('[data-do="toggle"]') ?? undefined;
+    face = box.querySelector<HTMLCanvasElement>(".wmus-face") ?? undefined;
     // The video lies over the still picture and fades in only once it really runs.
     video = box.querySelector<HTMLVideoElement>(".wmus-video") ?? undefined;
     // "muted" written in the page text is not always enough to allow playing by itself.
