@@ -33,3 +33,5 @@
 
 @container (max-height: 120px) { .iw-app:nth-child(n+5) { display: none; } } /* four rows at most on a middle tile */
 .home-tile[data-size="small"] .iw-apps > .iw-sub { text-align: center; font-size: 10px; } /* the waiting words fit the smallest tile */
+
+@container (max-height: 70px) { .iw-app:nth-child(n+3) { display: none; } } /* a one-row tile has room for two whole rows */

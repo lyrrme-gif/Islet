@@ -12,13 +12,18 @@
 .home-tile[data-look="light"][data-widget="ram"] { --top: #f2a65a; --low: #df6a5c; }
 .home-tile[data-look="light"][data-widget="disk"] { --top: #b486ee; --low: #7466d0; }
 .home-tile[data-look="light"][data-widget="network"] { --top: #45bfae; --low: #3a86c0; }
-.home-tile[data-look="light"][data-widget="apps"] { --top: #7689ea; --low: #a574d2; }
 .home-tile[data-look="light"][data-widget="monthdots"] { --top: #ee7f7a; --low: #c35c98; }
 /* Weather sentence in LIGHT, the Apple way: a white card, near-black facts, grey joining words, no shine. */
 .home .home-tile:has(> .fun-say[data-look="light"]) { background: #fff; border-color: transparent; }
 .home .home-tile:has(> .fun-say[data-look="light"])::after { display: none; }
 .home .home-tile > .fun-say[data-look="light"] { color: #1c1c1e; }
 .home .home-tile > .fun-say[data-look="light"] span { color: #8a8a8e; opacity: 1; }
+/* Top apps in LIGHT, the Apple way: a white card, near-black names, grey sizes, no shine. */
+.home .home-tile:has(> .iw-apps[data-look="light"]) { background: #fff; border-color: transparent; }
+.home .home-tile:has(> .iw-apps[data-look="light"])::after { display: none; }
+.home .home-tile > .iw-apps[data-look="light"] { color: #1c1c1e; }
+.home .home-tile > .iw-apps[data-look="light"] :is(b, .iw-sub) { color: #8a8a8e; } /* quieter words */
+.home .home-tile > .iw-apps[data-look="light"] .iw-app i:not(:has(img)) { background: #e9e9eb; } /* the letter's square */
 /* Photo, Cat and Dog: no card, no glass, no theme, on Home, in edit mode and in the gallery. */
 .home .home-tile:has(> .pix, > .fun-photo) { background: transparent; border-color: transparent; box-shadow: none; }
 .home .home-tile:has(> .pix, > .fun-photo)::after { display: none; }
