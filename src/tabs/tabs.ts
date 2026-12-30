@@ -28,6 +28,8 @@ export type Tab = {
 };
 
 // The widget picture (three squares and a plus) of the widget button, on the same 20 x 20 grid as the tab icons.
+// The search pill and the pins.
+import { initTabSearch } from "./tabsearch";
 const WIDGET_ICON =
   '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.2" width="5.6" height="5.6" rx="1.7"/><rect x="11.2" y="3.2" width="5.6" height="5.6" rx="1.7"/><rect x="3.2" y="11.2" width="5.6" height="5.6" rx="1.7"/><path d="M14 11.4v5.2M11.4 14h5.2"/></svg>';
 // The check picture of the Done button and the plus picture of the Add button (both only while editing widgets).
@@ -301,6 +303,8 @@ export function initTabs(tabs: Tab[], area: HTMLElement): void {
     // If it is something you press or type in, keep the island open by stopping the click here.
     if (target.closest("button, input, select, textarea, a, [data-keep-open]")) event.stopPropagation();
   });
+  // The search pill in the middle of the bar, and the pins (tabsearch.ts).
+  initTabSearch(area, tabs, buttons, (id) => !off.has(id), setTab, () => { placePill(); window.dispatchEvent(new Event("notch-reshaped")); });
   // Choose the tab the state remembers (at the start it is the first one). If that id is unknown, fall back to the first tab.
   setTab(tabs.some((tab) => tab.id === state.tab) ? state.tab : tabs[0].id);
   // When the island opens or closes (notch.ts sends this message from setMode), tell the tabs again who is on screen and put the pill right (the bar has its real size by then).
