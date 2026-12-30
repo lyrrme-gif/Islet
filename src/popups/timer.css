@@ -101,7 +101,7 @@
   }
 }
 
-/* The Stop button on the pill: a small faint circle with a square. */
-.tp-stop { display: grid; place-items: center; flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / 0.14); color: #ff6b61; cursor: pointer; pointer-events: auto; }
-.tp-stop:hover { background: rgb(255 255 255 / 0.26); }
+/* The Stop button on the pill: a small circle with a square, in the same two oranges as the dial. */
+.tp-stop { display: grid; place-items: center; flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: #442107; color: #ff9005; cursor: pointer; pointer-events: auto; }
+.tp-stop:hover { background: #5c2d0a; } /* a little brighter under the mouse */
 .tp-stop svg { width: 9px; height: 9px; filter: drop-shadow(0 0 0.5px currentColor); } /* soft edge */
