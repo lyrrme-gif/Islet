@@ -408,3 +408,6 @@
 /* Nothing to show on the card: the note sits at the top, so it does not cross the words and the time line. */
 .wmus.wmus-card:not([data-size="small"])[data-art="no"] .wmus-note { box-sizing: border-box; align-items: flex-start; padding-top: 10px; } /* up, a little under the edge */
 .wmus.wmus-card:not([data-size="small"])[data-art="no"] .wmus-note svg { height: 28%; } /* small enough to stay above the song name */
+/* LIGHT look of the music widget: dark words and buttons (the white veil is painted in musicwidget.ts). */
+.home-tile .wmus[data-look="light"], .home-tile .wmus[data-look="light"] :is(b, span, button, .wmus-times, .wmus-song) { color: #111; }
+.home-tile .wmus[data-look="light"] .wmus-line canvas { filter: invert(1) hue-rotate(180deg); } /* the white time line turns dark */

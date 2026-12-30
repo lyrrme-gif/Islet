@@ -3,3 +3,15 @@
 .mode-flip { filter: invert(1) hue-rotate(180deg); } /* dark becomes light and the other way round, colours keep their hue */
 .mode-flip :is(img, video, canvas) { filter: invert(1) hue-rotate(180deg); } /* pictures are flipped back, so they look normal */
 .wclk.mode-flip { background-color: transparent; } /* a round clock stays without a card */
+/* The three looks of a tile. GLASS is the normal one (restyle.css). DARK = a solid near-black card, LIGHT = a solid white card: both without the glass shine. */
+.home-tile[data-look="dark"] { background: #0e0e10; }
+.home-tile[data-look="light"] { background: #eaeae8; border-color: transparent; }
+.home-tile:is([data-look="dark"], [data-look="light"])::after { display: none; }
+/* The flip clock is light by nature: this card colour flips to a dark one. */
+.home-tile[data-look="dark"] .mode-flip { background-color: #f1f1ef; }
+/* The look button (edit mode): top-left corner, a small circle painted like the look it shows. */
+.home-look { position: absolute; top: 4px; left: 4px; z-index: 3; width: 18px; height: 18px; padding: 0; cursor: pointer; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 2px rgb(0 0 0 / 0.7); }
+.home-look[data-look="glass"] { background: linear-gradient(135deg, #fff, #7fb8e6 45%, #2b3a4a); }
+.home-look[data-look="dark"] { background: #0e0e10; }
+.home-look[data-look="light"] { background: #fff; border-color: #8e8e93; }
+.mode-flip .wwx-sun { filter: invert(1) hue-rotate(180deg) drop-shadow(0 0 4px rgb(255 255 255 / 0.55)); } /* the sun and moon of the weather are flipped back: a dark moon looked wrong */

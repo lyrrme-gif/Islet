@@ -36,7 +36,7 @@ import { OPEN_SIZE } from "../settings";
 // Every widget that exists, in the order they are shown on the shelf.
 // The newest features' widgets, and the tidy-up after a drag.
 import { tidy } from "./tidy";
-import { paintMode } from "./modes"; // dark / light per widget
+import { endLooks, lookOf, nextLook, paintMode } from "./modes"; // glass / dark / light per widget
 // The widgets that go with the newest island cards.
 import { appsWidget, prayerWidget } from "./islandwidgets";
 import { monthDotsWidget } from "./monthdots"; // Month dots
@@ -159,7 +159,7 @@ function positionTile(tile: HTMLElement, place: Placement, widget: Widget): void
   const look = lookFor(widget, place.w, place.h, metrics());
   tile.dataset.size = look;
   boxFor(widget).dataset.size = look;
-  paintMode(widget.id, boxFor(widget)); // dark or light
+  paintMode(widget.id, boxFor(widget)); // glass, dark or light
 }
 
 // Take the positions and sizes of a trial layout (made while dragging or resizing) over into the real layout, and move every tile to its new place. The real placement objects are kept (the drag code holds them), only their numbers change.
@@ -283,6 +283,7 @@ function stopEditing(save: boolean): void {
   // Save the new layout, or go back to the copy made at the start.
   if (save) saveLayout(layout);
   else if (snapshot) layout = snapshot;
+  endLooks(save); // the chosen looks are kept or thrown away too
   // Edit mode is over; the copy is not needed any more.
   snapshot = null;
   editing = false;
@@ -470,7 +471,7 @@ function holdWidget(widget: Widget, wanted: SizeId, at?: { x: number; y: number 
   ghost.style.height = `${size.h}px`;
   const box = boxFor(widget); // the widget's real box
   box.dataset.size = wanted;
-  paintMode(widget.id, box); // dark or light
+  paintMode(widget.id, box); // glass, dark or light
   ghost.append(box);
   grid.append(ghost);
   widget.setActive?.(true); // it is on screen now, so it may run
@@ -645,6 +646,15 @@ function render(): void {
       remove.addEventListener("click", () => removeWidget(widget.id));
       remove.addEventListener("pointerdown", (e) => e.stopPropagation());
       tile.appendChild(remove);
+      // The round button in the top-left corner: a click gives the widget its next look (glass, dark, light).
+      const look = document.createElement("button");
+      look.type = "button";
+      look.className = "home-look";
+      look.dataset.look = lookOf(widget.id); // the button shows the look it has now
+      look.setAttribute("aria-label", `Change the look of ${widget.label}`);
+      look.addEventListener("click", () => { nextLook(widget.id); render(); });
+      look.addEventListener("pointerdown", (e) => e.stopPropagation()); // the press must not start a drag
+      tile.appendChild(look);
       // One resize handle, in the bottom-right corner (width and height together).
       tile.appendChild(makeHandle("home-resize-c", "xy", place, widget, tile));
       // Pressing anywhere else on the tile starts a drag.

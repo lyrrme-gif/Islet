@@ -99,7 +99,8 @@ function paint(): void {
   const film = video?.classList.contains("on") && video.readyState >= 2 ? video : undefined;
   const source = film ?? (art.getAttribute("src") && art.complete && art.naturalWidth ? art : undefined);
   // The same picture, moment and size as last time: nothing to do.
-  const key = `${width}x${height}|${source ? (film ? `${film.src}@${film.currentTime}` : art.src) : ""}`;
+  const light = box.dataset.look === "light"; // the light look has a white veil
+  const key = `${box.dataset.look}|${width}x${height}|${source ? (film ? `${film.src}@${film.currentTime}` : art.src) : ""}`;
   if (key === painted) return;
   painted = key;
   const pen = face.getContext("2d");
@@ -113,11 +114,13 @@ function paint(): void {
   const sh = film ? film.videoHeight : art.naturalHeight;
   const scale = Math.max(width / sw, height / sh);
   pen.drawImage(source, (width - sw * scale) / 2, (height - sh * scale) / 2, sw * scale, sh * scale);
-  // The dark veil, so white text can be read on any picture.
+  // The veil, so the text can be read on any picture: white in the light look, heavier in the dark look.
+  const tone = light ? "255 255 255" : "0 0 0";
+  const more = box.dataset.look === "glass" ? 0 : 0.2; // glass keeps the see-through veil
   const veil = pen.createLinearGradient(0, 0, 0, height);
-  veil.addColorStop(0, "rgb(0 0 0 / 0.55)");
-  veil.addColorStop(0.4, "rgb(0 0 0 / 0.15)");
-  veil.addColorStop(1, "rgb(0 0 0 / 0.75)");
+  veil.addColorStop(0, `rgb(${tone} / ${0.55 + more})`);
+  veil.addColorStop(0.4, `rgb(${tone} / ${0.15 + (light ? 0.35 : more)})`);
+  veil.addColorStop(1, `rgb(${tone} / ${0.75 + more})`);
   pen.fillStyle = veil;
   pen.fillRect(0, 0, width, height);
   // Keep only what lies inside the rounded shape (the same radius as the tile).
