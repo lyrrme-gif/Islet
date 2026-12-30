@@ -15,12 +15,14 @@ export const sayWidget = widget("weathersay", "Weather sentence", () => (sayBox 
 
 // ---- Photo: a picture the user picks; a click picks another one ----
 const PHOTO_KEY = "islet-home-photo";
-function buildPhoto(): HTMLElement {
+// Where one Photo widget keeps its picture: the first is "photo", the next ones "photo~2", "photo~3" ...
+export const photoKey = (id: string): string => PHOTO_KEY + id.slice("photo".length);
+function buildPhoto(key: string): HTMLElement {
   const box = el("label", "fun-photo", `<img alt=""><span>Click to add a photo</span><input type="file" accept="image/*" hidden>`);
   box.dataset.keepOpen = ""; // a click here must not close the island
   const img = box.querySelector("img")!;
   const show = (address: string) => { img.src = address; box.dataset.has = "yes"; };
-  try { const saved = localStorage.getItem(PHOTO_KEY); if (saved) show(saved); } catch { /* no storage: start empty */ }
+  try { const saved = localStorage.getItem(key); if (saved) show(saved); } catch { /* no storage: start empty */ }
   box.querySelector("input")!.addEventListener("change", async (event) => {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
@@ -33,9 +35,10 @@ function buildPhoto(): HTMLElement {
     canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     const small = canvas.toDataURL("image/jpeg", 0.82);
     show(small);
-    try { localStorage.setItem(PHOTO_KEY, small); } catch { /* storage full: shown until restart */ }
+    try { localStorage.setItem(key, small); } catch { /* storage full: shown until restart */ }
   });
   return box;
 }
-export const photoWidget = widget("photo", "Photo", buildPhoto, 3_600_000, () => {});
+export const makePhoto = (id: string) => widget(id, "Photo", () => buildPhoto(photoKey(id)), 3_600_000, () => {}); // one Photo widget
+export const photoWidget = makePhoto("photo");
 

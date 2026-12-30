@@ -23,3 +23,6 @@
 @media (prefers-reduced-motion: reduce) { .home-gallery, .gal-card[data-full] { animation: none; } } /* Windows "less motion" */
 
 .gal-buttons { display: flex; gap: 6px; } /* the theme button and Done */
+
+/* A Photo preview must not open the file picker: the press belongs to the card. */
+.gal-frame .fun-photo { pointer-events: none; }

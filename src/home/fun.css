@@ -19,3 +19,5 @@
 .pix .eyes { animation: pix-blink 4s infinite; }
 @keyframes pix-blink { 0%, 94%, 100% { opacity: 1; } 95%, 98% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pix .eyes { animation: none; } }
+/* No picture yet: a faint card, so the empty Photo can be seen. */
+.fun-photo:not([data-has="yes"]) { background: rgb(255 255 255 / 0.08); }

@@ -42,7 +42,7 @@ import { appsWidget, prayerWidget } from "./islandwidgets";
 import { monthDotsWidget } from "./monthdots"; // Month dots
 import { weekCalWidget } from "./weekcal"; // Calendar (one week and its events)
 import { flipClockWidget } from "./flipclock"; // the two-card clock
-import { sayWidget, photoWidget } from "./fun"; // sentence, photo
+import { sayWidget, photoWidget, makePhoto, photoKey } from "./fun"; // sentence, photo
 import { petWidget, dogWidget } from "./pets"; // the pixel cat and dog
 import { arrange } from "./arrange"; // places all widgets by itself (the arrange button, and the rescue for piled tiles)
 const WIDGETS: Widget[] = [clockWidget, musicWidget, weatherWidget, shazamWidget, recordWidget, batteryWidget, prayerWidget, networkWidget, appsWidget, diskWidget, monthDotsWidget, sayWidget, photoWidget, petWidget, dogWidget, cpuWidget, ramWidget, flipClockWidget, weekCalWidget];
@@ -94,6 +94,24 @@ function boxFor(widget: Widget): HTMLElement {
   const box = widget.build();
   boxes.set(widget.id, box);
   return box;
+}
+
+// There can be many Photo widgets: each extra one joins the list under its own id.
+function addPhotoCopy(id: string): void {
+  if (!widgetById(id)) WIDGETS.push(makePhoto(id));
+}
+
+// What the gallery offers: everything once, and a Photo that is always a new blank one.
+function galleryWidgets(): Widget[] {
+  const taken = [...layout, ...(snapshot ?? [])].map((p) => p.id); // on Home now, or back again after Escape
+  let id = "photo";
+  for (let n = 2; taken.includes(id); n++) id = `photo~${n}`; // the first free one
+  addPhotoCopy(id);
+  try {
+    // A removed Photo left its picture behind: forget it, so the new one is blank.
+    if (localStorage.getItem(photoKey(id))) { localStorage.removeItem(photoKey(id)); boxes.delete(id); }
+  } catch { /* no storage: it is blank anyway */ }
+  return WIDGETS.filter((w) => !w.id.startsWith("photo~")).map((w) => (w.id === "photo" ? widgetById(id)! : w));
 }
 
 // Find a widget by its id (undefined when there is none).
@@ -586,7 +604,7 @@ function closeGallery(): void {
 
 // What the gallery asks Home to do.
 const galleryHost: GalleryHost = {
-  widgets: WIDGETS,
+  get widgets() { return galleryWidgets(); },
   isPlaced: (id) => layout.some((p) => p.id === id),
   liveBox: (widget) => boxFor(widget),
   tileBox: (id) => (layout.some((p) => p.id === id) ? (boxes.get(id) ?? null) : null),
@@ -747,7 +765,7 @@ export const homeTab: Tab = {
     window.addEventListener("home-shuffle", () => {
       if (!editing) return;
       dropHeld?.(); // a widget in the hand goes back
-      layout = shuffled(WIDGETS.filter((w) => !GROUPS.PC.includes(w.id)), { ...metrics(), maxH: metrics().baseH }, layout, OPEN_SIZE.width - SIDE_PADDING); // no PC widgets
+      layout = shuffled(WIDGETS.filter((w) => !GROUPS.PC.includes(w.id) && (!w.id.startsWith("photo~") || layout.some((p) => p.id === w.id))), { ...metrics(), maxH: metrics().baseH }, layout, OPEN_SIZE.width - SIDE_PADDING); // no PC widgets
       render();
     });
     window.addEventListener("home-theme", () => { if (editing) { nextHomeLook(layout.map((p) => p.id)); render(); } }); // one theme for all
@@ -780,6 +798,8 @@ export const homeTab: Tab = {
       else stopEditing(false);
     });
     // Load the saved layout (or the default one) and draw it.
+    // Extra Photo widgets in the saved layout must be known before it is read.
+    try { for (const id of (localStorage.getItem("islet-home-layout") ?? "").match(/photo~\d+/g) ?? []) addPhotoCopy(id); } catch { /* no storage */ }
     layout = loadLayout(WIDGETS, metrics());
     // Line up a layout that was saved before the tidy-up existed.
     tidy(layout, metrics().maxW, metrics().maxH);
