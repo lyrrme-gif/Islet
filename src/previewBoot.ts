@@ -126,7 +126,7 @@ export async function startPreview(): Promise<void> {
   const { state } = await import("./state"); // is the island open?
   const views = await import("./engineTools/views"); // the answer cards
   const { previewSummary } = await import("./engineTools/listen"); // the summary card
-  const { showVoiceStatus, hideVoiceStatus } = await import("./popups/voiceStatus"); // Listening, Thinking ...
+  const { showVoiceStatus, hideVoiceStatus, showVoiceWords } = await import("./popups/voiceStatus"); // Listening, Thinking ...
   const { getSetting, setSetting } = await import("./settingsStore"); // to pretend a folder is chosen
   const timer = await import("./tabs/timerStore"); // to start and stop a sample timer
   const { testRecordPill } = await import("./popups/record"); // the sample recording pill
@@ -155,6 +155,19 @@ export async function startPreview(): Promise<void> {
   const message = (kind: string, text: string) => () => emit("whatsapp-message", { chat: "sample", id: String(Date.now()), name: "Sara", from: "Sara", kind, text, file: "", ts: Date.now() / 1000 }); // a sample WhatsApp message
   const search = (kind: string, query: string) => () => void n.engineAction("search_cards", { kind, query }); // the real search result card
   const musicTab = () => { playSample(); tab("music")(); }; // the Music tab with the sample song
+  let voiceTimers: number[] = []; // the made-up talking that is still waiting
+  const voiceScene = (kind: "listening" | "thinking" | "dictating" | "handsfree" | "writing") => { // one voice state, with made-up words
+    voiceTimers.forEach(clearTimeout);
+    voiceTimers = [];
+    hideVoiceStatus();
+    const later = (ms: number, run: () => void) => voiceTimers.push(window.setTimeout(run, ms));
+    showVoiceStatus(kind);
+    if (kind !== "listening") return;
+    later(900, () => showVoiceWords("set a timer"));
+    later(1900, () => showVoiceWords("set a timer for ten"));
+    later(2900, () => showVoiceWords("set a timer for ten minutes and remind me"));
+    later(4000, () => { showVoiceStatus("thinking"); showVoiceWords("Set a timer for 10 minutes and remind me.", true); });
+  };
   const scenes: Record<string, [string, () => void][]> = {
     whatsapp: [["Message", message("text", "See you at 6?")], ["Photo", message("image", "Look at this")], ["Voice message", message("audio", "")], ["Reply", () => { message("text", "See you at 6?")(); whatsappBox.click(); }]],
     engine: [["Google search", search("web", "Casablanca")], ["YouTube", search("youtube", "relaxing videos")], ["Movies and series", search("movies", "adventure films")]],
@@ -172,7 +185,7 @@ export async function startPreview(): Promise<void> {
     clipboard: [["Clipboard tab", tab("clipboard")]],
     timer: [["Timer tab", tab("timer")], ["Timer pill", timerPill]],
     record: [["Record tab", tab("record")], ["Recording pill", () => testRecordPill("run")], ["Saved", () => testRecordPill("saved")]],
-    voice: (["listening", "thinking", "dictating", "handsfree", "writing"] as const).map((kind) => [kind === "handsfree" ? "Hands-free" : kind[0].toUpperCase() + kind.slice(1), () => showVoiceStatus(kind)]), // the voice states, always on the pill
+    voice: (["listening", "thinking", "dictating", "handsfree", "writing"] as const).map((kind) => [kind === "handsfree" ? "Hands-free" : kind[0].toUpperCase() + kind.slice(1), () => voiceScene(kind)]), // the voice states, always on the pill
   };
   const list = (page: string) => scenes[page] ?? [["Closed", rest]]; // pages without their own
   await (navigator as unknown as { getBattery?: () => Promise<unknown> }).getBattery?.().catch(() => {}); // wait for the battery, so the pill is never shown half filled

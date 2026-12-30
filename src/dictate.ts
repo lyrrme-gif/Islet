@@ -8,14 +8,14 @@ import { getSetting, onSettingChange } from "./settingsStore";
 // The subtitles show live words and problems.
 import { showSubtitle, clearSubtitle } from "./subtitles";
 // Dictating / Writing on the island.
-import { showVoiceStatus, hideVoiceStatus, type VoiceStatus } from "./popups/voiceStatus";
+import { showVoiceStatus, hideVoiceStatus, showVoiceWords, followMic, type VoiceStatus } from "./popups/voiceStatus";
 // History and statistics.
 import { recordDictation } from "./dictationLog";
 // Shared with the voice commands.
-import { blobToBase64, micMessage } from "./voice";
+import { blobToBase64, micMessage, liveWords } from "./voice";
 
 // The recording that runs now: the recorder (arrives when the microphone is open) and its pieces of sound.
-type Take = { ready: Promise<MediaRecorder>; chunks: Blob[]; label: number; shown: boolean; live: number; started: number };
+type Take = { ready: Promise<MediaRecorder>; chunks: Blob[]; label: number; shown: boolean; live: () => void; meter: () => void; started: number };
 // Null = not recording.
 let take: Take | null = null;
 
@@ -31,29 +31,25 @@ async function transcribe(sound: Blob): Promise<string> {
   return invoke<string>("engine_transcribe", { audioBase64: await blobToBase64(sound), mime: sound.type, service: String(getSetting("voiceService")) });
 }
 
-// Live words (optional): every few seconds, turn what was said so far into words and show it. One request at a time.
+// Live words (optional): show what was said so far, on the pill or else as a subtitle.
 function watchLive(mine: Take): void {
-  let busy = false;
-  mine.live = window.setInterval(() => {
-    if (busy || mine.chunks.length === 0) return;
-    busy = true;
-    transcribe(new Blob(mine.chunks, { type: mine.chunks[0].type || "audio/webm" }))
-      .then((words) => {
-        if (take === mine && words.trim()) {
-          mine.shown = true;
-          showSubtitle(words.trim(), true);
-        }
-      })
-      // Too many requests or no internet: stop the preview, the final pass still runs.
-      .catch(() => window.clearInterval(mine.live))
-      .finally(() => (busy = false));
-  }, 4000);
+  mine.live = liveWords(
+    () => (mine.chunks.length ? new Blob(mine.chunks, { type: mine.chunks[0].type || "audio/webm" }) : null),
+    (words) => {
+      if (take !== mine) return; // that recording is over
+      mine.shown = true;
+      if (!showVoiceWords(words)) showSubtitle(words, true);
+    },
+    3000,
+    40,
+  );
 }
 
 // Stop the timers of a recording.
 function stopTimers(mine: Take): void {
   window.clearTimeout(mine.label);
-  window.clearInterval(mine.live);
+  mine.live();
+  mine.meter();
 }
 
 // Start recording.
@@ -68,9 +64,11 @@ function begin(): void {
     };
     // A piece every second, so the live words have something to read.
     recorder.start(1000);
+    // The lights follow your voice (not when the take is already over).
+    if (take === mine) mine.meter = followMic(stream);
     return recorder;
   });
-  const mine: Take = { ready, chunks, label: 0, shown: false, live: 0, started: Date.now() };
+  const mine: Take = { ready, chunks, label: 0, shown: false, live: () => {}, meter: () => {}, started: Date.now() };
   take = mine;
   // The label waits a moment, so a quick Alt+Tab never flashes it.
   mine.label = window.setTimeout(() => status("dictating"), 400);
@@ -126,6 +124,8 @@ async function finish(): Promise<void> {
     const [outcome, words] = await invoke<[string, string]>("dictation_write", { text, polish: on("dictationPolish"), corrections: on("dictationCorrections"), lists: on("dictationLists"), keepClipboard: on("dictationKeepClipboard"), pasteAnywhere: getSetting("dictationIfMoved") === "paste", provider, model: String(getSetting("engineModel_" + provider)) });
     recordDictation(words, seconds);
     // Written: the words themselves are the answer. Copied: explain why.
+    // The finished sentence takes the place of the live words.
+    if (mine.shown) showVoiceWords(words, true);
     hideVoiceStatus("writing");
     if (outcome === "copied") showSubtitle("You changed window: the words are in the Clipboard tab.");
     else clearSubtitle();

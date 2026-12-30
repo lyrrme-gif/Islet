@@ -12,7 +12,7 @@ import { askEngine, cancelEngine } from "./engine";
 // The subtitles: the only place where Islet "says" anything.
 import { showSubtitle, clearSubtitle } from "./subtitles";
 // Listening / Thinking on the island.
-import { showVoiceStatus, hideVoiceStatus } from "./popups/voiceStatus";
+import { showVoiceStatus, hideVoiceStatus, showVoiceWords, followMic } from "./popups/voiceStatus";
 
 // A hold shorter than this (milliseconds) is an accidental tap of the key, not a command: it is thrown away without a word.
 const MIN_HOLD_MS = 400;
@@ -32,9 +32,40 @@ let recorder: MediaRecorder | null = null;
 let chunks: Blob[] = [];
 // The timer that stops a too long recording.
 let limitTimer = 0;
+// Stops the lights that follow the microphone, and the live words.
+let stopMeter = () => {};
+let stopWords = () => {};
+
+// Live words: every few seconds, turn what was said so far into words. One request at a time, at most "most" requests, and the first problem stops it (the final pass still runs).
+export function liveWords(sound: () => Blob | null, show: (words: string) => void, everyMs: number, most: number): () => void {
+  let busy = false; // a request is on its way
+  let sent = 0; // how many we made
+  let over = false; // stopped: late answers are thrown away
+  const timer = window.setInterval(() => {
+    const blob = sound(); // everything recorded so far
+    if (busy || !blob) return;
+    if (++sent >= most) window.clearInterval(timer); // this is the last one
+    busy = true;
+    blobToBase64(blob)
+      .then((audioBase64) => invoke<string>("engine_transcribe", { audioBase64, mime: blob.type, service: String(getSetting("voiceService")) }))
+      .then((words) => {
+        if (!over && words.trim()) show(words.trim());
+      })
+      .catch(() => window.clearInterval(timer)) // too many requests or no internet
+      .finally(() => (busy = false));
+  }, everyMs);
+  return () => {
+    over = true;
+    window.clearInterval(timer);
+  };
+}
 
 // Give the microphone back to Windows (the light goes off) and forget the recorder.
 function closeMic(): void {
+  // The lights and the live words stop with the microphone.
+  stopMeter();
+  stopWords();
+  stopMeter = stopWords = () => {};
   // Stop every sound track of the open stream.
   stream?.getTracks().forEach((track) => track.stop());
   // Forget them.
@@ -106,8 +137,14 @@ async function onDown(): Promise<void> {
       return;
     }
     // Go.
-    recorder.start();
+    // A piece every second, so the live words have something to read.
+    recorder.start(1000);
     phase = "recording";
+    // The lights follow your voice.
+    stopMeter = followMic(stream);
+    // Your words on the pill while you talk (a setting; at most 8 extra requests).
+    const kind = recorder.mimeType || "audio/webm";
+    if (getSetting("voiceLiveWords") !== "off") stopWords = liveWords(() => (chunks.length ? new Blob(chunks, { type: kind }) : null), (words) => void showVoiceWords(words), 2000, 8);
     // A stuck key must not record forever.
     limitTimer = window.setTimeout(() => void onUp(), MAX_HOLD_MS);
   } catch (error) {
@@ -164,7 +201,8 @@ async function onUp(): Promise<void> {
       showSubtitle("I did not catch that.");
     } else {
       // Show what was heard (setting), then give it to the engine. The engine's own words (if any) replace it.
-      if (getSetting("voiceShowHeard") !== "off") showSubtitle("\u201C" + words.trim() + "\u201D", true);
+      // On the pill when it can, else as a subtitle.
+      if (getSetting("voiceShowHeard") !== "off" && !showVoiceWords(words, true)) showSubtitle("\u201C" + words.trim() + "\u201D", true);
       // Free the voice before asking, so a new press during a long answer works.
       phase = "idle";
       await askEngine(words);
