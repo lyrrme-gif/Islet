@@ -738,3 +738,7 @@ html[data-home-edit="on"] #dock {
 .home-word svg { width: 148px; height: 70px; fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0.5px #fff); } /* white, with a soft edge */
 .home[data-empty][data-edit="off"] .home-word { display: flex; } /* only while empty and not being edited */
 .home[data-empty] .home-bar { opacity: 1; } /* no need to hover to find Edit */
+/* The Date widget: a red weekday beside the month, and a day number that grows with the tile. */
+.wdate-weekday { color: #fff; text-transform: none; font-size: 14cqmin; font-weight: 700; }
+.wdate-weekday b { color: #ff453a; }
+.wdate .wdate-num { font-size: 44cqmin; line-height: 1; font-weight: 700; }

@@ -23,7 +23,7 @@ export type Metrics = { cellW: number; cellH: number; maxW: number; maxH: number
 const KEY = "islet-home-layout";
 
 // Widgets that were merged (2026-12-11): the OLD saved id on the left becomes the NEW widget on the right. The two clocks are one Clock now and the Date is the small form of the Calendar. When an old layout had two of them, only the first one is kept (a widget may only be placed once).
-const OLD_IDS: Record<string, string> = { "clock-analog": "clock", "clock-digital": "clock", date: "calendar" };
+const OLD_IDS: Record<string, string> = { "clock-analog": "clock", "clock-digital": "clock", calendar: "monthdots" };
 
 // Keep a number between a low and a high value. When high is smaller than low (a tiny page), low wins.
 function clamp(value: number, low: number, high: number): number {
@@ -196,7 +196,7 @@ export function defaultLayout(catalog: Widget[], m: Metrics): Placement[] {
   // The wanted spots: widget id, column, row (in reference cells).
   const wanted: Array<[string, number, number]> = [
     ["clock", 0, 0],
-    ["calendar", 2, 0],
+    ["monthdots", 2, 0],
   ];
   const list: Placement[] = [];
   for (const [id, col, row] of wanted) {

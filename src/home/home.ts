@@ -7,8 +7,8 @@ import type { Tab } from "../tabs/tabs";
 import type { Widget } from "./widgets";
 import type { SizeId } from "./widgets";
 // Bring in the widgets.
-import { clockWidget } from "./clock";
-import { calendarWidget } from "./calendar";
+import { clockWidget, classicClockWidget } from "./clock";
+import { dateWidget } from "./date";
 import { musicWidget } from "./musicwidget";
 // Bring in the To-do widget (its list is the same one the To-do tab shows).
 import { todoWidget } from "./todowidget";
@@ -46,7 +46,7 @@ import { prayerWidget, networkWidget, appsWidget } from "./islandwidgets";
 import { nextWidget, diskWidget, todayWidget } from "./morewidgets"; // Next up, Disk, Today
 import { monthDotsWidget } from "./monthdots"; // Month dots
 import { arrange } from "./arrange"; // places all widgets by itself (the arrange button, and the rescue for piled tiles)
-const WIDGETS: Widget[] = [clockWidget, calendarWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget, batteryWidget, pcWidget, speedWidget, listenWidget, memoryWidget, prayerWidget, networkWidget, appsWidget, nextWidget, diskWidget, todayWidget, monthDotsWidget];
+const WIDGETS: Widget[] = [clockWidget, classicClockWidget, dateWidget, musicWidget, todoWidget, weatherWidget, shazamWidget, timerWidget, recordWidget, batteryWidget, pcWidget, speedWidget, listenWidget, memoryWidget, prayerWidget, networkWidget, appsWidget, nextWidget, diskWidget, todayWidget, monthDotsWidget];
 
 // The space the tab page leaves left and right of the widget area, in pixels (22 on each side, see tabs.css).
 const SIDE_PADDING = 44;

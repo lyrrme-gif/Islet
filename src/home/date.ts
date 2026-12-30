@@ -1,4 +1,5 @@
-// date.ts: the DATE LOOK. It is not a widget of its own any more: it is the SMALL form of the Calendar widget (calendar.ts puts it inside its box and shows it only when the calendar is small). It shows the short weekday (for example "FRI") and a big day number (for example "11"). The look is in home.css (.wdate).
+import { widget } from "./islandwidgets"; // the shared widget frame
+// date.ts: the DATE Home widget: the short weekday and the month over a big day number. The look is in home.css (.wdate).
 
 // The two text pieces of the box (found once, in buildDate()).
 let weekdayText: HTMLElement | undefined;
@@ -16,11 +17,12 @@ export function paintDate(): void {
   const weekday = now.toLocaleDateString("en-GB", { weekday: "short" });
   const num = String(now.getDate());
   // Both together are the "key": the same key means the screen is already right.
-  const key = `${weekday}|${num}`;
+  const month = now.toLocaleDateString("en-GB", { month: "short" }); // "Dec"
+  const key = `${weekday}|${month}|${num}`;
   if (key === last) return;
   // Remember it and write both pieces.
   last = key;
-  weekdayText.textContent = weekday;
+  weekdayText.innerHTML = `<b>${weekday}</b> ${month}`; // the weekday gets its own colour
   numText.textContent = num;
 }
 
@@ -40,3 +42,6 @@ export function buildDate(): HTMLElement {
   // Give the box back.
   return box;
 }
+
+// The Date widget (the same frame as the other simple widgets: a timer that runs only while Home is on screen).
+export const dateWidget = widget("date", "Date", buildDate, 30_000, paintDate);
