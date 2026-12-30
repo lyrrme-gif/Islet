@@ -4,8 +4,6 @@
 
 /* LIGHT: every widget has its own two colours, from top (--top) to bottom (--low). */
 .home-tile[data-look="light"] { --top: #8796e0; --low: #e3a9a2; background: linear-gradient(180deg, var(--top), var(--low)); border-color: transparent; }
-.home-tile[data-look="light"][data-widget="clock"] { --top: #7f8fdc; --low: #c9a0c4; }
-.home-tile[data-look="light"][data-widget="flipclock"] { --top: #ffae78; --low: #f0708a; }
 .home-tile[data-look="light"][data-widget="music"] { --top: #ff7f9c; --low: #8a63c8; }
 .home-tile[data-look="light"][data-widget="shazam"] { --top: #ff9f7c; --low: #d95f92; }
 .home-tile[data-look="light"][data-widget="record"] { --top: #48b4c6; --low: #4d6cc9; }
@@ -38,3 +36,11 @@
 .home-tile[data-look="light"] .wwx :is(.wwx-cond, .wwx-range) { color: #fff; }
 .home-tile[data-look="light"] .iw-line { background: rgb(255 255 255 / 0.4); box-shadow: none; }
 .home-tile[data-look="light"] > [data-look] svg[stroke], .home-tile[data-look="light"] > [data-look] :is(b, span, small) svg { color: #fff; }
+/* The round clock and the flip clock are their own shape: NO card behind them, in every look, also in edit mode (user 2026-12-30). */
+.home .home-tile[data-widget]:is([data-widget="clock"], [data-widget="flipclock"]) { background: transparent; border-color: transparent; box-shadow: none; }
+.home .home-tile[data-widget]:is([data-widget="clock"], [data-widget="flipclock"])::after { display: none; }
+/* So their looks are painted on the shape itself. Dark: a flat near-black face and flaps. Light: coloured flaps (the fold line stays) with white numbers. */
+.home-tile[data-look="dark"] > .wclk .plate { fill: #141416; }
+.home-tile[data-look="dark"] > .flip b { background: linear-gradient(#1c1c1f 0 49.2%, #000 49.2% 50.8%, #232327 50.8%); color: #fff; }
+.home-tile[data-look="light"] > .flip b { background: linear-gradient(#f39a78 0 49.2%, rgb(255 255 255 / 0.6) 49.2% 50.8%, #e2708f 50.8%); color: #fff; }
+.home-tile[data-look="light"] > .flip span { color: #fff; }
