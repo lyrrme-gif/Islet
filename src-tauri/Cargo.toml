@@ -131,6 +131,8 @@ windows = { version = "0.61", features = [
   "Win32_System_Memory",
   # skymemory.rs: reads how much memory a program uses (GetProcessMemoryInfo).
   "Win32_System_ProcessStatus",
+  # skyapps.rs: asks if a Store app is installed (GetPackagesByPackageFamily).
+  "Win32_Storage_Packaging_Appx",
   # Music pill (media.rs): the media sessions of every app that plays something (title, artist, play state, position), the kind of media (music / video), and the stream the album picture comes in.
   "Media",
   "Media_Control",

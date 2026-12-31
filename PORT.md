@@ -130,7 +130,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/wayland.js | 130 | SKIP (not Windows) |
 | app/whisper.js | 273 | TO PORT |
 | app/window-only.js | 177 | TO PORT |
-| app/windows-apps.js | 114 | TO PORT |
+| app/windows-apps.js | 114 | DONE (skyapps.rs, own tests; the tests about command words belong to commands.js; not used by the engine yet) |
 | app/windows-capture.js | 51 | DONE (skycapture.rs, own tests; not used by the engine yet) |
 | app/windows-memory.js | 30 | DONE (skymemory.rs, own test; not used by the engine yet) |
 | app/workflow-learning.js | 127 | DONE (skylearning.rs, own tests; not used by the engine yet) |
