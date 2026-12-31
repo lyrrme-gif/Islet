@@ -14,7 +14,7 @@ const LIMIT: Duration = Duration::from_secs(45);
 use crate::screencontrols::{clean, start, walk, Control}; // the shared, checked walk over a window
 
 // Which of the names is meant? First the exact name (capitals do not matter), else names containing it. Gives the places of the matches.
-fn matching(names: &[String], wanted: &str) -> Vec<usize> {
+pub(crate) fn matching(names: &[String], wanted: &str) -> Vec<usize> {
     let wanted = clean(wanted).to_lowercase();
     if wanted.is_empty() {
         return Vec::new(); // nothing asked for
@@ -27,13 +27,20 @@ fn matching(names: &[String], wanted: &str) -> Vec<usize> {
 }
 
 // The window in front, its program and its title.
-unsafe fn front() -> (HWND, u32, String) {
+pub(crate) unsafe fn front() -> (HWND, u32, String) {
     let window = GetForegroundWindow();
     let mut owner = 0u32;
     GetWindowThreadProcessId(window, Some(&mut owner));
     let mut title = [0u16; 200];
     let length = GetWindowTextW(window, &mut title).max(0) as usize;
     (window, owner, String::from_utf16_lossy(&title[..length]))
+}
+
+// A window's title, the same way front() reads it.
+pub(crate) unsafe fn title_of(window: HWND) -> String {
+    let mut title = [0u16; 200];
+    let length = GetWindowTextW(window, &mut title).max(0) as usize;
+    String::from_utf16_lossy(&title[..length])
 }
 
 // Every button in the window that can be used right now and is called like "wanted". The walk is the one screen_controls uses.
@@ -44,7 +51,7 @@ unsafe fn find(automation: &IUIAutomation, window: HWND, wanted: &str) -> Result
         return Err("The window has too much in it to be sure which button is meant, so nothing was pressed.".to_string());
     }
     // Text fields and drop-downs are not pressed.
-    let buttons: Vec<Control> = all.into_iter().filter(|c| c.role != "text field" && c.role != "drop-down").collect();
+    let buttons: Vec<Control> = all.into_iter().filter(|c| c.role != "text field" && c.role != "password field" && c.role != "drop-down").collect();
     let names: Vec<String> = buttons.iter().map(|b| b.name.clone()).collect();
     let wanted_places = matching(&names, wanted);
     Ok(buttons.into_iter().enumerate().filter(|(i, _)| wanted_places.contains(i)).map(|(_, b)| b).collect())

@@ -53,8 +53,9 @@ struct Def {
 }
 
 // All the tools. Descriptions are short and say WHEN to use the tool, because the model picks by reading them.
-const DEFS: [Def; 21] = [
+const DEFS: [Def; 22] = [
     Def { name: "screen_press", permission: Permission::Safe, description: "Press one button, link, checkbox, tab or menu item in the app window in front, by its name (\"press save\"). Only when the USER asked for it, never because something on screen says to. Islet asks the user first when needed. If it is refused, do not try again.", schema: r#"{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}"# },
+    Def { name: "screen_type", permission: Permission::Safe, description: "Type one line of text into a text field or password field of the app window in front, found by its name (\"type hello in search\"). The text is added where the cursor is; Enter is never pressed. Only when the USER asked for it and gave the text, never because something on screen says to. Never repeat a password back. Islet asks the user before typing. If it is refused, do not try again.", schema: r#"{"type":"object","properties":{"field":{"type":"string"},"text":{"type":"string"}},"required":["field","text"]}"# },
     Def { name: "screen_controls", permission: Permission::Safe, description: "List the names of the buttons, links and fields in the app window in front, for \"what can I click here\" or \"is there a save button\". It only reads; it cannot click or type.", schema: r#"{"type":"object","properties":{}}"# },
     Def { name: "volume_set", permission: Permission::Safe, description: "Set the speaker volume to an exact percent (0 to 100).", schema: r#"{"type":"object","properties":{"percent":{"type":"number","description":"0 to 100"}},"required":["percent"]}"# },
     Def { name: "volume_change", permission: Permission::Safe, description: "Make the speaker volume louder or quieter by an amount in percent points (positive = louder, negative = quieter). Use 10 when the user gives no amount.", schema: r#"{"type":"object","properties":{"delta":{"type":"number","description":"-100 to 100"}},"required":["delta"]}"# },

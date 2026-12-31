@@ -5,6 +5,8 @@ Islet's own code, written in Rust. Ideas were taken from:
 - Opensky (https://github.com/saadkamal/opensky), MIT License, Copyright 2026 Saad Kamal and Opensky contributors: reading the buttons of the window in front.
 - Opensky (same project and license): asking the user before a risky button is pressed.
 
+- Opensky (same project and license): the walk over the front window and typing one character at a time are translated from its code.
+
 ## Opensky licence notice
 
 MIT License

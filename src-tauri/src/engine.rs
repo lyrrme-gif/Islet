@@ -243,6 +243,14 @@ fn execute(app: &AppHandle, turn: u64, call: &ToolCall) -> Outcome {
             Ok(text) => Outcome { ok: true, text },
             Err(text) => Outcome { ok: false, text },
         },
+        // Typing also needs the Allow card, so it is run here too.
+        Permission::Safe if call.name == "screen_type" => {
+            let arg = |key: &str| call.args.get(key).and_then(|v| v.as_str()).unwrap_or("");
+            match crate::screentype::type_into(app, arg("field"), arg("text")) {
+                Ok(text) => Outcome { ok: true, text },
+                Err(text) => Outcome { ok: false, text },
+            }
+        }
         // At once.
         Permission::Safe => enginetools::run(&call.name, &call.args),
     };

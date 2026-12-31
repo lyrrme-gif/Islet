@@ -29,7 +29,7 @@ pub(crate) fn role(kind: UIA_CONTROLTYPE_ID) -> Option<&'static str> {
         UIA_TabItemControlTypeId => Some("tab"),
         UIA_MenuItemControlTypeId => Some("menu item"),
         UIA_ListItemControlTypeId | UIA_TreeItemControlTypeId => Some("list item"),
-        UIA_EditControlTypeId => Some("text field"),
+        UIA_EditControlTypeId | UIA_DocumentControlTypeId => Some("text field"), // Notepad's page is a "document"
         UIA_ComboBoxControlTypeId => Some("drop-down"),
         _ => None,
     }
@@ -81,7 +81,8 @@ impl Walk {
         if process <= 0 || process as u32 == std::process::id() {
             return Ok(false);
         }
-        if !element.CachedIsEnabled()?.as_bool() || element.CachedIsPassword()?.as_bool() || element.CachedIsOffscreen()?.as_bool() {
+        let hidden_box = element.CachedIsPassword()?.as_bool() && element.CachedControlType()? != UIA_EditControlTypeId; // password fields are listed (for typing), other password things are not
+        if !element.CachedIsEnabled()?.as_bool() || hidden_box || element.CachedIsOffscreen()?.as_bool() {
             return Ok(false);
         }
         // A window inside must belong to the one in front (Store apps draw in such a window; a dialog is its own).
@@ -148,6 +149,13 @@ impl Walk {
         let name = clean(&element.CurrentName()?.to_string());
         if name.is_empty() || name.chars().count() > MAX_NAME {
             return Ok(None);
+        }
+        // A web page or a viewer is a "document" too, but one that cannot be written in.
+        if element.CachedControlType()? == UIA_DocumentControlTypeId && element.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId).and_then(|v| v.CurrentIsReadOnly()).map(|r| r.as_bool()).unwrap_or(false) {
+            return Ok(None);
+        }
+        if element.CachedIsPassword()?.as_bool() {
+            role = "password field";
         }
         // On or off. A control that does not say is never shown as "off".
         let state = match role {
