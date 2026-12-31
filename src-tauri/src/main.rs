@@ -171,6 +171,7 @@ mod skyvoiced; // is there a voice? (ported from Opensky)
 mod skywake; // waits for the wake phrase (ported from Opensky)
 mod skyoptions; // checks one setting (ported from Opensky)
 mod skygateway; // model server addresses (ported from Opensky)
+mod skymodels; // which models a service offers (ported from Opensky)
 mod skyquestion; // the words of an approval question (ported from Opensky)
 mod fastpath;
 // Summarize what the PC is playing.

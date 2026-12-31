@@ -48,7 +48,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/controls/windows.js | 445 | TO PORT |
 | app/controls/worker.js | 25 | TO PORT |
 | app/conversation.js | 46 | DONE (skyconversation.rs; its test with a live model is left out until the engine uses it) |
-| app/deepseek.js | 35 | TO PORT |
+| app/deepseek.js | 35 | IN PROGRESS: model list filter done (skymodels.rs); requests left (need chat-completions.js) |
 | app/diagnostics.js | 116 | TO PORT |
 | app/download.js | 150 | TO PORT |
 | app/examples.js | 85 | TO PORT |
@@ -89,7 +89,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/native.js | 606 | TO PORT |
 | app/on-device.js | 197 | TO PORT |
 | app/openai.js | 169 | TO PORT |
-| app/openrouter.js | 59 | TO PORT |
+| app/openrouter.js | 59 | IN PROGRESS: model list filter done (skymodels.rs); requests left (need chat-completions.js) |
 | app/options.js | 36 | DONE (skyoptions.rs, own test) |
 | app/overlay.html | 25 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/overlay.js | 95 | SCREEN (Islet has its own: check it for behaviour, then tick) |
@@ -118,11 +118,11 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/speech.js | 434 | IN PROGRESS: Room, wave, isLoud (skysound.rs); the Speech class left |
 | app/tokens.css | 68 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/trouble.js | 350 | TO PORT |
-| app/trustedrouter.js | 36 | TO PORT |
+| app/trustedrouter.js | 36 | IN PROGRESS: model list filter done (skymodels.rs); requests left (need chat-completions.js) |
 | app/ui.css | 564 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/ui.js | 182 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/updates.js | 364 | TO PORT |
-| app/vercel.js | 77 | TO PORT |
+| app/vercel.js | 77 | IN PROGRESS: model list filter done (skymodels.rs); requests left (need chat-completions.js) |
 | app/visibility.js | 310 | TO PORT |
 | app/voiced.js | 48 | DONE (skyvoiced.rs, own test) |
 | app/wake.js | 149 | DONE (skywake.rs, own tests; tests of test/wake.test.js not copied) |
