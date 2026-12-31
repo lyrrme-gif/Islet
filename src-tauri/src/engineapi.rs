@@ -124,7 +124,7 @@ pub fn keep_signature(extra: &mut Value, call: &Value, message: &Value) {
 }
 
 // Put the signatures back on an answer with calls. Only for Gemini: other providers refuse fields they do not know.
-fn give_signature(answer: &mut Value, calls: &[ToolCall]) {
+fn give_signature(answer: &mut Value, calls: &[ToolCall], direct: bool) {
     let mut details: Vec<Value> = Vec::new();
     for (i, call) in calls.iter().enumerate() {
         if !call.extra["extra_content"].is_null() {
@@ -132,7 +132,8 @@ fn give_signature(answer: &mut Value, calls: &[ToolCall]) {
         }
         details.extend(call.extra["reasoning_details"].as_array().into_iter().flatten().cloned());
     }
-    if !details.is_empty() {
+    // Gemini asked directly cannot read OpenRouter's "reasoning_details": it needs "extra_content" on the first call.
+    if !details.is_empty() && !direct {
         answer["reasoning_details"] = Value::Array(details);
     } else if answer["tool_calls"][0]["extra_content"].is_null() {
         // A call made by another model has none: Google's documented stand-in.
@@ -164,7 +165,7 @@ fn build_openai(model: &str, messages: &[Message], tools: &[ToolSpec], stream: b
                     // The answer with its calls.
                     let mut answer = json!({ "role": "assistant", "content": text, "tool_calls": made });
                     if model.contains("gemini") {
-                        give_signature(&mut answer, calls);
+                        give_signature(&mut answer, calls, !model.contains('/')); // OpenRouter names are "maker/model"
                     }
                     answer
                 }
@@ -538,6 +539,11 @@ mod tests {
         let call = |model: &str| build_openai(model, &talk, &[], false)["messages"][0]["tool_calls"][0].clone();
         assert_eq!(call("google/gemini-3")["extra_content"]["google"]["thought_signature"], "abc");
         assert!(call("llama")["extra_content"].is_null());
+        // A signature kept through OpenRouter, sent to Gemini directly: the stand-in goes with it.
+        let locked = json!({ "reasoning_details": [{ "type": "reasoning.encrypted", "data": "x" }] });
+        let talk = [Message::Assistant { text: String::new(), calls: vec![ToolCall { id: "c".into(), name: "n".into(), args: json!({}), extra: locked }] }];
+        let sent = build_openai("gemini-3", &talk, &[], false);
+        assert_eq!(sent["messages"][0]["tool_calls"][0]["extra_content"]["google"]["thought_signature"], "skip_thought_signature_validator");
     }
 
     #[test]
