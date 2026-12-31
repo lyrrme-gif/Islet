@@ -64,12 +64,13 @@ struct Walk {
     remaining: u32,                     // how many things may still be looked at
     cut: bool,                          // true = something was left out
     found: Vec<Control>,                // the result
+    guard: Option<bool>,                // set = reading for the safety check, the way Opensky does; true = a name search
 }
 
 impl Walk {
     // Out of time, budget or room? Then stop and remember that the list is not complete.
     fn done(&mut self) -> bool {
-        if self.remaining == 0 || self.started.elapsed() >= self.limit || self.found.len() >= MAX_CONTROLS {
+        if self.remaining == 0 || self.started.elapsed() >= self.limit || (self.guard != Some(true) && self.found.len() >= MAX_CONTROLS) {
             self.cut = true;
         }
         self.cut
@@ -83,6 +84,10 @@ impl Walk {
         }
         let hidden_box = element.CachedIsPassword()?.as_bool() && element.CachedControlType()? != UIA_EditControlTypeId; // password fields are listed (for typing), other password things are not
         if !element.CachedIsEnabled()?.as_bool() || hidden_box || element.CachedIsOffscreen()?.as_bool() {
+            return Ok(false);
+        }
+        // The safety check never looks at or into boxes that hold what the person typed, the way Opensky does.
+        if self.guard.is_some() && (element.CachedIsPassword()?.as_bool() || matches!(element.CachedControlType()?, UIA_EditControlTypeId | UIA_ComboBoxControlTypeId | UIA_SpinnerControlTypeId)) {
             return Ok(false);
         }
         // A window inside must belong to the one in front (Store apps draw in such a window; a dialog is its own).
@@ -125,6 +130,9 @@ impl Walk {
     // Turn one thing into a list entry. None = not something we can offer.
     unsafe fn read(&self, element: &IUIAutomationElement) -> windows::core::Result<Option<Control>> {
         let Some(mut role) = role(element.CachedControlType()?) else { return Ok(None) };
+        if self.guard.is_some() && role == "text field" {
+            return Ok(None); // a page is looked into, but is not a button itself
+        }
         let area = element.CachedBoundingRectangle()?;
         if area.right <= area.left || area.bottom <= area.top {
             return Ok(None); // no size: nothing to see
@@ -169,6 +177,12 @@ impl Walk {
                 .ok()
                 .and_then(|choice| choice.CurrentIsSelected().ok())
                 .map(|on| on.as_bool()),
+            // Open or closed menu, only for the safety check.
+            "menu item" if self.guard.is_some() => match element.GetCurrentPatternAs::<IUIAutomationExpandCollapsePattern>(UIA_ExpandCollapsePatternId).ok().and_then(|m| m.CurrentExpandCollapseState().ok()) {
+                Some(value) if value == ExpandCollapseState_Expanded => Some(true),
+                Some(value) if value == ExpandCollapseState_Collapsed => Some(false),
+                _ => None,
+            },
             _ => None,
         };
         Ok(Some(Control { element: element.clone(), role, name, state }))
@@ -222,6 +236,11 @@ impl Walk {
 
 // Read the window. "limit" = how long it may take. Returns the controls and whether some were left out.
 pub(crate) unsafe fn walk(automation: &IUIAutomation, window: HWND, limit: Duration) -> windows::core::Result<(Vec<Control>, bool)> {
+    walk_as(automation, window, limit, None)
+}
+
+// The same walk. "guard" set = for the safety check.
+pub(crate) unsafe fn walk_as(automation: &IUIAutomation, window: HWND, limit: Duration, guard: Option<bool>) -> windows::core::Result<(Vec<Control>, bool)> {
     let cache = automation.CreateCacheRequest()?;
     for property in [UIA_ControlTypePropertyId, UIA_ProcessIdPropertyId, UIA_IsPasswordPropertyId, UIA_IsOffscreenPropertyId, UIA_IsEnabledPropertyId, UIA_BoundingRectanglePropertyId, UIA_NativeWindowHandlePropertyId] {
         cache.AddProperty(property)?;
@@ -231,7 +250,7 @@ pub(crate) unsafe fn walk(automation: &IUIAutomation, window: HWND, limit: Durat
     if root.CurrentIsPassword()?.as_bool() || root.CurrentIsOffscreen()?.as_bool() {
         return Ok((Vec::new(), false));
     }
-    let mut walk = Walk { automation: automation.clone(), walker: automation.ControlViewWalker()?, cache, window, started: Instant::now(), limit, remaining: MAX_NODES, cut: false, found: Vec::new() };
+    let mut walk = Walk { automation: automation.clone(), walker: automation.ControlViewWalker()?, cache, window, started: Instant::now(), limit, remaining: MAX_NODES, cut: false, found: Vec::new(), guard };
     walk.visit(&root, 0);
     Ok((walk.found, walk.cut))
 }

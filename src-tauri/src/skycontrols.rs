@@ -1,9 +1,14 @@
-// The simple look-only calls of the safety check's "Controls": the window in front, its program, picture delay, screen size.
+// The look-only calls of the safety check's "Controls": the window in front, its program, its buttons, picture delay, screen size.
 // Ported from Opensky (app/controls/front.js, app/native.js, app/main.js frontNow, app/pointer.js pictureLag), MIT, see THIRD_PARTY.md.
 // Nothing here presses or changes anything.
 #![allow(dead_code)] // not used by the engine yet
 
 use crate::skyguard::Rect; // a place on the screen
+use crate::skymap::{control_map, Frame, Item}; // turns the raw list into the safety check's list
+use crate::{screencontrols, skyfocus}; // the walk over a window, and the name tags
+use serde_json::{json, Value}; // the record of each control
+use std::time::Duration; // time limits
+use windows::Win32::UI::Accessibility::IUIAutomation; // UI Automation
 use windows::core::PWSTR; // a text buffer Windows writes into
 use windows::Win32::Foundation::{CloseHandle, HWND}; // handles
 use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION}; // a program's file name
@@ -59,10 +64,105 @@ pub fn longest(screen: Rect) -> f64 {
     screen.w.max(screen.h)
 }
 
+// Opensky's word for a kind of control. None = a kind the safety check does not offer.
+fn kind(role: &str) -> Option<&'static str> {
+    match role {
+        "button" => Some("button"),
+        "switch" => Some("switch"),
+        "link" => Some("link"),
+        "checkbox" => Some("checkbox"),
+        "tab" => Some("tab"),
+        "option" => Some("radio"),
+        "menu item" => Some("menuitem"),
+        "list item" => Some("listitem"),
+        _ => None,
+    }
+}
+
+// Read the buttons of the window in front, on this thread. None = no other app's window can be read.
+unsafe fn collect(named: bool) -> Option<Value> {
+    let automation: IUIAutomation = screencontrols::start().ok()?;
+    let window = GetForegroundWindow();
+    let mut owner = 0u32;
+    GetWindowThreadProcessId(window, Some(&mut owner));
+    if window.is_invalid() || owner == 0 || owner == std::process::id() {
+        return None;
+    }
+    let root = automation.ElementFromHandle(window).ok()?;
+    let name = skyfocus::window_tag(&root, window, owner)?;
+    let limit = Duration::from_millis(if named { 3000 } else { 600 }); // a name search must see everything
+    let (found, cut) = screencontrols::walk_as(&automation, window, limit, Some(named)).ok()?;
+    let mut controls = Vec::new();
+    for control in found {
+        let Some(role) = kind(control.role) else { continue };
+        let (Ok(area), Ok(process), Some(number)) = (control.element.CurrentBoundingRectangle(), control.element.CurrentProcessId(), skyfocus::runtime_id(&control.element)) else { continue }; // it just vanished
+        controls.push(json!({
+            "id": skyfocus::tag(&process.to_string(), &number), "role": role, "name": control.name, "state": control.state,
+            "x": area.left, "y": area.top, "width": area.right - area.left, "height": area.bottom - area.top,
+        }));
+    }
+    // The person switched windows meanwhile: the list would be about the wrong one.
+    (GetForegroundWindow() == window).then(|| json!({ "window": name, "controls": controls, "truncated": cut }))
+}
+
+// The same on its own thread, because a program that hangs can block UI Automation.
+fn snapshot(named: bool) -> Option<Value> {
+    let (send, receive) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = send.send(unsafe { collect(named) });
+    });
+    receive.recv_timeout(Duration::from_secs(if named { 4 } else { 2 })).ok().flatten()
+}
+
+// The controls on screen now. "named" = read all of them, for a search by name.
+pub fn list(screen: Rect, named: bool) -> Vec<Item> {
+    let bounds = Frame { x: screen.x, y: screen.y, width: screen.w, height: screen.h };
+    snapshot(named).map(|s| control_map(&s, bounds, named)).unwrap_or_default()
+}
+
+// The name tag of the window the controls are in.
+pub fn window_now() -> Option<Value> {
+    snapshot(false).map(|s| s["window"].clone())
+}
+
+// Is it still the very same control: same window, name, kind, place and state?
+// Opensky asks about one spot. We read the window again, which is slower but copes with Islet's own window lying on top.
+pub fn matches(item: &Item) -> bool {
+    snapshot(true).is_some_and(|s| same(&s, item))
+}
+
+fn same(snapshot: &Value, item: &Item) -> bool {
+    snapshot["window"].as_str() == Some(item.window.as_str()) && snapshot["controls"].as_array().is_some_and(|all| all.contains(&item.control))
+}
+
 // Checks run by "cargo test skycontrols".
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_same_control_must_be_unchanged() {
+        assert_eq!((kind("option"), kind("menu item"), kind("password field")), (Some("radio"), Some("menuitem"), None));
+        let screen = Frame { x: 0.0, y: 0.0, width: 1000.0, height: 1000.0 };
+        let mut now = json!({ "window": "w", "truncated": false, "controls": [{ "id": "a", "role": "button", "name": "Send", "state": null, "x": 10, "y": 10, "width": 50, "height": 20 }] });
+        let item = control_map(&now, screen, false).remove(0);
+        assert!(same(&now, &item));
+        now["controls"][0]["name"] = json!("Delete");
+        assert!(!same(&now, &item));
+    }
+
+    // Live check with Calculator (prints only counts and yes / no): cargo test skycontrols::tests::reads_calculator -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn reads_calculator() {
+        let _ = std::process::Command::new("calc.exe").spawn();
+        std::thread::sleep(Duration::from_secs(4));
+        let items = list(Rect { x: -10000.0, y: -10000.0, w: 20000.0, h: 20000.0 }, false);
+        let five = items.iter().find(|i| i.name == "Five");
+        let started = std::time::Instant::now();
+        let still = five.is_some_and(matches);
+        println!("controls: {}, has Five: {}, still the same: {still}, check took {} ms", items.len(), five.is_some(), started.elapsed().as_millis());
+    }
 
     #[test]
     fn sorts_names_and_sizes() {

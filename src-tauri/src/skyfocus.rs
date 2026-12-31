@@ -14,14 +14,14 @@ use windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled; // is the wind
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, IsIconic, IsWindowVisible}; // which window is in front
 
 // A scrambled name tag: the same thing always gives the same tag, and it cannot be read back.
-fn tag(prefix: &str, numbers: &[i32]) -> String {
+pub(crate) fn tag(prefix: &str, numbers: &[i32]) -> String {
     let joined = numbers.iter().map(|n| n.to_string()).collect::<Vec<_>>().join("."); // "1.2.3"
     let bytes = Sha256::digest(format!("{prefix}:{joined}").as_bytes()); // scramble
     bytes.iter().map(|b| format!("{b:02x}")).collect() // as hex letters
 }
 
 // Windows' own number for a thing on the screen. None = it has none.
-unsafe fn runtime_id(element: &IUIAutomationElement) -> Option<Vec<i32>> {
+pub(crate) unsafe fn runtime_id(element: &IUIAutomationElement) -> Option<Vec<i32>> {
     let array = element.GetRuntimeId().ok()?; // a list made by Windows, we must free it
     if array.is_null() {
         return None;
@@ -76,6 +76,12 @@ unsafe fn field(automation: &IUIAutomation, root: &IUIAutomationElement, window:
     Some((tag(window, &runtime_id(&element)?), area))
 }
 
+// The window's name tag: made from its program, when that started, and the window itself.
+pub(crate) unsafe fn window_tag(root: &IUIAutomationElement, window: HWND, owner: u32) -> Option<String> {
+    let prefix = format!("{owner}:{}:{}", started(owner)?, window.0 as isize);
+    Some(tag(&prefix, &runtime_id(root)?))
+}
+
 // Read it on this thread. None = no other app's window can be read. Places are in real screen dots.
 unsafe fn collect() -> Option<Raw> {
     let automation = screencontrols::start().ok()?;
@@ -90,8 +96,7 @@ unsafe fn collect() -> Option<Raw> {
     if root.CurrentProcessId().ok()? as u32 == std::process::id() || root.CurrentIsPassword().ok()?.as_bool() || root.CurrentIsOffscreen().ok()?.as_bool() {
         return None;
     }
-    let prefix = format!("{owner}:{}:{}", started(owner)?, window.0 as isize);
-    let name = tag(&prefix, &runtime_id(&root)?); // the window's name tag
+    let name = window_tag(&root, window, owner)?;
     let frame = place(root.CurrentBoundingRectangle().ok()?);
     let field = field(&automation, &root, &name);
     // The person switched windows meanwhile: the answer would be about the wrong one.
