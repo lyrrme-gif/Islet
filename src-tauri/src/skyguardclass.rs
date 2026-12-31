@@ -6,12 +6,15 @@ use crate::skyguard::{contains, keys, keys_at, mostly, needs_review, overlap, pl
 use crate::skyguard::Signature; // a step's fingerprint
 use crate::skyplan::{mutates, uses_reference}; // what kind of step it is
 use crate::skymap::{find_label, hints, hit, point_target, Item}; // the controls on screen
+use crate::skycost::{cost, needs_number}; // what a step could cost
 use std::collections::HashMap; // short names for controls
 use serde_json::Value; // a window's name arrives as JSON
 
 // Said when a step has to wait for a fresh picture, or is one that already did nothing.
 const WAITING: &str = "Paused - Waiting for a new screen.";
 const NO_EFFECT: &str = "Paused - That action had no visible effect.";
+const STOPPED: &str = "Stopped.";
+const CANCELLED: &str = "Action cancelled";
 
 // Typed words older than this (ms) are no longer shown in a question.
 const FRESH: u64 = 300_000;
@@ -45,6 +48,7 @@ struct Typed {
 pub struct Observation {
     pub frame: u64,     // the picture's number
     pub map: Vec<Item>, // the controls on it
+    pub listed: bool,   // the controls were really read
     pub exact: bool,    // the person picked this exact control
     pub focus: Option<Seen>,  // who had the keyboard then
     pub hands: Option<Hands>, // what the person had done just before the picture
@@ -68,6 +72,43 @@ pub trait Controls: Desk {
     fn front_app(&mut self) -> Option<String>;   // the program in front
     fn still_as_was(&mut self) -> bool;          // does the app still show the checkbox unchanged?
     fn show_label(&mut self, text: &str, at: (i64, i64), dot: (i64, i64)); // draw a label on the screen
+    fn window_now(&mut self) -> Option<Value>;   // read the controls, then name the window they are in
+    fn approve(&mut self, question: &Question) -> Option<Allowed>; // show the Allow card; None means no
+}
+
+// What the Allow card is asked about.
+pub struct Question<'a> {
+    pub step: &'a Value,            // what would be done
+    pub item: Option<&'a Item>,     // the control under it, if known
+    pub kind: Option<&'static str>, // why it could cost something
+    pub app: Option<String>,        // the program in front
+    pub words: String,              // typed words to show, or ""
+    pub strict: bool,               // the voice must say the number too
+    pub frame: u64,                 // the picture to show
+}
+
+// What pressing Allow itself added to the person's counts.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Allowed {
+    pub clicks: u64,  // clicks used to answer
+    pub strokes: u64, // key presses used to answer
+}
+
+// What the look-again part needs once a step has passed the questions.
+pub struct Passed {
+    pub frame: u64,                 // the picture the step is compared with
+    pub seen: Option<Seen>,         // who had the keyboard then (steps that type)
+    pub kind: Option<&'static str>, // why it could cost something
+    pub allowed: Option<Allowed>,   // the person said yes
+}
+
+// Is that still the window in question? With a control, the control must be the very same too.
+fn in_window(desk: &mut impl Controls, window: &Value, item: Option<&Item>) -> bool {
+    match item {
+        _ if window.is_null() => false, // nobody knows the window
+        Some(i) => window.as_str() == Some(i.window.as_str()) && desk.matches(i),
+        None => desk.window_now().as_ref() == Some(window),
+    }
 }
 // What a later picture shows about the last step.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -160,7 +201,7 @@ impl Guard {
         let there = hit(std::slice::from_ref(item), item.x as f64, item.y as f64).is_some();
         match frame {
             Some(frame) if there && !desk.stopped() => {
-                self.observation = Some(Observation { frame, map: vec![item.clone()], exact: true, focus: None, hands: None, app: None });
+                self.observation = Some(Observation { frame, map: vec![item.clone()], listed: true, exact: true, focus: None, hands: None, app: None });
                 self.capture = None; // an older request no longer counts
                 Ok(())
             }
@@ -208,6 +249,7 @@ impl Guard {
         let observation = Observation {
             frame,
             map: desk.list(named), // read now, so it matches the picture
+            listed: true,
             exact: false,
             focus: self.sight(frame).cloned(),
             hands: if self.newest == Some(frame) { self.newest_hands.clone() } else { None },
@@ -288,7 +330,7 @@ impl Guard {
         if uses_reference(step) {
             return Err(STALE); // a short name must be turned into a real control first
         }
-        if (self.skipped || (self.unverified && self.observation.is_none())) && mutates(step) {
+        if (self.skipped || (self.unverified && !self.observation.as_ref().is_some_and(|o| o.listed))) && mutates(step) {
             return Err(WAITING);
         }
         // The person clicked after our last input, and nobody has looked where the keys would go now.
@@ -331,6 +373,99 @@ impl Guard {
             return Err(NO_EFFECT);
         }
         Ok(())
+    }
+
+    // Ask the person if this step needs it, then make sure nothing moved while they answered.
+    // Ok(None): nothing more to look at. "hover" is the picture with the pointer already resting there.
+    // "check" fails once the step is out of date; "recheck" is a condition a saved workflow waits for.
+    #[allow(clippy::too_many_arguments)]
+    pub fn review(
+        &mut self,
+        step: &Value,
+        item: Option<&Item>,
+        mode: Review,
+        require: bool,
+        background: bool,
+        hover: Option<u64>,
+        check: &mut dyn FnMut(bool) -> Result<(), &'static str>,
+        recheck: Option<&mut dyn FnMut() -> Result<(), &'static str>>,
+        desk: &mut impl Controls,
+    ) -> Result<Option<Passed>, &'static str> {
+        let click = step["action"].as_str().is_some_and(|a| a.contains("click"));
+        let review = needs_review(step);
+        if !click && !review {
+            // Even a scroll can follow a condition that changed meanwhile.
+            if let Some(again) = recheck {
+                again()?;
+            }
+            return if desk.stopped() { Err(STOPPED) } else { Ok(None) };
+        }
+        check(false)?;
+        let observed = self.observation.as_ref().map(|o| (o.frame, o.focus.clone()));
+        let frame = hover.filter(|_| click).or(observed.as_ref().map(|o| o.0)).or_else(|| desk.read());
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        let Some(frame) = frame else { return Err(STALE) };
+        // For keys, remember who had the keyboard when the picture was taken.
+        let seen = match (keys(step), &observed) {
+            (false, _) => None,
+            (true, Some((_, focus))) => focus.clone(),
+            (true, None) => {
+                let before = desk.hands();
+                focused_in(desk, &before)
+            }
+        };
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        if observed.is_none() {
+            self.observation = Some(Observation { frame, map: Vec::new(), listed: false, exact: false, focus: seen.clone(), hands: None, app: None });
+        }
+        // A saved sequence can outlive the choice to be asked less, so sensitive steps are always checked.
+        let app = if review && !background { desk.front_app() } else { None };
+        let around: Vec<&str> = match (item, &self.observation) {
+            (Some(i), Some(o)) => o.map.iter().filter(|other| (other.y - i.y).abs() < 300).map(|other| other.name.as_str()).collect(),
+            _ => Vec::new(),
+        };
+        let kind = if review { cost(step, item.map(|i| (i.role.as_str(), i.name.as_str())), &around, app.as_deref()) } else { None };
+        // Numbered choices are not ported yet, so no control carries a number here.
+        let mut allowed = None;
+        if review && (require || Self::asks(mode, false, kind)) {
+            let typed = self.typed.as_ref().map(|t| t.window.clone());
+            let now = desk.now();
+            let words = self.written(app.as_deref(), now, |window| in_window(desk, window, item)).to_string();
+            if desk.stopped() {
+                return Err(STOPPED);
+            }
+            let strict = kind.is_some_and(|k| needs_number(step, k));
+            let question = Question { step, item, kind, app: app.clone(), words, strict, frame };
+            allowed = desk.approve(&question);
+            if allowed.is_none() {
+                return Err(CANCELLED);
+            }
+            self.answered = true;
+            if desk.stopped() {
+                return Err(STOPPED);
+            }
+            desk.wait(85); // let the card leave the screen
+            if desk.stopped() {
+                return Err(STOPPED);
+            }
+            check(true)?;
+            // The question was about this app. Never answer it in another one.
+            if app.is_some() && desk.front_app() != app {
+                return Err(STALE);
+            }
+            // It also quoted words from one window, so the key must go to that one.
+            if !question.words.is_empty() && !typed.is_some_and(|w| in_window(desk, &w, item)) {
+                return Err(STALE);
+            }
+            if desk.stopped() {
+                return Err(STOPPED);
+            }
+        }
+        Ok(Some(Passed { frame, seen, kind, allowed }))
     }
 
     // Should the person be asked whether the last step worked? The AI saw what a scroll changed, so its answer can stand.
@@ -558,6 +693,8 @@ mod tests {
     // The control calls, faked: one "Save" button.
     impl Controls for Fake {
         fn matches(&mut self, _: &Item) -> bool { self.clicks == 0 } // "changed" once clicked
+        fn window_now(&mut self) -> Option<Value> { Some(json!("w")) }
+        fn approve(&mut self, _: &Question) -> Option<Allowed> { (self.slow == 0).then_some(Allowed { clicks: 1, strokes: 0 }) } // "no" when slow
         fn read(&mut self) -> Option<u64> { Some(3) }
         fn list_named(&mut self) -> Vec<Item> { vec![save()] }
         fn list(&mut self, _: bool) -> Vec<Item> { vec![save()] }
@@ -566,6 +703,26 @@ mod tests {
         fn still_as_was(&mut self) -> bool { self.clicks == 1 } // "unchanged" in one test
         fn show_label(&mut self, _: &str, _: (i64, i64), dot: (i64, i64)) { self.time = (dot.0 * 1000 + dot.1) as u64; } // kept for the test
     }
+    // Run the question part for one step on the fake desktop.
+    fn ask_about(step: Value, mode: Review, slow: u64, changed: bool) -> Result<Option<Passed>, &'static str> {
+        let mut check = |after: bool| if after && changed { Err(STALE) } else { Ok(()) };
+        Guard::default().review(&step, Some(&save()), mode, false, false, None, &mut check, None, &mut fake(vec![], slow, 0))
+    }
+
+    #[test]
+    fn asks_before_a_click_and_checks_again_after_allow() {
+        let click = json!({"action": "click", "x": 20, "y": 15});
+        let passed = ask_about(click.clone(), Review::All, 0, false).unwrap().unwrap();
+        assert!(passed.allowed.is_some() && passed.frame == 3);
+        // Saying no, or a screen that changed while answering, stops the step.
+        assert!(matches!(ask_about(click.clone(), Review::All, 1, false), Err(CANCELLED)));
+        assert!(matches!(ask_about(click.clone(), Review::All, 0, true), Err(STALE)));
+        // With questions off it passes without one.
+        assert!(ask_about(click, Review::Never, 1, false).unwrap().unwrap().allowed.is_none());
+        // A scroll needs no look at all.
+        assert!(ask_about(json!({"action": "scroll", "dy": 100}), Review::All, 0, false).unwrap().is_none());
+    }
+
     fn save() -> Item {
         Item { name: "Save".into(), role: "button".into(), left: 10.0, top: 10.0, w: 20.0, h: 10.0, x: 20, y: 15, unique: true,
             window: "w".into(), control: json!({"x": 100, "y": 50, "width": 41, "height": 20}), at: None }
