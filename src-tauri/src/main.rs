@@ -147,6 +147,7 @@ mod screentype; // types into a field of the window in front (engine tool screen
 mod screencontrols; // reads the names of the buttons of the window in front (engine tool screen_controls)
 mod skyfocus; // which box gets the keys (ported from Opensky)
 mod skyhands; // counts clicks and key presses (ported from Opensky)
+mod skydesk; // the real system calls for the safety check
 mod fastpath;
 // Summarize what the PC is playing.
 mod listen;
