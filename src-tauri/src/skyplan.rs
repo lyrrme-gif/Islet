@@ -95,7 +95,7 @@ fn action(step: &Value) -> &str {
 }
 
 // Does it point at a control by reference?
-fn uses_reference(step: &Value) -> bool {
+pub fn uses_reference(step: &Value) -> bool {
     action(step) == "click_control" || step.get("ref").is_some()
 }
 

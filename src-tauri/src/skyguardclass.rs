@@ -1,12 +1,17 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, doubtful, uncertain, and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
-use crate::skyguard::{contains, keys_at, mostly, overlap, place, within, Focus, Rect, EVERYTHING, LATE, STALE};
+use crate::skyguard::{contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, signature, within, Focus, Rect, EVERYTHING, LATE, STALE};
 use crate::skyguard::Signature; // a step's fingerprint
+use crate::skyplan::{mutates, uses_reference}; // what kind of step it is
 use crate::skymap::{find_label, hints, hit, point_target, Item}; // the controls on screen
 use std::collections::HashMap; // short names for controls
 use serde_json::Value; // a window's name arrives as JSON
+
+// Said when a step has to wait for a fresh picture, or is one that already did nothing.
+const WAITING: &str = "Paused - Waiting for a new screen.";
+const NO_EFFECT: &str = "Paused - That action had no visible effect.";
 
 // Typed words older than this (ms) are no longer shown in a question.
 const FRESH: u64 = 300_000;
@@ -105,6 +110,11 @@ pub struct Guard {
     skipped: bool,                 // a step was left out, so look again first
     scoped: bool,                  // only one chosen window may be worked in
     cached: Option<(u64, u64)>,    // a picture just taken, and when
+    attempt: Option<Signature>,    // the step being tried now
+    retry_point: Option<Signature>, // the place of the last click that did nothing
+    blocked: bool,                 // stopped for repeating itself
+    unplaced: bool,                // the click that should have chosen where keys go was not sent
+    answered: bool,                // the person allowed this step
 }
 
 impl Guard {
@@ -270,6 +280,57 @@ impl Guard {
                 desk.wait(if last { 120 } else { 200 });
             }
         }
+    }
+
+    // First check before any step: refuse what cannot be sent without a fresh look. Reads nothing.
+    pub fn may_send(&mut self, step: &Value) -> Result<(), &'static str> {
+        self.cached = None;
+        if uses_reference(step) {
+            return Err(STALE); // a short name must be turned into a real control first
+        }
+        if (self.skipped || (self.unverified && self.observation.is_none())) && mutates(step) {
+            return Err(WAITING);
+        }
+        // The person clicked after our last input, and nobody has looked where the keys would go now.
+        if self.strayed && keys(step) {
+            return Err(WAITING);
+        }
+        self.answered = false;
+        if self.unplaced && keys(step) && needs_review(step) {
+            return Err(STALE);
+        }
+        Ok(())
+    }
+
+    // Never send again what already did nothing. "item" is the control under the click, if there is one.
+    pub fn not_again(&mut self, step: &Value, item: Option<&Item>) -> Result<(), &'static str> {
+        if !mutates(step) {
+            return Ok(()); // moving or waiting can repeat
+        }
+        let window = item.map(|i| Value::from(i.window.clone()));
+        let control = item.zip(window.as_ref()).map(|(i, w)| (w, &i.control["id"]));
+        let attempt = signature(step, control);
+        let place = signature(step, None);
+        self.attempt = Some(attempt.clone());
+        // A redraw can also replace the control at the same point.
+        if self.retry_point.is_some() && (repeats(&attempt, self.retry.as_ref()) || repeats(&place, self.retry_point.as_ref())) {
+            return Err(STALE);
+        }
+        // Another scroll amount, or two buttons in turn, must not replay an unconfirmed input.
+        let action = step["action"].as_str().unwrap_or("");
+        let dy = step["dy"].as_f64().unwrap_or(0.0);
+        let direction = if dy > 0.0 { 1 } else if dy < 0.0 { -1 } else { 0 };
+        let stalled = self.stalled.iter().any(|s| {
+            (s.action == "type" && action == "type")
+                || (s.action == "scroll" && action == "scroll" && s.direction == direction)
+                || s.attempt.as_ref().is_some_and(|a| repeats(&attempt, Some(a)))
+                || s.point.as_ref().is_some_and(|p| repeats(&place, Some(p)))
+        });
+        if repeats(&attempt, self.retry.as_ref()) || stalled || self.stalled.len() >= 3 {
+            self.blocked = true;
+            return Err(NO_EFFECT);
+        }
+        Ok(())
     }
 
     // Should the person be asked whether the last step worked? The AI saw what a scroll changed, so its answer can stand.
@@ -554,6 +615,27 @@ mod tests {
         let mut guard = waiting(Some(Proof::Certain), true);
         guard.late(&mut fake(vec![], 0, 1));
         assert!(guard.uncertain()); // the app says nothing changed
+    }
+
+    #[test]
+    fn refuses_stale_steps_and_repeats() {
+        let click = json!({"action": "click", "x": 20, "y": 15});
+        let typing = json!({"action": "type", "text": "hi"});
+        let mut guard = Guard::default();
+        assert_eq!(guard.may_send(&click), Ok(()));
+        assert_eq!(guard.may_send(&json!({"action": "click_control", "ref": "a"})), Err(STALE));
+        guard.strayed = true;
+        assert_eq!((guard.may_send(&typing), guard.may_send(&click)), (Err(WAITING), Ok(())));
+        assert_eq!(guard.not_again(&click, Some(&save())), Ok(()));
+        guard.retry = guard.attempt.clone(); // that click did nothing
+        assert_eq!(guard.not_again(&click, Some(&save())), Err(NO_EFFECT));
+        assert!(guard.blocked);
+        guard.retry_point = Some(signature(&click, None));
+        assert_eq!(guard.not_again(&click, None), Err(STALE)); // same place, redrawn
+        let mut guard = Guard::default();
+        guard.stalled.push(Stalled { attempt: None, point: None, action: "scroll".into(), direction: 1 });
+        assert_eq!(guard.not_again(&json!({"action": "scroll", "dy": 3}), None), Err(NO_EFFECT));
+        assert_eq!(guard.not_again(&json!({"action": "scroll", "dy": -3}), None), Ok(()));
     }
 
     #[test]
