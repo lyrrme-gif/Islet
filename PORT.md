@@ -25,7 +25,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/complete.js | 20 | DONE (skycomplete.rs, with its test; not used by the engine yet) |
 | app/connections.js | 335 | TO PORT |
 | app/connector.js | 200 | TO PORT |
-| app/controls/answer.js | 145 | TO PORT |
+| app/controls/answer.js | 145 | IN PROGRESS: reading the words done (skyanswer.rs, own tests); the listening part left (needs speech.js, wave.js) |
 | app/controls/cost.js | 518 | DONE (skycost.rs + skycost.json, answers compared with the original on 984 names and 364 steps; Mac branches left out; not used by the engine yet) |
 | app/controls/detail.js | 73 | DONE (skyrun.rs: close-up of a changed part refused, task paused if the screen size changes. Left out: the Linux crop, moved or rotated second screens since only the main one is used, its own tests of one-use binding; not tried live) |
 | app/controls/forward-mac.js | 105 | SKIP (not Windows) |
@@ -37,7 +37,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/controls/numbers.js | 237 | IN PROGRESS: command reading and kept numbers (skynumbers.rs); badge layout and running a choice left (need map.js and guard.js) |
 | app/controls/outcome.js | 319 | DONE (skyscroll.rs: compare) |
 | app/controls/platform.js | 226 | TO PORT |
-| app/controls/question.js | 197 | TO PORT |
+| app/controls/question.js | 197 | DONE (skyquestion.rs; Mac and Linux wording and translations left out; not used by the engine yet) |
 | app/controls/review-preload.js | 75 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/controls/review.css | 71 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/controls/review.html | 56 | SCREEN (Islet has its own: check it for behaviour, then tick) |

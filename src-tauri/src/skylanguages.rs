@@ -187,7 +187,7 @@ static STOPS: LazyLock<HashSet<String>> = LazyLock::new(|| {
 });
 
 // Somebody in a hurry says it more than once: "stop, stop, stop" becomes "stop".
-fn once(text: &str) -> &str {
+pub(crate) fn once(text: &str) -> &str {
     static BETWEEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[\s\p{P}]+").unwrap()); // spaces and marks between repeats
     if !text.starts_with(char::is_alphabetic) {
         return text; // nothing to repeat
