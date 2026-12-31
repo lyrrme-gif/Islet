@@ -3,10 +3,10 @@
 #![allow(dead_code)] // used once the engine calls the Guard
 
 use crate::skypatch::{patch_matches, Click, Movement, Picture, Watch}; // comparing pictures of the screen
-use crate::skyguard::{as_click, key_area, KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, signature, within, Focus, Rect, EVERYTHING, LATE, STALE};
+use crate::skyguard::{center_button, NEEDS_FOCUS, as_click, key_area, KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, signature, within, Focus, Rect, EVERYTHING, LATE, STALE};
 use crate::skyguard::Signature; // a step's fingerprint
 use crate::skyplan::{mutates, uses_reference}; // what kind of step it is
-use crate::skymap::{find_label, hints, hit, point_target, Item}; // the controls on screen
+use crate::skymap::{find_label, hints, hit, point_target, pressable, Item}; // the controls on screen
 use crate::skycost::{cost, needs_number}; // what a step could cost
 use std::collections::HashMap; // short names for controls
 use serde_json::Value; // a window's name arrives as JSON
@@ -16,6 +16,7 @@ const WAITING: &str = "Paused - Waiting for a new screen.";
 const NO_EFFECT: &str = "Paused - That action had no visible effect.";
 const STOPPED: &str = "Stopped.";
 const CANCELLED: &str = "Action cancelled";
+const UNCONFIRMED: &str = "Paused - Could not confirm this button. No second click was sent.";
 
 // Typed words older than this (ms) are no longer shown in a question.
 const FRESH: u64 = 300_000;
@@ -82,6 +83,38 @@ pub trait Controls: Desk {
     fn show_label(&mut self, text: &str, at: (i64, i64), dot: (i64, i64)); // draw a label on the screen
     fn window_now(&mut self) -> Option<Value>;   // read the controls, then name the window they are in
     fn approve(&mut self, question: &Question) -> Option<Allowed>; // show the Allow card; None means no
+    // Press a control without the pointer. Just before sending, and while waiting for the app, call "check" and make sure
+    // "watch" (if given) still holds. An Err means: stop waiting, close the reader and hand the error back.
+    fn press(&mut self, item: &Item, watch: Option<&ClickWatch>, check: &mut dyn FnMut(bool) -> Result<(), &'static str>) -> Result<Press, &'static str>;
+}
+
+// What the control reader answered to a press.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Press {
+    Done,    // pressed
+    Changed, // the control went away; nothing was sent
+    Unsent,  // nothing was sent
+    Pointer, // this button can only be clicked with the pointer
+    Unknown, // no answer: it may or may not have been pressed
+}
+
+// How a step that passed every look goes on.
+pub enum Outcome {
+    Pressed(Hands), // the button was pressed; "Hands" are the counts just before
+    Send(Ready),    // the pointer or keys still have to be sent
+}
+
+// What the sending part gets.
+pub struct Ready {
+    pub frame: u64,                // the picture to compare with
+    pub target: Option<Item>,      // the control, if the step is on one
+    pub exact: bool,               // the person chose or allowed exactly this one
+    pub unique: bool,              // the only control with that name
+    pub focus: Option<Seen>,       // a click on no known control: the window it must stay in
+    pub watch: Option<ClickWatch>, // nothing may change while this is watched
+    pub verify: bool,              // the watch, not "check", is the last check before sending
+    pub unanswered: bool,          // the app has not said whether the control is still there
+    pub place: Watched,            // what is known about a place that keeps moving
 }
 
 // What the Allow card is asked about.
@@ -721,7 +754,130 @@ impl Guard {
             }
             check(false)?;
         }
-        Ok(Settled { watch, tried })
+        Ok(Settled { watch, tried, place })
+    }
+
+    // The last part before sending: one more check, then a button in the middle of a click is pressed directly.
+    // Numbered choices are not ported yet, so their extra check on the pointer is left out.
+    #[allow(clippy::too_many_arguments)]
+    pub fn ready(
+        &mut self,
+        step: &Value,
+        item: Option<&Item>,
+        passed: &Passed,
+        settled: Settled,
+        background: bool,
+        check: &mut dyn FnMut(bool) -> Result<(), &'static str>,
+        recheck: Option<&mut dyn FnMut() -> Result<(), &'static str>>,
+        desk: &mut impl Controls,
+    ) -> Result<Outcome, &'static str> {
+        // A condition a saved workflow waits for.
+        if let Some(again) = recheck {
+            again()?;
+            if desk.stopped() {
+                return Err(STOPPED);
+            }
+        }
+        // Bringing a window forward can move the focus, so check once more.
+        let Settled { watch, tried, place } = settled;
+        match watch.as_ref().filter(|_| tried) {
+            Some(w) => self.still_same(w, check, desk)?,
+            None => check(false)?,
+        }
+        let exact = passed.allowed.is_some() || background || self.observation.as_ref().is_some_and(|o| o.exact);
+        let click = step["action"].as_str().is_some_and(|a| a.contains("click"));
+        let mut ready = Ready {
+            frame: passed.frame,
+            target: item.cloned(),
+            exact,
+            unique: item.is_some_and(|i| i.unique),
+            focus: None,
+            watch: None,
+            verify: tried,
+            unanswered: false,
+            place,
+        };
+        let Some(item) = item.filter(|i| center_button(step, pressable(i), i.x as f64, i.y as f64)) else {
+            // Another window can have the very same dots, so a click on no known control stays bound to the first one.
+            ready.focus = self.observation.as_ref().filter(|_| click && item.is_none()).and_then(|o| o.focus.clone());
+            ready.watch = watch.filter(|_| tried);
+            return Ok(Outcome::Send(ready));
+        };
+        let hands = desk.hands();
+        let last = watch.as_ref().filter(|_| tried);
+        let mut answer = desk.press(item, last, check)?;
+        if answer == Press::Changed {
+            if let Some(again) = self.same_control(step, item, exact, desk)? {
+                answer = desk.press(&again, last, check)?;
+                ready.target = Some(again);
+            }
+        }
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        match answer {
+            Press::Done => Ok(Outcome::Pressed(hands)),
+            // It went away before anything was sent.
+            Press::Changed => {
+                if !background {
+                    self.redrawn = Some(Redrawn { area: None, lively: false, pressed: false });
+                }
+                Err(STALE)
+            }
+            // A window in the background never gets the real pointer.
+            Press::Unsent | Press::Pointer if background => Err(NEEDS_FOCUS),
+            // No direct press for this button: the pointer goes, with the same button required to the end.
+            Press::Pointer => {
+                ready.watch = Some(watch.or_else(|| self.watch_click(desk)).ok_or(STALE)?);
+                ready.verify = true;
+                Ok(Outcome::Send(ready))
+            }
+            Press::Unsent if tried => Err(STALE),
+            Press::Unsent => {
+                ready.unanswered = true;
+                Ok(Outcome::Send(ready))
+            }
+            // Never a second click.
+            Press::Unknown => Err(UNCONFIRMED),
+        }
+    }
+
+    // A page can put the same button there anew, such as after a reload. It must be in the same window and place with the
+    // same name and state, the only one, and it and its whole row must look the same.
+    fn same_control(&mut self, step: &Value, target: &Item, exact: bool, desk: &mut impl Controls) -> Result<Option<Item>, &'static str> {
+        let Some(old) = self.observation.as_ref().map(|o| o.frame) else { return Ok(None) };
+        if exact || !target.unique {
+            return Ok(None);
+        }
+        let (Some(x), Some(y)) = (step["x"].as_f64(), step["y"].as_f64()) else { return Ok(None) };
+        let list = desk.list(false);
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        // The same record apart from the number the reader gave it.
+        let plain = |control: &Value| {
+            let mut control = control.clone();
+            if let Some(fields) = control.as_object_mut() {
+                fields.remove("id");
+            }
+            control
+        };
+        let Some(again) = hit(&list, x, y).filter(|a| a.unique && a.window == target.window && plain(&a.control) == plain(&target.control)) else { return Ok(None) };
+        let now = desk.read();
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        let row = Rect { x: 0.0, y: again.top, w: 1000.0, h: again.h };
+        let same = match (desk.picture(old), now.and_then(|now| desk.picture(now))) {
+            (Some(a), Some(b)) => [None, Some(row)].into_iter().all(|area| patch_matches(a, b, click_of(step), area, None)),
+            _ => false,
+        };
+        if !same {
+            return Ok(None);
+        }
+        let window = Value::from(again.window.clone());
+        self.attempt = Some(signature(step, Some((&window, &again.control["id"]))));
+        Ok(Some(again.clone()))
     }
 
     // Do the two pictures agree where this step goes?
@@ -763,6 +919,7 @@ pub struct Redrawn {
 pub struct Settled {
     pub watch: Option<ClickWatch>, // for a plain click: watch it again until it is sent
     pub tried: bool,               // the extra look was used, so the watch is the last check
+    pub place: Watched,           // what is known about a place that keeps moving
 }
 
 // The point of a click, to compare only around it. Other steps have none.
@@ -1028,6 +1185,7 @@ mod tests {
         time: u64,
         slow: u64,
         clicks: u64,
+        presses: Vec<Press>, // answers to hand out; none left = pressed
     }
     impl Desk for Fake {
         fn ask(&mut self) -> Option<Seen> {
@@ -1050,7 +1208,7 @@ mod tests {
         focused(Some(raw), Some(screen), None, hands(clicks))
     }
     fn fake(answers: Vec<Option<Seen>>, slow: u64, clicks: u64) -> Fake {
-        Fake { answers, warm: None, time: 0, slow, clicks }
+        Fake { answers, warm: None, time: 0, slow, clicks, presses: Vec::new() }
     }
 
     #[test]
@@ -1108,6 +1266,10 @@ mod tests {
         fn bar_was(&mut self) -> Option<Rect> { Some(Rect { x: 400.0, y: 0.0, w: 200.0, h: 50.0 }) }
         fn untouched(&mut self, _: u64) -> bool { self.time += self.slow; self.clicks == 0 }
         fn matches(&mut self, _: &Item) -> bool { self.clicks == 0 } // "changed" once clicked
+        fn press(&mut self, _: &Item, _: Option<&ClickWatch>, check: &mut dyn FnMut(bool) -> Result<(), &'static str>) -> Result<Press, &'static str> {
+            check(false)?;
+            Ok(if self.presses.is_empty() { Press::Done } else { self.presses.remove(0) })
+        }
         fn window_now(&mut self) -> Option<Value> { Some(json!("w")) }
         fn approve(&mut self, _: &Question) -> Option<Allowed> { (self.slow == 0).then_some(Allowed { clicks: 1, strokes: 0 }) } // "no" when slow
         // Picture 3 every time, or two that take turns, like a video.
@@ -1222,6 +1384,30 @@ mod tests {
         let typing = json!({"action": "type"});
         let mut moved = fake(vec![seen("b", true, 0)], 0, 0);
         assert!(matches!(guard.look_again(&typing, None, &passed(3, seen("a", true, 0)), false, &mut check, &mut moved), Err(STALE)));
+    }
+
+    // Run the last part for a click in the middle of "Save", with these answers from the reader.
+    fn press_save(answers: &[Press], background: bool) -> Result<Outcome, &'static str> {
+        let item = save();
+        let click = json!({"action": "click", "x": item.x, "y": item.y});
+        let mut desk = fake(vec![], 0, 0);
+        desk.presses = answers.to_vec();
+        let mut guard = Guard::default();
+        guard.observation = Some(Observation { frame: 3, map: Vec::new(), listed: true, exact: false, focus: None, hands: None, app: None });
+        let settled = Settled { watch: None, tried: false, place: Watched::default() };
+        guard.ready(&click, Some(&item), &passed(3, None), settled, background, &mut |_| Ok(()), None, &mut desk)
+    }
+
+    #[test]
+    fn presses_once_and_never_guesses() {
+        assert!(matches!(press_save(&[], false), Ok(Outcome::Pressed(_))));
+        // Put there anew: the same button is found and pressed.
+        assert!(matches!(press_save(&[Press::Changed], false), Ok(Outcome::Pressed(_))));
+        assert!(matches!(press_save(&[Press::Changed, Press::Changed], false), Err(STALE)));
+        assert!(matches!(press_save(&[Press::Pointer], false), Ok(Outcome::Send(r)) if r.verify && r.watch.is_some()));
+        assert!(matches!(press_save(&[Press::Unsent], false), Ok(Outcome::Send(r)) if r.unanswered));
+        assert!(matches!(press_save(&[Press::Unsent], true), Err(NEEDS_FOCUS)));
+        assert!(matches!(press_save(&[Press::Unknown], false), Err(UNCONFIRMED)));
     }
 
     #[test]
