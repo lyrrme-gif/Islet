@@ -1,0 +1,143 @@
+# Opensky port checklist
+
+Source: github.com/saadkamal/opensky (MIT), commit 5a99f75c46dd. Port into Rust, Windows only, keep Islet's extra safety checks.
+Rules: one file or part per step. Port its tests from test/ too. Mark DONE only when nothing in the file is left out; write what was left out and why. A file skipped by name must be opened once to confirm it has no Windows behaviour.
+Order: how it understands a request (commands, complete, conversation, its instructions to the model), then the safety check, numbered choices, workflows, the rest.
+
+| File | Lines | Status |
+|---|---|---|
+| app/ai.js | 211 | TO PORT |
+| app/audio.js | 21 | TO PORT |
+| app/bar-bounds.js | 164 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/bar.css | 179 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/bar.html | 77 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/bar.js | 1109 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/browser-commands.js | 95 | TO PORT |
+| app/browser/control.js | 420 | TO PORT |
+| app/browser/index.js | 457 | TO PORT |
+| app/certificates.js | 45 | TO PORT |
+| app/chat-completions.js | 409 | TO PORT |
+| app/chat-stream.js | 379 | TO PORT |
+| app/coach.html | 23 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/coach.js | 54 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/codex.js | 759 | TO PORT |
+| app/commands.js | 641 | TO PORT |
+| app/complete.js | 20 | TO PORT |
+| app/connections.js | 335 | TO PORT |
+| app/connector.js | 200 | TO PORT |
+| app/controls/answer.js | 145 | TO PORT |
+| app/controls/cost.js | 518 | TO PORT |
+| app/controls/detail.js | 73 | TO PORT |
+| app/controls/forward-mac.js | 105 | SKIP (not Windows) |
+| app/controls/front.js | 251 | TO PORT |
+| app/controls/guard.js | 1899 | PARTLY PORTED |
+| app/controls/linux.js | 447 | SKIP (not Windows) |
+| app/controls/mac.js | 553 | SKIP (not Windows) |
+| app/controls/map.js | 227 | TO PORT |
+| app/controls/numbers.js | 237 | TO PORT |
+| app/controls/outcome.js | 319 | TO PORT |
+| app/controls/platform.js | 226 | TO PORT |
+| app/controls/question.js | 197 | TO PORT |
+| app/controls/review-preload.js | 75 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/controls/review.css | 71 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/controls/review.html | 56 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/controls/review.js | 518 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/controls/wave-view.js | 8 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/controls/window-mac.js | 139 | SKIP (not Windows) |
+| app/controls/windows-helper.cs | 437 | PARTLY PORTED |
+| app/controls/windows.js | 445 | TO PORT |
+| app/controls/worker.js | 25 | TO PORT |
+| app/conversation.js | 46 | TO PORT |
+| app/deepseek.js | 35 | TO PORT |
+| app/diagnostics.js | 116 | TO PORT |
+| app/download.js | 150 | TO PORT |
+| app/examples.js | 85 | TO PORT |
+| app/gateway-url.js | 66 | TO PORT |
+| app/gemini-wire.js | 230 | TO PORT |
+| app/gemini.js | 779 | TO PORT |
+| app/gnome-portal.py | 888 | SKIP (not Windows) |
+| app/gnome.js | 477 | SKIP (not Windows) |
+| app/headless/approve.js | 124 | TO PORT |
+| app/headless/capture.js | 450 | TO PORT |
+| app/headless/cli.js | 514 | TO PORT |
+| app/headless/open.js | 144 | TO PORT |
+| app/headless/remote.js | 104 | TO PORT |
+| app/headless/runner.js | 246 | TO PORT |
+| app/headless/target.js | 160 | TO PORT |
+| app/helper.html | 29 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/helper.js | 38 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/hotkey.js | 170 | TO PORT |
+| app/i18n.js | 3354 | TO PORT |
+| app/idle.js | 38 | TO PORT |
+| app/input-guard.js | 380 | PARTLY PORTED |
+| app/input-method.js | 60 | TO PORT |
+| app/label-worker.js | 140 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/label.css | 163 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/label.js | 55 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/languages.js | 244 | TO PORT |
+| app/linux.js | 625 | SKIP (not Windows) |
+| app/local-services.js | 896 | TO PORT |
+| app/local-vision.js | 683 | TO PORT |
+| app/login.js | 217 | TO PORT |
+| app/mac-keys.js | 97 | SKIP (not Windows) |
+| app/main.js | 4887 | TO PORT |
+| app/menu-preload.js | 10 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/menu.css | 82 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/menu.html | 18 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/menu.js | 53 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/minicpm.js | 178 | TO PORT |
+| app/native.js | 606 | TO PORT |
+| app/on-device.js | 197 | TO PORT |
+| app/openai.js | 169 | TO PORT |
+| app/openrouter.js | 59 | TO PORT |
+| app/options.js | 36 | TO PORT |
+| app/overlay.html | 25 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/overlay.js | 95 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/paste.js | 137 | TO PORT |
+| app/permissions.js | 136 | TO PORT |
+| app/phrases.json | 141 | TO PORT |
+| app/pipewire.py | 357 | SKIP (not Windows) |
+| app/pointer.js | 144 | TO PORT |
+| app/pointing.js | 263 | TO PORT |
+| app/preload.js | 45 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/presence.js | 336 | TO PORT |
+| app/providers.js | 362 | TO PORT |
+| app/proxy.js | 130 | TO PORT |
+| app/realtime.js | 463 | TO PORT |
+| app/save-file.js | 48 | TO PORT |
+| app/screen-sample.js | 58 | TO PORT |
+| app/settings.js | 1174 | TO PORT |
+| app/setup-preload.js | 42 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/setup-window.js | 409 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/setup.css | 667 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/setup.html | 34 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/setup.js | 1556 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/share.js | 213 | TO PORT |
+| app/shortcuts.js | 82 | TO PORT |
+| app/sky.js | 178 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/speech.js | 434 | TO PORT |
+| app/tokens.css | 68 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/trouble.js | 350 | TO PORT |
+| app/trustedrouter.js | 36 | TO PORT |
+| app/ui.css | 564 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/ui.js | 182 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/updates.js | 364 | TO PORT |
+| app/vercel.js | 77 | TO PORT |
+| app/visibility.js | 310 | TO PORT |
+| app/voiced.js | 48 | TO PORT |
+| app/wake.js | 149 | TO PORT |
+| app/wave.js | 104 | SCREEN (Islet has its own: check it for behaviour, then tick) |
+| app/wayland.js | 130 | SKIP (not Windows) |
+| app/whisper.js | 273 | TO PORT |
+| app/window-only.js | 177 | TO PORT |
+| app/windows-apps.js | 114 | TO PORT |
+| app/windows-capture.js | 51 | TO PORT |
+| app/windows-memory.js | 30 | TO PORT |
+| app/workflow-learning.js | 127 | TO PORT |
+| app/workflows.js | 337 | TO PORT |
+| app/x11-focus.js | 47 | SKIP (not Windows) |
+| app/x11-idle.js | 28 | SKIP (not Windows) |
+| app/x11-keys.js | 140 | SKIP (not Windows) |
+| app/x11-pointer.js | 60 | SKIP (not Windows) |
+| app/x11.js | 150 | SKIP (not Windows) |
+| app/zoom.js | 303 | TO PORT |
