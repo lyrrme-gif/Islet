@@ -1,10 +1,11 @@
 // skycommands.rs: how spoken or typed words become a command. A Rust translation of Opensky's app/commands.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: app nicknames, key names, local() and cleanTranscript. Not used by the engine yet.
+// Ported so far: app nicknames, key names, local(), cleanTranscript, navigation and the follow-up after a scroll. Not used by the engine yet.
 
 use crate::skylanguages::{quick_command, spoken, without_command_prefix}; // tidy the words, the phrasebook
 use crate::skyshortcuts::shortcut; // fixed phrases
 use regex::Regex; // text patterns
 use std::sync::LazyLock; // build a pattern once
+use std::time::{Duration, Instant}; // how long ago the last scroll was
 
 // Names people and models use for the same program ("google chrome" means chrome).
 const APP_ALIASES: [(&str, &str); 17] = [("safari", "browser"), ("web browser", "browser"), ("default browser", "browser"), ("google chrome", "chrome"), ("microsoft edge", "edge"), ("microsoft word", "word"), ("microsoft excel", "excel"), ("microsoft teams", "teams"), ("visual studio code", "vscode"), ("vs code", "vscode"), ("finder", "files"), ("file explorer", "files"), ("system settings", "settings"), ("system preferences", "settings"), ("photo booth", "camera"), ("apple music", "music"), ("windows explorer", "files")];
@@ -190,6 +191,97 @@ pub fn clean_transcript(input: &str, language: &str) -> String {
         return line.to_string(); // "run workflow x with ..." keeps its dots
     }
     cleaned
+}
+
+// Shortcuts that only move around (zoom, tabs, pages, arrows).
+static MOVING_KEYS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:primary\+[0-9tfl=-]|ctrl\+(?:shift\+)?tab|pageup|pagedown|left|right|up|down)$").unwrap());
+// "a little more" after a scroll
+static MORE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:a little more|a bit more|scroll a little more)$").unwrap());
+// The same in Chinese
+static CHINESE_MORE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:再滚动一点|再滾動一點|再捲動一點)[。！？.!?]?$").unwrap());
+// "press next" or "press prior": a person means a button with that name
+static PRESS_NEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^press (?:next|prior)$").unwrap());
+
+// Is it a move that is safe to run here after a short pause?
+pub fn is_navigation(step: &Step) -> bool {
+    match step {
+        Step::Scroll(_) | Step::Open(_) => true,     // scrolling and opening
+        Step::Press(keys) => MOVING_KEYS.is_match(keys), // only the moving shortcuts
+        _ => false,                                  // everything else is not
+    }
+}
+
+// Remembers the last scroll, so "a little more" knows which way to go.
+#[derive(Default)]
+pub struct LocalCommands {
+    previous: Option<(Instant, i64)>, // when it happened, and -1 (up) or 1 (down)
+}
+
+impl LocalCommands {
+    // Forget the last scroll.
+    pub fn reset(&mut self) {
+        self.previous = None;
+    }
+
+    // Understand the words and use up the follow-up.
+    pub fn take(&mut self, input: &str, language: &str, now: Instant) -> Option<Step> {
+        let step = self.peek(input, language, now); // the answer
+        self.reset(); // one chance only
+        step
+    }
+
+    // The same answer, without using up the follow-up.
+    pub fn peek(&self, input: &str, language: &str, now: Instant) -> Option<Step> {
+        let words = spoken(input); // small letters, no polite words
+        if let Some((at, direction)) = self.previous {
+            let soon = now.duration_since(at) < Duration::from_secs(15); // still fresh?
+            let chinese = ["auto", "zh", "zh-Hans", "zh-Hant"].contains(&language) && CHINESE_MORE.is_match(input.trim());
+            if soon && (MORE.is_match(&words) || chinese) {
+                return Some(Step::Scroll(direction * 200)); // a small scroll, same way
+            }
+        }
+        if PRESS_NEXT.is_match(&words) {
+            return None; // leave it to the model
+        }
+        local(input, language)
+    }
+
+    // Call after a command ran, so a scroll can be followed up.
+    pub fn completed(&mut self, step: &Step, now: Instant) {
+        if let Step::Scroll(amount) = step {
+            if *amount != 0 {
+                self.previous = Some((now, amount.signum()));
+            }
+        }
+    }
+}
+
+// Checks for the follow-up and the moving commands.
+#[cfg(test)]
+mod follow_up_tests {
+    use super::*;
+
+    #[test]
+    fn a_little_more_follows_a_scroll_once() {
+        let start = Instant::now(); // a made-up clock starting here
+        let mut commands = LocalCommands::default();
+        assert_eq!(commands.peek("a little more", "auto", start), None); // nothing to follow
+        commands.completed(&Step::Scroll(-600), start);
+        assert_eq!(commands.take("a little more。", "auto", start), Some(Step::Scroll(-200)));
+        assert_eq!(commands.take("a little more", "auto", start), None); // used up
+        commands.completed(&Step::Scroll(600), start);
+        assert_eq!(commands.peek("再滚动一点。", "zh", start), Some(Step::Scroll(200)));
+        assert_eq!(commands.peek("a bit more", "auto", start + Duration::from_secs(15)), None); // too late
+    }
+
+    #[test]
+    fn only_moves_count_as_navigation() {
+        assert_eq!(LocalCommands::default().peek("press next", "auto", Instant::now()), None);
+        assert!(is_navigation(&Step::Press("ctrl+shift+tab".to_string())));
+        assert!(is_navigation(&Step::Open("chrome".to_string())));
+        assert!(!is_navigation(&Step::Press("enter".to_string())));
+        assert!(!is_navigation(&Step::Click));
+    }
 }
 
 // Checks run by "cargo test skycommands".
