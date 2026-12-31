@@ -74,7 +74,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/label-worker.js | 140 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/label.css | 163 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/label.js | 55 | SCREEN (Islet has its own: check it for behaviour, then tick) |
-| app/languages.js | 244 | IN PROGRESS: clean-up helpers and quick commands (skylanguages.rs); language list, instructions, stop words, name helpers left |
+| app/languages.js | 244 | DONE (skylanguages.rs + skylanguage_names.json, with its tests and the name tests of wake.test.js; not used by the engine yet. Left out: the test parts for saving settings, the Whisper request and the translated guides, which belong to other files) |
 | app/linux.js | 625 | SKIP (not Windows) |
 | app/local-services.js | 896 | TO PORT |
 | app/local-vision.js | 683 | TO PORT |
