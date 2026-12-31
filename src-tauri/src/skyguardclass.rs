@@ -1,8 +1,8 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
-use crate::skyguard::{contains, keys_at, mostly, overlap, within, Rect, EVERYTHING}; // places on the screen
+use crate::skyguard::{contains, keys_at, mostly, overlap, place, within, Focus, Rect, EVERYTHING, LATE}; // places on the screen
 use serde_json::Value; // a window's name arrives as JSON
 
 // Typed words older than this (ms) are no longer shown in a question.
@@ -104,10 +104,149 @@ pub fn outside_focus(frame: Option<Rect>, x: f64, y: f64) -> bool {
     frame.is_some_and(|f| !contains(f, x, y)) // unknown window: no
 }
 
+// What the desktop helper says has the keyboard. Places are still in screen dots.
+#[derive(Clone, Default)]
+pub struct Raw {
+    pub window: Option<String>,        // the window's name tag
+    pub source: Option<String>,        // or the screen-share's name tag
+    pub bounds: Option<Rect>,          // the screen it measured on, if it says
+    pub frame: Option<Rect>,           // the window's place
+    pub field: Option<(String, Rect)>, // the box that takes the keys
+}
+
+// Who would get a key now, with what the person had done when it was asked.
+#[derive(Clone, Debug)]
+pub struct Seen {
+    pub focus: Focus, // the window and box, in thousandths
+    pub hands: Hands, // clicks and key presses at that moment
+}
+
+// Turn the helper's answer into thousandths. Only an opaque ID and a place, never a name or text. No screen size: no answer.
+pub fn focused(raw: Option<Raw>, bounds: Option<Rect>, area: Option<Rect>, hands: Hands) -> Option<Seen> {
+    let raw = raw?; // nobody has the keyboard
+    let screen = raw.bounds.or(bounds).or(area)?; // the screen to measure against
+    let focus = Focus {
+        window: raw.window,
+        source: raw.source,
+        frame: raw.frame.map(|f| place(f, screen)),
+        field: raw.field.map(|(id, f)| (id, place(f, screen))),
+    };
+    Some(Seen { focus, hands })
+}
+
+// Has the person clicked or typed since "before"? If nobody counts, assume yes.
+fn touched(before: &Hands, now: &Hands) -> bool {
+    let moved = |a: Option<u64>, b: Option<u64>| b.is_none() || a != b;
+    moved(before.clicks, now.clicks) || moved(before.strokes, now.strokes)
+}
+
+// The system calls focused_in needs. The engine will supply the real ones; tests supply fake ones.
+pub trait Desk {
+    fn ask(&mut self) -> Option<Seen>;   // read the focus now
+    fn warm(&mut self) -> Option<bool>;  // None: the reader was not starting. Some: it was, true once ready
+    fn wait(&mut self, ms: u64);         // pause
+    fn stopped(&self) -> bool;           // did the person press Stop?
+    fn now(&self) -> u64;                // the time in ms
+    fn hands(&mut self) -> Hands;        // the counts right now
+}
+
+// The same, for a picture that was just taken. "before" is what the person had done at that moment.
+pub fn focused_in(desk: &mut impl Desk, before: &Hands) -> Option<Seen> {
+    let asked = desk.now();
+    let mut at = desk.ask();
+    // Windows ends its reader on Stop, so a new one can still be starting.
+    let starting = if at.is_none() { desk.warm() } else { None };
+    if starting == Some(true) {
+        at = desk.ask();
+    }
+    // A browser can name only its window the first time somebody asks.
+    for _ in 0..2 {
+        let Some(first) = at.as_mut() else { break };
+        if first.focus.window.as_deref().unwrap_or("").is_empty() || first.focus.field.is_some() {
+            break; // nothing to ask again about
+        }
+        desk.wait(80);
+        if desk.stopped() {
+            return None;
+        }
+        // Another window by then says nothing about this picture.
+        if let Some(mut again) = desk.ask().filter(|a| a.focus.window == first.focus.window) {
+            again.hands.clicks = first.hands.clicks; // what the person did since the first answer still counts
+            again.hands.strokes = first.hands.strokes;
+            *first = again;
+        }
+    }
+    if desk.stopped() {
+        return None;
+    }
+    let mut at = at?;
+    if desk.now().saturating_sub(asked) <= LATE {
+        return Some(at); // answered in time
+    }
+    // A late answer still counts if the person did nothing meanwhile.
+    if touched(before, &desk.hands()) {
+        if starting.is_some() {
+            return None; // nor does anyone know which window it was
+        }
+        at.focus.field = None; // they may have chosen another box
+    }
+    Some(at)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*; // everything above
     use serde_json::json; // makes a window name
+
+    // A fake desktop: it hands out prepared answers, and a wait moves its clock.
+    struct Fake {
+        answers: Vec<Option<Seen>>,
+        warm: Option<bool>,
+        time: u64,
+        slow: u64,
+        clicks: u64,
+    }
+    impl Desk for Fake {
+        fn ask(&mut self) -> Option<Seen> {
+            self.time += self.slow;
+            if self.answers.is_empty() { None } else { self.answers.remove(0) }
+        }
+        fn warm(&mut self) -> Option<bool> { self.warm }
+        fn wait(&mut self, ms: u64) { self.time += ms; }
+        fn stopped(&self) -> bool { false }
+        fn now(&self) -> u64 { self.time }
+        fn hands(&mut self) -> Hands { hands(self.clicks) }
+    }
+    fn hands(clicks: u64) -> Hands {
+        Hands { at: 0, clicks: Some(clicks), strokes: Some(0), mouse: None }
+    }
+    fn seen(window: &str, field: bool, clicks: u64) -> Option<Seen> {
+        let screen = Rect { x: 0.0, y: 0.0, w: 2000.0, h: 1000.0 };
+        let field = field.then(|| ("box".to_string(), screen));
+        let raw = Raw { window: Some(window.into()), field, frame: Some(screen), ..Raw::default() };
+        focused(Some(raw), Some(screen), None, hands(clicks))
+    }
+    fn fake(answers: Vec<Option<Seen>>, slow: u64, clicks: u64) -> Fake {
+        Fake { answers, warm: None, time: 0, slow, clicks }
+    }
+
+    #[test]
+    fn focus_is_asked_again_and_late_answers_are_checked() {
+        assert_eq!(seen("a", true, 0).unwrap().focus.frame, Some(EVERYTHING)); // dots to thousandths
+        assert!(focused(Some(Raw::default()), None, None, hands(0)).is_none()); // no screen size
+        // The box shows up on the second ask; the first click count stays.
+        let got = focused_in(&mut fake(vec![seen("a", false, 1), seen("a", true, 5)], 0, 1), &hands(1)).unwrap();
+        assert!(got.focus.field.is_some() && got.hands.clicks == Some(1));
+        // Another window in between is ignored.
+        let got = focused_in(&mut fake(vec![seen("a", false, 0), seen("b", true, 0)], 0, 0), &hands(0)).unwrap();
+        assert!(got.focus.field.is_none());
+        // Late but untouched: kept. Late and clicked: the box is dropped.
+        assert!(focused_in(&mut fake(vec![seen("a", true, 0)], 500, 0), &hands(0)).unwrap().focus.field.is_some());
+        assert!(focused_in(&mut fake(vec![seen("a", true, 0)], 500, 1), &hands(0)).unwrap().focus.field.is_none());
+        // Late, clicked, and the reader was still starting: nobody knows.
+        let mut desk = Fake { warm: Some(true), ..fake(vec![None, seen("a", true, 0)], 500, 1) };
+        assert!(focused_in(&mut desk, &hands(0)).is_none());
+    }
 
     #[test]
     fn another_screen_and_outside_clicks() {
