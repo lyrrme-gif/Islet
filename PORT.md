@@ -134,7 +134,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/windows-capture.js | 51 | TO PORT |
 | app/windows-memory.js | 30 | TO PORT |
 | app/workflow-learning.js | 127 | TO PORT |
-| app/workflows.js | 337 | TO PORT |
+| app/workflows.js | 337 | IN PROGRESS: reading, saving, deleting, filling inputs done (skyworkflows.rs, own tests); replay on screen, file read / write and learning commands left |
 | app/x11-focus.js | 47 | SKIP (not Windows) |
 | app/x11-idle.js | 28 | SKIP (not Windows) |
 | app/x11-keys.js | 140 | SKIP (not Windows) |
