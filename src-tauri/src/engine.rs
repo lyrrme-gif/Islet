@@ -144,12 +144,12 @@ fn system_prompt() -> String {
 // ---------------------------------------------------------------------------------------------
 
 // True for the errors another provider can get around: too many requests, no credit, a server in trouble, no connection.
-fn is_busy(message: &str) -> bool {
+pub(crate) fn is_busy(message: &str) -> bool {
     ["HTTP 429", "HTTP 402", "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 529", "Could not reach", "The connection ended before"].iter().any(|sign| message.contains(sign))
 }
 
 // Take the next spare (provider, model) that is not the one in use and has a key. None = no spare left.
-fn next_spare(spares: &mut Vec<(String, String)>, used: &str, has_key: impl Fn(&str) -> bool) -> Option<(String, String)> {
+pub(crate) fn next_spare(spares: &mut Vec<(String, String)>, used: &str, has_key: impl Fn(&str) -> bool) -> Option<(String, String)> {
     // Look from the front, throwing away the ones that cannot be used.
     while !spares.is_empty() {
         let spare = spares.remove(0);
@@ -299,6 +299,7 @@ fn run_turn(app: &AppHandle, turn: u64, mut used: (String, String), mut spares: 
     crate::skyconnect::set_on(!off_tools.iter().any(|name| name == "screen_press_checked"));
     // The screen task asks the same model the person is talking to.
     crate::skyrun::set_model(&used.0, &used.1);
+    crate::skyrun::set_spares(&spares); // for when the screen task's own requests are refused
     crate::skyrun::set_names(!off_tools.iter().any(|name| name == "screen_names")); // control names for the model
     // How many tool calls ran so far, and whether any ran.
     let mut calls_used = 0usize;

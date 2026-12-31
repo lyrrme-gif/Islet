@@ -36,6 +36,13 @@ pub fn set_model(provider: &str, model: &str) {
     *MODEL.lock().unwrap_or_else(|e| e.into_inner()) = (provider.to_string(), model.to_string());
 }
 
+// Other (provider, model) pairs to try when the chosen one is out of credit or busy.
+static SPARES: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+
+pub fn set_spares(spares: &[(String, String)]) {
+    *SPARES.lock().unwrap_or_else(|e| e.into_inner()) = spares.to_vec(); // from Settings, with each request
+}
+
 // A picture as a PNG data address.
 fn address(picture: &Picture) -> Result<String, String> {
     let rgb: Vec<u8> = picture.pixels.chunks_exact(4).flat_map(|p| [p[2], p[1], p[0]]).collect(); // Windows gives blue first
@@ -103,7 +110,22 @@ impl<D: Desk> Hands for Live<D> {
 
     fn ask(&mut self, messages: &[Value]) -> Result<Value, String> {
         let tool = crate::skyplan::model_tool(self.names, " If a small target is unclear, use zoom alone in steps with x, y, w, h (w and h 10 to 500) and effect none. At most three close-ups per request.");
-        crate::skyask::ask(&self.provider, &self.model, messages, &tool)
+        let mut spares = SPARES.lock().unwrap_or_else(|e| e.into_inner()).clone(); // a fresh list each time
+        loop {
+            let error = match crate::skyask::ask(&self.provider, &self.model, messages, &tool) {
+                Ok(answer) => return Ok(answer),
+                Err(error) => error,
+            };
+            if !crate::engine::is_busy(&error) {
+                return Err(error); // not the kind another provider helps with
+            }
+            // Claude cannot do this yet and Groq's usual models read no pictures: skip both.
+            let usable = |id: &str| id != "claude" && id != "groq" && crate::enginekeys::get_key(id).is_some();
+            match crate::engine::next_spare(&mut spares, &self.provider, usable) {
+                Some((provider, model)) => (self.provider, self.model) = (provider, model), // and stay with it
+                None => return Err(error),
+            }
+        }
     }
 
     fn act(&mut self, steps: &Value) -> Result<Acted, String> {
