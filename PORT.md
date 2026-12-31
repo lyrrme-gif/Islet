@@ -33,7 +33,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/controls/guard.js | 1899 | IN PROGRESS: lines 1-196, the helpers (skyguard.rs, own tests); the Guard class from line 197 left, and its tests in test/ |
 | app/controls/linux.js | 447 | SKIP (not Windows) |
 | app/controls/mac.js | 553 | SKIP (not Windows) |
-| app/controls/map.js | 227 | TO PORT |
+| app/controls/map.js | 227 | DONE (skymap.rs, own tests; tests in test/ that need the Guard are left for it) |
 | app/controls/numbers.js | 237 | IN PROGRESS: command reading and kept numbers (skynumbers.rs); badge layout and running a choice left (need map.js and guard.js) |
 | app/controls/outcome.js | 319 | TO PORT |
 | app/controls/platform.js | 226 | TO PORT |

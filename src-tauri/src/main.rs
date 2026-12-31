@@ -138,6 +138,7 @@ mod skynumbers; // "show numbers" and "click 7" (being ported)
 #[allow(dead_code)] // wired to the engine when the port is complete
 mod skycomplete; // is this already a whole command? (ported from Opensky)
 mod skyguard; // small helpers of the safety check (ported from Opensky)
+mod skymap; // the list of controls a model may point at (ported from Opensky)
 mod screentype; // types into a field of the window in front (engine tool screen_type)
 mod screencontrols; // reads the names of the buttons of the window in front (engine tool screen_controls)
 mod fastpath;
