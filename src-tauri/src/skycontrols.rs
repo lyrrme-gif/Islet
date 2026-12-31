@@ -8,7 +8,7 @@ use crate::skymap::{control_map, Frame, Item}; // turns the raw list into the sa
 use crate::{screencontrols, skyfocus}; // the walk over a window, and the name tags
 use serde_json::{json, Value}; // the record of each control
 use std::time::Duration; // time limits
-use windows::Win32::UI::Accessibility::IUIAutomation; // UI Automation
+use windows::Win32::UI::Accessibility::{IUIAutomation, IUIAutomationElement}; // UI Automation
 use windows::core::PWSTR; // a text buffer Windows writes into
 use windows::Win32::Foundation::{CloseHandle, HWND}; // handles
 use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION}; // a program's file name
@@ -90,7 +90,7 @@ fn kind(role: &str) -> Option<&'static str> {
 }
 
 // Read the buttons of the window in front, on this thread. None = no other app's window can be read.
-unsafe fn collect(named: bool) -> Option<Value> {
+unsafe fn collect(named: bool) -> Option<(Value, Vec<IUIAutomationElement>)> {
     let automation: IUIAutomation = screencontrols::start().ok()?;
     let window = GetForegroundWindow();
     let mut owner = 0u32;
@@ -103,6 +103,7 @@ unsafe fn collect(named: bool) -> Option<Value> {
     let limit = Duration::from_millis(if named { 3000 } else { 600 }); // a name search must see everything
     let (found, cut) = screencontrols::walk_as(&automation, window, limit, Some(named)).ok()?;
     let mut controls = Vec::new();
+    let mut elements = Vec::new(); // the live controls, in the same order
     for control in found {
         let Some(role) = kind(control.role) else { continue };
         let (Ok(area), Ok(process), Some(number)) = (control.element.CurrentBoundingRectangle(), control.element.CurrentProcessId(), skyfocus::runtime_id(&control.element)) else { continue }; // it just vanished
@@ -110,16 +111,17 @@ unsafe fn collect(named: bool) -> Option<Value> {
             "id": skyfocus::tag(&process.to_string(), &number), "role": role, "name": control.name, "state": control.state,
             "x": area.left, "y": area.top, "width": area.right - area.left, "height": area.bottom - area.top,
         }));
+        elements.push(control.element);
     }
     // The person switched windows meanwhile: the list would be about the wrong one.
-    (GetForegroundWindow() == window).then(|| json!({ "window": name, "controls": controls, "truncated": cut }))
+    (GetForegroundWindow() == window).then(|| (json!({ "window": name, "controls": controls, "truncated": cut }), elements))
 }
 
 // The same on its own thread, because a program that hangs can block UI Automation.
 fn snapshot(named: bool) -> Option<Value> {
     let (send, receive) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let _ = send.send(unsafe { collect(named) });
+        let _ = send.send(unsafe { collect(named) }.map(|(list, _)| list)); // the live controls stay on their thread
     });
     receive.recv_timeout(Duration::from_secs(if named { 4 } else { 2 })).ok().flatten()
 }
@@ -139,6 +141,23 @@ pub fn window_now() -> Option<Value> {
 // Opensky asks about one spot. We read the window again, which is slower but copes with Islet's own window lying on top.
 pub fn matches(item: &Item) -> bool {
     snapshot(true).is_some_and(|s| same(&s, item))
+}
+
+// After "open": is the wanted program in front? None = nobody can tell.
+pub fn at_app(expected: Option<&str>) -> Option<bool> {
+    Some(front_app()?.eq_ignore_ascii_case(expected?))
+}
+
+// Does the app still show the checkbox as it was? When it cannot be read, say yes: nothing is proven.
+pub fn still_as_was(item: &Item) -> bool {
+    snapshot(true).is_none_or(|s| same(&s, item))
+}
+
+// The control itself, on the caller's thread, for pressing it. None = it is gone or changed.
+pub(crate) unsafe fn find(item: &Item) -> Option<IUIAutomationElement> {
+    let (list, mut elements) = collect(true)?;
+    let at = list["controls"].as_array()?.iter().position(|c| *c == item.control)?;
+    (list["window"].as_str() == Some(item.window.as_str()) && at < elements.len()).then(|| elements.swap_remove(at))
 }
 
 fn same(snapshot: &Value, item: &Item) -> bool {

@@ -151,6 +151,7 @@ mod skydesk; // the real system calls for the safety check
 mod skycontrols; // look-only calls for the safety check (being ported)
 mod skyframes; // pictures of the screen for the safety check
 mod skyscroll; // did the page really scroll?
+mod skypress; // presses a button for the safety check
 mod fastpath;
 // Summarize what the PC is playing.
 mod listen;

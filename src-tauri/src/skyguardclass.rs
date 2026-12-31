@@ -80,7 +80,7 @@ pub trait Controls: Desk {
     fn list(&mut self, named: bool) -> Vec<Item>; // the controls on screen now
     fn close(&mut self);                         // stop the control reader
     fn front_app(&mut self) -> Option<String>;   // the program in front
-    fn still_as_was(&mut self) -> bool;          // does the app still show the checkbox unchanged?
+    fn still_as_was(&mut self, item: &Item) -> bool; // does the app still show the checkbox unchanged?
     fn show_label(&mut self, text: &str, at: (i64, i64), dot: (i64, i64)); // draw a label on the screen
     fn window_now(&mut self) -> Option<Value>;   // read the controls, then name the window they are in
     fn approve(&mut self, question: &Question) -> Option<Allowed>; // show the Allow card; None means no
@@ -182,7 +182,7 @@ pub struct Guard {
     observation: Option<Observation>, // the controls the next step is checked against
     awaited: Option<Box<dyn FnMut(u64, &mut dyn Controls) -> Option<Proof> + Send>>, // how to see in a later picture that the last step worked
     reason: Option<String>,        // why the last step counts as unconfirmed
-    as_was: bool,                  // the app still shows the checkbox as it was
+    as_was: Option<Item>,          // the checkbox the app is asked about again
     retry: Option<Signature>,      // the step that did nothing
     stalled: Vec<Stalled>,         // every step that did nothing so far
     unclear: u32,                  // how many unclear results in a row
@@ -295,7 +295,7 @@ impl Guard {
                 self.unverified = self.unseen;
                 self.unverified_click &= self.unseen;
             }
-            let asked = !self.as_was;
+            let asked = self.as_was.is_none();
             self.notice(frame, asked, desk);
         }
         let observation = Observation {
@@ -330,7 +330,7 @@ impl Guard {
         if seen == Proof::Elsewhere && self.unverified {
             return; // a change somewhere else proves nothing
         }
-        (self.awaited, self.reason, self.as_was) = (None, None, false);
+        (self.awaited, self.reason, self.as_was) = (None, None, None);
         (self.unverified, self.unverified_click, self.unseen, self.unmeasured) = (false, false, false, false);
         // Only text or a scroll that is there for sure lets the AI do the same again.
         if seen == Proof::Certain {
@@ -352,8 +352,8 @@ impl Guard {
             }
             let mut seen = frame.and_then(|f| self.awaited.as_mut().and_then(|look| look(f, desk)));
             // The app's own answer beats the picture.
-            if seen.is_some() && self.as_was {
-                if desk.still_as_was() {
+            if let Some(item) = self.as_was.clone().filter(|_| seen.is_some()) {
+                if desk.still_as_was(&item) {
                     seen = None;
                 }
                 if desk.stopped() {
@@ -1641,7 +1641,7 @@ impl Guard {
             }));
         }
         // A focus ring around a checkbox is not its tick: the app is asked again later.
-        self.as_was = arrival.unconfirmed && target.is_some();
+        self.as_was = target.filter(|_| arrival.unconfirmed).cloned();
         // A long scroll can leave nothing to compare. The model may go on, but not for ever.
         let unmeasured = same && after.scrolled.is_none();
         self.unclear = if unmeasured { self.unclear + 1 } else if same { self.unclear } else { 0 };
@@ -1761,6 +1761,13 @@ pub struct ClickWatch {
     clicks: u64,          // clicks the person had made
     strokes: u64,         // keys they had pressed
     picture: Option<u64>, // the picture the step is checked against
+}
+
+impl ClickWatch {
+    // Is the same window still in front, and has the person done nothing since?
+    pub fn holds(&self, front: Option<&str>, hands: Hands) -> bool {
+        front == Some(self.window.as_str()) && hands.clicks == Some(self.clicks) && hands.strokes == Some(self.strokes)
+    }
 }
 
 // What is known about the place a step goes to, once it was watched for a moment.
@@ -2337,7 +2344,7 @@ mod tests {
         fn list(&mut self, _: bool) -> Vec<Item> { vec![save()] }
         fn close(&mut self) { self.time = 999; } // kept for the test
         fn front_app(&mut self) -> Option<String> { Some("notes.exe".into()) }
-        fn still_as_was(&mut self) -> bool { self.clicks == 1 } // "unchanged" in one test
+        fn still_as_was(&mut self, _: &Item) -> bool { self.clicks == 1 } // "unchanged" in one test
         fn show_label(&mut self, _: &str, _: (i64, i64), dot: (i64, i64)) { self.time = (dot.0 * 1000 + dot.1) as u64; } // kept for the test
     }
     // A click in the middle, sent after the picture "old". Picture 3 is what shows from then on.
@@ -2673,7 +2680,7 @@ mod tests {
 
     #[test]
     fn a_slow_app_gets_one_more_second() {
-        let waiting = |proof, as_was| Guard { awaited: Some(Box::new(move |_, _| proof)), unverified: true, as_was, ..Guard::default() };
+        let waiting = |proof, as_was: bool| Guard { awaited: Some(Box::new(move |_, _| proof)), unverified: true, as_was: as_was.then(save), ..Guard::default() };
         let mut guard = waiting(Some(Proof::Here), false);
         let mut desk = fake(vec![], 0, 0);
         guard.late(&mut desk);
