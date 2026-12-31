@@ -1,8 +1,9 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
-use crate::skyguard::{contains, keys_at, mostly, overlap, place, within, Focus, Rect, EVERYTHING, LATE}; // places on the screen
+use crate::skyguard::{contains, keys_at, mostly, overlap, place, within, Focus, Rect, EVERYTHING, LATE, STALE};
+use crate::skymap::{find_label, hit, point_target, Item}; // the controls on screen // places on the screen
 use serde_json::Value; // a window's name arrives as JSON
 
 // Typed words older than this (ms) are no longer shown in a question.
@@ -33,6 +34,20 @@ struct Typed {
     at: u64,       // when, in ms
 }
 
+// The picture and controls a step is checked against.
+pub struct Observation {
+    pub frame: u64,     // the picture's number
+    pub map: Vec<Item>, // the controls on it
+    pub exact: bool,    // the person picked this exact control
+}
+
+// The system calls about controls. The engine will supply the real ones.
+pub trait Controls: Desk {
+    fn matches(&mut self, item: &Item) -> bool;  // is it still the very same control?
+    fn read(&mut self) -> Option<u64>;           // take a new picture
+    fn list_named(&mut self) -> Vec<Item>;       // the controls, read for a name search
+    fn show_label(&mut self, text: &str, at: (i64, i64), dot: (i64, i64)); // draw a label on the screen
+}
 // What the Guard remembers during one request.
 #[derive(Default)]
 pub struct Guard {
@@ -41,6 +56,7 @@ pub struct Guard {
     newest: Option<u64>,  // the last picture taken, by its number
     newest_hands: Option<Hands>, // what the person had done just before it
     sights: Vec<(u64, Seen)>, // who had the keyboard at each of the last pictures
+    observation: Option<Observation>, // the controls the next step is checked against
 }
 
 impl Guard {
@@ -76,6 +92,36 @@ impl Guard {
     // Who had the keyboard when this picture was taken, if that is known.
     pub fn sight(&self, frame: u64) -> Option<&Seen> {
         self.sights.iter().find(|(f, _)| *f == frame).map(|(_, at)| at)
+    }
+    // Bind the question to the exact control shown, even if several have its name. Never swap in another one at that place.
+    pub fn select(&mut self, item: &Item, desk: &mut impl Controls) -> Result<(), &'static str> {
+        if !desk.matches(item) || desk.stopped() {
+            return Err(STALE);
+        }
+        let frame = desk.read();
+        let there = hit(std::slice::from_ref(item), item.x as f64, item.y as f64).is_some();
+        match frame {
+            Some(frame) if there && !desk.stopped() => {
+                self.observation = Some(Observation { frame, map: vec![item.clone()], exact: true });
+                Ok(())
+            }
+            _ => Err(STALE),
+        }
+    }
+
+    // "Point to Save": put a label on the control. It only needs the place, never presses anything. False if unsure.
+    pub fn point(text: &str, language: &str, desk: &mut impl Controls) -> bool {
+        let Some(target) = point_target(text, language, 96) else { return false }; // not such a request
+        let items = desk.list_named();
+        let Some(item) = find_label(&items, &target) else { return false }; // none, or several
+        if desk.stopped() || !desk.matches(item) || desk.stopped() {
+            return false;
+        }
+        // Windows tests the middle pixel, so take it from screen dots before any rounding.
+        let dot = |side: &str, size: &str| Some((item.control[side].as_f64()? + item.control[size].as_f64()? / 2.0).floor() as i64);
+        let (Some(x), Some(y)) = (dot("x", "width"), dot("y", "height")) else { return false };
+        desk.show_label(&target.label, (item.x, item.y), (x, y));
+        true
     }
     // Forget everything: a new request. Typed words never appear in another request's question.
     pub fn reset(&mut self) {
@@ -287,6 +333,31 @@ mod tests {
         assert_eq!((guard.newest, guard.newest_hands.is_none()), (Some(5), true));
         guard.reset();
         assert!(guard.sight(4).is_none());
+    }
+
+    // The control calls, faked: one "Save" button.
+    impl Controls for Fake {
+        fn matches(&mut self, _: &Item) -> bool { self.clicks == 0 } // "changed" once clicked
+        fn read(&mut self) -> Option<u64> { Some(3) }
+        fn list_named(&mut self) -> Vec<Item> { vec![save()] }
+        fn show_label(&mut self, _: &str, _: (i64, i64), dot: (i64, i64)) { self.time = (dot.0 * 1000 + dot.1) as u64; } // kept for the test
+    }
+    fn save() -> Item {
+        Item { name: "Save".into(), role: "button".into(), left: 10.0, top: 10.0, w: 20.0, h: 10.0, x: 20, y: 15, unique: true,
+            window: "w".into(), control: json!({"x": 100, "y": 50, "width": 41, "height": 20}), at: None }
+    }
+
+    #[test]
+    fn picks_and_points_only_at_the_same_control() {
+        let mut guard = Guard::default();
+        assert_eq!(guard.select(&save(), &mut fake(vec![], 0, 0)), Ok(()));
+        assert!(guard.observation.as_ref().is_some_and(|o| o.exact && o.frame == 3 && o.map.len() == 1));
+        assert_eq!(guard.select(&save(), &mut fake(vec![], 0, 1)), Err(STALE)); // it changed
+        let mut desk = fake(vec![], 0, 0);
+        assert!(Guard::point("point to the Save button", "en", &mut desk));
+        assert_eq!(desk.time, 120_060); // middle dot 120, 60
+        assert!(!Guard::point("point to the Open button", "en", &mut desk));
+        assert!(!Guard::point("point to the Save button", "en", &mut fake(vec![], 0, 1)));
     }
 
     #[test]
