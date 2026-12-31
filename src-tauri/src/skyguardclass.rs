@@ -1,5 +1,5 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, doubtful, uncertain, and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, doubtful, uncertain, and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
 use crate::skyguard::{contains, keys_at, mostly, overlap, place, within, Focus, Rect, EVERYTHING, LATE, STALE};
@@ -61,6 +61,7 @@ pub trait Controls: Desk {
     fn list(&mut self, named: bool) -> Vec<Item>; // the controls on screen now
     fn close(&mut self);                         // stop the control reader
     fn front_app(&mut self) -> Option<String>;   // the program in front
+    fn still_as_was(&mut self) -> bool;          // does the app still show the checkbox unchanged?
     fn show_label(&mut self, text: &str, at: (i64, i64), dot: (i64, i64)); // draw a label on the screen
 }
 // What a later picture shows about the last step.
@@ -232,6 +233,42 @@ impl Guard {
             self.retry = None;
             self.stalled.clear();
             self.unclear = 0;
+        }
+    }
+
+    // The AI can finish before an app reacts. Give it one more second before saying that nobody can tell.
+    // This sends nothing. It waits, so call it off the main thread.
+    pub fn late(&mut self, desk: &mut impl Controls) {
+        let until = desk.now() + 1000;
+        let mut last = false; // did the picture before show it too?
+        while self.uncertain() {
+            let frame = desk.read();
+            if desk.stopped() {
+                return;
+            }
+            let mut seen = frame.and_then(|f| self.awaited.as_mut().and_then(|look| look(f)));
+            // The app's own answer beats the picture.
+            if seen.is_some() && self.as_was {
+                if desk.still_as_was() {
+                    seen = None;
+                }
+                if desk.stopped() {
+                    return;
+                }
+            }
+            // A bar can still be fading out of one picture, so wait for two. A sure result counts at once.
+            if let Some(frame) = frame {
+                if seen == Some(Proof::Certain) || (seen.is_some() && last) {
+                    self.notice(frame, true);
+                }
+            }
+            last = seen.is_some();
+            if desk.now() >= until + if last { 200 } else { 0 } {
+                return;
+            }
+            if self.uncertain() {
+                desk.wait(if last { 120 } else { 200 });
+            }
         }
     }
 
@@ -465,6 +502,7 @@ mod tests {
         fn list(&mut self, _: bool) -> Vec<Item> { vec![save()] }
         fn close(&mut self) { self.time = 999; } // kept for the test
         fn front_app(&mut self) -> Option<String> { Some("notes.exe".into()) }
+        fn still_as_was(&mut self) -> bool { self.clicks == 1 } // "unchanged" in one test
         fn show_label(&mut self, _: &str, _: (i64, i64), dot: (i64, i64)) { self.time = (dot.0 * 1000 + dot.1) as u64; } // kept for the test
     }
     fn save() -> Item {
@@ -500,6 +538,22 @@ mod tests {
         assert_eq!((guard.take_frame(1100), guard.take_frame(1100)), (Some(7), None)); // only once
         guard.cached = Some((8, 1000));
         assert_eq!(guard.take_frame(1180), None); // too old
+    }
+
+    #[test]
+    fn a_slow_app_gets_one_more_second() {
+        let waiting = |proof, as_was| Guard { awaited: Some(Box::new(move |_| proof)), unverified: true, as_was, ..Guard::default() };
+        let mut guard = waiting(Some(Proof::Here), false);
+        let mut desk = fake(vec![], 0, 0);
+        guard.late(&mut desk);
+        assert!(!guard.uncertain() && desk.time == 120); // seen twice
+        let mut guard = waiting(None, false);
+        let mut desk = fake(vec![], 0, 0);
+        guard.late(&mut desk);
+        assert!(guard.uncertain() && desk.time == 1000); // gave up after a second
+        let mut guard = waiting(Some(Proof::Certain), true);
+        guard.late(&mut fake(vec![], 0, 1));
+        assert!(guard.uncertain()); // the app says nothing changed
     }
 
     #[test]
