@@ -1,9 +1,9 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, watch_place, watch_click, still_same, painted, hover_same, look_again, ready, same_control, recheck, came_forward, rest_hover, settle_after and arrival (first parts of after), and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, watch_place, watch_click, still_same, painted, hover_same, look_again, ready, same_control, recheck, came_forward, rest_hover, settle_after, arrival and takeover (first parts of after), and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
 use crate::skypatch::{left_text, patch_matches, Click, Movement, Picture, Watch}; // comparing pictures of the screen
-use crate::skyguard::{center_button, expected_state, NEEDS_FOCUS, as_click, key_area, KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, same_window, signature, still, within, tiny, Focus, Rect, EVERYTHING, LATE, STALE};
+use crate::skyguard::{center_button, kind_of, elsewhere_now, expected_state, NEEDS_FOCUS, as_click, key_area, KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, same_window, signature, still, within, tiny, Focus, Rect, EVERYTHING, LATE, STALE};
 use crate::skyguard::Signature; // a step's fingerprint
 use crate::skyplan::{mutates, uses_reference}; // what kind of step it is
 use crate::skymap::{find_label, hints, hit, point_target, pressable, Item}; // the controls on screen
@@ -61,6 +61,7 @@ pub struct Observation {
 pub struct Capture {
     pub frame: u64,                  // the picture's number
     pub used: bool,                  // its answer was already carried out
+    pub unsent: bool,                // a click before any other input may be asked for again
     pub refs: HashMap<String, Item>, // the short names the model was given
 }
 
@@ -205,6 +206,8 @@ pub struct Guard {
     aimed: Option<Seen>,           // who had the keyboard at the last look
     redrawn: Option<Redrawn>,      // set when a step stopped on a changed picture
     unfinished: bool,              // keys that were meant to follow are still missing
+    looks: u32,                    // how often in a row the model had to look again
+    held: Option<String>,          // the kind of keys being held back
 }
 
 impl Guard {
@@ -304,7 +307,7 @@ impl Guard {
             hands: if self.newest == Some(frame) { self.newest_hands.clone() } else { None },
             app: desk.front_app(),
         };
-        let mut capture = Capture { frame, used: false, refs: HashMap::new() };
+        let mut capture = Capture { frame, used: false, unsent: false, refs: HashMap::new() };
         let list = if share { hints(&observation.map, &mut capture.refs, self.scoped) } else { String::new() };
         self.observation = Some(observation);
         self.capture = Some(capture);
@@ -1121,7 +1124,10 @@ pub struct Sent {
     pub there: bool,            // "open": the app was in front already
     pub scroll: bool,           // the scroll can be measured
     pub clicks: Option<u64>,    // the person's clicks before the input, if counted
-    pub keys: bool,             // keys were meant to follow in the same call
+    pub keys: Option<String>,   // the kind of keys meant to follow in the same call
+    pub strokes: Option<u64>,   // the person's key presses before the input, if counted
+    pub own_clicks: u64,        // clicks the input itself added
+    pub own_strokes: u64,       // key presses the input itself added
 }
 
 // What was seen after an input. The verdict (not ported yet) is read from this.
@@ -1159,6 +1165,14 @@ pub struct Arrival {
     pub used: bool,        // the person used mouse or keys meanwhile
     pub alone: bool,       // nobody did anything meanwhile
     pub disturbed: bool,   // the person may have moved on
+}
+
+// Did the person take over after the input?
+#[derive(Debug)]
+pub struct Takeover {
+    pub lost: bool,    // the steps that follow must not run
+    pub pressed: bool, // they pressed a key right after our click, in the same window
+    pub anew: bool,    // that click may be asked for again
 }
 
 // What "nothing changed" means for one step.
@@ -1438,7 +1452,7 @@ impl Guard {
         let (mut used, mut disturbed) = (false, false);
         let mut alone = sent.clicks.is_some();
         // Where clicks are not counted, the person may have chosen another window, and text must not follow them there.
-        if let Some(still) = still.filter(|_| landed && (same || sent.keys)) {
+        if let Some(still) = still.filter(|_| landed && (same || sent.keys.is_some())) {
             let from = self.observation.as_ref().and_then(|o| o.focus.as_ref()).map(|s| &s.focus);
             let now = after.at.as_ref().map(|s| &s.focus);
             let quiet = still();
@@ -1473,6 +1487,75 @@ impl Guard {
             }
         }
         Ok(Arrival { unconfirmed, landed, same, sent: arrived, used, alone, disturbed })
+    }
+}
+
+impl Guard {
+    // Third part of "after": where the next keys go, and whether the person took over.
+    #[allow(clippy::too_many_arguments)]
+    pub fn takeover(
+        &mut self,
+        step: &Value,
+        more: Option<&Value>,
+        sent: &Sent,
+        after: &After,
+        arrival: &mut Arrival,
+        target: Option<&Item>,
+        desk: &mut impl Controls,
+    ) -> Result<Takeover, &'static str> {
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        let action = step["action"].as_str().unwrap_or("");
+        let from = self.observation.as_ref().and_then(|o| o.focus.as_ref()).map(|s| &s.focus);
+        let at = after.at.as_ref().map(|s| &s.focus);
+        let stayed = matches!((from, at), (Some(a), Some(b)) if same_window(a, b));
+        // The next keys go where this click was, or where the last one was if this only typed there.
+        let spot = if matches!(action, "click" | "double_click") {
+            let point = step["x"].as_f64().zip(step["y"].as_f64());
+            point.filter(|_| sent.arrived).map(|(x, y)| (x as i64, y as i64))
+        } else {
+            after.placed.filter(|_| action == "type").map(|(x, y, _)| (x, y))
+        };
+        if let Some((x, y)) = spot.filter(|_| stayed) {
+            self.placed = Some((x, y, after.done));
+        }
+        // Keys can come in a later call made without looking. Only a click says again where they go.
+        let again = self.strayed && !action.contains("click");
+        let now = desk.hands();
+        let did = |now: Option<u64>, then: Option<u64>, own: u64| matches!((now, then), (Some(n), Some(t)) if n.saturating_sub(t) > own);
+        let clicked_since = did(now.clicks, sent.clicks, sent.own_clicks);
+        self.strayed = again || clicked_since || did(now.strokes, sent.strokes, sent.own_strokes) || arrival.used;
+        // A page that goes on to another box by itself took the text, as for each digit of a code.
+        let aimed = self.aimed.as_ref().map(|s| &s.focus);
+        let into = aimed.and_then(|f| f.field.as_ref()).filter(|_| action == "type");
+        let onto = at.and_then(|f| f.field.as_ref());
+        if let (Some(into), Some(onto), Some(a), Some(b)) = (into, onto, aimed, at) {
+            if !self.strayed && same_window(a, b) {
+                arrival.same &= after.frame == after.earlier || onto.0 == into.0;
+            }
+        }
+        let clicked = self.strayed && sent.keys.is_some();
+        let lost = more.is_some() && (clicked || after.waiting || (action == "type" && elsewhere_now(aimed, at)));
+        self.lost = lost;
+        // The keys that were meant to follow are still missing.
+        self.unfinished = lost && clicked;
+        // They pressed a key right after the click, and stayed in that window.
+        let pressed = self.unfinished && arrival.landed && action == "click" && !clicked_since && stayed;
+        if pressed {
+            self.unplaced = onto.is_none();
+        }
+        // The model can need that click again to get back into the box. But a button can do something twice.
+        let anew = pressed && target.is_none() && self.looks < 2;
+        if anew {
+            self.looks += 1;
+            self.held = sent.keys.clone();
+            // No other input can come before a click in the same call.
+            if let Some(capture) = self.capture.as_mut() {
+                capture.unsent = true;
+            }
+        }
+        Ok(Takeover { lost, pressed, anew })
     }
 }
 
@@ -1892,6 +1975,29 @@ mod tests {
         assert_eq!((calm.landed, calm.sent, calm.disturbed), (true, true, false));
         let touched = run(Some(&mut || Still::Used));
         assert_eq!((touched.same, touched.sent, touched.used, touched.disturbed), (true, false, true, true));
+    }
+
+    #[test]
+    fn a_key_pressed_after_our_click_holds_the_next_keys_back() {
+        let step = json!({"action": "click", "x": 500, "y": 500});
+        let next = json!({"action": "type", "text": "hi"});
+        let mut after = settled(3, false);
+        after.at = seen("a", true, 0);
+        let sent = Sent { arrived: true, clicks: Some(0), strokes: Some(0), keys: Some(kind_of(&next)), ..Sent::default() };
+        let run = |clicks: u64| {
+            let mut guard = Guard::default();
+            guard.observation = Some(Observation { frame: 3, map: vec![], listed: true, exact: false, focus: seen("a", false, 0), hands: None, app: None });
+            let mut arrival = Arrival { unconfirmed: false, landed: true, same: true, sent: true, used: true, alone: false, disturbed: false };
+            let got = guard.takeover(&step, Some(&next), &sent, &after, &mut arrival, None, &mut fake(vec![], 0, clicks)).unwrap();
+            (got, guard)
+        };
+        let (got, guard) = run(0);
+        assert!(got.lost && got.pressed && got.anew && !guard.unplaced && guard.unfinished);
+        assert_eq!((guard.held.as_deref(), guard.looks), (Some("type"), 1));
+        assert_eq!(guard.placed, Some((500, 500, after.done)));
+        // They clicked too: they moved on, so that click is not asked for again.
+        let (got, _) = run(1);
+        assert!(got.lost && !got.pressed && !got.anew);
     }
 
     // Run the question part for one step on the fake desktop.
