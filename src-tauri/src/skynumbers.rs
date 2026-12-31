@@ -176,8 +176,8 @@ mod tests {
 
     #[test]
     fn exact_commands() {
-        assert_eq!(read("Hey Opensky, please show numbers."), Some(Choice::Show));
-        assert_eq!(read("Hey Opensky. Show numbers."), Some(Choice::Show));
+        assert_eq!(read("Hey Islet, please show numbers."), Some(Choice::Show));
+        assert_eq!(read("Hey Islet. Show numbers."), Some(Choice::Show));
         assert_eq!(read("Hide the numbers!"), Some(Choice::Hide));
         assert_eq!(read("Click 7."), Some(Choice::Pick(7)));
         assert_eq!(read("Click number twenty-one, please."), Some(Choice::Pick(21)));

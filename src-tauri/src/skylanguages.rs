@@ -1,5 +1,5 @@
 // skylanguages.rs: tidies what was said, and knows a few commands in many languages. A Rust translation of part of Opensky's app/languages.js, MIT, licence notice in THIRD_PARTY.md.
-// Holds: the clean-up helpers, the quick commands, the language list for Settings, the reply-language instruction, the "stop" words and the "Hey Opensky" helpers.
+// Holds: the clean-up helpers, the quick commands, the language list for Settings, the reply-language instruction, the "stop" words and the "Hey Islet" helpers.
 // The language names (skylanguage_names.json: code, English name, own name) were written once with Node's Intl.DisplayNames, sorted by English name.
 
 use crate::skycommands::Step; // the kinds of command
@@ -18,8 +18,8 @@ static PHRASES: LazyLock<serde_json::Map<String, serde_json::Value>> =
     LazyLock::new(|| serde_json::from_str(include_str!("skyphrases.json")).expect("skyphrases.json is valid"));
 // Punctuation at the end, in many writing systems.
 static TRAILING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[。.!！?？؟۔।።]+$").unwrap());
-// "Hey Opensky," at the start.
-static GREETING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(?:hey,?\s+)?open\s*sky[,.!]?\s+").unwrap());
+// "Hey Islet," at the start. The looser spellings ("i let") count only after "hey", so "I let it go" stays whole.
+static GREETING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(?:hey,?\s+(?:islet|ilet|eye[ -]?l[ei]t|i[ -]let|is[ -]let|isle[ -](?:et|it))|(?:islets?|eye-?let))[,.!]?\s+").unwrap());
 // "Can you" at the start.
 static CAN_YOU: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(?:please,?\s+)?(?:can|could)\s+you\s+").unwrap());
 // "Please" at the start.
@@ -224,7 +224,7 @@ pub fn stops_listening(text: &str) -> bool {
 
 // Is it about the helper's own settings, not the computer's? The speech model writes the name many ways.
 pub fn settings_command(text: &str) -> bool {
-    static SETTINGS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:hey )?(?:open |show )?open[ -]?s[kp]e?ys? settings?$|^(?:open|show(?: me)?|change) your settings$|^(?:open ?sky|오픈 ?스카이) ?설정(?: ?열어(?: ?줘)?)?$|^(?:打开|打開|開啟)? ?open ?sky ?的? ?(?:设置|設定)$").unwrap());
+    static SETTINGS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:hey )?(?:open |show )?(?:islets?|eye-?let) settings?$|^(?:open|show(?: me)?|change) your settings$|^(?:islet|아일릿) ?설정(?: ?열어(?: ?줘)?)?$|^(?:打开|打開|開啟)? ?islet ?的? ?(?:设置|設定)$").unwrap());
     let plain = text.nfkc().collect::<String>().to_lowercase().replace(['’', '\'', ','], ""); // one way to write it
     SETTINGS.is_match(without_trailing_punctuation(&plain).trim())
 }
@@ -246,11 +246,11 @@ pub fn nothing_to_add(text: &str) -> bool {
     !text.contains(['?', '？', '؟']) && (DONE_WORDS.contains(&words) || DID_STEP.is_match(&words))
 }
 
-// What followed "Hey Opensky", or nothing if it did not start with that.
-// In a noisy room, or with an accent, it reads as "They open sky" or "He opens sky".
+// What followed "Hey Islet", or nothing if it did not start with that.
+// The speech model may write the name as "eyelet", "I let" or "isle it".
 pub fn after_name(text: &str) -> Option<&str> {
     // Group 1 is the name; it must not run on into another letter or number.
-    static NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^([^A-Za-z0-9_]*(?:t?hey|hay|hi|he|here|k|key|ok(?:ay)?|pay|say|stay|take)[^A-Za-z0-9_]+open(?:s|ed)?[ -]?sk(?:y|ies))(?:$|[^\p{L}\p{N}])").unwrap());
+    static NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^([^A-Za-z0-9_]*(?:t?hey|hay|hi|ok(?:ay)?)[^A-Za-z0-9_]+(?:islet|ilet|eye[ -]?l[ei]t|i[ -]let|is[ -]let|isle[ -](?:et|it)))(?:$|[^\p{L}\p{N}])").unwrap());
     static LEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[\s\p{P}]+").unwrap()); // marks before the request
     let end = NAME.captures(text)?.get(1)?.end(); // where the name stops
     let rest = &text[end..];
@@ -259,14 +259,13 @@ pub fn after_name(text: &str) -> Option<&str> {
 
 // Close enough to the name for a second listen. A sound label like "(water splashing)" is not.
 pub fn almost_name(text: &str) -> bool {
-    static OPEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^[^\p{L}(\[]*(?:\p{L}{1,5}[^A-Za-z0-9_]+)?opens?[^A-Za-z0-9_]*[sckg5]").unwrap()); // "open s..."
-    static SKY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^[^\p{L}(\[]*\p{L}[^(\[]{0,15}?(?:(?:(?-u:\b)|open)(?:s[ckpt]|5)|n[^A-Za-z0-9_]?s[ak])").unwrap()); // "... sk..."
-    OPEN.is_match(text) || SKY.is_match(text)
+    static CLOSE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^[^\p{L}(\[]*(?:\p{L}{1,5}[^\p{L}\p{N}]+)?(?:(?:i|eye|ai)(?:s|sh)?[ '-]?l[aei]{0,2}[td]|islands?\b|aisle\b)").unwrap()); // "... eyelid", "... island"
+    CLOSE.is_match(text)
 }
 
 // The name and nothing else.
 pub fn only_name(text: &str) -> bool {
-    static ONLY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^[^A-Za-z0-9_]*(?:hey|hi|ok(?:ay)?)[^A-Za-z0-9_]+open[ -]?sky[^A-Za-z0-9_]*$").unwrap());
+    static ONLY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^[^A-Za-z0-9_]*(?:hey|hi|ok(?:ay)?)[^A-Za-z0-9_]+(?:islet|ilet|eye[ -]?l[ei]t|i[ -]let|is[ -]let|isle[ -](?:et|it))[^A-Za-z0-9_]*$").unwrap());
     ONLY.is_match(text)
 }
 
@@ -373,11 +372,11 @@ mod more_tests {
     // Polite, said to the helper, or said twice.
     #[test]
     fn polite_and_repeated_stop() {
-        for text in ["Stop! Please", "Stop, please.", "Please stop", "Please, stop listening.", "Hey open sky, stop", "Hey Opensky. Stop!", "Could you stop listening", "Can you please stop?", "Stop, stop, stop!", "Stop. Stop.", "stop stop", "Stop listening, stop listening.", "¡Para, para!", "停止停止", "停止，停止。"] {
+        for text in ["Stop! Please", "Stop, please.", "Please stop", "Please, stop listening.", "Hey eyelet, stop", "Hey Islet. Stop!", "Could you stop listening", "Can you please stop?", "Stop, stop, stop!", "Stop. Stop.", "stop stop", "Stop listening, stop listening.", "¡Para, para!", "停止停止", "停止，停止。"] {
             assert!(spoken_stop(text), "{text}");
         }
         let long = [".".repeat(5000) + "stop it", "stop ".repeat(5000) + "it", "!. ".repeat(5000) + "a"]; // must stay fast
-        for text in ["Please stop the video", "Could you stop the music?", "Don’t stop, please", "Hey Opensky, don't stop", "Stop, then stop the video", "Stop stopping", "Opensky, please", "please", ""].into_iter().chain(long.iter().map(String::as_str)) {
+        for text in ["Please stop the video", "Could you stop the music?", "Don’t stop, please", "Hey Islet, don't stop", "Stop, then stop the video", "Stop stopping", "Islet, please", "please", ""].into_iter().chain(long.iter().map(String::as_str)) {
             assert!(!spoken_stop(text));
         }
         assert!(stops_listening("Stop listening") && !stops_listening("Stop"));
@@ -386,10 +385,10 @@ mod more_tests {
     // The helper's settings have a name; the computer's keep theirs.
     #[test]
     fn own_settings() {
-        for text in ["Opensky settings", "Open Sky settings.", "Open Opensky’s settings", "Hey Opensky, settings", "Show Open Sky Settings!", "Open-Spy settings", "Open your settings.", "Show me your settings", "오픈스카이 설정 열어 줘", "打开Opensky设置。", "Opensky 設定"] {
+        for text in ["Islet settings", "Eyelet settings.", "Open Islet’s settings", "Hey Islet, settings", "Show Islet Settings!", "Open Islet settings", "Open your settings.", "Show me your settings", "아일릿 설정 열어 줘", "打开Islet设置。", "Islet 設定"] {
             assert!(settings_command(text), "{text}");
         }
-        for text in ["Open settings", "Open the sky settings page in Chrome", "Open your settings in Chrome", "Your settings", "Opensky settings are confusing", "What are the Opensky settings?", "설정 열어 줘", ""] {
+        for text in ["Open settings", "Open the islet settings page in Chrome", "Open your settings in Chrome", "Your settings", "Islet settings are confusing", "What are the Islet settings?", "설정 열어 줘", ""] {
             assert!(!settings_command(text), "{text}");
         }
     }
@@ -408,20 +407,20 @@ mod more_tests {
     // Only the name at the beginning counts.
     #[test]
     fn the_name() {
-        for (text, rest) in [("Hey Opensky", ""), ("Hey, Open Sky!", ""), ("hey open sky, open Chrome.", "open Chrome."), ("Okay Opensky. Scroll down.", "Scroll down."), ("They open sky, stop!", "stop!"), ("He opens sky what's the weather like?", "what's the weather like?"), ("He opened sky.", "")] {
+        for (text, rest) in [("Hey Islet", ""), ("Hey, Eyelet!", ""), ("hey islet, open Chrome.", "open Chrome."), ("Okay Islet. Scroll down.", "Scroll down."), ("Hey I let, stop!", "stop!"), ("Hey isle it what's the weather like?", "what's the weather like?"), ("Hi eye let.", "")] {
             assert_eq!(after_name(text), Some(rest), "{text}");
         }
-        for text in ["", "Hey, open Skype", "Hey! Open Spotify!", "Hey, open the door", "Under the open sky", "The open sky", "Hey, look at the open sky", "Open Sky Settings", "Hey Siri!", "Hey, how are you?", "The airline has an open skies agreement"] {
+        for text in ["", "Hey, I like it", "Hey! Open Spotify!", "Hey, open the door", "On the islet", "The islet", "I let the dog out", "Islet settings", "Hey Siri!", "Hey, how are you?", "Hey, islands are nice"] {
             assert_eq!(after_name(text), None, "{text}");
         }
-        for text in ["Hey, open spy!", "Hail the Sky.", "Hey, Openski!"] {
+        for text in ["Hey, eyelid!", "Hey, island.", "Hey, Ilit!"] {
             assert!(almost_name(text), "{text}");
         }
         for text in ["(water splashing)", "[speaking in a foreign language]", "Hey, how are you?", "Good morning", "Hey, open the door"] {
             assert!(!almost_name(text), "{text}");
         }
-        assert!(only_name("Hey Opensky.") && only_name("Hey, Open Sky!"));
-        for text in ["Hey Opensky, stop", "Take open sky", "Opensky settings"] {
+        assert!(only_name("Hey Islet.") && only_name("Hey, Eyelet!"));
+        for text in ["Hey Islet, stop", "Take the islet", "Islet settings"] {
             assert!(!only_name(text), "{text}");
         }
     }

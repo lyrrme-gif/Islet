@@ -23,7 +23,7 @@ const EFFECT_HINT: &str = "Give every step an effect from the list, also a label
 // Told to the model after a bad place.
 const POSITION_HINT: &str = "Give x and y from 0 to 1000 on the latest image. For copy_region give x, y, w and h of the requested image. To copy text, use the app's Copy command. If the target is unclear, ask the user.";
 // What the effect field means. The wording was measured by Opensky: do not change it lightly.
-const EFFECT_HELP: &str = "What this step itself causes. Go by what the user asked for and what the screen says, not only by the name of the button. none: nothing from this list, such as opening, playing, choosing or typing. pay: spends money, such as buying, booking, ordering or subscribing. delete: removes anything. send: sends, posts, publishes or shares. move: moves or renames files. run: runs a command or a script. agree: accepts terms, installs something or gives access. Accepting cookies is none, not agree. Opensky asks the person first, except for none.";
+const EFFECT_HELP: &str = "What this step itself causes. Go by what the user asked for and what the screen says, not only by the name of the button. none: nothing from this list, such as opening, playing, choosing or typing. pay: spends money, such as buying, booking, ordering or subscribing. delete: removes anything. send: sends, posts, publishes or shares. move: moves or renames files. run: runs a command or a script. agree: accepts terms, installs something or gives access. Accepting cookies is none, not agree. Islet asks the person first, except for none.";
 
 // Why a plan cannot run.
 #[derive(Debug, Clone, PartialEq)]

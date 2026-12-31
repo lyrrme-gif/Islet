@@ -313,7 +313,7 @@ mod local_tests {
 
     #[test]
     fn opens_only_listed_names() {
-        for (input, name) in [("Hey Opensky, can you open Chrome?", "chrome"), ("Hey, Open Sky, can you open Chrome?", "chrome"), ("Opensky, please open my Downloads folder.", "downloads"), ("Open my download folder.", "downloads"), ("Could you open pictures, please?", "pictures"), ("Please can you open Chrome?", "chrome"), ("Open Safari", "browser"), ("Open up Finder.", "files"), ("open the calculator app", "calculator"), ("Can you open System Settings?", "settings")] {
+        for (input, name) in [("Hey Islet, can you open Chrome?", "chrome"), ("Hey, Eyelet, can you open Chrome?", "chrome"), ("Islet, please open my Downloads folder.", "downloads"), ("Open my download folder.", "downloads"), ("Could you open pictures, please?", "pictures"), ("Please can you open Chrome?", "chrome"), ("Open Safari", "browser"), ("Open up Finder.", "files"), ("open the calculator app", "calculator"), ("Can you open System Settings?", "settings")] {
             assert_eq!(local(input, "auto"), open(name), "{input}");
         }
         for input in ["open ../Documents", "open the chrome folder", "open https://example.com", "don't open Chrome", "open the downloads app", "open my download", "open my download folder and delete the contents", "open the safari folder", "open app", "open up", "open google chrome and safari", "click and scroll down", "press enter then click", "Please don't press primary+.", "Please press primary+. then click", "Could you press primary+", "scroll more", "scroll up if needed", "double click the second one", "scroll down, then go back up", "go to the next tab and close it"] {
@@ -323,7 +323,7 @@ mod local_tests {
 
     #[test]
     fn presses_spoken_shortcuts() {
-        for (input, keys) in [("press control+enter", "ctrl+enter"), ("press Option + Arrow Right", "alt+right"), ("Hey Opensky, press cmd+tab.", "primary+tab"), ("Press Command A", "primary+a"), ("Press Shift Tab.", "shift+tab"), ("Press Command Shift + P", "primary+shift+p"), ("Press Ctrl + Shift Page Down.", "ctrl+shift+pagedown"), ("Press Ctrl+Left Arrow", "ctrl+left"), ("Please press Alt + Left Arrow Key.", "alt+left"), ("Press Command-Up-Arrow", "primary+up"), ("press command .", "primary+."), ("Press Ctrl-C.", "ctrl+c"), ("Press Alt-Tab, please.", "alt+tab"), ("Press Page-Down.", "pagedown"), ("Press Ctrl -.", "ctrl+-"), ("go back", "alt+left"), ("go to the next tab", "ctrl+tab"), ("switch to tab 3", "primary+3")] {
+        for (input, keys) in [("press control+enter", "ctrl+enter"), ("press Option + Arrow Right", "alt+right"), ("Hey Islet, press cmd+tab.", "primary+tab"), ("Press Command A", "primary+a"), ("Press Shift Tab.", "shift+tab"), ("Press Command Shift + P", "primary+shift+p"), ("Press Ctrl + Shift Page Down.", "ctrl+shift+pagedown"), ("Press Ctrl+Left Arrow", "ctrl+left"), ("Please press Alt + Left Arrow Key.", "alt+left"), ("Press Command-Up-Arrow", "primary+up"), ("press command .", "primary+."), ("Press Ctrl-C.", "ctrl+c"), ("Press Alt-Tab, please.", "alt+tab"), ("Press Page-Down.", "pagedown"), ("Press Ctrl -.", "ctrl+-"), ("go back", "alt+left"), ("go to the next tab", "ctrl+tab"), ("switch to tab 3", "primary+3")] {
             assert_eq!(local(input, "auto"), press(keys), "{input}");
         }
         for input in ["press command", "press a b", "press shift tab twice", "press control a and click", "don't press command a", "press ctrl ++ a", "press command shift +", "press ctrl++left arrow", "press a-b", "press ctrl-", "press shift", "press f5"] {
