@@ -27,7 +27,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/connector.js | 200 | TO PORT |
 | app/controls/answer.js | 145 | TO PORT |
 | app/controls/cost.js | 518 | DONE (skycost.rs + skycost.json, answers compared with the original on 984 names and 364 steps; Mac branches left out; not used by the engine yet) |
-| app/controls/detail.js | 73 | TO PORT |
+| app/controls/detail.js | 73 | DONE (skyrun.rs: close-up of a changed part refused, task paused if the screen size changes. Left out: the Linux crop, moved or rotated second screens since only the main one is used, its own tests of one-use binding; not tried live) |
 | app/controls/forward-mac.js | 105 | SKIP (not Windows) |
 | app/controls/front.js | 251 | TO PORT |
 | app/controls/guard.js | 1899 | IN PROGRESS: lines 1-196, the helpers (skyguard.rs, own tests); Guard class started (skyguardclass.rs: asks, wrote, written, moved, hands); the rest from line 374 left, and its tests in test/ |
@@ -35,7 +35,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/controls/mac.js | 553 | SKIP (not Windows) |
 | app/controls/map.js | 227 | DONE (skymap.rs, own tests; tests in test/ that need the Guard are left for it) |
 | app/controls/numbers.js | 237 | IN PROGRESS: command reading and kept numbers (skynumbers.rs); badge layout and running a choice left (need map.js and guard.js) |
-| app/controls/outcome.js | 319 | TO PORT |
+| app/controls/outcome.js | 319 | DONE (skyscroll.rs: compare) |
 | app/controls/platform.js | 226 | TO PORT |
 | app/controls/question.js | 197 | TO PORT |
 | app/controls/review-preload.js | 75 | SCREEN (Islet has its own: check it for behaviour, then tick) |

@@ -71,8 +71,21 @@ fn on_island(step: &Value) -> bool {
     (400.0..=600.0).contains(&x) && y < 40.0
 }
 
+// Did this part of the screen change since the model saw it? Then a close-up would show something else.
+fn moved_on(seen: Option<&crate::skypatch::Picture>, now: &crate::skypatch::Picture, at: Rect) -> bool {
+    seen.is_some_and(|old| !crate::skypatch::patch_matches(old, now, None, Some(at), None))
+}
+
+// Has the screen's size changed since the task began? Then every place the model knows is wrong.
+fn resized(screen: Rect) -> bool {
+    let now = unsafe { (GetSystemMetrics(SM_CXSCREEN) as f64, GetSystemMetrics(SM_CYSCREEN) as f64) };
+    now != (screen.w, screen.h)
+}
+const CHANGED: &str = "Paused - The target changed. Ask again."; // Opensky's words
+
 // Everything one task needs.
 struct Live<D: Desk> {
+    seen: Option<crate::skypatch::Picture>, // the whole screen as the model last saw it
     touched: bool, // has any step been sent?
     desk: RealControls<D>,
     guard: Guard,
@@ -91,12 +104,25 @@ impl<D: Desk> Hands for Live<D> {
 
     fn look(&mut self, part: Option<Region>) -> Result<Shot, String> {
         let failed = "The screen could not be looked at.";
+        if resized(self.screen) {
+            return Err(CHANGED.to_string());
+        }
         let hands = self.desk.hands(); // what the person had done just before
         let frame = self.desk.read().ok_or(failed)?; // the whole screen, for the safety check
         self.guard.saw(frame, Some(hands), &mut self.desk);
         // Read the controls. The list goes to the model only for the whole screen, and only if shared.
         let hint = self.guard.observe(Some(frame), self.names && part.is_none(), false, &mut self.desk);
         let pixels = Some((self.screen.w, self.screen.h));
+        // A close-up of a part that changed is refused: the model gets the whole screen and decides again.
+        let now = self.desk.picture(frame).ok_or(failed)?;
+        let outdated = part.is_some_and(|wanted| {
+            let (_, real) = inward(self.screen, wanted);
+            moved_on(self.seen.as_ref(), now, Rect { x: real.x, y: real.y, w: real.w, h: real.h })
+        });
+        let part = if outdated { None } else { part };
+        if part.is_none() {
+            self.seen = Some(now.clone()); // what the next close-up is compared with
+        }
         let (image, part) = match part {
             Some(wanted) => {
                 let (dots, real) = inward(self.screen, wanted);
@@ -106,7 +132,7 @@ impl<D: Desk> Hands for Live<D> {
             }
             None => (address(self.desk.picture(frame).ok_or(failed)?)?, None),
         };
-        Ok(Shot { image, part, pixels, hint, outdated: false })
+        Ok(Shot { image, part, pixels, hint, outdated })
     }
 
     fn ask(&mut self, messages: &[Value]) -> Result<Value, String> {
@@ -134,6 +160,9 @@ impl<D: Desk> Hands for Live<D> {
         let mut words = Vec::new();
         let mut sent = false;
         for (i, step) in list.iter().enumerate() {
+            if resized(self.screen) {
+                return Err(CHANGED.to_string());
+            }
             if self.stopped() {
                 return Err(STOPPED.to_string());
             }
@@ -203,7 +232,7 @@ fn job(app: AppHandle, request: &str, provider: String, model: String) -> Result
         secret: Box::new(crate::skyreal::may_be_password),
     };
     let desk = RealControls::new(crate::skydesk::real(screen, stop.clone()), screen, host);
-    let mut live = Live { touched: false, desk, guard: Guard::default(), screen, stop, started: Instant::now(), provider, model, names: NAMES.load(Ordering::Relaxed) };
+    let mut live = Live { seen: None, touched: false, desk, guard: Guard::default(), screen, stop, started: Instant::now(), provider, model, names: NAMES.load(Ordering::Relaxed) };
     // The rules name the actions, so the extra one is added only when it exists.
     let rules = if live.names { format!("{RULES} click_control also works, as the control list says. A click_control step must be the ONLY step in its call, with only action, ref and effect: never batch it, never add x, y, text or a label. To press several buttons at once, use click steps with x and y instead.") } else { RULES.to_string() };
     let mut result = crate::skyagent::run(&mut live, &rules, request, &mut Vec::new());
@@ -236,6 +265,19 @@ pub fn task(app: &AppHandle, request: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A close-up is refused only when that part really changed.
+    #[test]
+    fn a_changed_part_is_noticed() {
+        let blank = crate::skypatch::Picture { width: 100, height: 100, pixels: vec![0; 40_000] };
+        let mut drawn = blank.clone();
+        drawn.pixels[..8_000].fill(255); // the top fifth turns white
+        let top = Rect { x: 0.0, y: 0.0, w: 1000.0, h: 200.0 };
+        let bottom = Rect { x: 0.0, y: 600.0, w: 1000.0, h: 200.0 };
+        assert!(moved_on(Some(&blank), &drawn, top));
+        assert!(!moved_on(Some(&blank), &drawn, bottom));
+        assert!(!moved_on(None, &drawn, top));
+    }
 
     #[test]
     fn close_up_rounds_inwards() {
