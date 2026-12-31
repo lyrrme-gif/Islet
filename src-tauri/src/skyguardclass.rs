@@ -1,5 +1,5 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, watch_place, watch_click, still_same, painted, hover_same, look_again, ready, same_control, recheck, came_forward, rest_hover, settle_after, arrival, takeover and verdict (the parts of after), and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, watch_place, watch_click, still_same, painted, hover_same, look_again, ready, before, after, ask_again (lookAgain), stayed, idle, stays, same_control, recheck, came_forward, rest_hover, settle_after, arrival, takeover and verdict (the parts of after), and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
 use crate::skypatch::{left_text, small_change, patch_matches, Click, Movement, Picture, Watch}; // comparing pictures of the screen
@@ -379,6 +379,7 @@ impl Guard {
     // First check before any step: refuse what cannot be sent without a fresh look. Reads nothing.
     pub fn may_send(&mut self, step: &Value) -> Result<(), &'static str> {
         self.cached = None;
+        self.redrawn = None; // left over from an earlier step
         if uses_reference(step) {
             return Err(STALE); // a short name must be turned into a real control first
         }
@@ -391,6 +392,7 @@ impl Guard {
         }
         self.answered = false;
         if self.unplaced && keys(step) && needs_review(step) {
+            self.redrawn = Some(Redrawn { area: None, lively: false, pressed: false }); // a fresh look can fix this
             return Err(STALE);
         }
         Ok(())
@@ -2013,6 +2015,154 @@ impl Guard {
     }
 }
 
+// Said when the person clicks while text is being typed.
+const TOOK_OVER: &str = "Paused - You took control";
+
+// The click count from before typing began. Ask "check" before each part of the text.
+pub struct Stays(Option<u64>);
+
+impl Stays {
+    // By clicking, the person can choose another box. A page that moves on by itself is fine.
+    pub fn check(&self, desk: &mut impl Desk) -> Result<(), &'static str> {
+        match self.0 {
+            Some(seen) if desk.hands().clicks != Some(seen) => Err(TOOK_OVER),
+            _ => Ok(()), // nobody counts, or no new click
+        }
+    }
+}
+
+impl Guard {
+    // Start counting for "typing stays where it was aimed".
+    pub fn stays(&self, desk: &mut impl Desk) -> Stays {
+        Stays(self.aimed.as_ref().and_then(|a| a.hands.clicks).or_else(|| desk.hands().clicks))
+    }
+
+    // Did nobody click or press a key between two counts? Where nobody counts, the system may still tell.
+    fn idle(from: Option<&Hands>, to: &Hands, desk: &mut impl Controls) -> bool {
+        let Some(from) = from else { return false }; // nothing to compare with
+        match (from.clicks, from.strokes, to.clicks, to.strokes) {
+            (Some(a), Some(b), Some(c), Some(d)) => a == c && b == d,
+            _ => desk.untouched(from.at),
+        }
+    }
+
+    // Is the person still where they were when the picture was taken, as far as the system says?
+    fn stayed(&self, step: &Value, desk: &mut impl Controls) -> bool {
+        let Some(observation) = self.observation.as_ref() else { return false };
+        let hands = observation.hands.as_ref(); // what they had done just before the picture
+        let Some(seen) = observation.focus.as_ref() else {
+            // A busy app can fail to name its window: the same program in front and nothing touched.
+            let same = desk.front_app().is_some_and(|app| observation.app.as_deref() == Some(app.as_str()));
+            let now = desk.hands();
+            return same && Self::idle(hands, &now, desk);
+        };
+        let Some(now) = desk.ask() else {
+            return hands.is_some_and(|h| desk.untouched(h.at));
+        };
+        if !same_window(&seen.focus, &now.focus) {
+            return false;
+        }
+        if !keys(step) {
+            return true; // a click may follow them within the same window
+        }
+        if key_area(Some(&seen.focus), Some(&now.focus), false) == KeyArea::Elsewhere {
+            return false;
+        }
+        // Their counts at that look, timed from the picture.
+        let from = Hands { at: hands.map_or(seen.hands.at, |h| h.at), ..seen.hands.clone() };
+        Self::idle(Some(&from), &now.hands, desk)
+    }
+
+    // After a key of theirs the model must click the box again: fine while they are in that window and have not moved.
+    fn still_here(&self, step: &Value, pressed: bool, desk: &mut impl Controls) -> bool {
+        if !pressed {
+            return self.stayed(step, desk);
+        }
+        let seen = self.observation.as_ref().and_then(|o| o.focus.as_ref());
+        let (Some(seen), Some(now), Some((_, _, at))) = (seen, desk.ask(), self.placed) else { return false };
+        same_window(&seen.focus, &now.focus) && !desk.pressed(at)
+    }
+
+    // Something else was drawn while the model was thinking, so the step was not sent. It may decide again from a
+    // new picture, once the place is calm. "ran" = the steps of this call that already ran. None: pause instead.
+    // It waits, so call it off the main thread. Numbered-choice goals are not ported, so not checked.
+    pub fn ask_again(&mut self, step: &Value, ran: &[Value], one_step: bool, desk: &mut impl Controls) -> Result<Option<String>, &'static str> {
+        let Some(Redrawn { area, lively, pressed }) = self.redrawn.take() else { return Ok(None) };
+        // Twice at most, and never after "Allow": they allowed exactly what they saw.
+        if self.observation.is_none() || self.looks >= 2 || self.answered || self.scoped {
+            return Ok(None);
+        }
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        if !self.still_here(step, pressed, desk) {
+            return Ok(None);
+        }
+        let until = desk.now() + 1200;
+        // Nothing moved if only the click is missing, and a game never gets calm.
+        let mut calm = lively || (self.unplaced && keys(step));
+        let mut frame = if calm { None } else { desk.read() };
+        let mut tries = 0;
+        while !calm {
+            if tries > 10 || desk.now() >= until {
+                return Ok(None);
+            }
+            tries += 1;
+            desk.wait(100);
+            if desk.stopped() {
+                return Err(STOPPED);
+            }
+            let last = frame;
+            frame = desk.read();
+            if !self.still_here(step, pressed, desk) {
+                return Ok(None);
+            }
+            calm = last.is_some_and(|last| self.looks_same(last, frame, step, area.as_ref(), desk));
+        }
+        // Once more, because they can do something at any time.
+        if !self.still_here(step, pressed, desk) {
+            return Ok(None);
+        }
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        self.looks += 1;
+        if keys(step) {
+            self.held = Some(kind_of(step));
+        }
+        (self.skipped, self.unfinished) = (true, true);
+        let click = step["action"].as_str().is_some_and(|a| a.contains("click"));
+        let no_area = matches!(area, None | Some(KeyArea::Screen | KeyArea::Elsewhere | KeyArea::Field(None)));
+        self.unplaced |= pressed || click || (keys(step) && no_area);
+        // The model has to click the box again. A button the app names stays refused; an unnamed spot does not.
+        if keys(step) && self.unplaced {
+            if matches!(self.retry, Some(Signature::At { .. })) {
+                self.retry = None;
+            }
+            self.stalled.retain(|s| !matches!(s.attempt, Some(Signature::At { .. })));
+        }
+        (self.newest, self.cached) = (None, None); // only a picture from after this counts
+        // The same call again is no repeat if nothing in it ran, or only the click it needs again.
+        let unplaced = self.unplaced;
+        if let Some(capture) = self.capture.as_mut() {
+            capture.unsent = ran.iter().all(|s| !mutates(s) || (unplaced && s["action"].as_str().is_some_and(|a| a.contains("click"))));
+        }
+        let mut words = Vec::new();
+        match ran.len() {
+            0 => {}
+            1 => words.push("Only the first step ran.".to_string()),
+            n => words.push(format!("Only the first {n} steps ran.")),
+        }
+        words.push("The screen changed before the next step, so it was not sent. Remaining actions were skipped. Inspect the new image and decide again.".to_string());
+        if unplaced {
+            words.push(click_first(step, one_step));
+        }
+        if !ran.is_empty() {
+            words.push(format!("{} not repeat a step that ran.", if unplaced { "Apart from that click, do" } else { "Do" }));
+        }
+        Ok(Some(words.join(" ")))
+    }
+}
 // What "before" found, and so what the sender does next.
 pub enum Before {
     Nothing,        // nothing to compare with: just send it
@@ -2244,6 +2394,26 @@ mod tests {
         assert!(got.lost && !got.pressed && !got.anew);
     }
 
+    #[test]
+    fn asks_again_only_while_the_person_stays() {
+        let mut guard = Guard::default(); // a fresh guard
+        let mut desk = fake(vec![None; 8], 0, 0); // no window is named, nobody touches anything
+        let app = Some("notes.exe".to_string()); // the program the fake says is in front
+        guard.observation = Some(Observation { frame: 3, map: vec![], listed: true, exact: false, focus: None, hands: Some(hands(0)), app });
+        let step = json!({"action": "type", "text": "hi"});
+        let redrawn = || Some(Redrawn { area: None, lively: false, pressed: false });
+        assert_eq!(guard.ask_again(&step, &[], false, &mut desk), Ok(None)); // nothing was redrawn
+        guard.redrawn = redrawn();
+        let words = guard.ask_again(&step, &[], false, &mut desk).unwrap().unwrap(); // calm place
+        assert!(words.starts_with("The screen changed") && words.contains("Click the box"));
+        assert!(guard.unplaced && guard.skipped && guard.looks == 1);
+        let stays = guard.stays(&mut desk); // typing starts here
+        assert_eq!(stays.check(&mut desk), Ok(()));
+        desk.clicks = 1; // the person clicks
+        assert_eq!(stays.check(&mut desk), Err(TOOK_OVER));
+        guard.redrawn = redrawn();
+        assert_eq!(guard.ask_again(&step, &[], false, &mut desk), Ok(None)); // they moved on
+    }
     #[test]
     fn before_refuses_hovers_or_hands_over() {
         let mut guard = Guard::default(); // a fresh guard
