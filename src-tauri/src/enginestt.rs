@@ -32,28 +32,36 @@ const BOUNDARY: &str = "----IsletBoundary7f3a9c21d4e85b60";
 // The longest hint we send, in characters (Groq accepts at most 896).
 const MAX_HINT_CHARS: usize = 600;
 
-// Build the hint: example sentences with names, so Whisper knows how to spell them. Whisper listens most to the END of a hint, so the playing song comes last. Pure function, easy to test.
+// Build the hint: the command words and a plain list of names, so Whisper knows how to spell them. No "Open X." sentences: Whisper copied them and put "Open" in front of what was said. The playing song comes last (Whisper listens most to the end). Pure function, easy to test.
 fn build_hint(apps: &[String], track: Option<(String, String)>) -> String {
+    // Nothing to name: no hint.
+    if apps.is_empty() && track.is_none() {
+        return String::new();
+    }
+    // The first words: what people say to a computer.
+    let start = "Voice commands: open, close, press, click, type, play, pause.";
     // The song part (empty when nothing is playing).
     let song = match track {
-        Some((title, artist)) => format!(" Play {title} by {artist} on Spotify."),
+        Some((title, artist)) => format!(" Now playing: {title} by {artist}."),
         None => String::new(),
     };
     // How many characters are left for the app names.
-    let room = MAX_HINT_CHARS.saturating_sub(song.chars().count());
+    let room = MAX_HINT_CHARS.saturating_sub(start.chars().count() + song.chars().count() + 8);
     // Add app names one by one while they fit.
     let mut names = String::new();
     for app in apps {
-        // Each name becomes a tiny command.
-        let next = format!(" Open {app}.");
+        // Each name with a comma after it.
+        let next = format!(" {app},");
         // Full: stop here.
         if names.chars().count() + next.chars().count() > room {
             break;
         }
         names.push_str(&next);
     }
-    // Both parts, cut to the limit in case the song title is huge.
-    format!("{names}{song}").trim().chars().take(MAX_HINT_CHARS).collect()
+    // The list part, only when a name fitted.
+    let list = if names.is_empty() { String::new() } else { format!(" Names:{}.", names.trim_end_matches(',')) };
+    // All parts, cut to the limit in case the song title is huge.
+    format!("{start}{list}{song}").chars().take(MAX_HINT_CHARS).collect()
 }
 
 // Build the body of the upload: a "model" part, a "response_format" part and the "file" part with the sound. Pure function, easy to test.
@@ -174,7 +182,9 @@ mod tests {
         let apps: Vec<String> = (0..200).map(|n| format!("App number {n}")).collect();
         let hint = build_hint(&apps, Some(("Song".to_string(), "Singer".to_string())));
         assert!(hint.chars().count() <= MAX_HINT_CHARS);
-        assert!(hint.ends_with("Play Song by Singer on Spotify."));
+        assert!(hint.ends_with("Now playing: Song by Singer."));
+        // No "Open ..." sentences.
+        assert!(!hint.contains("Open App"));
         // Nothing to say = no hint.
         assert_eq!(build_hint(&[], None), "");
     }

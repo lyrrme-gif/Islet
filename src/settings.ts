@@ -403,6 +403,8 @@ export const SETTINGS: Setting[] = [
   // ---- Engine section (task 103) ----
   // Which provider answers when you give the island a command. Every provider needs its own key (below).
   { id: "engineProvider", section: "engine", group: "Brain", label: "Provider", kind: "choice", default: "openrouter", options: [{ value: "openrouter", label: "OpenRouter" }, { value: "groq", label: "Groq" }, { value: "gemini", label: "Gemini" }, { value: "openai", label: "OpenAI" }, { value: "claude", label: "Claude" }], help: "The AI service that answers. It runs in the cloud with your own key: nothing runs on this PC. Switch any time." },
+  // Spare provider: when the one above is busy, another one with a saved key answers.
+  { id: "engineSpare", section: "engine", group: "Brain", label: "Spare provider when busy", kind: "choice", default: "on", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }], help: "On = if the provider above is out of tokens or cannot be reached, another provider you saved a key for answers instead. Your question is then sent to that one." },
   // The Test button: asks the provider above (with its model and key) for one tiny answer, so you know the key and the model name work.
   { id: "engineTest", section: "engine", group: "Brain", label: "Test connection", kind: "text", default: "", control: "test", help: "Sends one tiny question to the chosen provider and shows the answer or the error." },
   // The model of each provider. Names change over time: if a model stops working, type another name from that provider's own model list.

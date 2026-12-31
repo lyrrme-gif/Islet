@@ -143,9 +143,26 @@ fn system_prompt() -> String {
 // Asking
 // ---------------------------------------------------------------------------------------------
 
+// True for the errors another provider can get around: too many requests, no credit, a server in trouble, no connection.
+fn is_busy(message: &str) -> bool {
+    ["HTTP 429", "HTTP 402", "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 529", "Could not reach"].iter().any(|sign| message.contains(sign))
+}
+
+// Take the next spare (provider, model) that is not the one in use and has a key. None = no spare left.
+fn next_spare(spares: &mut Vec<(String, String)>, used: &str, has_key: impl Fn(&str) -> bool) -> Option<(String, String)> {
+    // Look from the front, throwing away the ones that cannot be used.
+    while !spares.is_empty() {
+        let spare = spares.remove(0);
+        if spare.0 != used && has_key(&spare.0) {
+            return Some(spare);
+        }
+    }
+    None
+}
+
 // The page asks a question (the words the user said). "fast_path" = run plain commands without the model. Returns the turn number at once; what happens comes later as events.
 #[tauri::command]
-pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String, fast_path: bool, off_tools: Vec<String>, memory: Vec<String>) -> Result<u64, String> {
+pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String, fast_path: bool, off_tools: Vec<String>, memory: Vec<String>, spares: Vec<(String, String)>) -> Result<u64, String> {
     // Clean the question and refuse nonsense.
     let text = text.trim().to_string();
     if text.is_empty() {
@@ -179,7 +196,7 @@ pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String,
         // Frees the "busy" flag at the end, whatever happens.
         let _guard = BusyGuard;
         // Do the work.
-        run_turn(&app, turn, &provider, &model, &off_tools, &memory);
+        run_turn(&app, turn, (provider, model), spares, &off_tools, &memory);
     });
     // The page can already show "thinking" for this turn number.
     Ok(turn)
@@ -264,7 +281,7 @@ fn execute(app: &AppHandle, turn: u64, call: &ToolCall) -> Outcome {
 }
 
 // Answer the last question: the loop of model answers and tool runs. Pushes the pieces, remembers the answer.
-fn run_turn(app: &AppHandle, turn: u64, provider: &str, model: &str, off_tools: &[String], memory: &[String]) {
+fn run_turn(app: &AppHandle, turn: u64, mut used: (String, String), mut spares: Vec<(String, String)>, off_tools: &[String], memory: &[String]) {
     // The history length now (the question is the last message): used to undo a failed turn.
     let base = history().len();
     // The tools the model may use.
@@ -290,18 +307,30 @@ fn run_turn(app: &AppHandle, turn: u64, provider: &str, model: &str, off_tools: 
         }
         let mut messages = vec![Message::System(rules)];
         messages.extend(history().iter().cloned());
-        // Every new piece of text goes to the page at once.
-        let mut on_text = |piece: &str| {
-            let _ = app.emit("engine-token", json!({ "turn": turn, "text": piece }));
-        };
-        // Ask and read the answer as it comes.
-        let reply = match stream_complete(provider, model, &messages, &tools, &CANCEL, &mut on_text) {
-            Ok(reply) => reply,
-            // It failed: undo this whole turn (question, tool messages) and tell the page.
-            Err(message) => {
-                history().truncate(base.saturating_sub(1));
-                let _ = app.emit("engine-error", json!({ "turn": turn, "message": message }));
-                return;
+        // Ask and read the answer as it comes. A busy provider hands over to a spare one.
+        let reply = loop {
+            // Whether any words already reached the page (then we must not start again).
+            let mut spoke = false;
+            // Every new piece of text goes to the page at once.
+            let mut on_text = |piece: &str| {
+                spoke = true;
+                let _ = app.emit("engine-token", json!({ "turn": turn, "text": piece }));
+            };
+            match stream_complete(&used.0, &used.1, &messages, &tools, &CANCEL, &mut on_text) {
+                Ok(reply) => break reply,
+                Err(message) => {
+                    // Busy and nothing said yet: try the next spare that has a key.
+                    if !spoke && !stopped() && is_busy(&message) {
+                        if let Some(spare) = next_spare(&mut spares, &used.0, |id| crate::enginekeys::get_key(id).is_some()) {
+                            used = spare;
+                            continue;
+                        }
+                    }
+                    // It failed: undo this whole turn (question, tool messages) and tell the page.
+                    history().truncate(base.saturating_sub(1));
+                    let _ = app.emit("engine-error", json!({ "turn": turn, "message": message }));
+                    return;
+                }
             }
         };
         // Did the user press stop?
@@ -358,6 +387,17 @@ pub fn engine_reset() {
 mod tests {
     // Use everything above.
     use super::*;
+
+    // A rate limit moves on to the next provider with a key; a wrong key does not.
+    #[test]
+    fn spare_provider_when_busy() {
+        assert!(is_busy("groq said HTTP 429: limit"));
+        assert!(!is_busy("groq said HTTP 401: bad key"));
+        let pair = |id: &str| (id.to_string(), "m".to_string());
+        let mut spares = vec![pair("groq"), pair("gemini"), pair("openai")];
+        assert_eq!(next_spare(&mut spares, "groq", |id| id != "gemini"), Some(pair("openai")));
+        assert_eq!(next_spare(&mut spares, "openai", |_| true), None);
+    }
 
     // Too much history is cut at the front, and what is left starts with a user message.
     #[test]

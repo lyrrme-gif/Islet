@@ -92,8 +92,10 @@ export function askEngine(text: string): Promise<number> {
   else if (off("interpreterEnabled")) offTools.push("translate_mode");
   // Memory switched off: its tools are not offered.
   if (off("memoryEnabled")) offTools.push("memory_remember", "memory_list", "memory_forget");
+  // Spare providers for when the chosen one is busy (Rust skips those without a key). None when the setting is off.
+  const spares = off("engineSpare") ? [] : ["openrouter", "gemini", "openai", "claude", "groq"].map((id) => [id, String(getSetting("engineModel_" + id))]);
   // The remembered facts travel with the question (none when memory is off).
-  return invoke<number>("engine_ask", { text, provider, model, fastPath, offTools, memory: memoryLines() });
+  return invoke<number>("engine_ask", { text, provider, model, fastPath, offTools, memory: memoryLines(), spares });
 }
 
 // Stop the answer that is being written (what came so far stays).
