@@ -52,7 +52,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/diagnostics.js | 116 | TO PORT |
 | app/download.js | 150 | TO PORT |
 | app/examples.js | 85 | TO PORT |
-| app/gateway-url.js | 66 | TO PORT |
+| app/gateway-url.js | 66 | DONE (skygateway.rs, own test) |
 | app/gemini-wire.js | 230 | TO PORT |
 | app/gemini.js | 779 | TO PORT |
 | app/gnome-portal.py | 888 | SKIP (not Windows) |
@@ -68,7 +68,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/helper.js | 38 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/hotkey.js | 170 | TO PORT |
 | app/i18n.js | 3354 | TO PORT |
-| app/idle.js | 38 | TO PORT |
+| app/idle.js | 38 | SKIP (X11 only, not Windows: header read) |
 | app/input-guard.js | 380 | PARTLY PORTED |
 | app/input-method.js | 60 | TO PORT |
 | app/label-worker.js | 140 | SCREEN (Islet has its own: check it for behaviour, then tick) |
@@ -90,7 +90,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/on-device.js | 197 | TO PORT |
 | app/openai.js | 169 | TO PORT |
 | app/openrouter.js | 59 | TO PORT |
-| app/options.js | 36 | TO PORT |
+| app/options.js | 36 | DONE (skyoptions.rs, own test) |
 | app/overlay.html | 25 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/overlay.js | 95 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/paste.js | 137 | TO PORT |
