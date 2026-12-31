@@ -29,7 +29,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/controls/cost.js | 518 | DONE (skycost.rs + skycost.json, answers compared with the original on 984 names and 364 steps; Mac branches left out; not used by the engine yet) |
 | app/controls/detail.js | 73 | DONE (skyrun.rs: close-up of a changed part refused, task paused if the screen size changes. Left out: the Linux crop, moved or rotated second screens since only the main one is used, its own tests of one-use binding; not tried live) |
 | app/controls/forward-mac.js | 105 | SKIP (not Windows) |
-| app/controls/front.js | 251 | TO PORT |
+| app/controls/front.js | 251 | DONE (skyfront.rs, own tests; Mac parts left out; not used by the engine yet) |
 | app/controls/guard.js | 1899 | IN PROGRESS: lines 1-196, the helpers (skyguard.rs, own tests); Guard class started (skyguardclass.rs: asks, wrote, written, moved, hands); the rest from line 374 left, and its tests in test/ |
 | app/controls/linux.js | 447 | SKIP (not Windows) |
 | app/controls/mac.js | 553 | SKIP (not Windows) |
@@ -66,7 +66,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/headless/target.js | 160 | TO PORT |
 | app/helper.html | 29 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/helper.js | 38 | SCREEN (Islet has its own: check it for behaviour, then tick) |
-| app/hotkey.js | 170 | TO PORT |
+| app/hotkey.js | 170 | DONE (skyhotkey.rs, own tests; Mac parts left out; real Windows registration plugs in through a trait; not used by the engine yet) |
 | app/i18n.js | 3354 | TO PORT |
 | app/idle.js | 38 | SKIP (X11 only, not Windows: header read) |
 | app/input-guard.js | 380 | PARTLY PORTED |
@@ -88,7 +88,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/minicpm.js | 178 | TO PORT |
 | app/native.js | 606 | TO PORT |
 | app/on-device.js | 197 | TO PORT |
-| app/openai.js | 169 | TO PORT |
+| app/openai.js | 169 | IN PROGRESS: OpenAI translation and reply reading done (skyopenai.rs, own tests); the web call and the Google class left (need vercel.js, chat-stream.js, trouble.js) |
 | app/openrouter.js | 59 | IN PROGRESS: model list filter done (skymodels.rs); requests left (need chat-completions.js) |
 | app/options.js | 36 | DONE (skyoptions.rs, own test) |
 | app/overlay.html | 25 | SCREEN (Islet has its own: check it for behaviour, then tick) |
