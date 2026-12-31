@@ -96,6 +96,8 @@ windows = { version = "0.61", features = [
   # App icons (icon.rs): the shell's icon functions (SHGetFileInfoW, SHParseDisplayName, SHGetImageList), their address type, the picture list, the drawing surface (GDI) and the file flag type the shell asks for.
   "Win32_UI_Shell",
   "Win32_UI_Shell_Common",
+  # Screen places in real pixels, for reading the window in front.
+  "Win32_UI_HiDpi",
   "Win32_UI_Controls",
   "Win32_Graphics_Gdi",
   # Islet taskbar (taskbar.rs): "is this window secretly hidden?".

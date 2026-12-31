@@ -4,7 +4,6 @@
 use std::time::{Duration, Instant}; // time limits
 use tauri::AppHandle; // to reach the gate
 use windows::Win32::Foundation::HWND; // a window's handle
-use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED}; // COM, needed by UI Automation
 use windows::Win32::UI::Accessibility::*; // UI Automation
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId}; // which window is in front
 use crate::guard::Risk; // how careful to be
@@ -12,16 +11,7 @@ use crate::guard::Risk; // how careful to be
 // The whole job must end within this, so a hung app cannot make a press happen much later.
 const LIMIT: Duration = Duration::from_secs(45);
 
-// One button found: the thing itself and its full name.
-struct Found {
-    element: IUIAutomationElement,
-    name: String,
-}
-
-// A name on one line.
-fn clean(name: &str) -> String {
-    name.split_whitespace().collect::<Vec<_>>().join(" ")
-}
+use crate::screencontrols::{clean, start, walk, Control}; // the shared, checked walk over a window
 
 // Which of the names is meant? First the exact name (capitals do not matter), else names containing it. Gives the places of the matches.
 fn matching(names: &[String], wanted: &str) -> Vec<usize> {
@@ -46,26 +36,15 @@ unsafe fn front() -> (HWND, u32, String) {
     (window, owner, String::from_utf16_lossy(&title[..length]))
 }
 
-// Every button in the window that can be seen and used and is called like "wanted".
-unsafe fn find(automation: &IUIAutomation, window: HWND, wanted: &str) -> windows::core::Result<Vec<Found>> {
-    let all = automation.ElementFromHandle(window)?.FindAll(TreeScope_Descendants, &automation.CreateTrueCondition()?)?;
-    let mut buttons = Vec::new();
-    for index in 0..all.Length()? {
-        let element = all.GetElement(index)?;
-        // Text fields and drop-downs are not pressed.
-        let kind = crate::screencontrols::role(element.CurrentControlType()?);
-        if matches!(kind, None | Some("text field") | Some("drop-down")) {
-            continue;
-        }
-        // Hidden, greyed out and password things are never touched.
-        if element.CurrentIsOffscreen()?.as_bool() || !element.CurrentIsEnabled()?.as_bool() || element.CurrentIsPassword()?.as_bool() {
-            continue;
-        }
-        let name = clean(&element.CurrentName()?.to_string());
-        if !name.is_empty() {
-            buttons.push(Found { element, name });
-        }
+// Every button in the window that can be used right now and is called like "wanted". The walk is the one screen_controls uses.
+// A window that could not be read completely is refused: a second button with the same name might be in the unread part (Opensky's rule).
+unsafe fn find(automation: &IUIAutomation, window: HWND, wanted: &str) -> Result<Vec<Control>, String> {
+    let (all, cut) = walk(automation, window, Duration::from_secs(3)).map_err(|_| "Windows could not use the window in front.".to_string())?;
+    if cut {
+        return Err("The window has too much in it to be sure which button is meant, so nothing was pressed.".to_string());
     }
+    // Text fields and drop-downs are not pressed.
+    let buttons: Vec<Control> = all.into_iter().filter(|c| c.role != "text field" && c.role != "drop-down").collect();
     let names: Vec<String> = buttons.iter().map(|b| b.name.clone()).collect();
     let wanted_places = matching(&names, wanted);
     Ok(buttons.into_iter().enumerate().filter(|(i, _)| wanted_places.contains(i)).map(|(_, b)| b).collect())
@@ -86,13 +65,12 @@ unsafe fn push(element: &IUIAutomationElement) -> windows::core::Result<()> {
 unsafe fn job(wanted: &str, allow: &dyn Fn(&str, bool) -> bool) -> Result<String, String> {
     let fail = |_| "Windows could not use the window in front.".to_string();
     let started = Instant::now();
-    let _ = CoInitializeEx(None, COINIT_MULTITHREADED); // COM on for this thread
+    let automation = start().map_err(fail)?; // UI Automation, ready on this thread (before reading places on screen)
     let (window, owner, title) = front();
     if window.is_invalid() || owner == std::process::id() {
         return Err("There is no other app's window in front.".to_string()); // Islet never presses its own buttons
     }
-    let automation: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).map_err(fail)?;
-    let mut found = find(&automation, window, wanted).map_err(fail)?;
+    let mut found = find(&automation, window, wanted)?;
     if found.is_empty() {
         return Err("No button with that name can be seen in the window in front.".to_string());
     }
@@ -111,7 +89,7 @@ unsafe fn job(wanted: &str, allow: &dyn Fn(&str, bool) -> bool) -> Result<String
         let mut title_now = [0u16; 200];
         let length = GetWindowTextW(window, &mut title_now).max(0) as usize;
         let same_window = (now == window || now_owner == std::process::id()) && String::from_utf16_lossy(&title_now[..length]) == title;
-        let again = if same_window { find(&automation, window, &button.name).map_err(fail)? } else { Vec::new() };
+        let again = if same_window { find(&automation, window, &button.name)? } else { Vec::new() };
         let same_button = again.len() == 1 && automation.CompareElements(&again[0].element, &button.element).map_err(fail)?.as_bool();
         if !same_button {
             return Err("The window or the button changed while waiting, so nothing was pressed.".to_string());
