@@ -30,7 +30,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/controls/detail.js | 73 | TO PORT |
 | app/controls/forward-mac.js | 105 | SKIP (not Windows) |
 | app/controls/front.js | 251 | TO PORT |
-| app/controls/guard.js | 1899 | PARTLY PORTED |
+| app/controls/guard.js | 1899 | IN PROGRESS: lines 1-196, the helpers (skyguard.rs, own tests); the Guard class from line 197 left, and its tests in test/ |
 | app/controls/linux.js | 447 | SKIP (not Windows) |
 | app/controls/mac.js | 553 | SKIP (not Windows) |
 | app/controls/map.js | 227 | TO PORT |
