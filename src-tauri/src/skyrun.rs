@@ -203,7 +203,7 @@ fn job(app: AppHandle, request: &str, provider: String, model: String) -> Result
     let desk = RealControls::new(crate::skydesk::real(screen, stop.clone()), screen, host);
     let mut live = Live { desk, guard: Guard::default(), screen, stop, started: Instant::now(), provider, model, names: NAMES.load(Ordering::Relaxed) };
     // The rules name the actions, so the extra one is added only when it exists.
-    let rules = if live.names { format!("{RULES} click_control also works, as the control list says.") } else { RULES.to_string() };
+    let rules = if live.names { format!("{RULES} click_control also works, as the control list says. A click_control step must be the ONLY step in its call, with only action, ref and effect: never batch it, never add x, y, text or a label. To press several buttons at once, use click steps with x and y instead.") } else { RULES.to_string() };
     match crate::skyagent::run(&mut live, &rules, request, &mut Vec::new())? {
         Outcome::Answer(text) => Ok(text),
         Outcome::Unsure => Ok(crate::skyloop::UNSURE.to_string()),
