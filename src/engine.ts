@@ -83,6 +83,7 @@ export function askEngine(text: string): Promise<number> {
   if (off("engineScreenType")) offTools.push("screen_type"); // typing into another app
   if (off("engineCheckedPress")) offTools.push("screen_press_checked"); // not a tool: the new checked way of pressing
   if (off("engineScreenTask")) offTools.push("screen_task");
+  if (off("engineScreenNames")) offTools.push("screen_names"); // not a tool: share control names in screen tasks
   // Listening switched off: not offered.
   if (off("listenEnabled")) offTools.push("listen_summary");
   // Stats and speed test switched off: not offered.

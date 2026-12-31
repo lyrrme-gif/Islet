@@ -299,6 +299,7 @@ fn run_turn(app: &AppHandle, turn: u64, mut used: (String, String), mut spares: 
     crate::skyconnect::set_on(!off_tools.iter().any(|name| name == "screen_press_checked"));
     // The screen task asks the same model the person is talking to.
     crate::skyrun::set_model(&used.0, &used.1);
+    crate::skyrun::set_names(!off_tools.iter().any(|name| name == "screen_names")); // control names for the model
     // How many tool calls ran so far, and whether any ran.
     let mut calls_used = 0usize;
     let mut used_tools = false;

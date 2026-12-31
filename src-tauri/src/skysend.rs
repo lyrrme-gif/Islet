@@ -18,12 +18,16 @@ pub trait Input {
     fn scroll(&mut self, dy: i32) -> Result<(), &'static str>;
     fn keys(&mut self, text: &str) -> Result<(), &'static str>;
     fn text(&mut self, text: &str, check: &mut dyn FnMut() -> Result<(), &'static str>) -> Result<(), &'static str>;
+    fn open(&mut self, name: &str) -> Result<Option<String>, &'static str>; // gives the program expected in front
 }
 
 // The real one.
 pub struct RealInput;
 
 impl Input for RealInput {
+    fn open(&mut self, name: &str) -> Result<Option<String>, &'static str> {
+        crate::skyopen::open(name)
+    }
     fn click(&mut self, at: (i32, i32), right: bool, count: u32) -> Result<(), &'static str> {
         skyinput::click(at, right, count)
     }
@@ -87,7 +91,7 @@ pub fn step<D: Desk>(
     check: &mut dyn FnMut(bool) -> Result<(), &'static str>, // is the step still wanted?
 ) -> Result<String, &'static str> {
     let action = step["action"].as_str().unwrap_or("").to_string();
-    if !matches!(action.as_str(), "click" | "click_control" | "double_click" | "right_click" | "move" | "scroll" | "press" | "type") {
+    if !matches!(action.as_str(), "click" | "click_control" | "double_click" | "right_click" | "move" | "scroll" | "press" | "type" | "open") {
         return Err(UNSUPPORTED); // refuse before anyone is asked
     }
     let keys = more.and_then(|m| m["action"].as_str()).filter(|a| matches!(*a, "type" | "press")).map(str::to_string);
@@ -99,6 +103,11 @@ pub fn step<D: Desk>(
     }
     let mut sent = Sent { arrived: true, settle: true, keys, scroll: desk.wheel.is_some(), ..Sent::default() };
     let mut target = None;
+    desk.expected = None; // only "open" names a program to wait for
+    if action == "open" {
+        sent.window = desk.in_front(); // to see if another window took its place
+        sent.there = crate::skyopen::there(step["text"].as_str().unwrap_or(""), desk.front_app().as_deref());
+    }
     match before {
         // Only the pointer moves: nothing changes, so there is nothing to look for afterwards.
         Before::Hover(_) => {
@@ -126,13 +135,16 @@ pub fn step<D: Desk>(
             check(false)?; // the last look before the input
             // Keys go to whatever is in front, so it must still be the same window, also between typed parts.
             let front = if matches!(action.as_str(), "type" | "press") { desk.in_front() } else { None };
-            deliver(step, screen, input, &mut || {
+            if action == "open" {
+                desk.expected = input.open(step["text"].as_str().ok_or(UNSUPPORTED)?)?; // nothing is clicked or typed
+                desk.wait(220); // give it a moment to start
+            } else { deliver(step, screen, input, &mut || {
                 check(false)?;
                 if front.is_some() && crate::skycontrols::in_front() != front {
                     return Err(crate::skyguard::STALE);
                 }
                 stays.check(desk)
-            })?;
+            })?; }
             sent.at = Some(desk.now());
             // Remember typed words for later questions, but never a password.
             if let (true, Some(text)) = (action == "type", step["text"].as_str()) {
@@ -157,6 +169,10 @@ mod tests {
     struct Fake(Vec<String>);
 
     impl Input for Fake {
+        fn open(&mut self, name: &str) -> Result<Option<String>, &'static str> {
+            self.0.push(format!("open {name}"));
+            Ok(None)
+        }
         fn click(&mut self, at: (i32, i32), right: bool, count: u32) -> Result<(), &'static str> {
             self.0.push(format!("click {at:?} {right} {count}"));
             Ok(())

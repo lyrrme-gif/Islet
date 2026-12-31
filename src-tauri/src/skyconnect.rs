@@ -107,6 +107,9 @@ mod tests {
     struct Fake(Vec<String>);
 
     impl Input for Fake {
+        fn open(&mut self, _: &str) -> Result<Option<String>, &'static str> {
+            Ok(None) // nothing is started
+        }
         fn click(&mut self, at: (i32, i32), _: bool, _: u32) -> Result<(), &'static str> {
             self.0.push(format!("click {at:?}"));
             Ok(())

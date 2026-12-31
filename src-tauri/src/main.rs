@@ -161,6 +161,7 @@ mod skyview; // whole screen or close-up for the model (ported from Opensky)
 mod skyagent; // the look, ask, act loop (ported from Opensky)
 mod skyask; // asks the model for its next step, with pictures
 mod skyrun; // the loop on the real screen (screen_task)
+mod skyopen; // "open" in a screen task
 mod fastpath;
 // Summarize what the PC is playing.
 mod listen;

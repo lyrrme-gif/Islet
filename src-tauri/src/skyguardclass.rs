@@ -319,6 +319,19 @@ impl Guard {
         list
     }
 
+    // The model chose a control by its short name: one click in its middle. None = nothing may be sent.
+    // The names work once, and only while the control is still the very same one.
+    pub fn chosen(&mut self, reference: &str, effect: &Value, desk: &mut impl Controls) -> Option<Value> {
+        let capture = self.capture.as_mut().filter(|c| !c.used)?; // a fresh picture, not used yet
+        capture.used = true; // one choice per picture
+        let item = std::mem::take(&mut capture.refs).remove(reference)?; // all the other names die too
+        if !desk.matches(&item) {
+            return None; // it moved, changed or went away
+        }
+        let (x, y) = crate::skymap::center(&item);
+        Some(serde_json::json!({ "action": "click", "effect": effect, "x": x, "y": y })) // then the usual checks
+    }
+
     // Hand over the picture taken a moment ago, once, and only while it is fresh (under 180 ms).
     pub fn take_frame(&mut self, now: u64) -> Option<u64> {
         let (frame, at) = self.cached.take()?;
@@ -2426,6 +2439,16 @@ mod tests {
         guard.redrawn = redrawn();
         assert_eq!(guard.ask_again(&step, &[], false, &mut desk), Ok(None)); // they moved on
     }
+    #[test]
+    fn a_chosen_control_becomes_one_click() {
+        let (mut guard, mut desk) = (Guard::default(), fake(vec![], 0, 0));
+        assert!(!guard.observe(Some(4), true, false, &mut desk).is_empty()); // the list has names
+        let name = guard.capture.as_ref().and_then(|c| c.refs.keys().next().cloned()).unwrap();
+        let click = guard.chosen(&name, &json!("none"), &mut desk).unwrap();
+        assert_eq!(click["action"], "click");
+        assert!(guard.chosen(&name, &json!("none"), &mut desk).is_none()); // a name works once
+    }
+
     #[test]
     fn before_refuses_hovers_or_hands_over() {
         let mut guard = Guard::default(); // a fresh guard
