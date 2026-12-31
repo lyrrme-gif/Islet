@@ -131,6 +131,7 @@ mod skylanguages; // tidies what was said (ported from Opensky)
 mod skyshortcuts; // fixed phrases that press keys (ported from Opensky)
 #[allow(dead_code)] // wired to the engine when the port is complete
 mod skycommands; // turns words into commands (being ported)
+mod skyplan; // the screen tool a model uses and the checks on its plans (ported from Opensky)
 mod screentype; // types into a field of the window in front (engine tool screen_type)
 mod screencontrols; // reads the names of the buttons of the window in front (engine tool screen_controls)
 mod fastpath;

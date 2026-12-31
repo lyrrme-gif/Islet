@@ -65,9 +65,9 @@ pub enum Step {
 }
 
 // Folders that may be opened by name.
-const FOLDERS: [&str; 5] = ["desktop", "downloads", "documents", "pictures", "videos"];
+pub const FOLDERS: [&str; 5] = ["desktop", "downloads", "documents", "pictures", "videos"];
 // Apps that may be opened by name (the last six come from the Windows app list).
-const APPS: [&str; 21] = ["calendar", "mail", "calculator", "notes", "files", "browser", "settings", "music", "camera", "spotify", "chrome", "slack", "discord", "textedit", "notepad", "edge", "word", "excel", "vscode", "whatsapp", "teams"];
+pub const APPS: [&str; 21] = ["calendar", "mail", "calculator", "notes", "files", "browser", "settings", "music", "camera", "spotify", "chrome", "slack", "discord", "textedit", "notepad", "edge", "word", "excel", "vscode", "whatsapp", "teams"];
 
 // "type hello"
 static TYPE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^type ([\s\S]+)$").unwrap());
