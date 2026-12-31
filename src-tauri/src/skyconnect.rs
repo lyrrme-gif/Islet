@@ -82,8 +82,20 @@ fn job(wanted: &str, ask: Box<dyn FnMut(&str, bool) -> bool>, input: &mut impl I
     // Review::All = the card every time.
     let words = crate::skysend::step(&mut guard, &mut desk, input, screen, &step, None, Review::All, &mut check).map_err(str::to_string)?;
     // The guard's words speak of a new picture, which this model never gets.
-    let words = if words.contains("image") { "No change was seen next to it, so it is not confirmed. Do not press it again.".to_string() } else { words };
+    let words = plain(words); // say it without the picture this model never gets
     Ok(format!("Pressed \"{name}\". {words}").trim_end().to_string())
+}
+
+// The guard's words, retold for a model that gets no new picture.
+fn plain(words: String) -> String {
+    use crate::skyguard::{CHANGED, NEARBY}; // the two answers that mean the window did change
+    if words.contains(NEARBY) || words.contains(CHANGED) {
+        return "The window changed after the press, so it very likely worked. Do not press it again unless the user asks.".to_string();
+    }
+    if words.contains("image") {
+        return "No change was seen, so it is not confirmed. Do not press it again unless the user asks.".to_string(); // anything else that speaks of a picture
+    }
+    words // already plain
 }
 
 // What the engine tool calls. It runs on its own thread, so a hung app cannot freeze the engine.
@@ -101,6 +113,14 @@ pub fn press(app: &AppHandle, wanted: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A change away from the button (Calculator's display) is not "nothing happened".
+    #[test]
+    fn a_change_elsewhere_counts() {
+        assert!(plain(crate::skyguard::NEARBY.to_string()).contains("very likely worked"));
+        assert!(plain(crate::skyguard::CHANGED.to_string()).contains("very likely worked"));
+        assert!(plain(crate::skyguard::UNCERTAIN_CLICK.to_string()).contains("not confirmed"));
+    }
 
     // Sends nothing: it only writes down what the sender wanted to send.
     #[derive(Default)]
