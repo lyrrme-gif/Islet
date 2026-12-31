@@ -6,3 +6,4 @@
 #guard-popup .no { background: rgba(255, 255, 255, 0.16); } /* quiet = stop */
 #guard-popup.danger span { color: #ff8a80; } /* a risky question is red */
 #guard-popup.danger .yes { background: #d93a30; } /* and so is its Allow */
+#guard-popup.on button { pointer-events: auto; } /* pop-ups let clicks through; without this a press on Allow or Stop reached the island and opened it */

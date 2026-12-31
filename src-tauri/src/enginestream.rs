@@ -282,6 +282,21 @@ mod tests {
     }
 
     // An OpenAI-style stream: words arrive in pieces, comment and empty lines are ignored, [DONE] ends it.
+    // Live check with the saved key (costs a few tokens): a tool call, then its result goes back.
+    // cargo test signature_live -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn signature_live() {
+        let tools = [crate::engineapi::ToolSpec { name: "calculate".into(), description: "Work out a sum.".into(), params: json!({"type":"object","properties":{"sum":{"type":"string"}},"required":["sum"]}) }];
+        let mut talk = vec![Message::User("Use the calculate tool for 7*8.".into())];
+        let go = AtomicBool::new(false);
+        let first = stream_complete("openrouter", "google/gemini-3.8-flash", &talk, &tools, &go, &mut |_| {}).unwrap();
+        for c in &first.calls { println!("call {} extra {}", c.name, c.extra.to_string().chars().take(300).collect::<String>()); }
+        talk.push(Message::Assistant { text: first.text.clone(), calls: first.calls.clone() });
+        for c in &first.calls { talk.push(Message::ToolResult { id: c.id.clone(), text: "56".into() }); }
+        let second = stream_complete("openrouter", "google/gemini-3.8-flash", &talk, &tools, &go, &mut |_| {});
+        println!("second: {:?}", second.map(|r| r.text));
+    }
     #[test]
     fn openai_text_stream() {
         let (pieces, reply) = run(

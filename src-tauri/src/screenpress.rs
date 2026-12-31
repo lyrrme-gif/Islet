@@ -23,6 +23,12 @@ pub(crate) fn matching(names: &[String], wanted: &str) -> Vec<usize> {
     if !exact.is_empty() {
         return exact;
     }
+    // Calculator-style buttons are named in words ("Five"), but the model often asks for the sign ("5").
+    let word = match wanted.as_str() { "0" => "zero", "1" => "one", "2" => "two", "3" => "three", "4" => "four", "5" => "five", "6" => "six", "7" => "seven", "8" => "eight", "9" => "nine", "+" => "plus", "-" => "minus", "*" => "multiply by", "/" => "divide by", "=" => "equals", _ => "" };
+    let spelled: Vec<usize> = (0..names.len()).filter(|&i| names[i].to_lowercase() == word).collect(); // that word, exactly
+    if !spelled.is_empty() {
+        return spelled;
+    }
     (0..names.len()).filter(|&i| names[i].to_lowercase().contains(&wanted)).collect()
 }
 
@@ -130,6 +136,8 @@ mod tests {
         assert_eq!(matching(&names, "later"), vec![1]); // else a name containing it
         assert_eq!(matching(&names, "sen"), vec![0, 1]); // two: nothing will be pressed
         assert!(matching(&names, "  ").is_empty());
+        let keys: Vec<String> = ["Five", "Seven"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(matching(&keys, "7"), vec![1]); // a digit finds its word
     }
     // Live check with Calculator in front: cargo test screenpress -- --ignored --nocapture
     #[test]
