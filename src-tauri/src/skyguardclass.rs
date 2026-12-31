@@ -1,10 +1,11 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, notice, doubtful, uncertain, and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, doubtful, uncertain, and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
 use crate::skyguard::{contains, keys_at, mostly, overlap, place, within, Focus, Rect, EVERYTHING, LATE, STALE};
 use crate::skyguard::Signature; // a step's fingerprint
-use crate::skymap::{find_label, hit, point_target, Item}; // the controls on screen // places on the screen
+use crate::skymap::{find_label, hints, hit, point_target, Item}; // the controls on screen
+use std::collections::HashMap; // short names for controls
 use serde_json::Value; // a window's name arrives as JSON
 
 // Typed words older than this (ms) are no longer shown in a question.
@@ -40,6 +41,16 @@ pub struct Observation {
     pub frame: u64,     // the picture's number
     pub map: Vec<Item>, // the controls on it
     pub exact: bool,    // the person picked this exact control
+    pub focus: Option<Seen>,  // who had the keyboard then
+    pub hands: Option<Hands>, // what the person had done just before the picture
+    pub app: Option<String>,  // the program in front
+}
+
+// One request's picture: the model's answer to it may be used once.
+pub struct Capture {
+    pub frame: u64,                  // the picture's number
+    pub used: bool,                  // its answer was already carried out
+    pub refs: HashMap<String, Item>, // the short names the model was given
 }
 
 // The system calls about controls. The engine will supply the real ones.
@@ -47,6 +58,9 @@ pub trait Controls: Desk {
     fn matches(&mut self, item: &Item) -> bool;  // is it still the very same control?
     fn read(&mut self) -> Option<u64>;           // take a new picture
     fn list_named(&mut self) -> Vec<Item>;       // the controls, read for a name search
+    fn list(&mut self, named: bool) -> Vec<Item>; // the controls on screen now
+    fn close(&mut self);                         // stop the control reader
+    fn front_app(&mut self) -> Option<String>;   // the program in front
     fn show_label(&mut self, text: &str, at: (i64, i64), dot: (i64, i64)); // draw a label on the screen
 }
 // What a later picture shows about the last step.
@@ -84,6 +98,12 @@ pub struct Guard {
     unverified: bool,              // the last step is not confirmed
     unverified_click: bool,        // and it was a click
     unmeasured: bool,              // the change could not be measured
+    capture: Option<Capture>,      // the request being answered
+    hovered: Option<(i64, i64, u64)>, // where the pointer was rested, and on which picture
+    strayed: bool,                 // the person clicked or typed after our last input
+    skipped: bool,                 // a step was left out, so look again first
+    scoped: bool,                  // only one chosen window may be worked in
+    cached: Option<(u64, u64)>,    // a picture just taken, and when
 }
 
 impl Guard {
@@ -129,7 +149,8 @@ impl Guard {
         let there = hit(std::slice::from_ref(item), item.x as f64, item.y as f64).is_some();
         match frame {
             Some(frame) if there && !desk.stopped() => {
-                self.observation = Some(Observation { frame, map: vec![item.clone()], exact: true });
+                self.observation = Some(Observation { frame, map: vec![item.clone()], exact: true, focus: None, hands: None, app: None });
+                self.capture = None; // an older request no longer counts
                 Ok(())
             }
             _ => Err(STALE),
@@ -150,6 +171,50 @@ impl Guard {
         desk.show_label(&target.label, (item.x, item.y), (x, y));
         true
     }
+
+    // Start a read for a command. Returns the control list for the model, only if the person shares labels.
+    // Call it off the main thread: it waits for the control reader. Nothing else can change the Guard meanwhile.
+    pub fn observe(&mut self, frame: Option<u64>, share: bool, named: bool, desk: &mut impl Controls) -> String {
+        self.capture = None;
+        let Some(frame) = frame else {
+            self.observation = None; // no picture: nothing to check against
+            desk.close();
+            return String::new();
+        };
+        self.hovered = None;
+        // The AI sees what became of its last steps, so it can tell how it went.
+        if self.newest == Some(frame) {
+            (self.strayed, self.skipped) = (false, false);
+            // It still has to hear about a step that changed nothing.
+            if self.lost {
+                self.lost = false;
+                self.unverified = self.unseen;
+                self.unverified_click &= self.unseen;
+            }
+            let asked = !self.as_was;
+            self.notice(frame, asked);
+        }
+        let observation = Observation {
+            frame,
+            map: desk.list(named), // read now, so it matches the picture
+            exact: false,
+            focus: self.sight(frame).cloned(),
+            hands: if self.newest == Some(frame) { self.newest_hands.clone() } else { None },
+            app: desk.front_app(),
+        };
+        let mut capture = Capture { frame, used: false, refs: HashMap::new() };
+        let list = if share { hints(&observation.map, &mut capture.refs, self.scoped) } else { String::new() };
+        self.observation = Some(observation);
+        self.capture = Some(capture);
+        list
+    }
+
+    // Hand over the picture taken a moment ago, once, and only while it is fresh (under 180 ms).
+    pub fn take_frame(&mut self, now: u64) -> Option<u64> {
+        let (frame, at) = self.cached.take()?;
+        (now.saturating_sub(at) < 180).then_some(frame)
+    }
+
     // An app can react after the time it was given. Its result still counts then.
     // "asked" is false while the app itself says it did not work.
     pub fn notice(&mut self, frame: u64, asked: bool) {
@@ -397,6 +462,9 @@ mod tests {
         fn matches(&mut self, _: &Item) -> bool { self.clicks == 0 } // "changed" once clicked
         fn read(&mut self) -> Option<u64> { Some(3) }
         fn list_named(&mut self) -> Vec<Item> { vec![save()] }
+        fn list(&mut self, _: bool) -> Vec<Item> { vec![save()] }
+        fn close(&mut self) { self.time = 999; } // kept for the test
+        fn front_app(&mut self) -> Option<String> { Some("notes.exe".into()) }
         fn show_label(&mut self, _: &str, _: (i64, i64), dot: (i64, i64)) { self.time = (dot.0 * 1000 + dot.1) as u64; } // kept for the test
     }
     fn save() -> Item {
@@ -415,6 +483,23 @@ mod tests {
         assert_eq!(desk.time, 120_060); // middle dot 120, 60
         assert!(!Guard::point("point to the Open button", "en", &mut desk));
         assert!(!Guard::point("point to the Save button", "en", &mut fake(vec![], 0, 1)));
+    }
+
+    #[test]
+    fn observes_once_per_picture_and_hands_over_fresh_frames() {
+        let mut desk = fake(vec![], 0, 0);
+        let mut guard = Guard { newest: Some(4), lost: true, unverified_click: true, strayed: true, ..Guard::default() };
+        assert_eq!(guard.observe(Some(4), false, false, &mut desk), ""); // not shared
+        assert!(!guard.lost && !guard.strayed && !guard.unverified && !guard.unverified_click);
+        assert!(guard.observation.as_ref().is_some_and(|o| o.map.len() == 1 && o.app.as_deref() == Some("notes.exe")));
+        assert!(guard.capture.as_ref().is_some_and(|c| c.frame == 4 && !c.used && c.refs.is_empty()));
+        assert!(!guard.observe(Some(5), true, false, &mut desk).is_empty()); // shared: a list for the model
+        assert_eq!(guard.observe(None, true, false, &mut desk), "");
+        assert!(guard.observation.is_none() && guard.capture.is_none() && desk.time == 999);
+        guard.cached = Some((7, 1000));
+        assert_eq!((guard.take_frame(1100), guard.take_frame(1100)), (Some(7), None)); // only once
+        guard.cached = Some((8, 1000));
+        assert_eq!(guard.take_frame(1180), None); // too old
     }
 
     #[test]
