@@ -140,6 +140,8 @@ mod skycomplete; // is this already a whole command? (ported from Opensky)
 mod skycost; // would a mistake cost something? (ported from Opensky)
 mod skyguardclass; // the safety check itself (being ported)
 mod skyguard; // small helpers of the safety check (ported from Opensky)
+#[allow(dead_code)] // wired to the engine when the port is complete
+mod skypatch; // compares two pictures of the screen (ported from Opensky)
 mod skymap; // the list of controls a model may point at (ported from Opensky)
 mod screentype; // types into a field of the window in front (engine tool screen_type)
 mod screencontrols; // reads the names of the buttons of the window in front (engine tool screen_controls)
