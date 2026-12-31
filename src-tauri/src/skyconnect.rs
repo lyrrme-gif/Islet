@@ -184,4 +184,56 @@ mod tests {
         std::thread::sleep(Duration::from_secs(3));
         println!("RESULT title: {}", unsafe { front() }.2);
     }
+
+    // Live check with the REAL mouse on a throw-away window of our own: cargo test skyconnect::tests::mouse -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn mouse_on_a_test_window() {
+        use windows::Win32::{Foundation::RECT, UI::WindowsAndMessaging::GetWindowRect};
+        let file = std::env::temp_dir().join("islet-mouse-test.txt");
+        let _ = std::fs::remove_file(&file);
+        // The window writes down every button press and wheel turn it gets.
+        let script = "Add-Type -AssemblyName System.Windows.Forms; $f=New-Object Windows.Forms.Form; $f.Text='IsletMouseTest'; $f.TopMost=$true; $f.Width=600; $f.Height=400; $f.StartPosition='CenterScreen'; \
+            $log=\"$env:TEMP\\islet-mouse-test.txt\"; $f.add_MouseDown({ param($s,$e) Add-Content $log \"down $($e.Button) $($e.Clicks)\"; $f.BackColor=[Drawing.Color]::FromArgb((Get-Random 255),(Get-Random 255),90) }); \
+            $f.add_MouseWheel({ param($s,$e) Add-Content $log \"wheel $($e.Delta)\" }); $f.add_Shown({$f.Activate()}); $t=New-Object Windows.Forms.Timer; $t.Interval=30000; $t.add_Tick({$f.Close()}); $t.Start(); [void]$f.ShowDialog()";
+        let mut child = std::process::Command::new("powershell").args(["-NoProfile", "-Command", script]).spawn().unwrap();
+        std::thread::sleep(Duration::from_secs(5));
+        unsafe { crate::screencontrols::start() }.expect("Windows automation"); // also makes places true dots
+        // Windows may leave it unfocused. It stays on top, so a click on its own title bar chooses it.
+        unsafe {
+            use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
+            let ours = FindWindowW(None, windows::core::w!("IsletMouseTest")).expect("the test window");
+            let mut bar = RECT::default();
+            GetWindowRect(ours, &mut bar).expect("where it is");
+            crate::skyinput::click((bar.left + 150, bar.top + 12), false, 1).expect("a click on the title bar");
+        }
+        std::thread::sleep(Duration::from_secs(1));
+        unsafe { crate::screencontrols::start() }.expect("Windows automation");
+        let (window, _, title) = unsafe { front() };
+        if title != "IsletMouseTest" {
+            let _ = child.kill();
+            panic!("RESULT in front is {title:?}, nothing clicked");
+        }
+        let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN) as f64, GetSystemMetrics(SM_CYSCREEN) as f64) };
+        let mut place = RECT::default();
+        unsafe { GetWindowRect(window, &mut place) }.expect("where the window is");
+        let (x, y) = (((place.left + place.right) as f64 / 2.0 * 1000.0 / w).round(), ((place.top + place.bottom) as f64 / 2.0 * 1000.0 / h).round());
+        let screen = Rect { x: 0.0, y: 0.0, w, h };
+        let host = Host { ask: Box::new(|words, _| { println!("ASKED {words}"); true }), island: Box::new(|| None), secret: Box::new(|| true) };
+        let mut desk = RealControls::new(crate::skydesk::real(screen, Default::default()), screen, host);
+        let mut guard = Guard::default();
+        for action in ["click", "right_click", "double_click", "scroll"] {
+            let step = json!({ "action": action, "x": x, "y": y, "dy": 300 });
+            let frame = desk.read().expect("a picture");
+            guard.saw(frame, None, &mut desk);
+            guard.observe(Some(frame), false, false, &mut desk);
+            let mut check = |_: bool| if unsafe { front() }.2 == "IsletMouseTest" { Ok(()) } else { Err(STOPPED) };
+            let result = crate::skysend::step(&mut guard, &mut desk, &mut RealInput, screen, &step, None, Review::All, &mut check);
+            println!("RESULT {action}: {result:?}");
+            std::thread::sleep(Duration::from_millis(800));
+        }
+        println!("RESULT window got: {:?}", std::fs::read_to_string(&file).unwrap_or_default().lines().collect::<Vec<_>>());
+        let _ = child.kill();
+        let _ = std::fs::remove_file(&file);
+    }
 }
