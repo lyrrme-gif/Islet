@@ -1,8 +1,8 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, watch_place, and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, watch_place, watch_click, still_same, painted, and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
-use crate::skypatch::{Click, Movement, Picture, Watch}; // comparing pictures of the screen
+use crate::skypatch::{patch_matches, Click, Movement, Picture, Watch}; // comparing pictures of the screen
 use crate::skyguard::{KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, signature, within, Focus, Rect, EVERYTHING, LATE, STALE};
 use crate::skyguard::Signature; // a step's fingerprint
 use crate::skyplan::{mutates, uses_reference}; // what kind of step it is
@@ -65,6 +65,8 @@ pub struct Capture {
 
 // The system calls about controls. The engine will supply the real ones.
 pub trait Controls: Desk {
+    fn in_front(&mut self) -> Option<String>;    // the name tag of the window in front
+    fn lag(&self) -> u64;                        // how late a picture of the screen can be, in ms
     fn picture(&self, frame: u64) -> Option<&Picture>; // the dots of a picture, by its number
     fn bar_was(&mut self) -> Option<Rect>;       // where our own bar was until a moment ago, in thousandths
     fn untouched(&mut self, since: u64) -> bool; // did nobody click or type since then?
@@ -509,6 +511,68 @@ impl Guard {
         ((at_x as f64 - x).abs() < 5.0 && (at_y as f64 - y).abs() < 5.0).then_some(frame)
     }
 
+    // Start watching before a click. None where the system cannot tell which window or count the input.
+    pub fn watch_click(&self, desk: &mut impl Controls) -> Option<ClickWatch> {
+        let window = desk.in_front()?;
+        let hands = desk.hands();
+        let picture = self.observation.as_ref().map(|o| o.frame);
+        Some(ClickWatch { window, clicks: hands.clicks?, strokes: hands.strokes?, picture })
+    }
+
+    // Fails once anything changed since the watch began.
+    pub fn still_same(&self, watch: &ClickWatch, check: &mut dyn FnMut(bool) -> Result<(), &'static str>, desk: &mut impl Controls) -> Result<(), &'static str> {
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        check(false)?;
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        let front = desk.in_front();
+        let hands = desk.hands();
+        let same = self.observation.as_ref().map(|o| o.frame) == watch.picture
+            && front.as_ref() == Some(&watch.window)
+            && hands.clicks == Some(watch.clicks)
+            && hands.strokes == Some(watch.strokes);
+        if same { Ok(()) } else { Err(STALE) }
+    }
+
+    // An icon can redraw for a moment while a request is pending. One extra look for each step ("tried" remembers it),
+    // against the same old picture. True: it looks as it did.
+    #[allow(clippy::too_many_arguments)]
+    pub fn painted(
+        &self,
+        watch: Option<&ClickWatch>,
+        tried: &mut bool,
+        target: &Item,
+        old: u64,
+        step: &Value,
+        check: &mut dyn FnMut(bool) -> Result<(), &'static str>,
+        desk: &mut impl Controls,
+    ) -> Result<bool, &'static str> {
+        let Some(watch) = watch.filter(|_| !*tried) else { return Ok(false) };
+        *tried = true;
+        self.still_same(watch, check, desk)?;
+        let pause = 100 + desk.lag();
+        desk.wait(pause);
+        self.still_same(watch, check, desk)?;
+        if !desk.matches(target) {
+            return Err(STALE);
+        }
+        self.still_same(watch, check, desk)?;
+        let now = desk.read();
+        self.still_same(watch, check, desk)?;
+        // A click is compared around the pointer, anything else over the whole picture.
+        let click = match (step["action"].as_str(), step["x"].as_f64(), step["y"].as_f64()) {
+            (Some(action), Some(x), Some(y)) if action.contains("click") => Some(Click { x, y, longest: None }),
+            _ => None,
+        };
+        Ok(match (desk.picture(old), now.and_then(|now| desk.picture(now))) {
+            (Some(before), Some(after)) => patch_matches(before, after, click, None, None),
+            _ => false,
+        })
+    }
+
     // The words to show in a question, or "". "same_window" looks at the screen again, because the person may have moved on.
     pub fn written(&self, app: Option<&str>, now: u64, same_window: impl FnOnce(&Value) -> bool) -> &str {
         match &self.typed {
@@ -527,6 +591,14 @@ pub fn under_bar(step: &Value, area: Option<Rect>, desk: &mut impl Controls) -> 
         _ => None,
     };
     overlap(Some(bar), Some(click.or(area).unwrap_or(EVERYTHING))).is_some()
+}
+
+// How things stood when a click was about to go out: the same window, no new click or key.
+pub struct ClickWatch {
+    window: String,       // the window in front
+    clicks: u64,          // clicks the person had made
+    strokes: u64,         // keys they had pressed
+    picture: Option<u64>, // the picture the step is checked against
 }
 
 // What is known about the place a step goes to, once it was watched for a moment.
@@ -826,6 +898,8 @@ mod tests {
 
     // The control calls, faked: one "Save" button.
     impl Controls for Fake {
+        fn in_front(&mut self) -> Option<String> { Some("w".into()) }
+        fn lag(&self) -> u64 { 0 }
         // Picture 1 is black, 2 has something beside the pointer, 3 has something right on it.
         fn picture(&self, frame: u64) -> Option<&Picture> {
             static ALL: std::sync::OnceLock<Vec<Picture>> = std::sync::OnceLock::new();
@@ -914,6 +988,22 @@ mod tests {
         let mut place = Watched::default();
         assert_eq!(watch_place(&mut place, &typing, Some(&window), Some((500, 500, 1)), &mut check, &mut video), Ok(true));
         assert!(place.clicked.is_some());
+    }
+
+    #[test]
+    fn one_extra_look_after_a_redraw() {
+        let click = json!({"action": "click", "x": 500, "y": 500});
+        let mut check = |_: bool| Ok(());
+        let guard = Guard::default();
+        let mut desk = fake(vec![], 0, 0);
+        let watch = guard.watch_click(&mut desk).unwrap();
+        let mut tried = false;
+        assert_eq!(guard.painted(Some(&watch), &mut tried, &save(), 3, &click, &mut check, &mut desk), Ok(true));
+        assert_eq!(guard.painted(Some(&watch), &mut tried, &save(), 3, &click, &mut check, &mut desk), Ok(false)); // once only
+        // A picture that stays different does not pass, and a click by the person stops the step.
+        assert_eq!(guard.painted(Some(&watch), &mut false, &save(), 1, &click, &mut check, &mut desk), Ok(false));
+        desk.clicks = 1;
+        assert_eq!(guard.still_same(&watch, &mut check, &mut desk), Err(STALE));
     }
 
     #[test]
