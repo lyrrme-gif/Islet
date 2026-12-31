@@ -2013,6 +2013,72 @@ impl Guard {
     }
 }
 
+// What "before" found, and so what the sender does next.
+pub enum Before {
+    Nothing,        // nothing to compare with: just send it
+    Hover(bool),    // only the pointer moves; true = the spot still looks the same
+    Pressed(Hands), // the button was already pressed; nothing more to send
+    Send(Ready),    // send the pointer or keys, after "recheck"
+}
+
+impl Guard {
+    // All of "before" in one call: refuse, ask, look again, then press or hand over to the sender.
+    // Buttons in windows behind (background) are not ported yet, so those are refused.
+    #[allow(clippy::too_many_arguments)] // the parts need all of these
+    pub fn before(
+        &mut self,
+        step: &Value,                                                   // the step about to be sent
+        mode: Review,                                                   // how often the person wants to be asked
+        require: bool,                                                  // this step must be asked about
+        background: bool,                                               // press in a window behind
+        check: &mut dyn FnMut(bool) -> Result<(), &'static str>,        // is the step still wanted?
+        mut recheck: Option<&mut dyn FnMut() -> Result<(), &'static str>>, // what a saved workflow waits for
+        desk: &mut impl Controls,                                       // the screen and the system
+    ) -> Result<Before, &'static str> {
+        self.aimed = None; // where the keys went last time is out of date
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        self.may_send(step)?; // refuse what needs a fresh picture first
+        if background {
+            return Err(NEEDS_FOCUS); // not ported yet
+        }
+        // The control under a click, if there is one.
+        let mut item = None;
+        if step["action"].as_str().is_some_and(|a| a.contains("click")) {
+            if let (Some((x, y)), Some(seen)) = (step["x"].as_f64().zip(step["y"].as_f64()), self.observation.as_mut()) {
+                if !seen.listed {
+                    (seen.map, seen.listed) = (desk.list(false), true); // read the controls once
+                }
+                item = hit(&seen.map, x, y).cloned();
+            }
+        }
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        self.not_again(step, item.as_ref())?; // never repeat what did nothing
+        if let Some(same) = self.hover_same(step, desk)? {
+            return Ok(Before::Hover(same)); // only moving the pointer
+        }
+        let hover = self.hover_frame(step); // the picture with the pointer already there
+        // Ask the person if needed. The closure is lent here and used again at the end.
+        let again = match recheck {
+            Some(ref mut r) => Some(&mut **r as &mut dyn FnMut() -> Result<(), &'static str>),
+            None => None,
+        };
+        let Some(passed) = self.review(step, item.as_ref(), mode, require, background, hover, check, again, desk)? else {
+            return Ok(Before::Nothing); // neither a click nor a step to check
+        };
+        // The target must still look the same as when it was proposed.
+        let settled = self.look_again(step, item.as_ref(), &passed, background, check, desk)?;
+        // Last check, then press the button directly where that works.
+        Ok(match self.ready(step, item.as_ref(), &passed, settled, background, check, recheck, desk)? {
+            Outcome::Pressed(hands) => Before::Pressed(hands),
+            Outcome::Send(ready) => Before::Send(ready),
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*; // everything above
@@ -2176,6 +2242,17 @@ mod tests {
         // They clicked too: they moved on, so that click is not asked for again.
         let (got, _) = run(1);
         assert!(got.lost && !got.pressed && !got.anew);
+    }
+
+    #[test]
+    fn before_refuses_hovers_or_hands_over() {
+        let mut guard = Guard::default(); // a fresh guard
+        let mut desk = fake(vec![], 0, 0); // nobody touches anything
+        guard.observation = Some(Observation { frame: 3, map: vec![], listed: true, exact: false, focus: None, hands: None, app: None }); // what was seen before
+        let mut run = |step: Value| guard.before(&step, Review::Never, false, false, &mut |_| Ok(()), None, &mut desk); // one call
+        assert!(matches!(run(json!({"action": "wait"})), Ok(Before::Nothing))); // waiting needs no look
+        assert!(matches!(run(json!({"action": "move", "x": 500, "y": 500})), Ok(Before::Hover(true)))); // same picture
+        assert!(matches!(run(json!({"action": "click", "x": 500, "y": 500})), Ok(Before::Send(r)) if r.frame == 3)); // still to be sent
     }
 
     #[test]
