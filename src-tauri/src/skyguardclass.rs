@@ -1,8 +1,9 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
-use crate::skyguard::{contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, signature, within, Focus, Rect, EVERYTHING, LATE, STALE};
+use crate::skypatch::{Movement, Picture}; // comparing pictures of the screen
+use crate::skyguard::{KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, signature, within, Focus, Rect, EVERYTHING, LATE, STALE};
 use crate::skyguard::Signature; // a step's fingerprint
 use crate::skyplan::{mutates, uses_reference}; // what kind of step it is
 use crate::skymap::{find_label, hints, hit, point_target, Item}; // the controls on screen
@@ -64,6 +65,7 @@ pub struct Capture {
 
 // The system calls about controls. The engine will supply the real ones.
 pub trait Controls: Desk {
+    fn picture(&self, frame: u64) -> Option<&Picture>; // the dots of a picture, by its number
     fn bar_was(&mut self) -> Option<Rect>;       // where our own bar was until a moment ago, in thousandths
     fn untouched(&mut self, since: u64) -> bool; // did nobody click or type since then?
     fn matches(&mut self, item: &Item) -> bool;  // is it still the very same control?
@@ -527,6 +529,52 @@ pub fn under_bar(step: &Value, area: Option<Rect>, desk: &mut impl Controls) -> 
     overlap(Some(bar), Some(click.or(area).unwrap_or(EVERYTHING))).is_some()
 }
 
+// What is known about the place a step goes to, once it was watched for a moment.
+#[derive(Default)]
+pub struct Watched {
+    pub movement: Option<(Movement, bool)>, // it never stands still; true = the control itself moves too
+    pub ordinary: bool,                     // a mistake here would cost nothing
+    pub background: bool,                   // the step goes to a window that is not in front
+    pub clicked: Option<(i64, i64, u64)>,   // our own click that put the keys there, and when
+}
+
+// Whether a step can go ahead on a place that never stands still. None: looking again cannot help.
+pub fn lively(place: &Watched, step: &Value, target: Option<&Item>, old: u64, now: u64, area: Option<&KeyArea>, desk: &mut impl Controls) -> Result<Option<bool>, &'static str> {
+    let Some((movement, itself)) = &place.movement else { return Ok(Some(false)) };
+    let typing = keys(step);
+    // Keys need a known box, or the spot we clicked ourselves.
+    let known_place = if place.clicked.is_some() { area.is_some() } else { matches!(area, Some(KeyArea::Field(_))) };
+    if typing && !known_place {
+        return Ok(Some(false));
+    }
+    let (spot, rest) = match (desk.picture(old), desk.picture(now)) {
+        (Some(a), Some(b)) => (movement.same_spot(a, b), movement.same_rest(a, b)),
+        _ => return Ok(Some(false)), // a picture is gone: nothing can be compared
+    };
+    // If a mistake would cost something, everything around that stands still must match too.
+    if !place.ordinary && !rest {
+        return Ok(Some(false));
+    }
+    // A glowing button never matches itself: then the app must confirm it, and only an ordinary click may follow.
+    let known = if typing { place.clicked.is_none() } else { target.is_some() && step["action"] == "click" };
+    if !spot && !(*itself && place.ordinary && known && !place.background) {
+        return Ok(Some(false));
+    }
+    if let Some((_, _, at)) = place.clicked {
+        return Ok(match quiet_since(at, desk)? {
+            Some(true) => Some(true),
+            Some(false) => None,  // somebody did something
+            None => Some(false),  // the answer was too slow: look again
+        });
+    }
+    let Some(target) = target else { return Ok(Some(true)) };
+    let same = desk.matches(target);
+    if desk.stopped() {
+        return Err(STOPPED);
+    }
+    Ok(same.then_some(true))
+}
+
 // Did nobody do anything since then? None: the answer came so slowly that the last picture is old, so look and ask again.
 pub fn quiet_since(since: u64, desk: &mut impl Controls) -> Result<Option<bool>, &'static str> {
     let from = desk.now(); // when the question was asked
@@ -652,6 +700,7 @@ pub fn focused_in(desk: &mut impl Desk, before: &Hands) -> Option<Seen> {
 
 #[cfg(test)]
 mod tests {
+    use crate::skypatch::Click; // a click for the watched place
     use super::*; // everything above
     use serde_json::json; // makes a window name
 
@@ -722,6 +771,18 @@ mod tests {
 
     // The control calls, faked: one "Save" button.
     impl Controls for Fake {
+        // Picture 1 is black, 2 has something beside the pointer, 3 has something right on it.
+        fn picture(&self, frame: u64) -> Option<&Picture> {
+            static ALL: std::sync::OnceLock<Vec<Picture>> = std::sync::OnceLock::new();
+            let all = ALL.get_or_init(|| [(0, 0, 0), (90, 50, 20), (195, 95, 10)].iter().map(|&(x, y, side)| {
+                let mut picture = Picture { width: 400, height: 200, pixels: vec![0; 400 * 200 * 4] };
+                for row in y..y + side {
+                    picture.pixels[(row * 400 + x) * 4..(row * 400 + x + side) * 4].fill(255);
+                }
+                picture
+            }).collect());
+            all.get((frame as usize).checked_sub(1)?)
+        }
         // The fake bar sits at the top middle. "Untouched" takes as long as the fake desktop is slow.
         fn bar_was(&mut self) -> Option<Rect> { Some(Rect { x: 400.0, y: 0.0, w: 200.0, h: 50.0 }) }
         fn untouched(&mut self, _: u64) -> bool { self.time += self.slow; self.clicks == 0 }
@@ -755,6 +816,26 @@ mod tests {
         assert_eq!(quiet_since(0, &mut desk), Ok(Some(true)));
         assert_eq!(quiet_since(0, &mut fake(vec![], 80, 0)), Ok(None));
         assert_eq!(quiet_since(0, &mut fake(vec![], 0, 1)), Ok(Some(false)));
+    }
+
+    #[test]
+    fn a_busy_place_counts_only_if_its_still_parts_match() {
+        let step = json!({"action": "click", "x": 500, "y": 500});
+        let mut movement = Movement::new(Some(Click { x: 500.0, y: 500.0, longest: None }), (500.0, 500.0), None, None);
+        let mut desk = fake(vec![], 0, 0);
+        for i in 0..7 {
+            movement.add(desk.picture(1 + i % 2).unwrap()); // something keeps blinking
+        }
+        let mut place = Watched { movement: Some((movement, false)), ordinary: true, ..Default::default() };
+        let ask = |place: &Watched, now: u64, target: Option<&Item>, desk: &mut Fake| lively(place, &step, target, 1, now, None, desk);
+        assert_eq!(ask(&place, 2, None, &mut desk), Ok(Some(true)));  // only the blinking differs
+        assert_eq!(ask(&place, 3, None, &mut desk), Ok(Some(false))); // something new under the pointer
+        assert_eq!(ask(&place, 2, Some(&save()), &mut desk), Ok(Some(true)));
+        assert_eq!(ask(&place, 2, Some(&save()), &mut fake(vec![], 0, 1)), Ok(None)); // the app says it changed
+        place.clicked = Some((500, 500, 0));
+        assert_eq!(ask(&place, 2, None, &mut fake(vec![], 0, 1)), Ok(None)); // somebody did something
+        place.movement = None;
+        assert_eq!(ask(&place, 2, None, &mut desk), Ok(Some(false))); // never watched
     }
 
     #[test]
