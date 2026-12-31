@@ -38,6 +38,9 @@ fn job(wanted: &str, ask: Box<dyn FnMut(&str, bool) -> bool>, input: &mut impl I
     }
     // Exactly one button must have that name, in a window that could be read completely.
     let found = unsafe { find(&automation, window, wanted) }?;
+    if found.is_empty() {
+        return Err("No button with that name can be seen in the window in front.".to_string());
+    }
     if found.len() != 1 {
         return Err(format!("{} things have that name, so nothing was pressed.", found.len()));
     }
@@ -126,6 +129,7 @@ mod tests {
     fn presses_five_in_calculator() {
         let _ = std::process::Command::new("calc.exe").spawn();
         std::thread::sleep(Duration::from_secs(4));
+        println!("front window: {}", unsafe { front() }.2); // says why a button may be missing
         let mut input = Fake::default();
         let no = job("Five", Box::new(|words, _| { println!("asked: {words}"); false }), &mut input, || false);
         println!("refused: {no:?}");
