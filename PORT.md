@@ -47,7 +47,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/controls/windows-helper.cs | 437 | PARTLY PORTED |
 | app/controls/windows.js | 445 | TO PORT |
 | app/controls/worker.js | 25 | TO PORT |
-| app/conversation.js | 46 | TO PORT |
+| app/conversation.js | 46 | DONE (skyconversation.rs; its test with a live model is left out until the engine uses it) |
 | app/deepseek.js | 35 | TO PORT |
 | app/diagnostics.js | 116 | TO PORT |
 | app/download.js | 150 | TO PORT |
