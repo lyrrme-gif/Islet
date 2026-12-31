@@ -59,6 +59,16 @@ pub fn front_app() -> Option<String> {
     }
 }
 
+// "Did they press a key since then?" and "did nobody do anything since then?"
+// Opensky can only tell on Linux, so on Windows both answer no. The click and key counts (skyhands.rs) do this job.
+pub fn pressed(_since: u64) -> bool {
+    false
+}
+
+pub fn untouched(_since: u64) -> bool {
+    false
+}
+
 // The longest side of the screen in the picture.
 pub fn longest(screen: Rect) -> f64 {
     screen.w.max(screen.h)
