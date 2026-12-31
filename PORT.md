@@ -12,7 +12,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/bar.css | 179 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/bar.html | 77 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/bar.js | 1109 | SCREEN (Islet has its own: check it for behaviour, then tick) |
-| app/browser-commands.js | 95 | TO PORT |
+| app/browser-commands.js | 95 | DONE (skybrowser_commands.rs, with browserURL of browser/index.js; own tests from its test file. The wake name is Islet. The approval wording tests (need translations) left out; not used by the engine yet) |
 | app/browser/control.js | 420 | TO PORT |
 | app/browser/index.js | 457 | TO PORT |
 | app/certificates.js | 45 | DONE (skycerts.rs, own tests + one live web check; its test that makes certificates needs openssl and the download / connections files; not used by the engine yet) |
@@ -93,8 +93,8 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/options.js | 36 | DONE (skyoptions.rs, own test) |
 | app/overlay.html | 25 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/overlay.js | 95 | SCREEN (Islet has its own: check it for behaviour, then tick) |
-| app/paste.js | 137 | TO PORT |
-| app/permissions.js | 136 | TO PORT |
+| app/paste.js | 137 | IN PROGRESS: order of steps done (skypaste.rs, own test); the real Windows clipboard calls and time limit left; tests of test/paste.test.js not copied |
+| app/permissions.js | 136 | DONE (Windows part in skycapture.rs; Mac and Linux parts left out; not used by the engine yet) |
 | app/phrases.json | 141 | DONE (skyphrases.json, copied as it is) |
 | app/pipewire.py | 357 | SKIP (not Windows) |
 | app/pointer.js | 144 | TO PORT |
@@ -105,7 +105,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/proxy.js | 130 | TO PORT |
 | app/realtime.js | 463 | TO PORT |
 | app/save-file.js | 48 | DONE (skysave.rs, own test; flush for large files left out until something needs it) |
-| app/screen-sample.js | 58 | TO PORT |
+| app/screen-sample.js | 58 | DONE (size in skyframes.rs, detailRect in skysample.rs; the browser canvas drawing is Windows copying in skyframes.rs; not used by the engine yet) |
 | app/settings.js | 1174 | TO PORT |
 | app/setup-preload.js | 42 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/setup-window.js | 409 | SCREEN (Islet has its own: check it for behaviour, then tick) |
@@ -131,7 +131,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/whisper.js | 273 | TO PORT |
 | app/window-only.js | 177 | TO PORT |
 | app/windows-apps.js | 114 | TO PORT |
-| app/windows-capture.js | 51 | TO PORT |
+| app/windows-capture.js | 51 | DONE (skycapture.rs, own tests; not used by the engine yet) |
 | app/windows-memory.js | 30 | DONE (skymemory.rs, own test; not used by the engine yet) |
 | app/workflow-learning.js | 127 | DONE (skylearning.rs, own tests; not used by the engine yet) |
 | app/workflows.js | 337 | IN PROGRESS: reading, saving, deleting, filling inputs done (skyworkflows.rs, own tests); replay on screen, file read / write and learning commands left |
