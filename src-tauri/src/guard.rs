@@ -1,12 +1,13 @@
 // guard.rs: THE GATE. Before Islet presses anything in another app, it asks here: is this harmless, or must the user say yes on the island first?
 // The idea comes from Opensky (MIT), written new in Rust. Rule: when in doubt, ask. No answer means NO.
 
-use std::sync::atomic::{AtomicU64, Ordering}; // a counter every thread can use
+use std::sync::atomic::{AtomicIsize, AtomicU64, Ordering}; // a counter every thread can use
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender}; // carries the answer from the click to the waiting engine
 use std::sync::Mutex; // one thread at a time
 use std::time::{Duration, Instant}; // how long we wait
 use tauri::{AppHandle, Emitter}; // to tell the page
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow}; // which window has the keyboard
+use windows::Win32::Foundation::HWND; // a window's handle
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow}; // which window has the keyboard
 
 // How careful to be with a button.
 #[allow(dead_code)] // used from the next step on, when Islet can press buttons
@@ -79,6 +80,31 @@ pub fn guard_answer(window: tauri::Window, id: u64, allow: bool) {
     let mut slot = waiting();
     if slot.as_ref().map(|(waiting_id, _)| *waiting_id) == Some(id) { // the question still waiting
         if let Some((_, send)) = slot.take() { let _ = send.send(allow); } // hand over the answer, once
+    }
+}
+
+// The last window in front that was not one of Islet's (for the Chat tab: typing there takes the keyboard away from it).
+static LAST_APP: AtomicIsize = AtomicIsize::new(0);
+
+// main.rs calls this once: look a few times a second which other app is in front.
+pub fn watch_front() {
+    std::thread::spawn(|| loop {
+        let window = unsafe { GetForegroundWindow() }; // in front now
+        let mut owner = 0u32;
+        unsafe { GetWindowThreadProcessId(window, Some(&mut owner)) }; // whose it is
+        if !window.is_invalid() && owner != std::process::id() {
+            LAST_APP.store(window.0 as isize, Ordering::SeqCst); // remember it
+        }
+        std::thread::sleep(Duration::from_millis(300));
+    });
+}
+
+// Page -> Rust: give that app the keyboard back.
+#[tauri::command]
+pub fn focus_last_app() {
+    let window = LAST_APP.load(Ordering::SeqCst);
+    if window != 0 {
+        let _ = unsafe { SetForegroundWindow(HWND(window as _)) };
     }
 }
 

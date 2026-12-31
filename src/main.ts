@@ -95,6 +95,8 @@ import { homeTab } from "./home/home";
 import { timerTab } from "./tabs/timer";
 // The To-do tab (a list with ticks; its list is kept in src/tabs/todoStore.ts).
 import { todoTab } from "./tabs/todo";
+// The Chat tab (type a request instead of saying it).
+import { chatTab } from "./tabs/chat";
 // The Calendar tab (one month and the chosen day's events).
 import { calendarTab } from "./tabs/calendar";
 // The Clipboard tab (cards of what you copied; the engine is src-tauri/src/clipboard.rs).
@@ -116,7 +118,7 @@ import { initWallpaperMusic } from "./wallpaperMusic";
 // The album art on the Windows lock screen (task 101, step 6).
 import { initLockscreenMusic } from "./lockscreenMusic";
 // Every tab, in the order of the dock. It is defined HERE, above the settings code, because applySetting (below) already needs it while the saved settings are applied. A new tab = add it to this list and give it a "tabOn_<id>" switch in settings.ts.
-const allTabs = [homeTab, musicTab, timerTab, todoTab, calendarTab, clipboardTab, recordTab, controlsTab, wallpaperTab];
+const allTabs = [homeTab, musicTab, timerTab, todoTab, calendarTab, clipboardTab, recordTab, controlsTab, wallpaperTab, chatTab];
 
 // Bring in initClickThrough (tells Rust where the island is, so clicks pass through the empty parts of the window) from clickthrough.ts.
 import { initClickThrough } from "./clickthrough";

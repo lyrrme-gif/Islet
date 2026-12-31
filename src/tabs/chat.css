@@ -1,0 +1,10 @@
+/* chat.css: the look of the Chat tab (src/tabs/chat.ts). */
+.chat { height: 100%; display: flex; flex-direction: column; gap: 6px; font: 13px/1.35 system-ui, "Segoe UI", sans-serif; color: #fff; } /* the log, then the field */
+.chat-log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; user-select: text; } /* scrolls, and you can copy from it */
+.chat-line { flex: none; max-width: 90%; padding: 4px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.1); white-space: pre-wrap; overflow-wrap: anywhere; } /* one bubble */
+.chat-line.me { align-self: flex-end; background: #2b6fd6; } /* what you typed: right, blue */
+.chat-line.tool { background: none; color: rgba(255, 255, 255, 0.55); } /* a tool that worked: quiet */
+.chat-line.bad { color: #ff8a80; } /* a failure: red */
+.chat-row { display: flex; gap: 6px; } /* field and Stop */
+.chat-row input { flex: 1; min-width: 0; height: 30px; border: 0; border-radius: 15px; padding: 0 12px; background: rgba(255, 255, 255, 0.12); color: #fff; font: inherit; outline: none; } /* soft field */
+.chat-row button { border: 0; border-radius: 15px; padding: 0 12px; background: rgba(255, 255, 255, 0.16); color: #fff; font: inherit; cursor: pointer; } /* Stop */
