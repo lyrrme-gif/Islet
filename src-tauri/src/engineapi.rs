@@ -16,6 +16,8 @@ const CLAUDE_MAX_TOKENS: u32 = 2048;
 // One tool call the model asked for: an id (so the answer can be matched to it), the tool's name and its arguments as JSON.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolCall {
+    // Gemini's signature for this call (see keep_signature).
+    pub extra: Value,
     // The id the provider gave this call (made up by us when a provider sends none).
     pub id: String,
     // The tool's name, for example "volume_set".
@@ -110,6 +112,34 @@ pub fn build_request(p: &Provider, model: &str, messages: &[Message], tools: &[T
     }
 }
 
+// Remember what Gemini wants back: "extra_content" (asked directly) or the locked "reasoning_details" (through OpenRouter).
+pub fn keep_signature(extra: &mut Value, call: &Value, message: &Value) {
+    if !call["extra_content"].is_null() {
+        extra["extra_content"] = call["extra_content"].clone();
+    }
+    let locked: Vec<Value> = message["reasoning_details"].as_array().into_iter().flatten().filter(|d| d["type"] == "reasoning.encrypted").cloned().collect();
+    if !locked.is_empty() {
+        extra["reasoning_details"] = Value::Array(locked);
+    }
+}
+
+// Put the signatures back on an answer with calls. Only for Gemini: other providers refuse fields they do not know.
+fn give_signature(answer: &mut Value, calls: &[ToolCall]) {
+    let mut details: Vec<Value> = Vec::new();
+    for (i, call) in calls.iter().enumerate() {
+        if !call.extra["extra_content"].is_null() {
+            answer["tool_calls"][i]["extra_content"] = call.extra["extra_content"].clone();
+        }
+        details.extend(call.extra["reasoning_details"].as_array().into_iter().flatten().cloned());
+    }
+    if !details.is_empty() {
+        answer["reasoning_details"] = Value::Array(details);
+    } else if answer["tool_calls"][0]["extra_content"].is_null() {
+        // A call made by another model has none: Google's documented stand-in.
+        answer["tool_calls"][0]["extra_content"] = json!({ "google": { "thought_signature": "skip_thought_signature_validator" } });
+    }
+}
+
 // The OpenAI-style body: a list of {role, content} messages, plus "tools" when there are any.
 fn build_openai(model: &str, messages: &[Message], tools: &[ToolSpec], stream: bool) -> Value {
     // Turn every message of ours into the JSON the provider expects.
@@ -132,7 +162,11 @@ fn build_openai(model: &str, messages: &[Message], tools: &[ToolSpec], stream: b
                         .map(|c| json!({ "id": c.id, "type": "function", "function": { "name": c.name, "arguments": c.args.to_string() } }))
                         .collect();
                     // The answer with its calls.
-                    json!({ "role": "assistant", "content": text, "tool_calls": made })
+                    let mut answer = json!({ "role": "assistant", "content": text, "tool_calls": made });
+                    if model.contains("gemini") {
+                        give_signature(&mut answer, calls);
+                    }
+                    answer
                 }
             }
             // A tool's result goes back as its own "tool" message, tied to the call by its id.
@@ -284,7 +318,10 @@ pub fn parse_reply(p: &Provider, body: &Value) -> Result<Reply, String> {
                     let args = parse_args(&c["function"]["arguments"]);
                     // Keep it (a call without a name is useless).
                     if !name.is_empty() {
-                        calls.push(ToolCall { id, name, args });
+                        // Gemini's hidden signature must go back with the call, or the next request is refused.
+                        let mut extra = json!({});
+                        keep_signature(&mut extra, c, message);
+                        calls.push(ToolCall { id, name, args, extra });
                     }
                 }
             }
@@ -306,7 +343,7 @@ pub fn parse_reply(p: &Provider, body: &Value) -> Result<Reply, String> {
                         let id = b["id"].as_str().filter(|s| !s.is_empty()).map(str::to_string).unwrap_or_else(|| format!("call_{i}"));
                         let name = b["name"].as_str().unwrap_or("").to_string();
                         if !name.is_empty() {
-                            calls.push(ToolCall { id, name, args: parse_args(&b["input"]) });
+                            calls.push(ToolCall { id, name, args: parse_args(&b["input"]), extra: Value::Null });
                         }
                     }
                     // Other block kinds (thinking ...) are ignored.
@@ -494,6 +531,16 @@ mod tests {
 
     // A key that is out of tokens hands over to the next one; other errors do not.
     #[test]
+    fn gemini_gets_its_signature_back() {
+        let mut extra = json!({});
+        keep_signature(&mut extra, &json!({ "extra_content": { "google": { "thought_signature": "abc" } } }), &json!({}));
+        let talk = [Message::Assistant { text: String::new(), calls: vec![ToolCall { id: "c".into(), name: "n".into(), args: json!({}), extra }] }];
+        let call = |model: &str| build_openai(model, &talk, &[], false)["messages"][0]["tool_calls"][0].clone();
+        assert_eq!(call("google/gemini-3")["extra_content"]["google"]["thought_signature"], "abc");
+        assert!(call("llama")["extra_content"].is_null());
+    }
+
+    #[test]
     fn next_key_on_limit() {
         let keys = vec!["a".to_string(), "b".to_string()];
         let answer = try_keys(&keys, |key| if key == "a" { Err("x said HTTP 429: limit".to_string()) } else { Ok(key.to_string()) });
@@ -508,7 +555,7 @@ mod tests {
         vec![
             Message::System("rules".to_string()),
             Message::User("set volume to 40".to_string()),
-            Message::Assistant { text: String::new(), calls: vec![ToolCall { id: "c1".to_string(), name: "volume_set".to_string(), args: json!({ "percent": 40 }) }] },
+            Message::Assistant { text: String::new(), calls: vec![ToolCall { id: "c1".to_string(), name: "volume_set".to_string(), args: json!({ "percent": 40 }), extra: Value::Null }] },
             Message::ToolResult { id: "c1".to_string(), text: "ok".to_string() },
         ]
     }

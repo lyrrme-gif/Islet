@@ -19,6 +19,7 @@ struct PartialCall {
     name: String,
     // The arguments received so far, as text.
     args: String,
+    extra: Value, // Gemini's signature
 }
 
 // Turns the lines of one streamed answer into text pieces and, at the end, a Reply.
@@ -29,6 +30,8 @@ pub struct StreamParser {
     text: String,
     // The tool calls so far.
     calls: Vec<PartialCall>,
+    // The locked thoughts that came with them.
+    thought: Value,
     // Claude numbers its blocks; this remembers which call belongs to which block number: (block number, position in "calls").
     blocks: Vec<(u64, usize)>,
     // True once the provider said "that was all".
@@ -41,7 +44,7 @@ impl StreamParser {
     // A fresh parser for one answer.
     pub fn new(dialect: Dialect) -> Self {
         // Everything empty.
-        StreamParser { dialect, text: String::new(), calls: Vec::new(), blocks: Vec::new(), done: false, error: None }
+        StreamParser { dialect, text: String::new(), calls: Vec::new(), thought: Value::Null, blocks: Vec::new(), done: false, error: None }
     }
 
     // Feed ONE line. Returns the new piece of text when the line carried some (so the caller can show it at once).
@@ -109,6 +112,7 @@ impl StreamParser {
                 if !id.is_empty() {
                     call.id = id.to_string();
                 }
+                crate::engineapi::keep_signature(&mut call.extra, item, &Value::Null);
                 if let Some(name) = item["function"]["name"].as_str().filter(|n| !n.is_empty()) {
                     call.name = name.to_string();
                 }
@@ -116,6 +120,10 @@ impl StreamParser {
                     call.args.push_str(args);
                 }
             }
+        }
+        // OpenRouter sends Gemini's signature beside the calls: keep it with the first one.
+        if delta["reasoning_details"].is_array() {
+            crate::engineapi::keep_signature(&mut self.thought, &Value::Null, delta);
         }
         // The new words, when there are some.
         let piece = delta["content"].as_str().filter(|s| !s.is_empty())?;
@@ -138,6 +146,7 @@ impl StreamParser {
                         id: value["content_block"]["id"].as_str().unwrap_or("").to_string(),
                         name: value["content_block"]["name"].as_str().unwrap_or("").to_string(),
                         args: String::new(),
+                        extra: Value::Null,
                     });
                     self.blocks.push((block, self.calls.len() - 1));
                 }
@@ -196,15 +205,28 @@ impl StreamParser {
             .into_iter()
             .enumerate()
             .filter(|(_, c)| !c.name.is_empty())
-            .map(|(i, c)| ToolCall { id: if c.id.is_empty() { format!("call_{i}") } else { c.id }, name: c.name, args: parse_args(&Value::String(c.args)) })
+            .map(|(i, mut c)| {
+                if i == 0 && !self.thought.is_null() {
+                    c.extra["reasoning_details"] = self.thought["reasoning_details"].clone();
+                }
+                ToolCall { id: if c.id.is_empty() { format!("call_{i}") } else { c.id }, name: c.name, args: parse_args(&Value::String(c.args)), extra: c.extra }
+            })
             .collect();
         // Done.
         Ok(Reply { text: self.text, calls })
     }
 }
 
-// Ask a provider and read the answer AS IT ARRIVES. "on_text" is called with every new piece of text; "cancel" is checked after every line (set it from another thread to stop: what came so far is returned).
+// An answer that ends with nothing at all is asked for once more (nothing was shown or run yet).
 pub fn stream_complete(provider_id: &str, model: &str, messages: &[Message], tools: &[ToolSpec], cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<Reply, String> {
+    match stream_once(provider_id, model, messages, tools, cancel, on_text) {
+        Err(why) if why.starts_with("The connection ended before") && !cancel.load(Ordering::Relaxed) => stream_once(provider_id, model, messages, tools, cancel, on_text),
+        other => other,
+    }
+}
+
+// Ask a provider and read the answer AS IT ARRIVES. "on_text" is called with every new piece of text; "cancel" is checked after every line (set it from another thread to stop: what came so far is returned).
+fn stream_once(provider_id: &str, model: &str, messages: &[Message], tools: &[ToolSpec], cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<Reply, String> {
     // The provider.
     let p = provider(provider_id).ok_or_else(|| "Unknown provider.".to_string())?;
     // The model name must not be empty.
