@@ -6,6 +6,7 @@
 .chat-line.me { align-self: flex-end; background: #2b6fd6; } /* what you typed: right, blue */
 .chat-line.tool { background: none; color: rgba(255, 255, 255, 0.55); } /* a tool that worked: quiet */
 .chat-line.bad { color: #ff8a80; } /* a failure: red */
+.chat-line.time { background: none; padding: 0 10px; font-size: 11px; color: rgba(255, 255, 255, 0.4); } /* how long the answer took: small and dim */
 .chat-row { display: flex; gap: 6px; } /* field and Stop */
 .chat-row input { flex: 1; min-width: 0; height: 30px; border: 0; border-radius: 15px; padding: 0 12px; background: rgba(255, 255, 255, 0.12); color: #fff; font: inherit; outline: none; } /* soft field */
 .chat-row button { border: 0; border-radius: 15px; padding: 0 12px; background: rgba(255, 255, 255, 0.16); color: #fff; font: inherit; cursor: pointer; } /* Stop */

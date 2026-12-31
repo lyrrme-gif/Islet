@@ -11,7 +11,8 @@ pub fn body(model: &str, messages: &[Value], tool: &Value) -> Value {
     if let Some(map) = function.as_object_mut() {
         map.remove("type"); // this format puts "type" outside
     }
-    json!({ "model": model, "messages": messages, "tools": [{ "type": "function", "function": function }] })
+    // Without "max_tokens" OpenRouter reserves credit for the model's biggest answer and says 402.
+    json!({ "model": model, "messages": messages, "max_tokens": 2000, "tools": [{ "type": "function", "function": function }] })
 }
 
 // The model's message out of the answer.
@@ -51,6 +52,7 @@ mod tests {
         assert_eq!(sent["tools"][0]["function"]["name"], "desktop");
         assert!(sent["tools"][0]["function"]["type"].is_null());
         assert_eq!(sent["messages"][0]["content"], "hi");
+        assert_eq!(sent["max_tokens"], 2000); // never the model's biggest
     }
 
     #[test]

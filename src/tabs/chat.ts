@@ -8,6 +8,15 @@ let log: HTMLElement; // the list of lines
 let input: HTMLInputElement; // the typing field
 let answer: HTMLElement | null = null; // the answer line being written (null = none)
 
+let started = 0; // when the typed request was sent (0 = not timing)
+
+// Write under the answer how long it took.
+function took(): void {
+  if (!started) return; // a spoken request: its start is not seen here
+  add("time", ((performance.now() - started) / 1000).toFixed(1) + " s"); // seconds since Enter
+  started = 0; // once per request
+}
+
 // Add one line. "kind" picks its colour: me, bot, tool or bad.
 function add(kind: string, text: string): HTMLElement {
   const line = document.createElement("div"); // the line
@@ -24,11 +33,13 @@ async function send(): Promise<void> {
   const text = input.value.trim(); // what was typed
   if (!text) return; // no empty requests
   input.value = ""; // ready for the next one
+  const before = started; // a request may still be running
+  started = performance.now(); // the clock starts at Enter
   answer = null; // a new answer starts
   add("me", text); // show it
   await invoke("focus_last_app").catch(() => {}); // give the app you were in the keyboard back, so "press 5" finds it
   await new Promise((done) => setTimeout(done, 250)); // let it take it
-  askEngine(text).catch((error) => add("bad", String(error))); // for example: still busy
+  askEngine(text).catch((error) => { add("bad", String(error)); started = before; }); // for example: still busy, so the running one keeps its clock
 }
 
 // Build the page (once).
@@ -54,10 +65,12 @@ function build(): HTMLElement {
       answer = null; // words after a tool start a new line
     } else if (event.kind === "error") { // something went wrong
       add("bad", event.message); // show the real text
+      took(); // a failure took time too
       answer = null; // no answer is being written
     } else { // done
       if (!answer && event.text) add("bot", event.text); // an answer that never streamed
       answer = null; // ready for the next
+      took(); // the time, under the answer
     }
   });
   return page; // tabs.ts puts it in the island
