@@ -1,8 +1,8 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, watch_place, and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
-use crate::skypatch::{Movement, Picture}; // comparing pictures of the screen
+use crate::skypatch::{Click, Movement, Picture, Watch}; // comparing pictures of the screen
 use crate::skyguard::{KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, signature, within, Focus, Rect, EVERYTHING, LATE, STALE};
 use crate::skyguard::Signature; // a step's fingerprint
 use crate::skyplan::{mutates, uses_reference}; // what kind of step it is
@@ -536,6 +536,62 @@ pub struct Watched {
     pub ordinary: bool,                     // a mistake here would cost nothing
     pub background: bool,                   // the step goes to a window that is not in front
     pub clicked: Option<(i64, i64, u64)>,   // our own click that put the keys there, and when
+    pub tried: bool,                        // it was watched already: only once for each step
+    pub control: Option<Rect>,              // the control's box, if the app names one
+}
+
+// Watch the place for a moment, to tell a game or a video from a change such as a notification. Nothing is sent meanwhile.
+// True: it never stands still, and "place" now says which parts can still be compared. "placed" is our last click and when.
+pub fn watch_place(place: &mut Watched, step: &Value, area: Option<&KeyArea>, placed: Option<(i64, i64, u64)>, check: &mut dyn FnMut(bool) -> Result<(), &'static str>, desk: &mut impl Controls) -> Result<bool, &'static str> {
+    if place.tried {
+        return Ok(false);
+    }
+    place.tried = true;
+    let click_at = |x: f64, y: f64| Movement::new(Some(Click { x, y, longest: None }), (x, y), None, None);
+    let at = step["x"].as_f64().zip(step["y"].as_f64()); // where the step points, if it does
+    let mut movement = match (keys(step), area) {
+        // A click: watch around the pointer.
+        (false, _) => {
+            let Some((x, y)) = at else { return Ok(false) };
+            Movement::new(Some(Click { x, y, longest: None }), (x, y), None, place.control)
+        }
+        // Keys for a known box: watch the box.
+        (true, Some(&KeyArea::Field(Some(field)))) => Movement::new(None, at.unwrap_or_default(), Some(field), Some(field)),
+        // A whole window says too little about where keys go. If we just clicked in it, they go there.
+        (true, area) => {
+            let whole = match area {
+                Some(&KeyArea::Window(window)) => window,
+                Some(KeyArea::Screen) => EVERYTHING,
+                _ => return Ok(false),
+            };
+            let Some(mine) = placed.filter(|&(x, y, _)| contains(whole, x as f64, y as f64)) else { return Ok(false) };
+            place.clicked = Some(mine);
+            click_at(mine.0 as f64, mine.1 as f64)
+        }
+    };
+    for looks in 0.. {
+        if looks > 0 {
+            desk.wait(100);
+        }
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        check(false)?;
+        let frame = desk.read();
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        let Some(picture) = frame.and_then(|frame| desk.picture(frame)) else { break };
+        match movement.add(picture) {
+            Watch::More => {}
+            Watch::Rested => break, // it came to rest, or nothing can be said
+            Watch::Lively { itself } => {
+                place.movement = Some((movement, itself));
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 // Whether a step can go ahead on a place that never stands still. None: looking again cannot help.
@@ -700,7 +756,6 @@ pub fn focused_in(desk: &mut impl Desk, before: &Hands) -> Option<Seen> {
 
 #[cfg(test)]
 mod tests {
-    use crate::skypatch::Click; // a click for the watched place
     use super::*; // everything above
     use serde_json::json; // makes a window name
 
@@ -789,7 +844,8 @@ mod tests {
         fn matches(&mut self, _: &Item) -> bool { self.clicks == 0 } // "changed" once clicked
         fn window_now(&mut self) -> Option<Value> { Some(json!("w")) }
         fn approve(&mut self, _: &Question) -> Option<Allowed> { (self.slow == 0).then_some(Allowed { clicks: 1, strokes: 0 }) } // "no" when slow
-        fn read(&mut self) -> Option<u64> { Some(3) }
+        // Picture 3 every time, or two that take turns, like a video.
+        fn read(&mut self) -> Option<u64> { Some(if self.warm == Some(false) { 1 + self.time / 100 % 2 } else { 3 }) }
         fn list_named(&mut self) -> Vec<Item> { vec![save()] }
         fn list(&mut self, _: bool) -> Vec<Item> { vec![save()] }
         fn close(&mut self) { self.time = 999; } // kept for the test
@@ -836,6 +892,28 @@ mod tests {
         assert_eq!(ask(&place, 2, None, &mut fake(vec![], 0, 1)), Ok(None)); // somebody did something
         place.movement = None;
         assert_eq!(ask(&place, 2, None, &mut desk), Ok(Some(false))); // never watched
+    }
+
+    #[test]
+    fn watches_a_busy_place_once() {
+        let click = json!({"action": "click", "x": 500, "y": 500});
+        let mut check = |_: bool| Ok(());
+        let mut video = fake(vec![], 0, 0);
+        video.warm = Some(false); // the pictures take turns
+        let mut place = Watched::default();
+        assert_eq!(watch_place(&mut place, &click, None, None, &mut check, &mut video), Ok(true));
+        assert!(place.movement.is_some());
+        assert_eq!(watch_place(&mut place, &click, None, None, &mut check, &mut video), Ok(false)); // once only
+        // A still screen is not a video.
+        assert_eq!(watch_place(&mut Watched::default(), &click, None, None, &mut check, &mut fake(vec![], 0, 0)), Ok(false));
+        // Keys into a whole window count only where we clicked ourselves.
+        let typing = json!({"action": "type"});
+        let window = KeyArea::Window(EVERYTHING);
+        let mut place = Watched::default();
+        assert_eq!(watch_place(&mut place, &typing, Some(&window), None, &mut check, &mut video), Ok(false));
+        let mut place = Watched::default();
+        assert_eq!(watch_place(&mut place, &typing, Some(&window), Some((500, 500, 1)), &mut check, &mut video), Ok(true));
+        assert!(place.clicked.is_some());
     }
 
     #[test]
