@@ -113,7 +113,10 @@ pub fn step<D: Desk>(
         }
         other => {
             if let Before::Send(mut ready) = other {
-                guard.recheck(&mut ready, step, None, check, desk)?;
+                // Opensky takes this last picture check only before a mouse click: a blinking cursor would fail a key press.
+                if action.contains("click") {
+                    guard.recheck(&mut ready, step, None, check, desk)?;
+                }
                 target = ready.target;
             }
             let stays = guard.stays(desk); // a click of theirs while typing stops it
@@ -121,8 +124,13 @@ pub fn step<D: Desk>(
             (sent.clicks, sent.strokes) = (hands.clicks, hands.strokes);
             sent.own_clicks = u64::from(action.contains("click")); // Windows counts a double click once
             check(false)?; // the last look before the input
+            // Keys go to whatever is in front, so it must still be the same window, also between typed parts.
+            let front = if matches!(action.as_str(), "type" | "press") { desk.in_front() } else { None };
             deliver(step, screen, input, &mut || {
                 check(false)?;
+                if front.is_some() && crate::skycontrols::in_front() != front {
+                    return Err(crate::skyguard::STALE);
+                }
                 stays.check(desk)
             })?;
             sent.at = Some(desk.now());

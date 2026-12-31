@@ -138,4 +138,50 @@ mod tests {
         println!("sent: {:?}", input.0);
         assert!(no.is_err());
     }
+
+    // Live check: a sum on Calculator, no mouse: cargo test skyconnect::tests::sum -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn sum_in_calculator() {
+        let _ = std::process::Command::new("calc.exe").spawn();
+        std::thread::sleep(Duration::from_secs(4));
+        for name in ["Clear", "Seven", "Multiply by", "Eight", "Equals"] {
+            let mut input = Fake::default();
+            let result = job(name, Box::new(|_, _| true), &mut input, || false);
+            println!("RESULT {name}: {result:?} sent {:?}", input.0);
+        }
+    }
+
+    // Is Chrome still the window in front? Nothing is typed anywhere else.
+    fn in_chrome() -> bool {
+        crate::skycontrols::front_app().is_some_and(|app| app.eq_ignore_ascii_case("chrome.exe"))
+    }
+
+    // Live check with REAL keys into a Chrome window in front: cargo test skyconnect::tests::website -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn website_in_chrome() {
+        unsafe { crate::screencontrols::start() }.expect("Windows automation");
+        assert!(in_chrome(), "nothing typed, in front: {:?} {}", crate::skycontrols::front_app(), unsafe { front() }.2);
+        let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN) as f64, GetSystemMetrics(SM_CYSCREEN) as f64) };
+        let screen = Rect { x: 0.0, y: 0.0, w, h };
+        let host = Host { ask: Box::new(|words, _| { println!("ASKED {words}"); true }), island: Box::new(|| None), secret: Box::new(crate::skyreal::may_be_password) };
+        let mut desk = RealControls::new(crate::skydesk::real(screen, Default::default()), screen, host);
+        let mut guard = Guard::default();
+        let steps = [json!({"action": "press", "text": "ctrl+l"}), json!({"action": "type", "text": "example.com"}), json!({"action": "press", "text": "enter"})];
+        for (i, step) in steps.iter().enumerate() {
+            let frame = desk.read().expect("a picture");
+            guard.saw(frame, None, &mut desk);
+            guard.observe(Some(frame), false, false, &mut desk);
+            let mut check = |_: bool| if in_chrome() { Ok(()) } else { Err(STOPPED) };
+            let result = crate::skysend::step(&mut guard, &mut desk, &mut RealInput, screen, step, steps.get(i + 1), Review::All, &mut check);
+            println!("RESULT {step}: {result:?}");
+            if result.is_err() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        std::thread::sleep(Duration::from_secs(3));
+        println!("RESULT title: {}", unsafe { front() }.2);
+    }
 }
