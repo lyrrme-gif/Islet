@@ -1986,6 +1986,33 @@ pub fn focused_in(desk: &mut impl Desk, before: &Hands) -> Option<Seen> {
     Some(at)
 }
 
+impl Guard {
+    // All of "after" in one call: rest, arrival, takeover, verdict. Returns the words for the model ("" = nothing to say).
+    #[allow(clippy::too_many_arguments)] // the four parts need all of these
+    pub fn after(
+        &mut self,
+        step: &Value,                                    // the step that was just sent
+        more: Option<&Value>,                            // the step meant to follow it
+        sent: &Sent,                                     // how the input went out
+        check: &mut dyn FnMut() -> Result<(), &'static str>, // has the person taken over?
+        still: Option<&mut dyn FnMut() -> Still>,        // the last quiet check, where there is one
+        target: Option<&Item>,                           // the control the step was on
+        one_step: bool,                                  // the model can only send one step at a time
+        desk: &mut impl Controls,                        // the screen and the system
+    ) -> Result<String, &'static str> {
+        // Wait for the screen to come to rest; without that there is nothing to judge.
+        let Some(seen) = self.settle_after(step, more, sent, check, desk)? else {
+            return Ok(String::new()); // the step changes nothing, or there was no picture to compare with
+        };
+        // Did the input arrive?
+        let mut arrival = self.arrival(step, more, sent, &seen, target, still, desk)?;
+        // Did the person take over meanwhile? (this can change what "arrival" says)
+        let takeover = self.takeover(step, more, sent, &seen, &mut arrival, target, desk)?;
+        // Put it into words and keep what the next step needs.
+        self.verdict(step, more, sent, &seen, &arrival, &takeover, target, one_step, desk)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*; // everything above
@@ -2149,6 +2176,20 @@ mod tests {
         // They clicked too: they moved on, so that click is not asked for again.
         let (got, _) = run(1);
         assert!(got.lost && !got.pressed && !got.anew);
+    }
+
+    #[test]
+    fn after_runs_all_four_parts() {
+        let mut guard = Guard::default(); // a fresh guard
+        let mut desk = fake(vec![], 0, 0); // nobody touches anything
+        guard.observation = Some(Observation { frame: 3, map: vec![], listed: true, exact: false, focus: seen("a", false, 0), hands: None, app: None }); // what was seen before
+        let sent = Sent { arrived: true, clicks: Some(0), strokes: Some(0), ..Sent::default() }; // the click got there
+        // Waiting changes nothing on the screen, so there are no words.
+        let wait = json!({"action": "wait"});
+        assert_eq!(guard.after(&wait, None, &sent, &mut || Ok(()), None, None, false, &mut desk).unwrap(), "");
+        // A click that changed nothing is reported as unconfirmed.
+        let click = json!({"action": "click", "x": 500, "y": 500});
+        assert_eq!(guard.after(&click, None, &sent, &mut || Ok(()), None, None, false, &mut desk).unwrap(), UNCERTAIN_CLICK);
     }
 
     #[test]
