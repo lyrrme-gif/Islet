@@ -22,7 +22,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/coach.js | 54 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/codex.js | 759 | TO PORT |
 | app/commands.js | 641 | DONE (skycommands.rs + skyplan.rs; not used by the engine yet; client reference support is a true / false input) |
-| app/complete.js | 20 | TO PORT |
+| app/complete.js | 20 | DONE (skycomplete.rs, with its test; not used by the engine yet) |
 | app/connections.js | 335 | TO PORT |
 | app/connector.js | 200 | TO PORT |
 | app/controls/answer.js | 145 | TO PORT |
@@ -34,7 +34,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/controls/linux.js | 447 | SKIP (not Windows) |
 | app/controls/mac.js | 553 | SKIP (not Windows) |
 | app/controls/map.js | 227 | TO PORT |
-| app/controls/numbers.js | 237 | TO PORT |
+| app/controls/numbers.js | 237 | IN PROGRESS: command reading and kept numbers (skynumbers.rs); badge layout and running a choice left (need map.js and guard.js) |
 | app/controls/outcome.js | 319 | TO PORT |
 | app/controls/platform.js | 226 | TO PORT |
 | app/controls/question.js | 197 | TO PORT |
