@@ -1,0 +1,48 @@
+// guard.ts: THE ALLOW + STOP CARD. Before Islet presses something in another app, Rust (guard.rs) asks here. Only a mouse click on Allow says yes; Stop says no and ends the whole request.
+import { invoke } from "@tauri-apps/api/core"; // call Rust
+import { listen } from "@tauri-apps/api/event"; // hear Rust
+import { registerActivity, showActivity, endActivity, heldPill } from "../activities"; // the pop-up system
+import { cancelEngine } from "../engine"; // stop the request
+
+const box = document.createElement("div"); // the card
+box.id = "guard-popup"; // for guard.css
+box.innerHTML = `<span></span><button class="yes">Allow</button><button class="no">Stop</button>`; // the question and the two buttons
+const words = box.querySelector("span")!; // where the question goes
+let asked = 0; // the number of the question showing (0 = none)
+
+const waitingPill = heldPill("Allow?"); // shown beside an answer while the card waits
+// priority 60: above everything. waits: true = never dropped. ms null = stays until answered.
+registerActivity({ id: "guard", priority: 60, waits: true, held: () => waitingPill, ms: null, element: box, size: () => ({ width: 380, height: 46 }) });
+
+// Answer the question and take the card away.
+function answer(allow: boolean): void {
+  if (asked) invoke("guard_answer", { id: asked, allow }).catch(() => {}); // tell Rust
+  if (!allow) cancelEngine().catch(() => {}); // Stop also ends the request
+  asked = 0; // no question now
+  endActivity("guard"); // hide
+}
+for (const [name, allow] of [["yes", true], ["no", false]] as const) {
+  const button = box.querySelector<HTMLElement>("." + name)!; // the button
+  button.addEventListener("pointerdown", (e) => e.stopPropagation()); // a press must not open the island
+  button.addEventListener("click", (e) => { e.stopPropagation(); if (e.isTrusted) answer(allow); }); // only a real click counts
+}
+
+// Put a question on the card and show it.
+function show(id: number, text: string, danger: boolean): void {
+  asked = id; // which question
+  words.textContent = text; // plain text only: the words come from another app
+  words.title = text; // the whole of a long question
+  box.classList.toggle("danger", danger); // red for pay, delete, send, run
+  showActivity("guard", null);
+}
+
+// main.ts calls this once.
+export function initGuard(): void {
+  listen<{ id: number; text: string; danger: boolean }>("guard-ask", (e) => show(e.payload.id, e.payload.text, e.payload.danger)).catch(() => {}); // a question
+  listen<{ id: number }>("guard-end", (e) => { if (e.payload.id === asked) { asked = 0; endActivity("guard"); } }).catch(() => {}); // answered or too late
+}
+
+// Console test: notch.guard("Press Delete in Notepad?", true) shows the card (nothing is pressed).
+export function testGuard(text = "Press Send in Discord?", danger = false): void {
+  show(0, text, danger);
+}

@@ -44,6 +44,7 @@ import { initWifi, showWifi } from "./popups/wifi";
 // Bring in the to-do reminder: initTodoReminder watches the due times; testTodoReminder is for the console.
 import { initTodoReminder, testTodoReminder } from "./popups/todoreminder";
 // Bring in the alert pop-ups.
+import { initGuard, testGuard } from "./popups/guard"; // the Allow + Stop card
 import { initAlerts, testAlert } from "./popups/alerts";
 // Bring in the desktop widgets' switches.
 import { initDesktopWidgets } from "./desktop/boot";
@@ -297,6 +298,7 @@ initWifi();
 // Start the to-do reminder: from now on a to-do reaching its due time shows on the island.
 initTodoReminder();
 // Start the alert pop-ups (prayers, events, rain, PC, battery).
+initGuard(); // the Allow + Stop card listens for questions
 initAlerts();
 // Open the desktop widgets that are switched on.
 initDesktopWidgets();
@@ -366,6 +368,7 @@ window.addEventListener("keydown", (event) => {
 (window as unknown as { notch: Record<string, unknown> }).notch.wifi = showWifi;
 // Console test for the to-do reminder: notch.todoReminder("Call mum").
 (window as unknown as { notch: Record<string, unknown> }).notch.todoReminder = testTodoReminder;
+(window as unknown as { notch: Record<string, unknown> }).notch.guard = testGuard; // console test of the Allow + Stop card
 // Console test: notch.alert("prayer"), "event", "rain", "pc" or "battery".
 (window as unknown as { notch: Record<string, unknown> }).notch.alert = testAlert;
 // Console test: notch.intro() plays the startup animation again.

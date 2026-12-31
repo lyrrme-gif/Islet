@@ -297,7 +297,10 @@ fn run_turn(app: &AppHandle, turn: u64, provider: &str, model: &str, off_tools: 
         used_tools = true;
         for call in &reply.calls {
             // Over the limit: do not run, but still answer the call.
-            let outcome = if off_tools.contains(&call.name) {
+            let outcome = if stopped() {
+                // The user pressed Stop: nothing more runs.
+                Outcome { ok: false, text: "Stopped by the user.".to_string() }
+            } else if off_tools.contains(&call.name) {
                 // It may still remember the tool from before the switch was turned off.
                 Outcome { ok: false, text: "That is turned off in Settings.".to_string() }
             } else if calls_used >= MAX_CALLS {
@@ -311,6 +314,11 @@ fn run_turn(app: &AppHandle, turn: u64, provider: &str, model: &str, off_tools: 
     }
     // The model kept asking for tools: stop, and say so.
     finish(app, turn, "That took too many steps, so I stopped.".to_string(), false, true, base);
+}
+
+// Did the user press stop? (guard.rs stops waiting then.)
+pub fn stopped() -> bool {
+    CANCEL.load(Ordering::SeqCst)
 }
 
 // The page presses stop: the running answer ends as soon as it sees the flag.
