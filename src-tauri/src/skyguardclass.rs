@@ -1,9 +1,9 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, watch_place, watch_click, still_same, painted, hover_same, look_again, ready, same_control, recheck, came_forward, rest_hover, and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, watch_place, watch_click, still_same, painted, hover_same, look_again, ready, same_control, recheck, came_forward, rest_hover, settle_after (first part of after), and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
-use crate::skypatch::{patch_matches, Click, Movement, Picture, Watch}; // comparing pictures of the screen
-use crate::skyguard::{center_button, NEEDS_FOCUS, as_click, key_area, KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, same_window, signature, still, within, Focus, Rect, EVERYTHING, LATE, STALE};
+use crate::skypatch::{left_text, patch_matches, Click, Movement, Picture, Watch}; // comparing pictures of the screen
+use crate::skyguard::{center_button, NEEDS_FOCUS, as_click, key_area, KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, same_window, signature, still, within, tiny, Focus, Rect, EVERYTHING, LATE, STALE};
 use crate::skyguard::Signature; // a step's fingerprint
 use crate::skyplan::{mutates, uses_reference}; // what kind of step it is
 use crate::skymap::{find_label, hints, hit, point_target, pressable, Item}; // the controls on screen
@@ -83,6 +83,10 @@ pub trait Controls: Desk {
     fn show_label(&mut self, text: &str, at: (i64, i64), dot: (i64, i64)); // draw a label on the screen
     fn window_now(&mut self) -> Option<Value>;   // read the controls, then name the window they are in
     fn approve(&mut self, question: &Question) -> Option<Allowed>; // show the Allow card; None means no
+    fn longest(&self) -> Option<f64>;            // the longest side of the real screen, if known
+    // Did the content scroll the way asked? None: it changed a lot, but nobody can tell how far.
+    fn scroll_changed(&mut self, before: u64, after: u64, dy: f64) -> Option<bool>;
+    fn at_app(&mut self) -> Option<bool>;        // after "open": is the wanted app in front? None: nobody can tell
     // Press a control without the pointer. Just before sending, and while waiting for the app, call "check" and make sure
     // "watch" (if given) still holds. An Err means: stop waiting, close the reader and hand the error back.
     fn press(&mut self, item: &Item, watch: Option<&ClickWatch>, check: &mut dyn FnMut(bool) -> Result<(), &'static str>) -> Result<Press, &'static str>;
@@ -200,6 +204,7 @@ pub struct Guard {
     placed: Option<(i64, i64, u64)>, // our last click: where and when
     aimed: Option<Seen>,           // who had the keyboard at the last look
     redrawn: Option<Redrawn>,      // set when a step stopped on a changed picture
+    unfinished: bool,              // keys that were meant to follow are still missing
 }
 
 impl Guard {
@@ -1105,6 +1110,276 @@ impl Guard {
     }
 }
 
+// What the sending part says about the input it just sent.
+#[derive(Default)]
+pub struct Sent {
+    pub arrived: bool,          // the pointer got where it was aimed
+    pub handed: bool,           // the app took the press itself, without the pointer
+    pub settle: bool,           // wait for the screen to come to rest
+    pub at: Option<u64>,        // when the input went out, in ms
+    pub window: Option<String>, // "open": the window in front before it
+    pub there: bool,            // "open": the app was in front already
+    pub scroll: bool,           // the scroll can be measured
+}
+
+// What was seen after an input. The verdict (not ported yet) is read from this.
+pub struct After {
+    pub earlier: u64,                  // the picture from before the input
+    pub frame: u64,                    // the newest picture
+    pub previous: Option<u64>,         // the one before it, if the loop ran
+    pub hands: Hands,                  // what the person had done just before the newest picture
+    pub at: Option<Seen>,              // who has the keyboard now, if the loop ran
+    pub same: bool,                    // nothing that matters changed
+    pub at_first: bool,                // nothing had changed before the loop
+    pub scrolled: Option<bool>,        // None: it changed, but nobody can tell how far
+    pub quiet: u32,                    // how many looks in a row stood still
+    pub waiting: bool,                 // "open": the app is still not there
+    pub done: u64,                     // when the input went out
+    pub placed: Option<(i64, i64, u64)>, // the click before this input
+}
+
+// What "nothing changed" means for one step.
+struct Proofs<'a> {
+    step: &'a Value,     // what was sent
+    earlier: u64,        // the picture from before
+    scrolling: bool,     // a scroll that can be measured
+    field: Option<Rect>, // the box that was typed into
+}
+
+impl Proofs<'_> {
+    // Does this picture still look as before? Also notes how a scroll went.
+    fn unchanged(&self, frame: u64, scrolled: &mut Option<bool>, desk: &mut impl Controls) -> bool {
+        *scrolled = Some(false);
+        if self.scrolling && frame != self.earlier {
+            *scrolled = desk.scroll_changed(self.earlier, frame, self.step["dy"].as_f64().unwrap_or(0.0));
+        }
+        if frame == self.earlier || (self.scrolling && *scrolled != Some(true)) {
+            return true;
+        }
+        let click = click_of(self.step); // only for clicks with a place
+        if click.is_some() && alike(desk, self.earlier, frame, click, None, None) {
+            return true;
+        }
+        let text = self.step["text"].as_str().unwrap_or("");
+        match self.field {
+            Some(field) => !match (desk.picture(self.earlier), desk.picture(frame)) {
+                (Some(a), Some(b)) => left_text(a, b, field, text),
+                _ => false,
+            },
+            None => false,
+        }
+    }
+}
+
+// Do two pictures, given by number, look the same there? A missing picture proves nothing.
+fn alike(desk: &impl Controls, old: u64, now: u64, click: Option<Click>, area: Option<Rect>, except: Option<Click>) -> bool {
+    match (desk.picture(old), desk.picture(now)) {
+        (Some(a), Some(b)) => patch_matches(a, b, click, area, except),
+        _ => false,
+    }
+}
+
+// One look after the input. "check" sees whether the person took over.
+fn next_look(check: &mut dyn FnMut() -> Result<(), &'static str>, desk: &mut impl Controls) -> Result<(u64, Hands), &'static str> {
+    check()?;
+    if desk.stopped() {
+        return Err(STOPPED);
+    }
+    let hands = desk.hands();
+    let frame = desk.read();
+    if desk.stopped() {
+        return Err(STOPPED);
+    }
+    check()?;
+    if desk.stopped() {
+        return Err(STOPPED);
+    }
+    Ok((frame.ok_or("No current screen. Paused.")?, hands))
+}
+
+impl Guard {
+    // First part of "after": look until what the input did has come to rest. This sends nothing.
+    // None: the step changes nothing, or there was nothing to compare with. It waits, so call it off the main thread.
+    pub fn settle_after(
+        &mut self,
+        step: &Value,
+        more: Option<&Value>,
+        sent: &Sent,
+        check: &mut dyn FnMut() -> Result<(), &'static str>,
+        desk: &mut impl Controls,
+    ) -> Result<Option<After>, &'static str> {
+        if !mutates(step) {
+            return Ok(None);
+        }
+        self.newest = None;
+        self.unfinished = false;
+        let done = sent.at.unwrap_or_else(|| desk.now());
+        let placed = self.placed.take();
+        let action = step["action"].as_str().unwrap_or("");
+        let click = action.contains("click");
+        // A click or an opened app chooses where the next keys go.
+        if click || action == "open" {
+            self.unplaced = false;
+        }
+        // Any other input can send the words or open another conversation.
+        if action != "type" && action != "scroll" {
+            self.typed = None;
+        }
+        let earlier = self.hover_frame(step).or(self.observation.as_ref().map(|o| o.frame));
+        self.hovered = None;
+        let (Some(before), Some(earlier)) = (self.observation.as_ref().map(|o| o.focus.clone()), earlier) else {
+            return Ok(None);
+        };
+        let local = click && step["x"].as_f64().is_some() && step["y"].as_f64().is_some();
+        // A button can light up under the mouse, which says nothing about what it did.
+        let button = click_of(step).map(|c| Click { longest: desk.longest(), ..c });
+        let scrolling = action == "scroll" && sent.scroll;
+        // The box that was typed into, as far as it is in its window.
+        let mut field = None;
+        if action == "type" {
+            if let Some(aimed) = &self.aimed {
+                if let Some((_, spot)) = &aimed.focus.field {
+                    let frame = aimed.focus.frame.unwrap_or(EVERYTHING);
+                    field = overlap(Some(*spot), Some(frame));
+                    // The text goes on from a cursor, so look for it in the whole window.
+                    if field.is_some() && tiny(field) {
+                        field = overlap(Some(frame), Some(EVERYTHING));
+                    }
+                }
+            }
+        }
+        let proofs = Proofs { step, earlier, scrolling, field };
+        let mut scrolled = Some(false);
+        let (mut frame, mut hands) = next_look(check, desk)?;
+        let mut same = proofs.unchanged(frame, &mut scrolled, desk);
+        // If pictures are late, the first one can still be from before.
+        let mut looks = if desk.lag() > 0 { 2 } else { 1 };
+        while same && looks > 0 {
+            looks -= 1;
+            desk.wait(120);
+            (frame, hands) = next_look(check, desk)?;
+            same = proofs.unchanged(frame, &mut scrolled, desk);
+        }
+        let at_first = same;
+        // A click can fade something in, an app draws itself bit by bit. Let it finish, but not for ever.
+        let opening = action == "open";
+        let following = more.filter(|m| m["action"].as_str().is_some_and(|a| !a.is_empty()));
+        // Only the control that gets the next keys matters to them.
+        let narrow = following.map_or(action == "type", keys);
+        // Is a change still moving worth waiting for?
+        let compared = following.map_or(action != "scroll", needs_review);
+        // With nothing left to do, the AI looks next.
+        let looking = more.is_none() && (action == "press" || click);
+        // A tab can sit still above the old page for a while, so it gets the full wait.
+        let switching = looking
+            && action == "click"
+            && self
+                .observation
+                .as_ref()
+                .and_then(|o| hit(&o.map, step["x"].as_f64()?, step["y"].as_f64()?))
+                .is_some_and(|i| i.control["role"] == "tab" && i.control["state"] == false);
+        // Keys can take a moment to show. Where nobody counts clicks, a late change could be the person's.
+        let late = same
+            && following.is_some()
+            && (action == "press" || action == "type")
+            && field.is_none()
+            && desk.hands().clicks.is_some();
+        let (mut at, mut previous) = (None::<Seen>, None);
+        let (mut waiting, mut quiet) = (false, 0u32);
+        let worth = looking
+            || scrolling
+            || field.is_some()
+            || if local { sent.arrived || !same } else { opening || late || (!same && compared) };
+        if sent.settle && worth {
+            let before = if opening { before } else { None };
+            // An app can take seconds to open the first time, and what follows is for it.
+            let patience = if following.is_some() && !sent.there { 3000 } else { 0 };
+            let (rounds, limit) = if opening {
+                (if patience > 0 { 45 } else { 10 }, 2000)
+            } else if local {
+                (6, 1200)
+            } else if looking {
+                (5, 1000)
+            } else if late {
+                (7, 900)
+            } else {
+                (4, 800)
+            };
+            let until = desk.now() + limit;
+            if desk.stopped() {
+                return Err(STOPPED);
+            }
+            at = desk.ask();
+            let mut moved = looking && !alike(desk, earlier, frame, None, None, None) /* did it change at all? */;
+            for i in 0..rounds {
+                // Until something shows, a slow computer gets more time in each round.
+                let nothing = if looking { !moved } else { same || waiting };
+                let pause = 100 + if nothing { desk.lag() } else { 0 };
+                desk.wait(pause);
+                if desk.stopped() {
+                    return Err(STOPPED);
+                }
+                let (last, from) = (frame, at.clone());
+                previous = Some(last);
+                (frame, hands) = next_look(check, desk)?;
+                at = desk.ask();
+                if desk.stopped() {
+                    return Err(STOPPED);
+                }
+                // A pane can bounce back and a field can reject a value, so there only the newest view counts.
+                if scrolling || field.is_some() {
+                    if frame != last {
+                        same = proofs.unchanged(frame, &mut scrolled, desk);
+                    }
+                } else {
+                    same = same && proofs.unchanged(frame, &mut scrolled, desk);
+                }
+                // A button that lit up under the pointer and went dark again isn't a change.
+                moved = looking && !alike(desk, earlier, frame, None, None, None) /* did it change at all? */;
+                // "open": is the app still on its way?
+                let behind = match &sent.window {
+                    Some(old) => desk.in_front().is_none_or(|front| front == *old),
+                    None => matches!((&before, &at), (Some(a), Some(b)) if same_window(&a.focus, &b.focus)),
+                };
+                waiting = opening && ((!sent.there && behind) || desk.at_app() == Some(false));
+                // Its window can be in front before anything is drawn in it. Only that part of the screen tells.
+                let early = opening && patience > 0 && (waiting || {
+                    let window = at.as_ref().and_then(|a| a.focus.frame);
+                    let area = overlap(window, Some(EVERYTHING));
+                    if window.is_some() && area.is_none() { same } else { alike(desk, earlier, frame, None, area, None) }
+                });
+                let area = key_area(from.as_ref().map(|s| &s.focus), at.as_ref().map(|s| &s.focus), false);
+                let calm = !matches!(area, KeyArea::Elsewhere)
+                    && from.is_some() == at.is_some()
+                    && (frame == last
+                        || (alike(desk, last, frame, None, rect_of(Some(&area).filter(|_| narrow)), None)
+                            && (!local || alike(desk, last, frame, click_of(step), None, None))));
+                quiet = if calm { quiet + 1 } else { 0 };
+                let ended = if looking {
+                    moved || i > 2
+                } else {
+                    !early && ((!same && !waiting) || i > if opening || late { 4 } else { 1 })
+                };
+                // A button can light up long before what it does shows.
+                let lit = desk.lag() > 0 && local && moved && quiet < 4 && alike(desk, earlier, frame, None, None, button);
+                if !switching && ended && quiet >= if opening || looking { 2 } else { 1 } && !lit {
+                    break;
+                }
+                if desk.now() >= until + if early { patience } else { 0 } {
+                    break;
+                }
+            }
+        }
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        if opening && desk.at_app() == Some(false) {
+            same = true;
+        }
+        Ok(Some(After { earlier, frame, previous, hands, at, same, at_first, scrolled, quiet, waiting, done, placed }))
+    }
+}
+
 // Our own bar hides before each step, but can still be in a picture for a moment. Could that be why this place looks different?
 pub fn under_bar(step: &Value, area: Option<Rect>, desk: &mut impl Controls) -> bool {
     let Some(bar) = desk.bar_was() else { return false };
@@ -1454,6 +1729,9 @@ mod tests {
 
     // The control calls, faked: one "Save" button.
     impl Controls for Fake {
+        fn longest(&self) -> Option<f64> { None }
+        fn scroll_changed(&mut self, _: u64, _: u64, _: f64) -> Option<bool> { Some(false) }
+        fn at_app(&mut self) -> Option<bool> { None }
         fn pressed(&mut self, _: u64) -> bool { false }
         fn put_back(&mut self, _: (f64, f64)) -> bool { false }
         fn in_front(&mut self) -> Option<String> { Some("w".into()) }
@@ -1489,6 +1767,25 @@ mod tests {
         fn still_as_was(&mut self) -> bool { self.clicks == 1 } // "unchanged" in one test
         fn show_label(&mut self, _: &str, _: (i64, i64), dot: (i64, i64)) { self.time = (dot.0 * 1000 + dot.1) as u64; } // kept for the test
     }
+    // A click in the middle, sent after the picture "old". Picture 3 is what shows from then on.
+    fn settled(old: u64, settle: bool) -> After {
+        let mut guard = Guard::default();
+        guard.observation = Some(Observation { frame: old, map: vec![], listed: true, exact: false, focus: None, hands: None, app: None });
+        let sent = Sent { settle, ..Sent::default() };
+        let step = json!({"action": "click", "x": 500, "y": 500});
+        guard.settle_after(&step, None, &sent, &mut || Ok(()), &mut fake(vec![], 0, 0)).unwrap().unwrap()
+    }
+
+    #[test]
+    fn looks_until_the_screen_rests() {
+        let changed = settled(1, true);
+        assert_eq!((changed.same, changed.at_first, changed.quiet, changed.previous), (false, false, 4, Some(3))); // the change is only near the pointer, so it looks four times
+        let unchanged = settled(3, false);
+        assert_eq!((unchanged.same, unchanged.at_first, unchanged.previous), (true, true, None));
+        let look = json!({"action": "wait"});
+        assert!(Guard::default().settle_after(&look, None, &Sent::default(), &mut || Ok(()), &mut fake(vec![], 0, 0)).unwrap().is_none());
+    }
+
     // Run the question part for one step on the fake desktop.
     fn ask_about(step: Value, mode: Review, slow: u64, changed: bool) -> Result<Option<Passed>, &'static str> {
         let mut check = |after: bool| if after && changed { Err(STALE) } else { Ok(()) };
