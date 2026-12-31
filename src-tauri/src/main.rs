@@ -159,6 +159,7 @@ mod skyconnect; // presses one button through the safety check
 mod skyloop; // rules of the look, ask, act loop (ported from Opensky)
 mod skyview; // whole screen or close-up for the model (ported from Opensky)
 mod skyagent; // the look, ask, act loop (ported from Opensky)
+mod skyask; // asks the model for its next step, with pictures
 mod fastpath;
 // Summarize what the PC is playing.
 mod listen;
