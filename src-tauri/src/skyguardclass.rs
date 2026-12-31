@@ -14,7 +14,7 @@ use serde_json::Value; // a window's name arrives as JSON
 // Said when a step has to wait for a fresh picture, or is one that already did nothing.
 const WAITING: &str = "Paused - Waiting for a new screen.";
 const NO_EFFECT: &str = "Paused - That action had no visible effect.";
-const STOPPED: &str = "Stopped.";
+pub(crate) const STOPPED: &str = "Stopped.";
 const CANCELLED: &str = "Action cancelled";
 const UNCONFIRMED: &str = "Paused - Could not confirm this button. No second click was sent.";
 
