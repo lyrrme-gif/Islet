@@ -1,5 +1,5 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
 use crate::skyguard::{contains, keys_at, mostly, overlap, place, within, Focus, Rect, EVERYTHING, LATE}; // places on the screen
@@ -38,6 +38,9 @@ struct Typed {
 pub struct Guard {
     typed: Option<Typed>, // the last words typed
     typed_before: bool,   // something was typed already
+    newest: Option<u64>,  // the last picture taken, by its number
+    newest_hands: Option<Hands>, // what the person had done just before it
+    sights: Vec<(u64, Seen)>, // who had the keyboard at each of the last pictures
 }
 
 impl Guard {
@@ -51,6 +54,29 @@ impl Guard {
             }
     }
 
+    // Call this with each picture as soon as it is taken for a request: a model can act on it seconds later.
+    // "hands" is what the person had done just before. This waits for the answer, so the engine must call it off the main thread.
+    pub fn saw(&mut self, frame: u64, hands: Option<Hands>, desk: &mut impl Desk) {
+        self.newest = Some(frame);
+        self.newest_hands = hands.clone();
+        if self.sights.iter().any(|(f, _)| *f == frame) {
+            return; // already looked
+        }
+        let before = hands.clone().unwrap_or_else(|| desk.hands());
+        let Some(mut at) = focused_in(desk, &before) else { return }; // nothing known: keep nothing
+        if let Some(hands) = hands {
+            at.hands = hands; // count from the moment of the picture
+        }
+        self.sights.push((frame, at));
+        if self.sights.len() > 3 {
+            self.sights.remove(0); // only the last three pictures
+        }
+    }
+
+    // Who had the keyboard when this picture was taken, if that is known.
+    pub fn sight(&self, frame: u64) -> Option<&Seen> {
+        self.sights.iter().find(|(f, _)| *f == frame).map(|(_, at)| at)
+    }
     // Forget everything: a new request. Typed words never appear in another request's question.
     pub fn reset(&mut self) {
         *self = Guard::default();
@@ -246,6 +272,21 @@ mod tests {
         // Late, clicked, and the reader was still starting: nobody knows.
         let mut desk = Fake { warm: Some(true), ..fake(vec![None, seen("a", true, 0)], 500, 1) };
         assert!(focused_in(&mut desk, &hands(0)).is_none());
+    }
+
+    #[test]
+    fn remembers_the_focus_of_the_last_three_pictures() {
+        let mut guard = Guard::default();
+        for frame in 1..=4 {
+            guard.saw(frame, Some(hands(7)), &mut fake(vec![seen("a", true, 9)], 0, 9));
+        }
+        assert!(guard.sight(1).is_none()); // the oldest is gone
+        assert_eq!(guard.sight(4).unwrap().hands.clicks, Some(7)); // counts from before the picture
+        guard.saw(5, None, &mut fake(vec![None], 0, 0)); // no answer: nothing kept
+        assert!(guard.sight(5).is_none() && guard.sight(2).is_some());
+        assert_eq!((guard.newest, guard.newest_hands.is_none()), (Some(5), true));
+        guard.reset();
+        assert!(guard.sight(4).is_none());
     }
 
     #[test]
