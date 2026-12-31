@@ -264,6 +264,13 @@ fn execute(app: &AppHandle, turn: u64, call: &ToolCall) -> Outcome {
             Ok(text) => Outcome { ok: true, text },
             Err(text) => Outcome { ok: false, text },
         },
+        // A whole task on screen: the look, ask, act loop (skyrun.rs).
+        Permission::Safe if call.name == "screen_task" => {
+            match crate::skyrun::task(app, call.args.get("request").and_then(|v| v.as_str()).unwrap_or("")) {
+                Ok(text) => Outcome { ok: true, text },
+                Err(text) => Outcome { ok: false, text },
+            }
+        }
         // Typing also needs the Allow card, so it is run here too.
         Permission::Safe if call.name == "screen_type" => {
             let arg = |key: &str| call.args.get(key).and_then(|v| v.as_str()).unwrap_or("");
@@ -290,6 +297,8 @@ fn run_turn(app: &AppHandle, turn: u64, mut used: (String, String), mut spares: 
     tools.retain(|tool| !off_tools.contains(&tool.name));
     // Which way screen_press works (Settings).
     crate::skyconnect::set_on(!off_tools.iter().any(|name| name == "screen_press_checked"));
+    // The screen task asks the same model the person is talking to.
+    crate::skyrun::set_model(&used.0, &used.1);
     // How many tool calls ran so far, and whether any ran.
     let mut calls_used = 0usize;
     let mut used_tools = false;
