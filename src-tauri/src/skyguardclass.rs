@@ -1,8 +1,9 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, notice, doubtful, uncertain, and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
 use crate::skyguard::{contains, keys_at, mostly, overlap, place, within, Focus, Rect, EVERYTHING, LATE, STALE};
+use crate::skyguard::Signature; // a step's fingerprint
 use crate::skymap::{find_label, hit, point_target, Item}; // the controls on screen // places on the screen
 use serde_json::Value; // a window's name arrives as JSON
 
@@ -48,6 +49,21 @@ pub trait Controls: Desk {
     fn list_named(&mut self) -> Vec<Item>;       // the controls, read for a name search
     fn show_label(&mut self, text: &str, at: (i64, i64), dot: (i64, i64)); // draw a label on the screen
 }
+// What a later picture shows about the last step.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Proof {
+    Certain,   // the text or scroll is there for sure
+    Elsewhere, // something changed, but somewhere else
+    Here,      // something changed where expected
+}
+
+// A step that had no visible effect, kept so it is not tried again.
+pub struct Stalled {
+    pub attempt: Option<Signature>, // the step; none for typing
+    pub point: Option<Signature>,   // the place clicked, for local steps
+    pub action: String,             // click, type, scroll ...
+    pub direction: i8,              // scroll direction: -1, 0, 1
+}
 // What the Guard remembers during one request.
 #[derive(Default)]
 pub struct Guard {
@@ -57,6 +73,17 @@ pub struct Guard {
     newest_hands: Option<Hands>, // what the person had done just before it
     sights: Vec<(u64, Seen)>, // who had the keyboard at each of the last pictures
     observation: Option<Observation>, // the controls the next step is checked against
+    awaited: Option<Box<dyn FnMut(u64) -> Option<Proof> + Send>>, // how to see in a later picture that the last step worked
+    reason: Option<String>,        // why the last step counts as unconfirmed
+    as_was: bool,                  // the app still shows the checkbox as it was
+    retry: Option<Signature>,      // the step that did nothing
+    stalled: Vec<Stalled>,         // every step that did nothing so far
+    unclear: u32,                  // how many unclear results in a row
+    lost: bool,                    // nobody can tell what happened any more
+    unseen: bool,                  // no change was seen
+    unverified: bool,              // the last step is not confirmed
+    unverified_click: bool,        // and it was a click
+    unmeasured: bool,              // the change could not be measured
 }
 
 impl Guard {
@@ -122,6 +149,36 @@ impl Guard {
         let (Some(x), Some(y)) = (dot("x", "width"), dot("y", "height")) else { return false };
         desk.show_label(&target.label, (item.x, item.y), (x, y));
         true
+    }
+    // An app can react after the time it was given. Its result still counts then.
+    // "asked" is false while the app itself says it did not work.
+    pub fn notice(&mut self, frame: u64, asked: bool) {
+        if !asked || self.lost {
+            return;
+        }
+        let Some(seen) = self.awaited.as_mut().and_then(|look| look(frame)) else { return };
+        if seen == Proof::Elsewhere && self.unverified {
+            return; // a change somewhere else proves nothing
+        }
+        (self.awaited, self.reason, self.as_was) = (None, None, false);
+        (self.unverified, self.unverified_click, self.unseen, self.unmeasured) = (false, false, false, false);
+        // Only text or a scroll that is there for sure lets the AI do the same again.
+        if seen == Proof::Certain {
+            self.retry = None;
+            self.stalled.clear();
+            self.unclear = 0;
+        }
+    }
+
+    // Should the person be asked whether the last step worked? The AI saw what a scroll changed, so its answer can stand.
+    pub fn doubtful(&self) -> bool {
+        let unclear = self.unmeasured && !self.lost;
+        (self.unverified && !unclear) || self.unverified_click
+    }
+
+    // Is nothing showing yet for the last step?
+    pub fn uncertain(&self) -> bool {
+        self.awaited.is_some() && !self.lost
     }
     // Forget everything: a new request. Typed words never appear in another request's question.
     pub fn reset(&mut self) {
@@ -358,6 +415,23 @@ mod tests {
         assert_eq!(desk.time, 120_060); // middle dot 120, 60
         assert!(!Guard::point("point to the Open button", "en", &mut desk));
         assert!(!Guard::point("point to the Save button", "en", &mut fake(vec![], 0, 1)));
+    }
+
+    #[test]
+    fn a_later_picture_can_still_confirm_a_step() {
+        let waiting = |proof| Guard { awaited: Some(Box::new(move |_| proof)), unverified: true, unclear: 2, ..Guard::default() };
+        let mut guard = waiting(Some(Proof::Elsewhere));
+        assert!(guard.doubtful() && guard.uncertain());
+        guard.notice(1, true); // a change somewhere else does not count
+        assert!(guard.uncertain());
+        let mut guard = waiting(Some(Proof::Here));
+        guard.notice(1, false); // the app says it failed
+        assert!(guard.uncertain());
+        guard.notice(1, true);
+        assert!(!guard.uncertain() && !guard.doubtful() && guard.unclear == 2);
+        let mut guard = waiting(Some(Proof::Certain));
+        guard.notice(1, true);
+        assert_eq!(guard.unclear, 0);
     }
 
     #[test]
