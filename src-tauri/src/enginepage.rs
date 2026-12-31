@@ -224,7 +224,7 @@ pub const PAGE_DEFS: &[PageDef] = &[
     },
     PageDef {
         name: "calculate",
-        description: "Work out any arithmetic exactly (percent, tips, splits, roots, powers, unit factors). ALWAYS use this instead of calculating in your head. Write the sum with numbers and + - * / ^ % ( ) and sqrt abs round floor ceil log ln sin cos tan pi, e.g. \"18% of 240\" or \"(52.5 + 18) / 3\".",
+        description: "Work out any arithmetic exactly (percent, tips, splits, roots, powers, unit factors). ALWAYS use this instead of calculating in your head. But NOT when the user wants it done in an app (\"in Calculator\"): then use screen_task, or screen_press for each button; if you have neither tool, say that screen tasks are off under Settings > Engine > Brain. Write the sum with numbers and + - * / ^ % ( ) and sqrt abs round floor ceil log ln sin cos tan pi, e.g. \"18% of 240\" or \"(52.5 + 18) / 3\".",
         schema: r#"{"type":"object","properties":{"expression":{"type":"string","description":"The sum to work out."}},"required":["expression"]}"#,
     },
     // ---- P12: windows and desktop control (src/engineTools/windows.ts, Rust in windowsctl.rs) ----
