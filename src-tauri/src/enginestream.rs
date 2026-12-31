@@ -123,7 +123,13 @@ impl StreamParser {
         }
         // OpenRouter sends Gemini's signature beside the calls: keep it with the first one.
         if delta["reasoning_details"].is_array() {
-            crate::engineapi::keep_signature(&mut self.thought, &Value::Null, delta);
+            let mut found = serde_json::json!({}); // the locked pieces in this part only
+            crate::engineapi::keep_signature(&mut found, &Value::Null, delta);
+            if let Some(more) = found["reasoning_details"].as_array() {
+                let mut all = self.thought["reasoning_details"].as_array().cloned().unwrap_or_default(); // the pieces so far
+                all.extend(more.iter().cloned()); // add, never replace: a later piece must not erase an earlier one
+                self.thought = serde_json::json!({ "reasoning_details": all });
+            }
         }
         // The new words, when there are some.
         let piece = delta["content"].as_str().filter(|s| !s.is_empty())?;
@@ -288,7 +294,7 @@ mod tests {
     #[ignore]
     fn signature_live() {
         let tools = [crate::engineapi::ToolSpec { name: "calculate".into(), description: "Work out a sum.".into(), params: json!({"type":"object","properties":{"sum":{"type":"string"}},"required":["sum"]}) }];
-        let mut talk = vec![Message::User("Use the calculate tool for 7*8.".into())];
+        let mut talk = vec![Message::User("Call the calculate tool twice in one answer: 7*8 and 9*6.".into())];
         let go = AtomicBool::new(false);
         let first = stream_complete("openrouter", "google/gemini-3.8-flash", &talk, &tools, &go, &mut |_| {}).unwrap();
         for c in &first.calls { println!("call {} extra {}", c.name, c.extra.to_string().chars().take(300).collect::<String>()); }
