@@ -21,7 +21,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/coach.html | 23 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/coach.js | 54 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/codex.js | 759 | TO PORT |
-| app/commands.js | 641 | IN PROGRESS: aliases, key names, shortcut check (skycommands.rs) |
+| app/commands.js | 641 | IN PROGRESS: up to and including local() and cleanTranscript (skycommands.rs); the rest from about line 188 is left |
 | app/complete.js | 20 | TO PORT |
 | app/connections.js | 335 | TO PORT |
 | app/connector.js | 200 | TO PORT |
@@ -74,7 +74,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/label-worker.js | 140 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/label.css | 163 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/label.js | 55 | SCREEN (Islet has its own: check it for behaviour, then tick) |
-| app/languages.js | 244 | TO PORT |
+| app/languages.js | 244 | IN PROGRESS: clean-up helpers and quick commands (skylanguages.rs); language list, instructions, stop words, name helpers left |
 | app/linux.js | 625 | SKIP (not Windows) |
 | app/local-services.js | 896 | TO PORT |
 | app/local-vision.js | 683 | TO PORT |
@@ -95,7 +95,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/overlay.js | 95 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/paste.js | 137 | TO PORT |
 | app/permissions.js | 136 | TO PORT |
-| app/phrases.json | 141 | TO PORT |
+| app/phrases.json | 141 | DONE (skyphrases.json, copied as it is) |
 | app/pipewire.py | 357 | SKIP (not Windows) |
 | app/pointer.js | 144 | TO PORT |
 | app/pointing.js | 263 | TO PORT |
@@ -113,7 +113,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/setup.html | 34 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/setup.js | 1556 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/share.js | 213 | TO PORT |
-| app/shortcuts.js | 82 | TO PORT |
+| app/shortcuts.js | 82 | DONE (skyshortcuts.rs; Mac keys left out) |
 | app/sky.js | 178 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/speech.js | 434 | TO PORT |
 | app/tokens.css | 68 | SCREEN (Islet has its own: check it for behaviour, then tick) |
