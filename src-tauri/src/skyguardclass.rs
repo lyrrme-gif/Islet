@@ -1,5 +1,5 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
 use crate::skyguard::{contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, signature, within, Focus, Rect, EVERYTHING, LATE, STALE};
@@ -64,6 +64,8 @@ pub struct Capture {
 
 // The system calls about controls. The engine will supply the real ones.
 pub trait Controls: Desk {
+    fn bar_was(&mut self) -> Option<Rect>;       // where our own bar was until a moment ago, in thousandths
+    fn untouched(&mut self, since: u64) -> bool; // did nobody click or type since then?
     fn matches(&mut self, item: &Item) -> bool;  // is it still the very same control?
     fn read(&mut self) -> Option<u64>;           // take a new picture
     fn list_named(&mut self) -> Vec<Item>;       // the controls, read for a name search
@@ -498,6 +500,13 @@ impl Guard {
         };
     }
 
+    // The picture taken while the pointer rested on this spot, if there is one. It already shows the hover look.
+    pub fn hover_frame(&self, step: &Value) -> Option<u64> {
+        let (x, y) = (step["x"].as_f64()?, step["y"].as_f64()?);
+        let (at_x, at_y, frame) = self.hovered?;
+        ((at_x as f64 - x).abs() < 5.0 && (at_y as f64 - y).abs() < 5.0).then_some(frame)
+    }
+
     // The words to show in a question, or "". "same_window" looks at the screen again, because the person may have moved on.
     pub fn written(&self, app: Option<&str>, now: u64, same_window: impl FnOnce(&Value) -> bool) -> &str {
         match &self.typed {
@@ -505,6 +514,27 @@ impl Guard {
             _ => "",
         }
     }
+}
+
+// Our own bar hides before each step, but can still be in a picture for a moment. Could that be why this place looks different?
+pub fn under_bar(step: &Value, area: Option<Rect>, desk: &mut impl Controls) -> bool {
+    let Some(bar) = desk.bar_was() else { return false };
+    // For a click: the space around the pointer. For keys: where they go, or the whole screen if unknown.
+    let click = match (keys(step), step["x"].as_f64(), step["y"].as_f64()) {
+        (false, Some(x), Some(y)) => Some(Rect { x: x - 170.0, y: y - 120.0, w: 340.0, h: 240.0 }),
+        _ => None,
+    };
+    overlap(Some(bar), Some(click.or(area).unwrap_or(EVERYTHING))).is_some()
+}
+
+// Did nobody do anything since then? None: the answer came so slowly that the last picture is old, so look and ask again.
+pub fn quiet_since(since: u64, desk: &mut impl Controls) -> Result<Option<bool>, &'static str> {
+    let from = desk.now(); // when the question was asked
+    let quiet = desk.untouched(since);
+    if desk.stopped() {
+        return Err(STOPPED);
+    }
+    Ok(if !quiet { Some(false) } else if desk.now().saturating_sub(from) < 50 { Some(true) } else { None })
 }
 
 // Is the window with the keyboard on another screen? True only if none of it is on the shared one; None if unclear, then nothing may be sent.
@@ -692,6 +722,9 @@ mod tests {
 
     // The control calls, faked: one "Save" button.
     impl Controls for Fake {
+        // The fake bar sits at the top middle. "Untouched" takes as long as the fake desktop is slow.
+        fn bar_was(&mut self) -> Option<Rect> { Some(Rect { x: 400.0, y: 0.0, w: 200.0, h: 50.0 }) }
+        fn untouched(&mut self, _: u64) -> bool { self.time += self.slow; self.clicks == 0 }
         fn matches(&mut self, _: &Item) -> bool { self.clicks == 0 } // "changed" once clicked
         fn window_now(&mut self) -> Option<Value> { Some(json!("w")) }
         fn approve(&mut self, _: &Question) -> Option<Allowed> { (self.slow == 0).then_some(Allowed { clicks: 1, strokes: 0 }) } // "no" when slow
@@ -707,6 +740,21 @@ mod tests {
     fn ask_about(step: Value, mode: Review, slow: u64, changed: bool) -> Result<Option<Passed>, &'static str> {
         let mut check = |after: bool| if after && changed { Err(STALE) } else { Ok(()) };
         Guard::default().review(&step, Some(&save()), mode, false, false, None, &mut check, None, &mut fake(vec![], slow, 0))
+    }
+
+    #[test]
+    fn bar_hover_and_quiet() {
+        let near = json!({"action": "click", "x": 500, "y": 100});
+        let far = json!({"action": "click", "x": 500, "y": 600});
+        let mut desk = fake(vec![], 0, 0);
+        assert!(under_bar(&near, None, &mut desk) && !under_bar(&far, None, &mut desk));
+        assert!(under_bar(&json!({"action": "type"}), None, &mut desk)); // keys with no known place
+        let guard = Guard { hovered: Some((500, 100, 7)), ..Default::default() };
+        assert!(guard.hover_frame(&near) == Some(7) && guard.hover_frame(&far).is_none());
+        // Quiet and quick, quiet but slow, and not quiet.
+        assert_eq!(quiet_since(0, &mut desk), Ok(Some(true)));
+        assert_eq!(quiet_since(0, &mut fake(vec![], 80, 0)), Ok(None));
+        assert_eq!(quiet_since(0, &mut fake(vec![], 0, 1)), Ok(Some(false)));
     }
 
     #[test]
