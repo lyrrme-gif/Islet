@@ -1,9 +1,9 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, watch_place, watch_click, still_same, painted, hover_same, look_again, ready, same_control, recheck, came_forward, rest_hover, settle_after, arrival and takeover (first parts of after), and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, watch_place, watch_click, still_same, painted, hover_same, look_again, ready, same_control, recheck, came_forward, rest_hover, settle_after, arrival, takeover and verdict (the parts of after), and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
-use crate::skypatch::{left_text, patch_matches, Click, Movement, Picture, Watch}; // comparing pictures of the screen
-use crate::skyguard::{center_button, kind_of, elsewhere_now, expected_state, NEEDS_FOCUS, as_click, key_area, KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, same_window, signature, still, within, tiny, Focus, Rect, EVERYTHING, LATE, STALE};
+use crate::skypatch::{left_text, small_change, patch_matches, Click, Movement, Picture, Watch}; // comparing pictures of the screen
+use crate::skyguard::{center_button, click_first, CHANGED, ELSEWHERE, NEARBY, UNCERTAIN, UNCERTAIN_CLICK, MOST_UNCLEAR, kind_of, elsewhere_now, expected_state, NEEDS_FOCUS, as_click, key_area, KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, same_window, signature, still, within, tiny, Focus, Rect, EVERYTHING, LATE, STALE};
 use crate::skyguard::Signature; // a step's fingerprint
 use crate::skyplan::{mutates, uses_reference}; // what kind of step it is
 use crate::skymap::{find_label, hints, hit, point_target, pressable, Item}; // the controls on screen
@@ -180,7 +180,7 @@ pub struct Guard {
     newest_hands: Option<Hands>, // what the person had done just before it
     sights: Vec<(u64, Seen)>, // who had the keyboard at each of the last pictures
     observation: Option<Observation>, // the controls the next step is checked against
-    awaited: Option<Box<dyn FnMut(u64) -> Option<Proof> + Send>>, // how to see in a later picture that the last step worked
+    awaited: Option<Box<dyn FnMut(u64, &mut dyn Controls) -> Option<Proof> + Send>>, // how to see in a later picture that the last step worked
     reason: Option<String>,        // why the last step counts as unconfirmed
     as_was: bool,                  // the app still shows the checkbox as it was
     retry: Option<Signature>,      // the step that did nothing
@@ -296,7 +296,7 @@ impl Guard {
                 self.unverified_click &= self.unseen;
             }
             let asked = !self.as_was;
-            self.notice(frame, asked);
+            self.notice(frame, asked, desk);
         }
         let observation = Observation {
             frame,
@@ -322,11 +322,11 @@ impl Guard {
 
     // An app can react after the time it was given. Its result still counts then.
     // "asked" is false while the app itself says it did not work.
-    pub fn notice(&mut self, frame: u64, asked: bool) {
+    pub fn notice(&mut self, frame: u64, asked: bool, desk: &mut impl Controls) {
         if !asked || self.lost {
             return;
         }
-        let Some(seen) = self.awaited.as_mut().and_then(|look| look(frame)) else { return };
+        let Some(seen) = self.awaited.as_mut().and_then(|look| look(frame, desk)) else { return };
         if seen == Proof::Elsewhere && self.unverified {
             return; // a change somewhere else proves nothing
         }
@@ -350,7 +350,7 @@ impl Guard {
             if desk.stopped() {
                 return;
             }
-            let mut seen = frame.and_then(|f| self.awaited.as_mut().and_then(|look| look(f)));
+            let mut seen = frame.and_then(|f| self.awaited.as_mut().and_then(|look| look(f, desk)));
             // The app's own answer beats the picture.
             if seen.is_some() && self.as_was {
                 if desk.still_as_was() {
@@ -363,7 +363,7 @@ impl Guard {
             // A bar can still be fading out of one picture, so wait for two. A sure result counts at once.
             if let Some(frame) = frame {
                 if seen == Some(Proof::Certain) || (seen.is_some() && last) {
-                    self.notice(frame, true);
+                    self.notice(frame, true, desk);
                 }
             }
             last = seen.is_some();
@@ -1144,6 +1144,8 @@ pub struct After {
     pub waiting: bool,                 // "open": the app is still not there
     pub done: u64,                     // when the input went out
     pub placed: Option<(i64, i64, u64)>, // the click before this input
+    pub scrolling: bool,               // a scroll that can be measured
+    pub field: Option<Rect>,           // the box that was typed into
 }
 
 // What a last quiet check says about the person since the input.
@@ -1185,7 +1187,7 @@ struct Proofs<'a> {
 
 impl Proofs<'_> {
     // Does this picture still look as before? Also notes how a scroll went.
-    fn unchanged(&self, frame: u64, scrolled: &mut Option<bool>, desk: &mut impl Controls) -> bool {
+    fn unchanged(&self, frame: u64, scrolled: &mut Option<bool>, desk: &mut (impl Controls + ?Sized)) -> bool {
         *scrolled = Some(false);
         if self.scrolling && frame != self.earlier {
             *scrolled = desk.scroll_changed(self.earlier, frame, self.step["dy"].as_f64().unwrap_or(0.0));
@@ -1209,7 +1211,7 @@ impl Proofs<'_> {
 }
 
 // Do two pictures, given by number, look the same there? A missing picture proves nothing.
-fn alike(desk: &impl Controls, old: u64, now: u64, click: Option<Click>, area: Option<Rect>, except: Option<Click>) -> bool {
+fn alike(desk: &(impl Controls + ?Sized), old: u64, now: u64, click: Option<Click>, area: Option<Rect>, except: Option<Click>) -> bool {
     match (desk.picture(old), desk.picture(now)) {
         (Some(a), Some(b)) => patch_matches(a, b, click, area, except),
         _ => false,
@@ -1413,7 +1415,7 @@ impl Guard {
         if opening && desk.at_app() == Some(false) {
             same = true;
         }
-        Ok(Some(After { earlier, frame, previous, hands, at, same, at_first, scrolled, quiet, waiting, done, placed }))
+        Ok(Some(After { earlier, frame, previous, hands, at, same, at_first, scrolled, quiet, waiting, done, placed, scrolling, field }))
     }
 }
 
@@ -1556,6 +1558,155 @@ impl Guard {
             }
         }
         Ok(Takeover { lost, pressed, anew })
+    }
+}
+
+impl Guard {
+    // Last part of "after": did the step work? Keeps what the next step needs and returns the words for the model.
+    // "one_step": the model can only send one step at a time.
+    #[allow(clippy::too_many_arguments)]
+    pub fn verdict(
+        &mut self,
+        step: &Value,
+        more: Option<&Value>,
+        sent: &Sent,
+        after: &After,
+        arrival: &Arrival,
+        takeover: &Takeover,
+        target: Option<&Item>,
+        one_step: bool,
+        desk: &mut impl Controls,
+    ) -> Result<String, &'static str> {
+        let captured = desk.now();
+        let action = step["action"].as_str().unwrap_or("");
+        let click = action.contains("click");
+        let local = click && step["x"].as_f64().is_some() && step["y"].as_f64().is_some();
+        let (earlier, frame, same, sent_ok) = (after.earlier, after.frame, arrival.same, arrival.sent);
+        let at = after.at.as_ref().map(|s| &s.focus);
+        let from = self.observation.as_ref().and_then(|o| o.focus.as_ref()).map(|s| &s.focus);
+        // A click can change something far from where it landed, such as the page under a calendar arrow.
+        let whole = overlap(at.and_then(|f| f.frame), Some(EVERYTHING));
+        let spared = click_of(step).map(|c| Click { longest: desk.longest(), ..c }).filter(|_| !sent.handed);
+        let small = |desk: &dyn Controls, old: u64| match (desk.picture(old), desk.picture(frame)) {
+            (Some(a), Some(b)) => small_change(a, b, whole, spared),
+            _ => false,
+        };
+        let beside = sent_ok
+            && more.is_none()
+            && after.quiet > 1
+            && step["effect"] == "none"
+            && arrival.alone
+            && !self.strayed
+            && whole.is_some()
+            && matches!((from, at), (Some(a), Some(b)) if same_window(a, b))
+            && (!alike(desk, earlier, frame, None, whole, None)
+                || (small(desk, earlier) && !after.previous.is_some_and(|p| small(desk, p))));
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        self.unseen = (same && !sent_ok) || arrival.unconfirmed;
+        self.unverified = self.unseen || takeover.lost;
+        // Reaching a point lets typing follow. By itself it does not confirm a last click that changed nothing.
+        self.unverified_click = (self.unverified && local)
+            || (sent_ok && more.is_none() && !beside && (frame == earlier || alike(desk, earlier, frame, None, None, None)));
+        // A later picture can still show the result, unless what the person did can be the reason.
+        let now = desk.hands();
+        self.awaited = None;
+        if (self.unseen || self.unverified_click) && !arrival.disturbed && !self.strayed {
+            let (step, opening) = (step.clone(), action == "open");
+            let (scrolling, field) = (after.scrolling, after.field);
+            self.awaited = Some(Box::new(move |later: u64, desk: &mut dyn Controls| {
+                if opening && desk.at_app() == Some(false) {
+                    return None;
+                }
+                // Their own click or key since then can be the reason.
+                let hands = desk.hands();
+                if hands.clicks != now.clicks || hands.strokes != now.strokes {
+                    return None;
+                }
+                let proofs = Proofs { step: &step, earlier, scrolling, field };
+                let changed = !proofs.unchanged(later, &mut None, desk);
+                if scrolling || field.is_some() {
+                    return changed.then_some(Proof::Certain);
+                }
+                if local && changed {
+                    return Some(Proof::Here);
+                }
+                if alike(desk, earlier, later, None, None, None) {
+                    return None;
+                }
+                Some(if local { Proof::Elsewhere } else { Proof::Here })
+            }));
+        }
+        // A focus ring around a checkbox is not its tick: the app is asked again later.
+        self.as_was = arrival.unconfirmed && target.is_some();
+        // A long scroll can leave nothing to compare. The model may go on, but not for ever.
+        let unmeasured = same && after.scrolled.is_none();
+        self.unclear = if unmeasured { self.unclear + 1 } else if same { self.unclear } else { 0 };
+        self.unmeasured = unmeasured && self.unclear as usize <= MOST_UNCLEAR;
+        let nothing = same && !takeover.anew && !beside && !self.unmeasured;
+        self.retry = if nothing || arrival.unconfirmed { self.attempt.clone() } else { None };
+        self.retry_point = arrival.unconfirmed.then(|| signature(step, None));
+        if self.unverified || self.unverified_click {
+            let reason = if arrival.unconfirmed { "state" } else if local { "click" } else { action };
+            self.reason = Some(reason.to_string());
+            if self.attempt.is_some() && !takeover.anew && !self.unmeasured && self.stalled.len() < 3 {
+                // No typed text is kept: a failed typing step is enough to make the person check the box.
+                let dy = step["dy"].as_f64().unwrap_or(0.0);
+                self.stalled.push(Stalled {
+                    attempt: if action == "type" { None } else { self.attempt.clone() },
+                    point: local.then(|| signature(step, None)),
+                    action: action.to_string(),
+                    direction: if dy > 0.0 { 1 } else if dy < 0.0 { -1 } else { 0 },
+                });
+            }
+        } else {
+            self.reason = None;
+            self.stalled.clear();
+            // The click before a text that is not sent works each time. That must not allow the same try for ever.
+            if self.held.as_ref().is_none_or(|held| *held == kind_of(step)) {
+                (self.looks, self.held) = (0, None);
+            }
+        }
+        self.cached = Some((frame, captured));
+        // Another call can arrive in the same answer: keep its baseline, never the old control names.
+        let app = desk.front_app();
+        self.observation = Some(Observation { frame, map: Vec::new(), listed: false, exact: false, focus: after.at.clone(), hands: Some(after.hands.clone()), app });
+        // What was seen before this input no longer counts.
+        self.sights.clear();
+        if let Some(seen) = after.at.clone() {
+            self.sights.push((frame, seen));
+        }
+        let skipped = if more.is_some() { " Remaining actions were skipped." } else { "" };
+        let clicked = self.strayed && sent.keys.is_some();
+        if takeover.lost && (clicked || !same) {
+            let mut words = format!("{ELSEWHERE} Remaining actions were skipped.");
+            if takeover.pressed && self.unplaced {
+                let kind = sent.keys.as_deref().unwrap_or("");
+                let first = serde_json::json!({ "action": kind.split(' ').next().unwrap_or("") });
+                words = format!("{words} {}", click_first(&first, one_step));
+            }
+            return Ok(words);
+        }
+        if arrival.unconfirmed {
+            return Ok(format!("The app did not confirm the expected change. Do not repeat the click or assume it worked.{skipped}"));
+        }
+        if self.unverified && after.scrolling {
+            let words = if self.unmeasured {
+                "The content there changed, but how far it scrolled could not be checked. Look where it is now before you decide whether to scroll again."
+            } else {
+                "Could not verify scrolling in the requested direction. Check the pane or its boundary. Do not repeat this input."
+            };
+            return Ok(format!("{words}{skipped}"));
+        }
+        if sent_ok {
+            return Ok(if beside { NEARBY } else { UNCERTAIN_CLICK }.to_string());
+        }
+        Ok(if self.unverified {
+            format!("{}{skipped}", if local { UNCERTAIN_CLICK } else { UNCERTAIN })
+        } else {
+            CHANGED.to_string()
+        })
     }
 }
 
@@ -2000,6 +2151,21 @@ mod tests {
         assert!(got.lost && !got.pressed && !got.anew);
     }
 
+    #[test]
+    fn an_unchanged_last_click_is_unconfirmed_until_a_later_picture_shows_it() {
+        let step = json!({"action": "click", "x": 500, "y": 500});
+        let after = settled(3, false);
+        let sent = Sent { arrived: true, clicks: Some(0), strokes: Some(0), ..Sent::default() };
+        let mut guard = Guard::default();
+        let mut desk = fake(vec![], 0, 0);
+        let mut arrival = guard.arrival(&step, None, &sent, &after, None, None, &mut desk).unwrap();
+        let takeover = guard.takeover(&step, None, &sent, &after, &mut arrival, None, &mut desk).unwrap();
+        let words = guard.verdict(&step, None, &sent, &after, &arrival, &takeover, None, false, &mut desk).unwrap();
+        assert_eq!((words.as_str(), guard.reason.as_deref()), (UNCERTAIN_CLICK, Some("click")));
+        guard.notice(1, true, &mut desk); // the place clicked changed after all
+        assert!(guard.reason.is_none() && !guard.unverified_click);
+    }
+
     // Run the question part for one step on the fake desktop.
     fn ask_about(step: Value, mode: Review, slow: u64, changed: bool) -> Result<Option<Passed>, &'static str> {
         let mut check = |after: bool| if after && changed { Err(STALE) } else { Ok(()) };
@@ -2219,7 +2385,7 @@ mod tests {
 
     #[test]
     fn a_slow_app_gets_one_more_second() {
-        let waiting = |proof, as_was| Guard { awaited: Some(Box::new(move |_| proof)), unverified: true, as_was, ..Guard::default() };
+        let waiting = |proof, as_was| Guard { awaited: Some(Box::new(move |_, _| proof)), unverified: true, as_was, ..Guard::default() };
         let mut guard = waiting(Some(Proof::Here), false);
         let mut desk = fake(vec![], 0, 0);
         guard.late(&mut desk);
@@ -2256,18 +2422,18 @@ mod tests {
 
     #[test]
     fn a_later_picture_can_still_confirm_a_step() {
-        let waiting = |proof| Guard { awaited: Some(Box::new(move |_| proof)), unverified: true, unclear: 2, ..Guard::default() };
+        let waiting = |proof| Guard { awaited: Some(Box::new(move |_, _| proof)), unverified: true, unclear: 2, ..Guard::default() };
         let mut guard = waiting(Some(Proof::Elsewhere));
         assert!(guard.doubtful() && guard.uncertain());
-        guard.notice(1, true); // a change somewhere else does not count
+        guard.notice(1, true, &mut fake(vec![], 0, 0)); // a change somewhere else does not count
         assert!(guard.uncertain());
         let mut guard = waiting(Some(Proof::Here));
-        guard.notice(1, false); // the app says it failed
+        guard.notice(1, false, &mut fake(vec![], 0, 0)); // the app says it failed
         assert!(guard.uncertain());
-        guard.notice(1, true);
+        guard.notice(1, true, &mut fake(vec![], 0, 0));
         assert!(!guard.uncertain() && !guard.doubtful() && guard.unclear == 2);
         let mut guard = waiting(Some(Proof::Certain));
-        guard.notice(1, true);
+        guard.notice(1, true, &mut fake(vec![], 0, 0));
         assert_eq!(guard.unclear, 0);
     }
 
