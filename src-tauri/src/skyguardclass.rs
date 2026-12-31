@@ -2,6 +2,7 @@
 // Ported so far: asks, wrote, written, moved, hands, and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
+use crate::skyguard::{contains, keys_at, mostly, overlap, within, Rect, EVERYTHING}; // places on the screen
 use serde_json::Value; // a window's name arrives as JSON
 
 // Typed words older than this (ms) are no longer shown in a question.
@@ -79,10 +80,47 @@ impl Guard {
     }
 }
 
+// Is the window with the keyboard on another screen? True only if none of it is on the shared one; None if unclear, then nothing may be sent.
+// "known" is the window's place if the system says it, "frame" and "field" come from the focus reader, "any" is a last resort.
+pub fn other_screen(known: Option<Rect>, frame: Option<Rect>, field: Option<Rect>, any: Option<Rect>) -> Option<bool> {
+    if let Some(k) = known {
+        if within(k) || overlap(Some(k), Some(EVERYTHING)).is_none() {
+            return Some(!within(k)); // fully here, or fully away
+        }
+    }
+    let window = known.or(frame).or(any)?; // no place at all: unclear
+    let shown = overlap(Some(window), Some(EVERYTHING)); // the part on this screen
+    if shown.is_none() && overlap(field, Some(EVERYTHING)).is_none() {
+        return Some(true); // nothing of it is here
+    }
+    if field.and_then(|f| keys_at(f, window)).is_some_and(|keys| !within(keys)) {
+        return None; // the typing box hangs off the screen
+    }
+    mostly(shown, window).then_some(false) // a little may be out of view
+}
+
+// While the person types elsewhere, a click is only allowed outside the window that has the keyboard.
+pub fn outside_focus(frame: Option<Rect>, x: f64, y: f64) -> bool {
+    frame.is_some_and(|f| !contains(f, x, y)) // unknown window: no
+}
+
 #[cfg(test)]
 mod tests {
     use super::*; // everything above
     use serde_json::json; // makes a window name
+
+    #[test]
+    fn another_screen_and_outside_clicks() {
+        let r = |x, y, w, h| Some(Rect { x, y, w, h });
+        assert_eq!(other_screen(r(100.0, 100.0, 200.0, 200.0), None, None, None), Some(false)); // all here
+        assert_eq!(other_screen(r(1200.0, 0.0, 200.0, 200.0), None, None, None), Some(true)); // all away
+        assert_eq!(other_screen(None, None, None, None), None); // nothing known
+        assert_eq!(other_screen(None, r(900.0, 0.0, 800.0, 500.0), None, None), None); // mostly away
+        assert_eq!(other_screen(None, r(-10.0, 0.0, 500.0, 500.0), None, None), Some(false)); // a sliver out
+        assert!(outside_focus(r(0.0, 0.0, 100.0, 100.0), 500.0, 500.0));
+        assert!(!outside_focus(r(0.0, 0.0, 100.0, 100.0), 50.0, 50.0));
+        assert!(!outside_focus(None, 500.0, 500.0));
+    }
 
     #[test]
     fn asks_by_mode_and_always_for_a_number() {
