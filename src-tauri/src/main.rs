@@ -172,6 +172,9 @@ mod skywake; // waits for the wake phrase (ported from Opensky)
 mod skyoptions; // checks one setting (ported from Opensky)
 mod skygateway; // model server addresses (ported from Opensky)
 mod skymodels; // which models a service offers (ported from Opensky)
+mod skyspeech; // when somebody starts and stops speaking (ported from Opensky)
+mod skycerts; // trusting this computer's certificates (ported from Opensky)
+mod skymemory; // keeping a program in memory (ported from Opensky)
 mod skyquestion; // the words of an approval question (ported from Opensky)
 mod fastpath;
 // Summarize what the PC is playing.

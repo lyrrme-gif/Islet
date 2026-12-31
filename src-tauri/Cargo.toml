@@ -53,6 +53,10 @@ drag = "2"
 # transcribe-rs runs the offline speech model Parakeet (parakeet.rs). "onnx" switches on the part that runs that kind of model file.
 transcribe-rs = { version = "0.3.12", features = ["onnx"] }
 fancy-regex = "0.22.0"
+# skycerts.rs: rustls is the secure-connection library ureq already uses; the two others are the public certificate list and this computer's own list.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = "0.7"
+webpki-roots = "0.26"
 
 # Windows-only libraries (this project is Windows only, but "cfg(windows)" keeps the build honest).
 [target.'cfg(windows)'.dependencies]
@@ -123,6 +127,8 @@ windows = { version = "0.61", features = [
   # Clipboard tab (clipboard.rs): the clipboard functions (open, read, write, change counter, who copied) and the memory blocks the clipboard hands over (lock, size, free).
   "Win32_System_DataExchange",
   "Win32_System_Memory",
+  # skymemory.rs: reads how much memory a program uses (GetProcessMemoryInfo).
+  "Win32_System_ProcessStatus",
   # Music pill (media.rs): the media sessions of every app that plays something (title, artist, play state, position), the kind of media (music / video), and the stream the album picture comes in.
   "Media",
   "Media_Control",

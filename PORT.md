@@ -15,7 +15,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/browser-commands.js | 95 | TO PORT |
 | app/browser/control.js | 420 | TO PORT |
 | app/browser/index.js | 457 | TO PORT |
-| app/certificates.js | 45 | TO PORT |
+| app/certificates.js | 45 | DONE (skycerts.rs, own tests + one live web check; its test that makes certificates needs openssl and the download / connections files; not used by the engine yet) |
 | app/chat-completions.js | 409 | TO PORT |
 | app/chat-stream.js | 379 | TO PORT |
 | app/coach.html | 23 | SCREEN (Islet has its own: check it for behaviour, then tick) |
@@ -115,7 +115,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/share.js | 213 | TO PORT |
 | app/shortcuts.js | 82 | DONE (skyshortcuts.rs; Mac keys left out) |
 | app/sky.js | 178 | SCREEN (Islet has its own: check it for behaviour, then tick) |
-| app/speech.js | 434 | IN PROGRESS: Room, wave, isLoud (skysound.rs); the Speech class left |
+| app/speech.js | 434 | DONE (skysound.rs: Room, wave, isLoud; skyspeech.rs: the Speech class, own tests. Left out: cancel signals and remembering the language (the caller does them), noTranscript (needs the bar), original tests that need the whole app; not used by the engine yet) |
 | app/tokens.css | 68 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/trouble.js | 350 | TO PORT |
 | app/trustedrouter.js | 36 | IN PROGRESS: model list filter done (skymodels.rs); requests left (need chat-completions.js) |
@@ -132,7 +132,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/window-only.js | 177 | TO PORT |
 | app/windows-apps.js | 114 | TO PORT |
 | app/windows-capture.js | 51 | TO PORT |
-| app/windows-memory.js | 30 | TO PORT |
+| app/windows-memory.js | 30 | DONE (skymemory.rs, own test; not used by the engine yet) |
 | app/workflow-learning.js | 127 | DONE (skylearning.rs, own tests; not used by the engine yet) |
 | app/workflows.js | 337 | IN PROGRESS: reading, saving, deleting, filling inputs done (skyworkflows.rs, own tests); replay on screen, file read / write and learning commands left |
 | app/x11-focus.js | 47 | SKIP (not Windows) |
