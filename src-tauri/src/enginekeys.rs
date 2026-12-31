@@ -94,65 +94,109 @@ fn write_map(dir: &Path, map: &BTreeMap<String, String>) -> Result<(), String> {
     std::fs::rename(&temp, &real).map_err(|e| e.to_string())
 }
 
-// Save one key (an empty key removes it) inside a given folder. Split from the command so the tests can use a temporary folder.
-fn set_in(dir: &Path, provider: &str, key: &str) -> Result<(), String> {
-    // Only the five known providers.
+// The most keys one provider may hold.
+const MAX_KEYS: u32 = 10;
+
+// The name of a key's place in the file: the first is "groq", then "groq#2", "groq#3" ... (so a file from before still works).
+fn slot_name(provider: &str, slot: u32) -> String {
+    if slot == 1 { provider.to_string() } else { format!("{provider}#{slot}") }
+}
+
+// Save one more key inside a given folder, in the first free place. Split from the command so the tests can use a temporary folder.
+fn add_in(dir: &Path, provider: &str, key: &str) -> Result<(), String> {
+    // Only the known providers.
     if !PROVIDERS.contains(&provider) {
         return Err("Unknown provider.".to_string());
     }
     // A pasted key often carries a stray space or newline.
     let key = key.trim();
+    // Nothing to save.
+    if key.is_empty() {
+        return Err("Paste a key first.".to_string());
+    }
     // Too long = not a key.
     if key.len() > MAX_KEY_LEN {
         return Err("That key is too long.".to_string());
+    }
+    // The same key twice would be a useless spare.
+    if keys_in(dir, provider).iter().any(|(_, saved)| saved == key) {
+        return Err("That key is already saved.".to_string());
     }
     // One thread at a time (a poisoned lock still works: we only guard the file).
     let _guard = FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     // The keys saved so far.
     let mut map = read_map(dir);
-    // Empty = remove this provider's key; otherwise lock it and store it as text.
-    if key.is_empty() {
-        map.remove(provider);
-    } else {
-        map.insert(provider.to_string(), STANDARD.encode(protect(key.as_bytes())?));
-    }
+    // The first free place.
+    let slot = (1..=MAX_KEYS).find(|slot| !map.contains_key(&slot_name(provider, *slot))).ok_or_else(|| "Too many keys. Remove one first.".to_string())?;
+    // Lock the key and store it as text.
+    map.insert(slot_name(provider, slot), STANDARD.encode(protect(key.as_bytes())?));
     // Save the file.
     write_map(dir, &map)
 }
 
-// Read one key back inside a given folder (None = not set, or it cannot be unlocked here).
-fn get_in(dir: &Path, provider: &str) -> Option<String> {
+// Delete the key in one place; the others stay.
+fn remove_in(dir: &Path, provider: &str, slot: u32) -> Result<(), String> {
+    // Only the known providers.
+    if !PROVIDERS.contains(&provider) {
+        return Err("Unknown provider.".to_string());
+    }
     // One thread at a time.
     let _guard = FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    // The locked text of this provider.
-    let locked_text = read_map(dir).get(provider)?.clone();
-    // Back to bytes, then unlock, then to text.
-    let locked = STANDARD.decode(locked_text).ok()?;
-    String::from_utf8(unprotect(&locked).ok()?).ok()
+    let mut map = read_map(dir);
+    map.remove(&slot_name(provider, slot));
+    write_map(dir, &map)
 }
 
-// FOR THE ENGINE ONLY (Rust side): the key of a provider, or None when it is not set. Never given to the page.
+// Every key of a provider inside a given folder, with its place, in order. A key that cannot be unlocked here is left out.
+fn keys_in(dir: &Path, provider: &str) -> Vec<(u32, String)> {
+    // One thread at a time.
+    let _guard = FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let map = read_map(dir);
+    (1..=MAX_KEYS)
+        .filter_map(|slot| {
+            // Back to bytes, then unlock, then to text.
+            let locked = STANDARD.decode(map.get(&slot_name(provider, slot))?).ok()?;
+            Some((slot, String::from_utf8(unprotect(&locked).ok()?).ok()?))
+        })
+        .collect()
+}
+
+// FOR THE ENGINE ONLY (Rust side): all keys of a provider, the first one first. Never given to the page.
+pub fn get_keys(provider: &str) -> Vec<String> {
+    folder().map(|dir| keys_in(&dir, provider).into_iter().map(|(_, key)| key).collect()).unwrap_or_default()
+}
+
+// FOR THE ENGINE ONLY: the first key of a provider, or None when it has none.
 pub fn get_key(provider: &str) -> Option<String> {
-    // Our folder, then the key in it.
-    get_in(&folder()?, provider)
+    get_keys(provider).into_iter().next()
 }
 
-// The page saves a key (or removes it by sending an empty text). The key goes straight into the locked file and is not kept anywhere else.
+// The page saves one more key. It goes straight into the locked file and is not kept anywhere else.
 #[tauri::command]
-pub fn engine_key_set(provider: String, key: String) -> Result<(), String> {
+pub fn engine_key_add(provider: String, key: String) -> Result<(), String> {
     // Our folder (error when there is none).
     let dir = folder().ok_or_else(|| "No AppData folder.".to_string())?;
-    // Save it.
-    set_in(&dir, &provider, &key)
+    add_in(&dir, &provider, &key)
 }
 
-// The page asks which providers have a key. Gives provider -> true / false, never the key itself.
+// The page deletes one saved key.
 #[tauri::command]
-pub fn engine_key_status() -> BTreeMap<String, bool> {
-    // The keys that exist in the file (nothing when there is no folder).
-    let saved = folder().map(|dir| read_map(&dir)).unwrap_or_default();
-    // One entry per known provider: is there a locked key for it?
-    PROVIDERS.iter().map(|name| (name.to_string(), saved.contains_key(*name))).collect()
+pub fn engine_key_remove(provider: String, slot: u32) -> Result<(), String> {
+    let dir = folder().ok_or_else(|| "No AppData folder.".to_string())?;
+    remove_in(&dir, &provider, slot)
+}
+
+// What the page may see of a key: its place and its last 4 characters (none for a very short one), to tell keys apart.
+fn label(slot: u32, key: &str) -> (u32, String) {
+    let count = key.chars().count();
+    let end = if count > 8 { key.chars().skip(count - 4).collect() } else { String::new() };
+    (slot, end)
+}
+
+// The page asks which keys each provider has: never a whole key.
+#[tauri::command]
+pub fn engine_key_status() -> BTreeMap<String, Vec<(u32, String)>> {
+    PROVIDERS.iter().map(|name| (name.to_string(), folder().map(|dir| keys_in(&dir, name).iter().map(|(slot, key)| label(*slot, key)).collect()).unwrap_or_default())).collect()
 }
 
 #[cfg(test)]
@@ -183,28 +227,30 @@ mod tests {
         assert_eq!(unprotect(&locked).unwrap(), plain.to_vec());
     }
 
-    // Saving, reading, the status map, replacing and removing a key all work, and the file never holds the plain key.
+    // Several keys can be saved and one deleted; the file never holds a plain key.
     #[test]
-    fn save_read_remove() {
+    fn add_read_remove() {
         // A fresh folder.
         let dir = temp_dir("save");
-        // No key yet.
-        assert_eq!(get_in(&dir, "openai"), None);
-        // Save one (with stray spaces that must be trimmed).
-        set_in(&dir, "openai", "  sk-abc  ").unwrap();
-        // It comes back trimmed.
-        assert_eq!(get_in(&dir, "openai").as_deref(), Some("sk-abc"));
-        // The file on disk does not contain the plain key.
+        assert!(keys_in(&dir, "openai").is_empty());
+        // Two keys, the first with stray spaces that must be trimmed.
+        add_in(&dir, "openai", "  sk-first-1111  ").unwrap();
+        add_in(&dir, "openai", "sk-second-2222").unwrap();
+        // The same key again is refused.
+        assert!(add_in(&dir, "openai", "sk-second-2222").is_err());
+        assert_eq!(keys_in(&dir, "openai"), vec![(1, "sk-first-1111".to_string()), (2, "sk-second-2222".to_string())]);
+        // Only the end of a key is shown.
+        assert_eq!(label(2, "sk-second-2222"), (2, "2222".to_string()));
+        // The file on disk does not contain a plain key.
         let file = std::fs::read_to_string(dir.join("engine-keys.json")).unwrap();
-        assert!(!file.contains("sk-abc"));
+        assert!(!file.contains("sk-first"));
         // Another provider stays empty.
-        assert_eq!(get_in(&dir, "groq"), None);
-        // Replace the key.
-        set_in(&dir, "openai", "sk-new").unwrap();
-        assert_eq!(get_in(&dir, "openai").as_deref(), Some("sk-new"));
-        // An empty text removes it.
-        set_in(&dir, "openai", "").unwrap();
-        assert_eq!(get_in(&dir, "openai"), None);
+        assert!(keys_in(&dir, "groq").is_empty());
+        // Delete the first: the second stays, and the free place is used again.
+        remove_in(&dir, "openai", 1).unwrap();
+        assert_eq!(keys_in(&dir, "openai"), vec![(2, "sk-second-2222".to_string())]);
+        add_in(&dir, "openai", "sk-third-3333").unwrap();
+        assert_eq!(keys_in(&dir, "openai")[0].0, 1);
         // Tidy up.
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -215,9 +261,9 @@ mod tests {
         // A fresh folder.
         let dir = temp_dir("bad");
         // A provider we do not know.
-        assert!(set_in(&dir, "evil", "x").is_err());
+        assert!(add_in(&dir, "evil", "x").is_err());
         // A key that is far too long.
-        assert!(set_in(&dir, "openai", &"a".repeat(MAX_KEY_LEN + 1)).is_err());
+        assert!(add_in(&dir, "openai", &"a".repeat(MAX_KEY_LEN + 1)).is_err());
         // Tidy up.
         let _ = std::fs::remove_dir_all(&dir);
     }

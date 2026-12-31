@@ -688,6 +688,11 @@ body {
 .keybox input[type="password"] {
   width: 150px;
 }
+/* The saved keys, one per line, under the box. */
+.keybox { flex-wrap: wrap; }
+.keylist { flex-basis: 100%; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.keyrow { display: flex; align-items: center; gap: 8px; }
+
 /* The small line that says if a key is set. */
 .keystatus {
   min-width: 70px;

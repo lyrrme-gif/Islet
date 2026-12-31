@@ -212,11 +212,14 @@ pub fn stream_complete(provider_id: &str, model: &str, messages: &[Message], too
     if model.is_empty() {
         return Err("No model name. Set one in Settings > Engine.".to_string());
     }
-    // The key (locked on disk, unlocked only here).
-    let key = crate::enginekeys::get_key(p.id).ok_or_else(|| format!("No key for {}. Add it in Settings > Engine.", p.id))?;
+    // The saved keys (locked on disk, unlocked only here).
+    let keys = crate::enginekeys::get_keys(p.id);
+    if keys.is_empty() {
+        return Err(format!("No key for {}. Add it in Settings > Engine.", p.id));
+    }
     // Build the request with "stream": true and send it.
     let body = build_request(&p, model, messages, tools, true);
-    let response = post_json(&p, &key, &body)?;
+    let response = crate::engineapi::try_keys(&keys, |key| post_json(&p, key, &body))?;
     // Read the answer line by line.
     let reader = BufReader::new(response.into_reader());
     // The parser that collects it.

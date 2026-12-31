@@ -193,7 +193,7 @@ function makeFolder(setting: Setting): HTMLElement {
   return box;
 }
 
-// An API key of the engine (task 103): a password box, Save and Remove buttons and a line that says if a key is set. The key goes straight to Rust (enginekeys.rs) and is never stored in the settings or read back.
+// The API keys of one provider (task 103): a password box with Add, and one line with its own Remove for every saved key. The key goes straight to Rust (enginekeys.rs) and is never stored in the settings or read back.
 function makeKey(setting: Setting): HTMLElement {
   // The provider name is the end of the setting id ("engineKey_openai" -> "openai").
   const provider = setting.id.replace("engineKey_", "");
@@ -208,45 +208,53 @@ function makeKey(setting: Setting): HTMLElement {
   input.placeholder = "Paste the key here";
   // The line that says if a key is set.
   const status = make("span", "keystatus", "Checking...");
-  // Ask Rust which providers have a key and write the answer into the status line.
+  // One line for every saved key.
+  const list = make("div", "keylist");
+  // Ask Rust for the saved keys (only their last 4 characters) and draw them.
   const refresh = (): void => {
-    invoke<Record<string, boolean>>("engine_key_status")
+    invoke<Record<string, [number, string][]>>("engine_key_status")
       .then((all) => {
-        // Set or not set.
-        status.textContent = all[provider] ? "Key saved" : "No key";
+        const keys = all[provider] ?? [];
+        // How many are saved.
+        status.textContent = keys.length === 0 ? "No key" : keys.length === 1 ? "1 key saved" : keys.length + " keys saved";
         // The colour follows (css .keystatus.set).
-        status.classList.toggle("set", Boolean(all[provider]));
+        status.classList.toggle("set", keys.length > 0);
+        list.replaceChildren(...keys.map(([slot, end]) => {
+          const row = make("div", "keyrow");
+          // Delete this one key only.
+          const remove = make("button", "reset", "Remove");
+          remove.type = "button";
+          remove.addEventListener("click", () => {
+            invoke("engine_key_remove", { provider, slot })
+              .then(refresh)
+              .catch((error) => (status.textContent = String(error)));
+          });
+          row.append(make("span", "keystatus", "•••• " + end), remove);
+          return row;
+        }));
       })
       // Rust is not there (a plain browser): say so instead of lying.
       .catch(() => (status.textContent = "Needs the app"));
   };
-  // Save: send the typed key to Rust, empty the box (so the key is not left on screen), then refresh the status.
-  const save = make("button", "reset", "Save");
+  // Add: send the typed key to Rust, empty the box (so the key is not left on screen), then redraw.
+  const save = make("button", "reset", "Add");
   save.type = "button";
   save.addEventListener("click", () => {
     // Nothing typed: nothing to save.
     if (!input.value.trim()) return;
-    invoke("engine_key_set", { provider, key: input.value })
+    invoke("engine_key_add", { provider, key: input.value })
       .then(() => {
         input.value = "";
         refresh();
       })
       .catch((error) => (status.textContent = String(error)));
   });
-  // Remove: an empty key tells Rust to delete this provider's key.
-  const remove = make("button", "reset", "Remove");
-  remove.type = "button";
-  remove.addEventListener("click", () => {
-    invoke("engine_key_set", { provider, key: "" })
-      .then(refresh)
-      .catch((error) => (status.textContent = String(error)));
-  });
-  // Enter in the box = Save.
+  // Enter in the box = Add.
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") save.click();
   });
   // Put the parts into the box, and show the real status.
-  box.append(input, save, remove, status);
+  box.append(input, save, status, list);
   refresh();
   // Done.
   return box;

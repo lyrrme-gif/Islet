@@ -378,6 +378,24 @@ pub fn post_json(p: &Provider, key: &str, body: &Value) -> Result<ureq::Response
     }
 }
 
+// Try the saved keys of a provider one after the other. The next one is tried only when the problem is the key's own: out of tokens or credit, or refused.
+pub fn try_keys<T>(keys: &[String], mut send: impl FnMut(&str) -> Result<T, String>) -> Result<T, String> {
+    let mut last = "No key saved.".to_string();
+    for key in keys {
+        match send(key) {
+            Ok(done) => return Ok(done),
+            Err(message) => {
+                // Another key cannot help (no internet, wrong model name ...): stop here.
+                if !["HTTP 429", "HTTP 402", "HTTP 401", "HTTP 403"].iter().any(|sign| message.contains(sign)) {
+                    return Err(message);
+                }
+                last = message;
+            }
+        }
+    }
+    Err(last)
+}
+
 // Ask a provider once and wait for the WHOLE answer (not streamed). Used by the Test button; the streamed version (step E3) is used for real chats.
 pub fn complete(provider_id: &str, model: &str, messages: &[Message], tools: &[ToolSpec]) -> Result<Reply, String> {
     // The provider.
@@ -473,6 +491,17 @@ pub async fn engine_models(provider: String) -> Result<Vec<String>, String> {
 mod tests {
     // Use everything above.
     use super::*;
+
+    // A key that is out of tokens hands over to the next one; other errors do not.
+    #[test]
+    fn next_key_on_limit() {
+        let keys = vec!["a".to_string(), "b".to_string()];
+        let answer = try_keys(&keys, |key| if key == "a" { Err("x said HTTP 429: limit".to_string()) } else { Ok(key.to_string()) });
+        assert_eq!(answer.unwrap(), "b");
+        let mut tries = 0;
+        assert!(try_keys::<()>(&keys, |_| { tries += 1; Err("x said HTTP 404: no model".to_string()) }).is_err());
+        assert_eq!(tries, 1);
+    }
 
     // A small conversation with a tool call and its result, used by several tests.
     fn chat() -> Vec<Message> {

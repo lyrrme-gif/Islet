@@ -115,7 +115,10 @@ pub async fn engine_transcribe(audio_base64: String, mime: String, service: Stri
             return crate::parakeet::transcribe(&audio);
         }
         // The key (locked on disk, unlocked only here).
-        let key = crate::enginekeys::get_key(chosen.id).ok_or_else(|| format!("No {} key. Add it in Settings > Engine to use your voice.", chosen.id))?;
+        let keys = crate::enginekeys::get_keys(chosen.id);
+        if keys.is_empty() {
+            return Err(format!("No {} key. Add it in Settings > Engine to use your voice.", chosen.id));
+        }
         // Build and send the upload.
         // The names hint, only for voice commands (dictation sends none, so its text is not pushed towards app names).
         let words = if hint == Some(true) {
@@ -128,21 +131,24 @@ pub async fn engine_transcribe(audio_base64: String, mime: String, service: Stri
             String::new()
         };
         let body = build_multipart(chosen.model, &mime, &audio, &words);
-        let request = crate::engineapi::agent()
-            .post(chosen.url)
-            .set("Authorization", &format!("Bearer {key}"))
-            .set("Content-Type", &format!("multipart/form-data; boundary={BOUNDARY}"));
-        match request.send_bytes(&body) {
-            // Worked: read the words.
-            Ok(response) => parse_text(&response.into_string().map_err(|e| e.to_string())?),
-            // The service answered with an error code.
-            Err(ureq::Error::Status(code, response)) => {
-                let text = response.into_string().unwrap_or_default();
-                Err(format!("{} said HTTP {}: {}", chosen.id, code, crate::engineapi::short_error(&text)))
+        // A key that is out of audio time or refused hands over to the next one.
+        crate::engineapi::try_keys(&keys, |key| {
+            let request = crate::engineapi::agent()
+                .post(chosen.url)
+                .set("Authorization", &format!("Bearer {key}"))
+                .set("Content-Type", &format!("multipart/form-data; boundary={BOUNDARY}"));
+            match request.send_bytes(&body) {
+                // Worked: read the words.
+                Ok(response) => parse_text(&response.into_string().map_err(|e| e.to_string())?),
+                // The service answered with an error code.
+                Err(ureq::Error::Status(code, response)) => {
+                    let text = response.into_string().unwrap_or_default();
+                    Err(format!("{} said HTTP {}: {}", chosen.id, code, crate::engineapi::short_error(&text)))
+                }
+                // No answer at all.
+                Err(ureq::Error::Transport(t)) => Err(format!("Could not reach {}: {}", chosen.id, t)),
             }
-            // No answer at all.
-            Err(ureq::Error::Transport(t)) => Err(format!("Could not reach {}: {}", chosen.id, t)),
-        }
+        })
     })
     .await
     .map_err(|e| e.to_string())?
