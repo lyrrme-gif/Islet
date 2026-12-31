@@ -6,6 +6,7 @@ use std::sync::mpsc::{channel, RecvTimeoutError, Sender}; // carries the answer 
 use std::sync::Mutex; // one thread at a time
 use std::time::{Duration, Instant}; // how long we wait
 use tauri::{AppHandle, Emitter}; // to tell the page
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow}; // which window has the keyboard
 
 // How careful to be with a button.
 #[allow(dead_code)] // used from the next step on, when Islet can press buttons
@@ -52,6 +53,7 @@ pub fn ask(app: &AppHandle, words: &str, danger: bool) -> bool {
     let id = NEXT_ID.fetch_add(1, Ordering::SeqCst); // this question's number
     let (send, receive) = channel(); // the answer's road
     *waiting() = Some((id, send)); // an older question is dropped, which counts as no
+    let before = unsafe { GetForegroundWindow() }; // the app that has the keyboard now
     let _ = app.emit("guard-ask", serde_json::json!({ "id": id, "text": words, "danger": danger })); // show the card
     let end = Instant::now() + WAIT; // give up then
     let allowed = loop {
@@ -62,6 +64,11 @@ pub fn ask(app: &AppHandle, words: &str, danger: bool) -> bool {
         }
     };
     let _ = app.emit("guard-end", serde_json::json!({ "id": id })); // take the card away
+    // A click on the card gave Islet the keyboard: give it back, or the safety check sees another window in front and refuses.
+    if unsafe { GetForegroundWindow() } != before {
+        let _ = unsafe { SetForegroundWindow(before) };
+        std::thread::sleep(Duration::from_millis(250)); // let the app take it and redraw
+    }
     allowed
 }
 

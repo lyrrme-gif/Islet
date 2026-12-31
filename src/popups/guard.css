@@ -7,3 +7,5 @@
 #guard-popup.danger span { color: #ff8a80; } /* a risky question is red */
 #guard-popup.danger .yes { background: #d93a30; } /* and so is its Allow */
 #guard-popup.on button { pointer-events: auto; } /* pop-ups let clicks through; without this a press on Allow or Stop reached the island and opened it */
+#guard-popup .always { background: #1f6f3d; } /* darker green = allow from now on */
+#guard-popup.danger .always { display: none; } /* pay, delete, send, run: asked every time */

@@ -3,16 +3,17 @@ import { invoke } from "@tauri-apps/api/core"; // call Rust
 import { listen } from "@tauri-apps/api/event"; // hear Rust
 import { registerActivity, showActivity, endActivity, heldPill } from "../activities"; // the pop-up system
 import { cancelEngine } from "../engine"; // stop the request
+import { getSetting, setSetting } from "../settingsStore"; // the "always allow" choice
 
 const box = document.createElement("div"); // the card
 box.id = "guard-popup"; // for guard.css
-box.innerHTML = `<span></span><button class="yes">Allow</button><button class="no">Stop</button>`; // the question and the two buttons
+box.innerHTML = `<span></span><button class="yes">Allow</button><button class="always">Always</button><button class="no">Stop</button>`; // the question and the two buttons
 const words = box.querySelector("span")!; // where the question goes
 let asked = 0; // the number of the question showing (0 = none)
 
 const waitingPill = heldPill("Allow?"); // shown beside an answer while the card waits
 // priority 60: above everything. waits: true = never dropped. ms null = stays until answered.
-registerActivity({ id: "guard", priority: 60, waits: true, held: () => waitingPill, ms: null, element: box, size: () => ({ width: 380, height: 46 }) });
+registerActivity({ id: "guard", priority: 60, waits: true, held: () => waitingPill, ms: null, element: box, size: () => ({ width: 450, height: 46 }) });
 
 // Answer the question and take the card away.
 function answer(allow: boolean): void {
@@ -27,9 +28,15 @@ for (const [name, allow] of [["yes", true], ["no", false]] as const) {
   button.addEventListener("click", (e) => { e.stopPropagation(); if (e.isTrusted) answer(allow); }); // only a real click counts
 }
 
+// "Always": remember the choice, then allow this one. Red cards do not show this button.
+const always = box.querySelector<HTMLElement>(".always")!; // the button
+always.addEventListener("pointerdown", (e) => e.stopPropagation()); // a press must not open the island
+always.addEventListener("click", (e) => { e.stopPropagation(); if (e.isTrusted) { setSetting("engineAlwaysAllow", "on"); answer(true); } }); // only a real click counts
+
 // Put a question on the card and show it.
 function show(id: number, text: string, danger: boolean): void {
   asked = id; // which question
+  if (!danger && getSetting("engineAlwaysAllow") === "on") { answer(true); return; } // always allowed: no card (red ones still ask)
   words.textContent = text; // plain text only: the words come from another app
   words.title = text; // the whole of a long question
   box.classList.toggle("danger", danger); // red for pay, delete, send, run
