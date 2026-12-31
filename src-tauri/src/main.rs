@@ -125,6 +125,8 @@ mod engineundo;
 mod windowsctl;
 mod guard; // the gate: Allow + Stop before Islet presses anything
 mod screenpress; // presses a button of the window in front (engine tool screen_press)
+#[allow(dead_code)] // wired to the engine when the port is complete
+mod skycommands; // turns words into commands (being ported)
 mod screentype; // types into a field of the window in front (engine tool screen_type)
 mod screencontrols; // reads the names of the buttons of the window in front (engine tool screen_controls)
 mod fastpath;

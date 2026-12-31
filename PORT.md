@@ -21,7 +21,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/coach.html | 23 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/coach.js | 54 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/codex.js | 759 | TO PORT |
-| app/commands.js | 641 | TO PORT |
+| app/commands.js | 641 | IN PROGRESS: aliases, key names, shortcut check (skycommands.rs) |
 | app/complete.js | 20 | TO PORT |
 | app/connections.js | 335 | TO PORT |
 | app/connector.js | 200 | TO PORT |
