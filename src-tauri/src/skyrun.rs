@@ -73,6 +73,7 @@ fn on_island(step: &Value) -> bool {
 
 // Everything one task needs.
 struct Live<D: Desk> {
+    touched: bool, // has any step been sent?
     desk: RealControls<D>,
     guard: Guard,
     screen: Rect,
@@ -181,6 +182,7 @@ impl<D: Desk> Hands for Live<D> {
             // Review::All = the person allows every step, for this first version.
             let said = crate::skysend::step(&mut self.guard, &mut self.desk, &mut RealInput, self.screen, step, list.get(i + 1), Review::All, &mut check).map_err(str::to_string)?;
             sent = true;
+            self.touched = true;
             if !said.is_empty() {
                 words.push(said);
             }
@@ -201,10 +203,16 @@ fn job(app: AppHandle, request: &str, provider: String, model: String) -> Result
         secret: Box::new(crate::skyreal::may_be_password),
     };
     let desk = RealControls::new(crate::skydesk::real(screen, stop.clone()), screen, host);
-    let mut live = Live { desk, guard: Guard::default(), screen, stop, started: Instant::now(), provider, model, names: NAMES.load(Ordering::Relaxed) };
+    let mut live = Live { touched: false, desk, guard: Guard::default(), screen, stop, started: Instant::now(), provider, model, names: NAMES.load(Ordering::Relaxed) };
     // The rules name the actions, so the extra one is added only when it exists.
     let rules = if live.names { format!("{RULES} click_control also works, as the control list says. A click_control step must be the ONLY step in its call, with only action, ref and effect: never batch it, never add x, y, text or a label. To press several buttons at once, use click steps with x and y instead.") } else { RULES.to_string() };
-    match crate::skyagent::run(&mut live, &rules, request, &mut Vec::new())? {
+    let mut result = crate::skyagent::run(&mut live, &rules, request, &mut Vec::new());
+    // A badly made pick by reference ends the task. If nothing was sent yet, start once more without references.
+    if live.names && !live.touched && matches!(&result, Err(why) if why == "Unsupported action") {
+        live.names = false; // the model is not offered click_control at all
+        result = crate::skyagent::run(&mut live, RULES, request, &mut Vec::new());
+    }
+    match result? {
         Outcome::Answer(text) => Ok(text),
         Outcome::Unsure => Ok(crate::skyloop::UNSURE.to_string()),
         Outcome::Stopped => Err("Stopped.".to_string()),
