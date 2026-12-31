@@ -16,7 +16,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/browser/control.js | 420 | TO PORT |
 | app/browser/index.js | 457 | TO PORT |
 | app/certificates.js | 45 | DONE (skycerts.rs, own tests + one live web check; its test that makes certificates needs openssl and the download / connections files; not used by the engine yet) |
-| app/chat-completions.js | 409 | TO PORT |
+| app/chat-completions.js | 409 | IN PROGRESS: loop in skyagent.rs / skyloop.rs, request and failure words in skychat.rs; left: spoken audio, dialogue, streaming in the loop, wiring the shortcuts |
 | app/chat-stream.js | 379 | DONE (skystream.rs, own tests; the web connection and Stop are the caller's; tests of test/chat-stream.test.js not copied; not used by the engine yet) |
 | app/coach.html | 23 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/coach.js | 54 | SCREEN (Islet has its own: check it for behaviour, then tick) |
