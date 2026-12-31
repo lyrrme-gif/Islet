@@ -1,9 +1,9 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, watch_place, watch_click, still_same, painted, and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, watch_place, watch_click, still_same, painted, hover_same, look_again, and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
 use crate::skypatch::{patch_matches, Click, Movement, Picture, Watch}; // comparing pictures of the screen
-use crate::skyguard::{KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, signature, within, Focus, Rect, EVERYTHING, LATE, STALE};
+use crate::skyguard::{as_click, key_area, KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, signature, within, Focus, Rect, EVERYTHING, LATE, STALE};
 use crate::skyguard::Signature; // a step's fingerprint
 use crate::skyplan::{mutates, uses_reference}; // what kind of step it is
 use crate::skymap::{find_label, hints, hit, point_target, Item}; // the controls on screen
@@ -65,6 +65,8 @@ pub struct Capture {
 
 // The system calls about controls. The engine will supply the real ones.
 pub trait Controls: Desk {
+    fn pressed(&mut self, since: u64) -> bool;           // did they press a key since then?
+    fn put_back(&mut self, mouse: (f64, f64)) -> bool;  // move a shared pointer back where it was
     fn in_front(&mut self) -> Option<String>;    // the name tag of the window in front
     fn lag(&self) -> u64;                        // how late a picture of the screen can be, in ms
     fn picture(&self, frame: u64) -> Option<&Picture>; // the dots of a picture, by its number
@@ -162,6 +164,9 @@ pub struct Guard {
     blocked: bool,                 // stopped for repeating itself
     unplaced: bool,                // the click that should have chosen where keys go was not sent
     answered: bool,                // the person allowed this step
+    placed: Option<(i64, i64, u64)>, // our last click: where and when
+    aimed: Option<Seen>,           // who had the keyboard at the last look
+    redrawn: Option<Redrawn>,      // set when a step stopped on a changed picture
 }
 
 impl Guard {
@@ -563,14 +568,168 @@ impl Guard {
         let now = desk.read();
         self.still_same(watch, check, desk)?;
         // A click is compared around the pointer, anything else over the whole picture.
-        let click = match (step["action"].as_str(), step["x"].as_f64(), step["y"].as_f64()) {
-            (Some(action), Some(x), Some(y)) if action.contains("click") => Some(Click { x, y, longest: None }),
-            _ => None,
-        };
+        let click = click_of(step);
         Ok(match (desk.picture(old), now.and_then(|now| desk.picture(now))) {
             (Some(before), Some(after)) => patch_matches(before, after, click, None, None),
             _ => false,
         })
+    }
+
+    // Moving the pointer only: does what is under it still look the same? None: this is not such a step.
+    pub fn hover_same(&self, step: &Value, desk: &mut impl Controls) -> Result<Option<bool>, &'static str> {
+        let Some(old) = self.observation.as_ref().map(|o| o.frame) else { return Ok(None) };
+        if step["action"] != "move" || step["x"].is_null() {
+            return Ok(None);
+        }
+        let now = desk.read();
+        if desk.stopped() {
+            return Err(STOPPED);
+        }
+        Ok(Some(match (desk.picture(old), now.and_then(|now| desk.picture(now))) {
+            (Some(a), Some(b)) => patch_matches(a, b, click_of(&as_click(step)), None, None),
+            _ => false,
+        }))
+    }
+
+    // The target must still look as it did when the step was proposed (and allowed). This also protects unlabelled
+    // controls. Our bar or the question can still be in the first picture, so it looks again for a moment.
+    // A change that stays stops the step.
+    pub fn look_again(
+        &mut self,
+        step: &Value,
+        item: Option<&Item>,
+        passed: &Passed,
+        background: bool,
+        check: &mut dyn FnMut(bool) -> Result<(), &'static str>,
+        desk: &mut impl Controls,
+    ) -> Result<Settled, &'static str> {
+        let allowed = passed.allowed.is_some();
+        let click = step["action"].as_str().is_some_and(|a| a.contains("click"));
+        let mut place = Watched {
+            ordinary: passed.kind.is_none(),
+            background,
+            control: item.map(|i| Rect { x: i.left, y: i.top, w: i.w, h: i.h }),
+            ..Default::default()
+        };
+        // A plain click with no question is also watched for new clicks and keys.
+        let watch = if !allowed && !background && item.is_some() && step["action"] == "click" { self.watch_click(desk) } else { None };
+        let mut tried = false; // the one extra look
+        // Where a shared pointer was, if they may have moved it to reach Allow.
+        let mut home = if click && self.hover_frame(step).is_none() { self.observation.as_ref().and_then(|o| o.hands.as_ref()?.mouse) } else { None };
+        let (mut quiet, mut late, mut waited) = (None, 0, false);
+        let mut looks = if allowed { 4 } else { 1 };
+        self.redrawn = None;
+        loop {
+            let now = desk.read();
+            if desk.stopped() {
+                return Err(STOPPED);
+            }
+            let mut area = None;
+            if let Some(seen) = &passed.seen {
+                let mut at = desk.ask();
+                // A busy app can fail to answer for a moment. Only reading.
+                for _ in 0..2 {
+                    if at.is_some() {
+                        break;
+                    }
+                    desk.wait(50);
+                    if desk.stopped() {
+                        return Err(STOPPED);
+                    }
+                    at = desk.ask();
+                }
+                // Did the person click or type, beyond what answering took? Where nobody counts, they may have.
+                let did = |now: Option<u64>, before: Option<u64>, answering: u64| match (now, before) {
+                    (Some(now), Some(before)) => now.saturating_sub(before) > answering,
+                    _ => true,
+                };
+                let used = passed.allowed.as_ref().map_or((0, 0), |a| (a.clicks, a.strokes));
+                let touched = did(at.as_ref().and_then(|a| a.hands.clicks), seen.hands.clicks, used.0)
+                    || did(at.as_ref().and_then(|a| a.hands.strokes), seen.hands.strokes, used.1);
+                let mut to = key_area(Some(&seen.focus), at.as_ref().map(|a| &a.focus), touched);
+                if to == KeyArea::Elsewhere {
+                    return Err(STALE);
+                }
+                // They may have gone on to another box that looks the same.
+                let unnamed = seen.focus.field.is_none() || at.as_ref().is_none_or(|a| a.focus.field.is_none());
+                if let Some((_, _, when)) = self.placed {
+                    if !allowed && unnamed && desk.pressed(when) {
+                        self.redrawn = Some(Redrawn { area: Some(to), lively: true, pressed: true });
+                        return Err(STALE);
+                    }
+                }
+                if desk.stopped() {
+                    return Err(STOPPED);
+                }
+                // No counts, but the system can tell that nobody did anything: then the box itself is enough.
+                let uncounted = at.as_ref().is_some_and(|a| a.hands.clicks.is_none());
+                if !matches!(to, KeyArea::Field(_)) && uncounted && seen.focus.field.is_some() && quiet != Some(false)
+                    && !self.looks_same(passed.frame, now, step, Some(&to), desk)
+                {
+                    quiet = quiet_since(seen.hands.at, desk)?;
+                    if quiet.is_none() && late < 3 {
+                        late += 1;
+                        check(false)?;
+                        continue;
+                    }
+                    if quiet == Some(true) {
+                        to = key_area(Some(&seen.focus), at.as_ref().map(|a| &a.focus), false);
+                    }
+                }
+                self.aimed = at;
+                area = Some(to);
+            }
+            if self.looks_same(passed.frame, now, step, area.as_ref(), desk) {
+                break;
+            }
+            if let Some(now) = now {
+                match lively(&place, step, item, passed.frame, now, area.as_ref(), desk)? {
+                    Some(true) => break,
+                    None => looks = 1, // looking again cannot help
+                    Some(false) => {}
+                }
+            }
+            // A shared pointer can sit beside the button with something lit under it.
+            if let Some(mouse) = home.take() {
+                if desk.put_back(mouse) {
+                    looks = 4;
+                }
+            }
+            let rect = rect_of(area.as_ref());
+            if looks == 1 && !waited && under_bar(step, rect, desk) {
+                waited = true;
+                looks = 4;
+            }
+            looks -= 1;
+            if looks == 0 {
+                if let Some(target) = item {
+                    if self.painted(watch.as_ref(), &mut tried, target, passed.frame, step, check, desk)? {
+                        break;
+                    }
+                }
+                if !watch_place(&mut place, step, area.as_ref(), self.placed, check, desk)? {
+                    self.redrawn = Some(Redrawn { area, lively: place.movement.is_some(), pressed: false });
+                    return Err(STALE);
+                }
+                // It never stands still. Something can pass right over it, so look a few times again.
+                looks = 4;
+                continue;
+            }
+            desk.wait(100);
+            if desk.stopped() {
+                return Err(STOPPED);
+            }
+            check(false)?;
+        }
+        Ok(Settled { watch, tried })
+    }
+
+    // Do the two pictures agree where this step goes?
+    fn looks_same(&self, old: u64, now: Option<u64>, step: &Value, area: Option<&KeyArea>, desk: &impl Controls) -> bool {
+        match (desk.picture(old), now.and_then(|now| desk.picture(now))) {
+            (Some(a), Some(b)) => patch_matches(a, b, click_of(step), rect_of(area), None),
+            _ => false,
+        }
     }
 
     // The words to show in a question, or "". "same_window" looks at the screen again, because the person may have moved on.
@@ -591,6 +750,37 @@ pub fn under_bar(step: &Value, area: Option<Rect>, desk: &mut impl Controls) -> 
         _ => None,
     };
     overlap(Some(bar), Some(click.or(area).unwrap_or(EVERYTHING))).is_some()
+}
+
+// Why a step stopped on a changed picture, so a fresh look can be taken.
+pub struct Redrawn {
+    pub area: Option<KeyArea>, // where the keys go
+    pub lively: bool,          // the place never stands still
+    pub pressed: bool,         // only a key of theirs was in the way
+}
+
+// What the sending part needs after the last look.
+pub struct Settled {
+    pub watch: Option<ClickWatch>, // for a plain click: watch it again until it is sent
+    pub tried: bool,               // the extra look was used, so the watch is the last check
+}
+
+// The point of a click, to compare only around it. Other steps have none.
+fn click_of(step: &Value) -> Option<Click> {
+    match (step["action"].as_str(), step["x"].as_f64(), step["y"].as_f64()) {
+        (Some(action), Some(x), Some(y)) if action.contains("click") => Some(Click { x, y, longest: None }),
+        _ => None,
+    }
+}
+
+// The place on the screen that a key area stands for.
+fn rect_of(area: Option<&KeyArea>) -> Option<Rect> {
+    match area? {
+        KeyArea::Field(at) => *at,
+        KeyArea::Window(at) => Some(*at),
+        KeyArea::Screen => Some(EVERYTHING),
+        KeyArea::Elsewhere => None,
+    }
 }
 
 // How things stood when a click was about to go out: the same window, no new click or key.
@@ -898,6 +1088,8 @@ mod tests {
 
     // The control calls, faked: one "Save" button.
     impl Controls for Fake {
+        fn pressed(&mut self, _: u64) -> bool { false }
+        fn put_back(&mut self, _: (f64, f64)) -> bool { false }
         fn in_front(&mut self) -> Option<String> { Some("w".into()) }
         fn lag(&self) -> u64 { 0 }
         // Picture 1 is black, 2 has something beside the pointer, 3 has something right on it.
@@ -1004,6 +1196,32 @@ mod tests {
         assert_eq!(guard.painted(Some(&watch), &mut false, &save(), 1, &click, &mut check, &mut desk), Ok(false));
         desk.clicks = 1;
         assert_eq!(guard.still_same(&watch, &mut check, &mut desk), Err(STALE));
+    }
+
+    // A step that passed the questions, compared with the picture of this number.
+    fn passed(frame: u64, seen: Option<Seen>) -> Passed {
+        Passed { frame, seen, kind: None, allowed: None }
+    }
+
+    #[test]
+    fn the_last_look_passes_only_an_unchanged_or_busy_place() {
+        let click = json!({"action": "click", "x": 500, "y": 500});
+        let mut check = |_: bool| Ok(());
+        let mut guard = Guard::default();
+        let mut still = fake(vec![], 0, 0);
+        assert!(guard.look_again(&click, None, &passed(3, None), false, &mut check, &mut still).is_ok());
+        // Something new under the pointer that stays there stops the step.
+        assert!(matches!(guard.look_again(&click, None, &passed(1, None), false, &mut check, &mut still), Err(STALE)));
+        assert!(guard.redrawn.as_ref().is_some_and(|r| !r.lively && !r.pressed));
+        // A video beside the pointer does not.
+        let mut video = fake(vec![], 0, 0);
+        video.warm = Some(false);
+        video.time = 100; // the first picture now differs from the old one only beside the pointer
+        assert!(guard.look_again(&click, None, &passed(1, None), false, &mut check, &mut video).is_ok());
+        // Keys that would now land in another window are not sent.
+        let typing = json!({"action": "type"});
+        let mut moved = fake(vec![seen("b", true, 0)], 0, 0);
+        assert!(matches!(guard.look_again(&typing, None, &passed(3, seen("a", true, 0)), false, &mut check, &mut moved), Err(STALE)));
     }
 
     #[test]
