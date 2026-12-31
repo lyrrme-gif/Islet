@@ -144,6 +144,12 @@ fn system_prompt() -> String {
 // ---------------------------------------------------------------------------------------------
 
 // True for the errors another provider can get around: too many requests, no credit, a server in trouble, no connection.
+// Did the person ask for the sum to be done in the Calculator app?
+fn wants_calculator(words: &str) -> bool {
+    let words = words.to_lowercase();
+    ["in calculator", "in the calculator", "on calculator", "on the calculator", "with calculator", "with the calculator", "use calculator", "use the calculator"].iter().any(|sign| words.contains(sign))
+}
+
 pub(crate) fn is_busy(message: &str) -> bool {
     ["HTTP 429", "HTTP 402", "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 529", "Could not reach", "The connection ended before"].iter().any(|sign| message.contains(sign))
 }
@@ -295,6 +301,11 @@ fn run_turn(app: &AppHandle, turn: u64, mut used: (String, String), mut spares: 
     let mut tools = enginetools::specs();
     // Tools switched off in Settings: the model is not even told they exist.
     tools.retain(|tool| !off_tools.contains(&tool.name));
+    // "In Calculator" means in the app: the model is not offered the built-in sum, so it cannot take the short cut.
+    let asked = history().iter().rev().find_map(|m| if let Message::User(words) = m { Some(words.clone()) } else { None }).unwrap_or_default(); // the question
+    if wants_calculator(&asked) && tools.iter().any(|tool| tool.name == "screen_task" || tool.name == "screen_press") {
+        tools.retain(|tool| tool.name != "calculate");
+    }
     // Which way screen_press works (Settings).
     crate::skyconnect::set_on(!off_tools.iter().any(|name| name == "screen_press_checked"));
     // The screen task asks the same model the person is talking to.
@@ -398,6 +409,14 @@ pub fn engine_reset() {
 mod tests {
     // Use everything above.
     use super::*;
+
+    // Naming the app means the app; a plain sum does not.
+    #[test]
+    fn knows_when_the_app_is_wanted() {
+        assert!(wants_calculator("in Calculator, work out 12 times 8"));
+        assert!(wants_calculator("Use the calculator for 5 plus 5"));
+        assert!(!wants_calculator("what is 12 times 8"));
+    }
 
     // A rate limit moves on to the next provider with a key; a wrong key does not.
     #[test]
