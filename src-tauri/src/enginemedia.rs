@@ -107,6 +107,11 @@ fn known_track(lines: &str, key: &str) -> Option<(String, String)> {
     })
 }
 
+// The words for Spotify's search link: Spotify shows %20 as a + sign, so a non-breaking space (%C2%A0) is sent instead.
+pub fn search_words(query: &str) -> String {
+    encode(&plain_words(query)).replace("%20", "%C2%A0")
+}
+
 // Play a song, artist or playlist in the Spotify app.
 pub fn spotify_play(query: &str) -> Result<String, String> {
     let plain = plain_words(query); // real spaces
@@ -115,7 +120,7 @@ pub fn spotify_play(query: &str) -> Result<String, String> {
     let saved = std::fs::read_to_string(ids_file()).unwrap_or_default(); // the songs played before
     let known = known_track(&saved, &key); // played before: no searching at all
     let (id, song) = known.clone().or_else(|| find_track(query)).unwrap_or_default(); // empty = the script reads it from Spotify
-    let words = encode(query); // safe for the address
+    let words = search_words(query); // safe for the address, shown with real spaces
     let out = powershell(include_str!("spotify_play.ps1"), &[("ISLET_QUERY", &words), ("ISLET_WORDS", query), ("ISLET_TRACK", &id), ("ISLET_SONG", &song)])?; // the script is built into the program
     let text = String::from_utf8_lossy(&out.stdout).into_owned(); // what the script said
     if let Some(found) = text.lines().find_map(|line| line.trim().strip_prefix("ID\t")) { // the direct link worked
@@ -134,6 +139,8 @@ mod tests {
     use super::*;
     #[test]
     fn remembers_songs() { assert_eq!(known_track("a b\tOLD\tS\na b\tNEW\tS\n", "a b"), Some(("NEW".into(), "S".into()))); assert_eq!(known_track("a b\tOLD\tS\n", "a"), None); } // the newest line wins
+    #[test]
+    fn spotify_search_has_no_plus() { assert_eq!(search_words("a+b"), "a%C2%A0b"); } // spaces go as non-breaking spaces
     #[test]
     fn encodes_words() { assert_eq!(encode("a b&c"), "a%20b%26c"); } // spaces and & are escaped
     #[test]

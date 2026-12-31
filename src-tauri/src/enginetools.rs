@@ -300,7 +300,7 @@ pub fn run_plain(name: &str, args: &Value) -> Outcome {
         // Spotify: search opens the results; play tries the song's direct link, else presses the app's Play button.
         "spotify" => {
             let Some(query) = text(args, "query") else { return bad("Missing what to look for.") };
-            let words = crate::enginemedia::encode(query); // safe for the address
+            let words = crate::enginemedia::search_words(query); // safe for the address, shown with real spaces
             if text(args, "action") == Some("search") {
                 match launch(&format!("spotify:search:{words}")) {
                     Ok(()) => good(format!("Spotify results for {query}.")),
