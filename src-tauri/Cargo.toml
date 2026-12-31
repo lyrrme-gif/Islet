@@ -52,6 +52,7 @@ qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 drag = "2"
 # transcribe-rs runs the offline speech model Parakeet (parakeet.rs). "onnx" switches on the part that runs that kind of model file.
 transcribe-rs = { version = "0.3.12", features = ["onnx"] }
+fancy-regex = "0.22.0"
 
 # Windows-only libraries (this project is Windows only, but "cfg(windows)" keeps the build honest).
 [target.'cfg(windows)'.dependencies]

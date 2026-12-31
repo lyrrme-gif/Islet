@@ -26,7 +26,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/connections.js | 335 | TO PORT |
 | app/connector.js | 200 | TO PORT |
 | app/controls/answer.js | 145 | TO PORT |
-| app/controls/cost.js | 518 | TO PORT |
+| app/controls/cost.js | 518 | DONE (skycost.rs + skycost.json, answers compared with the original on 984 names and 364 steps; Mac branches left out; not used by the engine yet) |
 | app/controls/detail.js | 73 | TO PORT |
 | app/controls/forward-mac.js | 105 | SKIP (not Windows) |
 | app/controls/front.js | 251 | TO PORT |
