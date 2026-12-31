@@ -179,6 +179,7 @@ impl<D: Desk> Hands for Live<D> {
             } else {
                 step
             };
+            note(&format!("step {step}")); // what the model asked for
             let action = step["action"].as_str().unwrap_or("");
             if action == "wait" {
                 std::thread::sleep(Duration::from_secs(1));
@@ -216,7 +217,20 @@ impl<D: Desk> Hands for Live<D> {
                 words.push(said);
             }
         }
+        note(&format!("answer (sent: {sent}) {}", words.join(" "))); // what the model is told
         Ok(Acted { said: words.join(" "), unsent: !sent })
+    }
+}
+
+// Test builds only: keeps each screen step in target\screen_task.log, to find why a key gets lost.
+// It holds typed text, so a released app writes nothing.
+fn note(line: &str) {
+    if cfg!(debug_assertions) {
+        use std::io::Write; // to add a line
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/target/screen_task.log"); // never committed
+        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            let _ = writeln!(file, "{line}"); // a failed log must not stop the task
+        }
     }
 }
 

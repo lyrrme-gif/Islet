@@ -166,6 +166,9 @@ mod skyanswer; // reads a spoken answer to a question (ported from Opensky)
 mod skyworkflows; // saved workflows (ported from Opensky)
 mod skysave; // replaces a file safely (ported from Opensky)
 mod skylearning; // learns a workflow from actions (ported from Opensky)
+mod skysound; // sound levels and WAV (ported from Opensky)
+mod skyvoiced; // is there a voice? (ported from Opensky)
+mod skywake; // waits for the wake phrase (ported from Opensky)
 mod skyquestion; // the words of an approval question (ported from Opensky)
 mod fastpath;
 // Summarize what the PC is playing.

@@ -7,7 +7,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | File | Lines | Status |
 |---|---|---|
 | app/ai.js | 211 | TO PORT |
-| app/audio.js | 21 | TO PORT |
+| app/audio.js | 21 | SKIP (browser microphone worklet; Islet records in Rust) |
 | app/bar-bounds.js | 164 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/bar.css | 179 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/bar.html | 77 | SCREEN (Islet has its own: check it for behaviour, then tick) |
@@ -115,7 +115,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/share.js | 213 | TO PORT |
 | app/shortcuts.js | 82 | DONE (skyshortcuts.rs; Mac keys left out) |
 | app/sky.js | 178 | SCREEN (Islet has its own: check it for behaviour, then tick) |
-| app/speech.js | 434 | TO PORT |
+| app/speech.js | 434 | IN PROGRESS: Room, wave, isLoud (skysound.rs); the Speech class left |
 | app/tokens.css | 68 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/trouble.js | 350 | TO PORT |
 | app/trustedrouter.js | 36 | TO PORT |
@@ -124,8 +124,8 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/updates.js | 364 | TO PORT |
 | app/vercel.js | 77 | TO PORT |
 | app/visibility.js | 310 | TO PORT |
-| app/voiced.js | 48 | TO PORT |
-| app/wake.js | 149 | TO PORT |
+| app/voiced.js | 48 | DONE (skyvoiced.rs, own test) |
+| app/wake.js | 149 | DONE (skywake.rs, own tests; tests of test/wake.test.js not copied) |
 | app/wave.js | 104 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/wayland.js | 130 | SKIP (not Windows) |
 | app/whisper.js | 273 | TO PORT |
