@@ -145,7 +145,7 @@ fn system_prompt() -> String {
 
 // True for the errors another provider can get around: too many requests, no credit, a server in trouble, no connection.
 fn is_busy(message: &str) -> bool {
-    ["HTTP 429", "HTTP 402", "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 529", "Could not reach"].iter().any(|sign| message.contains(sign))
+    ["HTTP 429", "HTTP 402", "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 529", "Could not reach", "The connection ended before"].iter().any(|sign| message.contains(sign))
 }
 
 // Take the next spare (provider, model) that is not the one in use and has a key. None = no spare left.

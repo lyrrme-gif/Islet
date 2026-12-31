@@ -485,15 +485,20 @@ export function setEdgeTouch(touching: boolean): void {
 
 // How many normal clicks the island box has seen so far. The safety nets compare this number before and after a tap.
 let clicks = 0;
+// When the page itself last received a mouse press (performance.now). Far in the past until the first one.
+let pagePress = -10000;
 
 // Rust calls this (through the message "island-tap") when it saw a mouse press on the island that the page may never have received, because the window was still letting clicks fall through at that moment. We wait a moment: if the normal click did arrive, it did the work already; if not, and the island is closed, we open it.
 export function islandTapFromRust(): void {
-  // Remember the click count right now.
+  // Remember the click count and the time right now.
   const before = clicks;
+  const seen = performance.now();
   // Wait a little, a late normal click would arrive in this time.
   window.setTimeout(() => {
     // The normal click came: it already did the work, so stop.
     if (clicks !== before) return;
+    // The page did receive this press (only the release is still to come): its own handlers deal with it. Without this, holding a button (Allow) a moment opened the island under the cursor and the click was lost.
+    if (pagePress > seen - 500) return;
     // No click came and a tap may open the island (closed, or mini / hidden with a pop-up on it): open it.
     if (tapCanOpen()) toggle();
   }, 80);
@@ -511,6 +516,8 @@ function tapCanOpen(): boolean {
 function initTapFallback(el: HTMLElement): void {
   // Count every normal click on the island box.
   el.addEventListener("click", () => clicks++);
+  // Note every press the page receives, before any button can stop it (used by islandTapFromRust).
+  window.addEventListener("pointerdown", () => (pagePress = performance.now()), true);
   // The press we are following: where it started and when, and the click count at that moment. null = no press that counts is going on.
   let press: { x: number; y: number; time: number; clicks: number } | null = null;
   // The biggest wobble (in pixels) between press and release that still counts as a tap and not as a drag.
