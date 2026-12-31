@@ -239,7 +239,11 @@ fn execute(app: &AppHandle, turn: u64, call: &ToolCall) -> Outcome {
         // Never.
         Permission::Blocked => Outcome { ok: false, text: "That action is not allowed.".to_string() },
         // Pressing a button needs the window (for the Allow card), so it is run here; the gate is inside.
-        Permission::Safe if call.name == "screen_press" => match crate::screenpress::press(app, call.args.get("name").and_then(|v| v.as_str()).unwrap_or("")) {
+        Permission::Safe if call.name == "screen_press" => match {
+            let wanted = call.args.get("name").and_then(|v| v.as_str()).unwrap_or("");
+            // The new checked way only when its setting is on; else the old way, unchanged.
+            if crate::skyconnect::on() { crate::skyconnect::press(app, wanted) } else { crate::screenpress::press(app, wanted) }
+        } {
             Ok(text) => Outcome { ok: true, text },
             Err(text) => Outcome { ok: false, text },
         },
@@ -267,6 +271,8 @@ fn run_turn(app: &AppHandle, turn: u64, provider: &str, model: &str, off_tools: 
     let mut tools = enginetools::specs();
     // Tools switched off in Settings: the model is not even told they exist.
     tools.retain(|tool| !off_tools.contains(&tool.name));
+    // Which way screen_press works (Settings).
+    crate::skyconnect::set_on(!off_tools.iter().any(|name| name == "screen_press_checked"));
     // How many tool calls ran so far, and whether any ran.
     let mut calls_used = 0usize;
     let mut used_tools = false;

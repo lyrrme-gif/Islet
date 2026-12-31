@@ -45,7 +45,7 @@ pub(crate) unsafe fn title_of(window: HWND) -> String {
 
 // Every button in the window that can be used right now and is called like "wanted". The walk is the one screen_controls uses.
 // A window that could not be read completely is refused: a second button with the same name might be in the unread part (Opensky's rule).
-unsafe fn find(automation: &IUIAutomation, window: HWND, wanted: &str) -> Result<Vec<Control>, String> {
+pub(crate) unsafe fn find(automation: &IUIAutomation, window: HWND, wanted: &str) -> Result<Vec<Control>, String> {
     let (all, cut) = walk(automation, window, Duration::from_secs(3)).map_err(|_| "Windows could not use the window in front.".to_string())?;
     if cut {
         return Err("The window has too much in it to be sure which button is meant, so nothing was pressed.".to_string());

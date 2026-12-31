@@ -240,6 +240,11 @@ impl Guard {
         }
     }
 
+    // The controls of the last look, so a caller can pick one.
+    pub fn listed(&self) -> &[Item] {
+        self.observation.as_ref().map(|o| o.map.as_slice()).unwrap_or(&[])
+    }
+
     // Who had the keyboard when this picture was taken, if that is known.
     pub fn sight(&self, frame: u64) -> Option<&Seen> {
         self.sights.iter().find(|(f, _)| *f == frame).map(|(_, at)| at)

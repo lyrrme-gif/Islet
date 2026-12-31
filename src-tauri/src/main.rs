@@ -155,6 +155,7 @@ mod skypress; // presses a button for the safety check
 mod skyreal; // the real calls of the safety check, put together
 mod skyinput; // sends real clicks and keys
 mod skysend; // the one sender: check, send, look
+mod skyconnect; // presses one button through the safety check
 mod fastpath;
 // Summarize what the PC is playing.
 mod listen;

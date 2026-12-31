@@ -81,6 +81,7 @@ export function askEngine(text: string): Promise<number> {
   // Pressing buttons is off unless the user switched it on.
   if (off("engineScreenPress")) offTools.push("screen_press");
   if (off("engineScreenType")) offTools.push("screen_type"); // typing into another app
+  if (off("engineCheckedPress")) offTools.push("screen_press_checked"); // not a tool: the new checked way of pressing
   // Listening switched off: not offered.
   if (off("listenEnabled")) offTools.push("listen_summary");
   // Stats and speed test switched off: not offered.

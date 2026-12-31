@@ -1,0 +1,137 @@
+// The first whole action through the safety check: PRESS one button. Look, pick the button, ask, check again, press, look what happened.
+// Used by the tool screen_press only when Settings > Engine > "Press buttons: new checked way" is On.
+
+use std::sync::atomic::{AtomicBool, Ordering}; // switches every thread can read
+use std::sync::Arc; // a Stop flag shared with the desk
+use std::time::{Duration, Instant}; // the time limit
+use serde_json::json; // builds the step
+use tauri::AppHandle; // to reach the Allow card
+use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN}; // the screen's size
+
+use crate::screenpress::{find, front, matching}; // the old, checked search for a button by name
+use crate::skyguard::Rect; // a place on the screen
+use crate::skyguardclass::{Controls, Guard, Review, STOPPED}; // the safety check
+use crate::skyreal::{Host, RealControls}; // the real calls
+use crate::skysend::{Input, RealInput}; // the one sender
+
+static ON: AtomicBool = AtomicBool::new(false); // the setting, told by the engine at each question
+const LIMIT: Duration = Duration::from_secs(45); // a press never happens later than this
+
+// The engine says whether the setting is on.
+pub fn set_on(on: bool) {
+    ON.store(on, Ordering::SeqCst);
+}
+
+// Is the new way switched on?
+pub fn on() -> bool {
+    ON.load(Ordering::SeqCst)
+}
+
+// The whole job. "ask" shows the Allow card, "input" sends, "stopped" says if the user pressed Stop.
+fn job(wanted: &str, ask: Box<dyn FnMut(&str, bool) -> bool>, input: &mut impl Input, stopped: fn() -> bool) -> Result<String, String> {
+    let started = Instant::now(); // for the time limit
+    let fail = |_| "Windows could not use the window in front.".to_string();
+    let automation = unsafe { crate::screencontrols::start() }.map_err(fail)?; // also makes places on screen true dots
+    let (window, owner, _) = unsafe { front() };
+    if window.is_invalid() || owner == std::process::id() {
+        return Err("There is no other app's window in front.".to_string()); // Islet never presses its own buttons
+    }
+    // Exactly one button must have that name, in a window that could be read completely.
+    let found = unsafe { find(&automation, window, wanted) }?;
+    if found.len() != 1 {
+        return Err(format!("{} things have that name, so nothing was pressed.", found.len()));
+    }
+    // The main screen, in real dots.
+    let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN) as f64, GetSystemMetrics(SM_CYSCREEN) as f64) };
+    let screen = Rect { x: 0.0, y: 0.0, w, h };
+    let stop = Arc::new(AtomicBool::new(false)); // ends the desk's pauses
+    let host = Host {
+        ask,
+        // Where the Allow card sits (top middle), so its fading picture is not taken for a change.
+        island: Box::new(move || Some(Rect { x: 300.0, y: 0.0, w: 400.0, h: 250.0 })),
+        secret: Box::new(crate::skyreal::may_be_password),
+    };
+    let mut desk = RealControls::new(crate::skydesk::real(screen, stop.clone()), screen, host);
+    let mut guard = Guard::default(); // remembers only this one press
+    let frame = desk.read().ok_or("The screen could not be looked at.")?; // the picture to compare with
+    guard.saw(frame, None, &mut desk); // who has the keyboard now
+    guard.observe(Some(frame), false, false, &mut desk); // the controls on that picture
+    // The same button in the guard's own list.
+    let names: Vec<String> = guard.listed().iter().map(|item| item.name.clone()).collect();
+    let places = matching(&names, &found[0].name);
+    if places.len() != 1 {
+        return Err("That button could not be told apart on this screen, so nothing was pressed.".to_string());
+    }
+    let item = &guard.listed()[places[0]];
+    let step = json!({ "action": "click", "x": item.x, "y": item.y });
+    let name = item.name.clone();
+    // Before anything is sent: still wanted, and not too late?
+    let mut check = |_: bool| {
+        if stopped() {
+            stop.store(true, Ordering::Relaxed);
+            return Err(STOPPED);
+        }
+        if started.elapsed() > LIMIT {
+            return Err("That took too long, so nothing was pressed.");
+        }
+        Ok(())
+    };
+    // Review::All = the card every time.
+    let words = crate::skysend::step(&mut guard, &mut desk, input, screen, &step, None, Review::All, &mut check).map_err(str::to_string)?;
+    // The guard's words speak of a new picture, which this model never gets.
+    let words = if words.contains("image") { "No change was seen next to it, so it is not confirmed. Do not press it again.".to_string() } else { words };
+    Ok(format!("Pressed \"{name}\". {words}").trim_end().to_string())
+}
+
+// What the engine tool calls. It runs on its own thread, so a hung app cannot freeze the engine.
+pub fn press(app: &AppHandle, wanted: &str) -> Result<String, String> {
+    let (send, receive) = std::sync::mpsc::channel();
+    let (app, wanted) = (app.clone(), wanted.to_string());
+    std::thread::spawn(move || {
+        let ask = Box::new(move |words: &str, danger: bool| crate::guard::ask(&app, words, danger));
+        let _ = send.send(job(&wanted, ask, &mut RealInput, crate::engine::stopped));
+    });
+    receive.recv_timeout(LIMIT).unwrap_or_else(|_| Err("The window in front did not answer in time.".to_string()))
+}
+
+// Checks run by "cargo test skyconnect".
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Sends nothing: it only writes down what the sender wanted to send.
+    #[derive(Default)]
+    struct Fake(Vec<String>);
+
+    impl Input for Fake {
+        fn click(&mut self, at: (i32, i32), _: bool, _: u32) -> Result<(), &'static str> {
+            self.0.push(format!("click {at:?}"));
+            Ok(())
+        }
+        fn point(&mut self, _: (i32, i32)) {}
+        fn scroll(&mut self, _: i32) -> Result<(), &'static str> {
+            Ok(())
+        }
+        fn keys(&mut self, _: &str) -> Result<(), &'static str> {
+            Ok(())
+        }
+        fn text(&mut self, _: &str, _: &mut dyn FnMut() -> Result<(), &'static str>) -> Result<(), &'static str> {
+            Ok(())
+        }
+    }
+
+    // Live check with Calculator, the mouse is never used: cargo test skyconnect -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn presses_five_in_calculator() {
+        let _ = std::process::Command::new("calc.exe").spawn();
+        std::thread::sleep(Duration::from_secs(4));
+        let mut input = Fake::default();
+        let no = job("Five", Box::new(|words, _| { println!("asked: {words}"); false }), &mut input, || false);
+        println!("refused: {no:?}");
+        let yes = job("Five", Box::new(|_, _| true), &mut input, || false);
+        println!("allowed: {yes:?}");
+        println!("sent: {:?}", input.0);
+        assert!(no.is_err());
+    }
+}
