@@ -104,7 +104,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/providers.js | 362 | TO PORT |
 | app/proxy.js | 130 | TO PORT |
 | app/realtime.js | 463 | TO PORT |
-| app/save-file.js | 48 | TO PORT |
+| app/save-file.js | 48 | DONE (skysave.rs, own test; flush for large files left out until something needs it) |
 | app/screen-sample.js | 58 | TO PORT |
 | app/settings.js | 1174 | TO PORT |
 | app/setup-preload.js | 42 | SCREEN (Islet has its own: check it for behaviour, then tick) |
@@ -133,7 +133,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/windows-apps.js | 114 | TO PORT |
 | app/windows-capture.js | 51 | TO PORT |
 | app/windows-memory.js | 30 | TO PORT |
-| app/workflow-learning.js | 127 | TO PORT |
+| app/workflow-learning.js | 127 | DONE (skylearning.rs, own tests; not used by the engine yet) |
 | app/workflows.js | 337 | IN PROGRESS: reading, saving, deleting, filling inputs done (skyworkflows.rs, own tests); replay on screen, file read / write and learning commands left |
 | app/x11-focus.js | 47 | SKIP (not Windows) |
 | app/x11-idle.js | 28 | SKIP (not Windows) |
