@@ -1,9 +1,9 @@
 // skyguardclass.rs: the safety check itself, a Rust translation of the Guard class in Opensky's app/controls/guard.js, MIT, licence notice in THIRD_PARTY.md.
-// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, watch_place, watch_click, still_same, painted, hover_same, look_again, ready, same_control, recheck, came_forward, rest_hover, settle_after (first part of after), and their part of reset. Nothing uses this file yet.
+// Ported so far: asks, wrote, written, moved, hands, focused, focusedIn, saw, select, point, observe, take_frame, notice, late, may_send, not_again, doubtful, uncertain, under_bar, hover_frame, quiet_since, lively, watch_place, watch_click, still_same, painted, hover_same, look_again, ready, same_control, recheck, came_forward, rest_hover, settle_after and arrival (first parts of after), and their part of reset. Nothing uses this file yet.
 #![allow(dead_code)] // used once the engine calls the Guard
 
 use crate::skypatch::{left_text, patch_matches, Click, Movement, Picture, Watch}; // comparing pictures of the screen
-use crate::skyguard::{center_button, NEEDS_FOCUS, as_click, key_area, KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, same_window, signature, still, within, tiny, Focus, Rect, EVERYTHING, LATE, STALE};
+use crate::skyguard::{center_button, expected_state, NEEDS_FOCUS, as_click, key_area, KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, same_window, signature, still, within, tiny, Focus, Rect, EVERYTHING, LATE, STALE};
 use crate::skyguard::Signature; // a step's fingerprint
 use crate::skyplan::{mutates, uses_reference}; // what kind of step it is
 use crate::skymap::{find_label, hints, hit, point_target, pressable, Item}; // the controls on screen
@@ -1120,6 +1120,8 @@ pub struct Sent {
     pub window: Option<String>, // "open": the window in front before it
     pub there: bool,            // "open": the app was in front already
     pub scroll: bool,           // the scroll can be measured
+    pub clicks: Option<u64>,    // the person's clicks before the input, if counted
+    pub keys: bool,             // keys were meant to follow in the same call
 }
 
 // What was seen after an input. The verdict (not ported yet) is read from this.
@@ -1136,6 +1138,27 @@ pub struct After {
     pub waiting: bool,                 // "open": the app is still not there
     pub done: u64,                     // when the input went out
     pub placed: Option<(i64, i64, u64)>, // the click before this input
+}
+
+// What a last quiet check says about the person since the input.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Still {
+    Used,    // they used the mouse or keys
+    Quiet,   // they did nothing
+    Unknown, // nobody can tell, so the picture has to
+    Busy,    // something else happened
+}
+
+// Did the input arrive, and can it be trusted?
+#[derive(Debug)]
+pub struct Arrival {
+    pub unconfirmed: bool, // the app did not show the expected change
+    pub landed: bool,      // the click got where it was aimed
+    pub same: bool,        // nothing that matters changed
+    pub sent: bool,        // nothing changed, yet the click did arrive
+    pub used: bool,        // the person used mouse or keys meanwhile
+    pub alone: bool,       // nobody did anything meanwhile
+    pub disturbed: bool,   // the person may have moved on
 }
 
 // What "nothing changed" means for one step.
@@ -1377,6 +1400,79 @@ impl Guard {
             same = true;
         }
         Ok(Some(After { earlier, frame, previous, hands, at, same, at_first, scrolled, quiet, waiting, done, placed }))
+    }
+}
+
+impl Guard {
+    // Second part of "after". "target" is the control the step was on, "still" the quiet check where there is one.
+    #[allow(clippy::too_many_arguments)]
+    pub fn arrival(
+        &mut self,
+        step: &Value,
+        more: Option<&Value>,
+        sent: &Sent,
+        after: &After,
+        target: Option<&Item>,
+        still: Option<&mut dyn FnMut() -> Still>,
+        desk: &mut impl Controls,
+    ) -> Result<Arrival, &'static str> {
+        // A checkbox or tab can say itself whether it changed.
+        let expected = target.and_then(|t| expected_state(step, t.control["role"].as_str().unwrap_or(""), t.control["state"].as_bool()));
+        let mut unconfirmed = false;
+        if let (Some(state), Some(target)) = (expected, target) {
+            if desk.stopped() {
+                return Err(STOPPED);
+            }
+            // The same control, now in the wanted state. Asked once, and nothing is sent.
+            let mut wanted = target.clone();
+            wanted.control["state"] = Value::Bool(state);
+            unconfirmed = !desk.matches(&wanted);
+            if desk.stopped() {
+                return Err(STOPPED);
+            }
+        }
+        let click = step["action"].as_str().is_some_and(|a| a.contains("click"));
+        let local = click && step["x"].as_f64().is_some() && step["y"].as_f64().is_some();
+        let landed = local && (sent.arrived || (sent.handed && more.is_none())) && expected.is_none();
+        let (mut same, mut arrived) = (after.same, after.same && landed);
+        let (mut used, mut disturbed) = (false, false);
+        let mut alone = sent.clicks.is_some();
+        // Where clicks are not counted, the person may have chosen another window, and text must not follow them there.
+        if let Some(still) = still.filter(|_| landed && (same || sent.keys)) {
+            let from = self.observation.as_ref().and_then(|o| o.focus.as_ref()).map(|s| &s.focus);
+            let now = after.at.as_ref().map(|s| &s.focus);
+            let quiet = still();
+            if desk.stopped() {
+                return Err(STOPPED);
+            }
+            used = quiet == Still::Used;
+            alone |= quiet == Still::Quiet;
+            let moved = matches!((from, now), (Some(a), Some(b)) if !same_window(a, b));
+            let theirs = moved
+                || match quiet {
+                    // Nobody can tell: then the whole window has to look as it did.
+                    Still::Unknown => {
+                        let window = key_area(from, now, true);
+                        let part = match &window {
+                            KeyArea::Screen => None, // all of it
+                            other => rect_of(Some(other)),
+                        };
+                        matches!(window, KeyArea::Elsewhere) || !alike(desk, after.earlier, after.frame, None, part, None)
+                    }
+                    other => other != Still::Quiet,
+                };
+            if after.at_first && theirs {
+                (same, arrived, disturbed) = (true, false, true);
+            }
+        }
+        // The app took a press without the pointer: the time since the input can still tell that nobody did anything.
+        if !alone && sent.handed && arrived && more.is_none() && step["effect"] == "none" {
+            alone = desk.untouched(after.done);
+            if desk.stopped() {
+                return Err(STOPPED);
+            }
+        }
+        Ok(Arrival { unconfirmed, landed, same, sent: arrived, used, alone, disturbed })
     }
 }
 
@@ -1784,6 +1880,18 @@ mod tests {
         assert_eq!((unchanged.same, unchanged.at_first, unchanged.previous), (true, true, None));
         let look = json!({"action": "wait"});
         assert!(Guard::default().settle_after(&look, None, &Sent::default(), &mut || Ok(()), &mut fake(vec![], 0, 0)).unwrap().is_none());
+    }
+
+    #[test]
+    fn an_unchanged_click_counts_as_sent_unless_the_person_stepped_in() {
+        let step = json!({"action": "click", "x": 500, "y": 500});
+        let after = settled(3, false);
+        let sent = Sent { arrived: true, ..Sent::default() };
+        let run = |still: Option<&mut dyn FnMut() -> Still>| Guard::default().arrival(&step, None, &sent, &after, None, still, &mut fake(vec![], 0, 0)).unwrap();
+        let calm = run(None);
+        assert_eq!((calm.landed, calm.sent, calm.disturbed), (true, true, false));
+        let touched = run(Some(&mut || Still::Used));
+        assert_eq!((touched.same, touched.sent, touched.used, touched.disturbed), (true, false, true, true));
     }
 
     // Run the question part for one step on the fake desktop.
