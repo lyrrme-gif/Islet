@@ -238,6 +238,11 @@ fn execute(app: &AppHandle, turn: u64, call: &ToolCall) -> Outcome {
     let outcome = match permission {
         // Never.
         Permission::Blocked => Outcome { ok: false, text: "That action is not allowed.".to_string() },
+        // Pressing a button needs the window (for the Allow card), so it is run here; the gate is inside.
+        Permission::Safe if call.name == "screen_press" => match crate::screenpress::press(app, call.args.get("name").and_then(|v| v.as_str()).unwrap_or("")) {
+            Ok(text) => Outcome { ok: true, text },
+            Err(text) => Outcome { ok: false, text },
+        },
         // At once.
         Permission::Safe => enginetools::run(&call.name, &call.args),
     };

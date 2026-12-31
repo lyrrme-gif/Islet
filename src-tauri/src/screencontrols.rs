@@ -15,7 +15,7 @@ const MAX_NAME: usize = 60;
 
 // The word for a kind of control, or None for kinds we do not list (plain text, pictures, groups ...).
 #[allow(non_upper_case_globals)] // Windows names these numbers in its own style
-fn role(kind: UIA_CONTROLTYPE_ID) -> Option<&'static str> {
+pub(crate) fn role(kind: UIA_CONTROLTYPE_ID) -> Option<&'static str> {
     match kind {
         UIA_ButtonControlTypeId | UIA_SplitButtonControlTypeId => Some("button"),
         UIA_HyperlinkControlTypeId => Some("link"),

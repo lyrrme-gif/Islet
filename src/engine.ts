@@ -78,6 +78,8 @@ export function askEngine(text: string): Promise<number> {
   if (off("engineSelectedText")) offTools.push("selected_text");
   // Reading the window's buttons is off unless the user switched it on.
   if (off("engineScreenControls")) offTools.push("screen_controls");
+  // Pressing buttons is off unless the user switched it on.
+  if (off("engineScreenPress")) offTools.push("screen_press");
   // Listening switched off: not offered.
   if (off("listenEnabled")) offTools.push("listen_summary");
   // Stats and speed test switched off: not offered.
