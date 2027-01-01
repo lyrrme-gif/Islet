@@ -86,7 +86,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/menu.html | 18 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/menu.js | 53 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/minicpm.js | 178 | DONE (skyminicpm.rs, own tests; the web socket and load time limit left for the live connection; not used by the engine yet) |
-| app/native.js | 606 | TO PORT |
+| app/native.js | 606 | PORTED (skyinput.rs) |
 | app/on-device.js | 197 | DONE (skyondevice.rs, own tests; server start shared with skywhisper.rs; background download is the caller's; no download or server run; not used by the engine yet) |
 | app/openai.js | 169 | DONE (skyopenai.rs, Google class in skyservices.rs; the web call is the caller's; not used by the engine yet) |
 | app/openrouter.js | 59 | DONE (list filter in skymodels.rs; address, settings and refusals in skyservices.rs; the web call is the caller's; not used by the engine yet) |

@@ -1,6 +1,6 @@
 // Sends real input: click, scroll, key combination, typed text. Ported from Opensky (app/native.js windows(),
 // app/input-guard.js windowsClick), MIT, see THIRD_PARTY.md. Only the sender may call this, after the safety check.
-// NOT ported: Opensky's "that app has more rights than us" warning (Windows silently drops the input then).
+// Also from it: the "more rights than Islet" refusal, signs that need Shift on this keyboard, and the input method switched off while typing.
 #![allow(dead_code)] // not used by the engine yet
 
 use crate::skyguard::STALE; // "the target changed"
@@ -13,6 +13,94 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetClassNameW, GetForegroundWindow, GetSystemMetrics, GetWindowThreadProcessId, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_SWAPBUTTON, SM_XVIRTUALSCREEN,
     SM_YVIRTUALSCREEN,
 }; // the screens and the window in front
+
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, POINT, WPARAM}; // handles, windows, points
+use windows::Win32::Security::{GetTokenInformation, TokenIntegrityLevel, TOKEN_QUERY}; // how much a program is allowed
+use windows::Win32::System::Threading::{GetCurrentProcessId, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION}; // opening a program to ask that
+use windows::Win32::UI::Input::Ime::ImmGetDefaultIMEWnd; // the input method's own window
+use windows::Win32::UI::Input::KeyboardAndMouse::VkKeyScanExW; // which key writes a sign on this keyboard
+use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetGUIThreadInfo, SendMessageTimeoutW, WindowFromPoint, GUITHREADINFO, SMTO_ABORTIFHUNG}; // boxes and messages
+
+// How much Windows allows a program (its integrity level). None = unknown.
+fn rights(process: u32) -> Option<u32> {
+    unsafe {
+        let program = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process).ok()?; // open it just to ask
+        let mut token = HANDLE::default(); // its pass card
+        let mut data = [0u32; 24]; // room for the answer (96 bytes)
+        let mut size = 0u32; // how much of it was filled
+        let read = OpenProcessToken(program, TOKEN_QUERY, &mut token).is_ok()
+            && GetTokenInformation(token, TokenIntegrityLevel, Some(data.as_mut_ptr().cast()), 96, &mut size).is_ok(); // ask for the level
+        if !token.is_invalid() {
+            let _ = CloseHandle(token); // give the card back
+        }
+        let _ = CloseHandle(program); // and the program
+        (read && (12..=96).contains(&size)).then(|| data[size as usize / 4 - 1]) // the level is the last number
+    }
+}
+
+// Windows silently drops input for an app with more rights (run as administrator), so say it instead.
+fn may_use(window: HWND) -> Result<(), &'static str> {
+    let mut process = 0u32; // the program that owns the window
+    unsafe { GetWindowThreadProcessId(window, Some(&mut process)) };
+    match (rights(unsafe { GetCurrentProcessId() }), rights(process)) {
+        (Some(own), Some(theirs)) if theirs > own => Err(BLOCKED), // it is above us
+        _ => Ok(()), // same or lower, or unknown
+    }
+}
+
+// The box that has the keyboard, or the window in front if there is none.
+fn focused() -> HWND {
+    let mut state = GUITHREADINFO { cbSize: std::mem::size_of::<GUITHREADINFO>() as u32, ..Default::default() }; // Windows needs the size
+    match unsafe { GetGUIThreadInfo(0, &mut state) } {
+        Ok(()) if !state.hwndFocus.is_invalid() => state.hwndFocus, // the box
+        _ => unsafe { GetForegroundWindow() }, // the window
+    }
+}
+
+// Japanese and Taiwan Chinese input methods would keep our letters as an unfinished word. Switch one that is on off; returns the window to switch back on.
+fn ime_off() -> Option<HWND> {
+    unsafe {
+        let window = focused(); // where the text goes
+        let language = GetKeyboardLayout(GetWindowThreadProcessId(window, None)).0 as usize & 0xffff; // its keyboard language
+        if language != 0x411 && language != 0x404 {
+            return None; // others leave our letters alone
+        }
+        let ime = ImmGetDefaultIMEWnd(window); // the input method window
+        if ime.is_invalid() || ime_ask(ime, 5, 0) == 0 {
+            return None; // none, or already off
+        }
+        ime_ask(ime, 6, 0); // switch it off
+        Some(ime)
+    }
+}
+
+// One question to the input method (5 = is it on, 6 = set on or off). Never waits for a frozen app.
+fn ime_ask(ime: HWND, what: usize, value: isize) -> usize {
+    let mut answer = 0usize; // what it says
+    unsafe { SendMessageTimeoutW(ime, 0x283, WPARAM(what), LPARAM(value), SMTO_ABORTIFHUNG, 100, Some(&mut answer)) }; // 0x283 = input method control
+    answer
+}
+
+// The usual key for / writes # on a German keyboard. For a sign pressed alone, use the key (and Shift, Ctrl, Alt) of this keyboard.
+fn sign_keys(text: &str) -> Option<Vec<u16>> {
+    let sign = match text {
+        "=" | "," | "." | "/" | "[" | "]" | "-" => text.as_bytes()[0] as u16, // only these signs move around
+        _ => return None,
+    };
+    let found = unsafe { VkKeyScanExW(sign, GetKeyboardLayout(GetWindowThreadProcessId(focused(), None))) }; // ask this keyboard
+    with_held(found)
+}
+
+// Windows' answer (low byte = key, high byte = Shift 1, Ctrl 2, Alt 4) as keys to hold, then the key.
+fn with_held(found: i16) -> Option<Vec<u16>> {
+    let held = found >> 8; // what must be held
+    if !(0..=7).contains(&held) {
+        return None; // no key has it, or it needs something else
+    }
+    let mut keys: Vec<u16> = [(2, 17), (4, 18), (1, 16)].iter().filter(|(bit, _)| held & bit != 0).map(|&(_, key)| key).collect(); // Ctrl, Alt, Shift
+    keys.push(found as u16 & 0xff); // the key itself goes last
+    Some(keys)
+}
 
 const BLOCKED: &str = "Windows did not let Islet send that.";
 
@@ -63,11 +151,17 @@ pub fn click(at: (i32, i32), right: bool, count: u32) -> Result<(), &'static str
     let (area, swapped) = unsafe {
         ([SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN].map(|m| GetSystemMetrics(m)), GetSystemMetrics(SM_SWAPBUTTON) != 0)
     };
+    may_use(unsafe { GetForegroundWindow() })?; // the app in front
+    may_use(unsafe { WindowFromPoint(POINT { x: at.0, y: at.1 }) })?; // and the window under the spot
     send(&click_events(at, area, right, swapped, count).ok_or(STALE)?)
 }
 
 // Turn the wheel. Above zero = down, as the model says it.
 pub fn scroll(dy: i32) -> Result<(), &'static str> {
+    let mut at = POINT::default(); // where the pointer is
+    unsafe { GetCursorPos(&mut at) }.map_err(|_| STALE)?;
+    may_use(unsafe { GetForegroundWindow() })?; // the app in front
+    may_use(unsafe { WindowFromPoint(at) })?; // and the window under the pointer
     send(&[mouse(0, 0, -dy, MOUSEEVENTF_WHEEL)])
 }
 
@@ -141,7 +235,8 @@ fn key(code: u16, down: bool) -> INPUT {
 
 // Press a combination: hold the keys in order, let go in reverse. A key that went down always comes up again.
 pub fn press_keys(text: &str) -> Result<(), &'static str> {
-    let codes = chord(text).ok_or("Unsupported shortcut")?;
+    let codes = sign_keys(text).or_else(|| chord(text)).ok_or("Unsupported shortcut")?; // this keyboard's key first
+    may_use(unsafe { GetForegroundWindow() })?; // checked before any key goes down
     let mut held = Vec::new();
     let mut result = Ok(());
     for code in codes {
@@ -173,15 +268,21 @@ fn letter(unit: u16) -> [INPUT; 2] {
 // Type text one unit at a time. "check" runs before each, so the person can take over in the middle.
 // In a browser a new line is Shift+Enter, because Enter alone could send a half-written message.
 pub fn type_text(text: &str, check: &mut dyn FnMut() -> Result<(), &'static str>) -> Result<(), &'static str> {
-    for unit in text.encode_utf16() {
+    may_use(unsafe { GetForegroundWindow() })?; // the app must accept our input
+    let ime = ime_off(); // input method off for the text
+    let result = text.encode_utf16().try_for_each(|unit| {
         check()?;
         if unit == b'\n' as u16 && in_browser() {
             press_keys("shift+enter")?;
         } else {
             send(&letter(unit))?;
         }
+        Ok(())
+    });
+    if let Some(ime) = ime {
+        ime_ask(ime, 6, 1); // switch it back on, even after an error
     }
-    Ok(())
+    result
 }
 
 // Checks run by "cargo test skyinput". They only look at what WOULD be sent: nothing is pressed.
@@ -206,5 +307,12 @@ mod tests {
         assert_eq!(chord("a+b"), None); // only modifiers may be held
         assert_eq!(chord("f4"), None);
         assert!(extended(46) && !extended(13));
+    }
+
+    #[test]
+    fn a_shifted_sign_holds_its_keys() {
+        assert_eq!(with_held(0x0137), Some(vec![16, 0x37])); // Shift + 7
+        assert_eq!(with_held(0x00BF), Some(vec![0xBF])); // plain key
+        assert_eq!(with_held(-1), None); // no key writes it
     }
 }

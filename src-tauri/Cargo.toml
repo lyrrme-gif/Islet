@@ -104,6 +104,8 @@ windows = { version = "0.61", features = [
   "Win32_UI_WindowsAndMessaging",
   # Keyboard names and answers: the key codes (VK_CAPITAL ...) and GetKeyState (is the lock light on?).
   "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Input_Ime", # input method window (typing)
+  "Win32_Security", # how much a program is allowed
   # GetModuleHandleW: the hook needs to know which program it belongs to.
   "Win32_System_LibraryLoader",
   # App icons (icon.rs): the shell's icon functions (SHGetFileInfoW, SHParseDisplayName, SHGetImageList), their address type, the picture list, the drawing surface (GDI) and the file flag type the shell asks for.
