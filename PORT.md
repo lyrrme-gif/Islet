@@ -53,7 +53,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/download.js | 150 | DONE (skydownload.rs, own test; tests of test/download.test.js not copied; not used by the engine yet) |
 | app/examples.js | 85 | DONE (skyexamples.rs; not shown by the program yet) |
 | app/gateway-url.js | 66 | DONE (skygateway.rs, own test) |
-| app/gemini-wire.js | 230 | TO PORT |
+| app/gemini-wire.js | 230 | DONE (skygemini_wire.rs, own tests; no web socket yet; not used by the engine yet) |
 | app/gemini.js | 779 | TO PORT |
 | app/gnome-portal.py | 888 | SKIP (not Windows) |
 | app/gnome.js | 477 | SKIP (not Windows) |
@@ -121,7 +121,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/trustedrouter.js | 36 | DONE (list filter in skymodels.rs; address, settings and refusals in skyservices.rs; the web call is the caller's; not used by the engine yet) |
 | app/ui.css | 564 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/ui.js | 182 | SCREEN (Islet has its own: check it for behaviour, then tick) |
-| app/updates.js | 364 | TO PORT |
+| app/updates.js | 364 | IN PROGRESS: release and file-list rules done under Islet's name (skyupdates.rs); checking flow, dialogs, download and restart left (Islet publishes no releases yet) |
 | app/vercel.js | 77 | DONE (list filter in skymodels.rs; address, settings and refusals in skyservices.rs; the web call is the caller's; not used by the engine yet) |
 | app/visibility.js | 310 | DONE (skyvisibility.rs, own tests; Hyprland and Mac parts left out; always-on-top and page messages are Tauri's; the front-window timer is the caller's; not used by the engine yet) |
 | app/voiced.js | 48 | DONE (skyvoiced.rs, own test) |
