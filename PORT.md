@@ -128,7 +128,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/wake.js | 149 | DONE (skywake.rs, own tests; tests of test/wake.test.js not copied) |
 | app/wave.js | 104 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/wayland.js | 130 | SKIP (not Windows) |
-| app/whisper.js | 273 | TO PORT |
+| app/whisper.js | 273 | DONE (skywhisper.rs, own tests; Mac builds left out; restart on next request is the caller's; no real server run; Islet keeps its own speech) |
 | app/window-only.js | 177 | DONE (skywindowonly.rs, own tests; Mac parts left out; real window calls plug in through a trait; not used by the engine yet) |
 | app/windows-apps.js | 114 | DONE (skyapps.rs, own tests; the tests about command words belong to commands.js; not used by the engine yet) |
 | app/windows-capture.js | 51 | DONE (skycapture.rs, own tests; not used by the engine yet) |
