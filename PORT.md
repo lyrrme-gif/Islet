@@ -20,7 +20,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/chat-stream.js | 379 | DONE (skystream.rs, own tests; the web connection and Stop are the caller's; tests of test/chat-stream.test.js not copied; not used by the engine yet) |
 | app/coach.html | 23 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/coach.js | 54 | SCREEN (Islet has its own: check it for behaviour, then tick) |
-| app/codex.js | 759 | TO PORT |
+| app/codex.js | 759 | IN PROGRESS |
 | app/commands.js | 641 | DONE (skycommands.rs + skyplan.rs; not used by the engine yet; client reference support is a true / false input) |
 | app/complete.js | 20 | DONE (skycomplete.rs, with its test; not used by the engine yet) |
 | app/connections.js | 335 | DONE (skyconnections.rs, own tests; tests of test/connections.test.js not copied; not tried live; not used by the engine yet) |

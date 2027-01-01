@@ -222,6 +222,10 @@ mod skyframe_trim; // cuts a window's invisible border (ported from Opensky)
 mod skybrowser; // rules of the private browser (being ported from Opensky)
 #[allow(dead_code)] // wired to the engine when the port is complete
 mod skybrowser_window; // the private WebView2 window (being ported)
+#[allow(dead_code)] // wired to the engine when the port is complete
+mod skycodex; // the ChatGPT sign-in through Codex (being ported)
+#[allow(dead_code)] // wired to the engine when the port is complete
+mod skycodex_server; // starting and talking to Codex (being ported)
 mod fastpath;
 // Summarize what the PC is playing.
 mod listen;
