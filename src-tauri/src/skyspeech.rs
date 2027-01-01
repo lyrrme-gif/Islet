@@ -124,6 +124,16 @@ impl Speech {
     }
 
     /// Words are made on this computer, so a shorter pause can end a whole command.
+    /// A longer pause before the clip ends (an answer with a number needs it).
+    pub fn set_pause_blocks(&mut self, blocks: u32) {
+        self.pause_blocks = blocks; // 20 ms each
+    }
+
+    /// Is this block of sound louder than the room?
+    pub fn loud(&mut self, data: &[u8]) -> bool {
+        self.room.loud(data, false) // also learns the room
+    }
+
     pub fn use_local_transcription(&mut self, complete: fn(&str) -> bool) {
         self.pause_blocks = 13;
         self.local = true;
