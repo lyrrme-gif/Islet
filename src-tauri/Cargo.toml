@@ -65,6 +65,10 @@ url = "2"
 # The "windows" crate gives Rust access to Windows' own functions. Same version (0.61) as Lyra. Each feature below switches on one area we use, so we only compile what we need.
 # windows-core: the macro "implement" (volume.rs) writes code that names this crate directly, so it must be a direct dependency, with the SAME version as "windows" (0.61), or the two would not fit together.
 windows-core = "0.61"
+# skybrowser_window.rs: the WebView2 bindings Tauri already uses, to send DevTools commands to the private browser.
+webview2-com = "0.39"
+# The text type those bindings expect (a newer windows-core than the rest of Islet uses).
+wv2_core = { package = "windows-core", version = "0.62" }
 windows = { version = "0.61", features = [
   # Basic Windows types (error codes, booleans, GUIDs).
   "Win32_Foundation",

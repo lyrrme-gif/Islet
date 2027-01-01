@@ -1847,8 +1847,10 @@ dependencies = [
  "ureq 2.12.1",
  "url",
  "webpki-roots 0.26.11",
+ "webview2-com",
  "windows 0.61.3",
  "windows-core 0.61.2",
+ "windows-core 0.62.2",
  "winreg",
 ]
 
