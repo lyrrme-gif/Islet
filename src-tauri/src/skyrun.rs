@@ -111,6 +111,15 @@ fn resized(screen: Rect) -> bool {
 }
 const CHANGED: &str = "Paused - The target changed. Ask again."; // Opensky's words
 
+// A request that is just a fixed key phrase ("new tab", "zoom in") needs no model. Only the fixed table: none of it
+// presses Enter or Delete. Scrolling needs a place, so that still goes to the model.
+fn quick_keys(request: &str) -> Option<Value> {
+    match crate::skyshortcuts::shortcut(&crate::skylanguages::spoken(request)) {
+        Some(crate::skycommands::Step::Press(keys)) => Some(json!([{ "action": "press", "text": keys }])),
+        _ => None, // anything else is for the model
+    }
+}
+
 // Everything one task needs.
 struct Live<D: Desk> {
     seen: Option<crate::skypatch::Picture>, // the whole screen as the model last saw it
@@ -292,7 +301,11 @@ fn job(app: AppHandle, request: &str, provider: String, model: String) -> Result
     use tauri::Emitter; // to tell the page
     let _ = live_app.emit("screen-task", true); // the task starts
     std::thread::sleep(Duration::from_millis(500)); // the island finishes closing before the first look
-    let mut result = crate::skyagent::run(&mut live, &rules, request, &mut history);
+    let mut result = match quick_keys(request) {
+        // Look once so the safety check knows the screen, then press through it.
+        Some(steps) => live.look(None).and_then(|_| live.act(&steps)).map(|done| Outcome::Answer(if done.said.is_empty() { "Done.".to_string() } else { done.said })),
+        None => crate::skyagent::run(&mut live, &rules, request, &mut history),
+    };
     // A badly made pick by reference ends the task. If nothing was sent yet, start once more without references.
     if live.names && !live.touched && matches!(&result, Err(why) if why == "Unsupported action") {
         live.names = false; // the model is not offered click_control at all
@@ -367,6 +380,14 @@ mod tests {
         let (dots, real) = inward(screen, Region { x: 1.0, y: 1.0, w: 500.0, h: 500.0 });
         assert_eq!((dots.x, dots.y, dots.w, dots.h), (2.0, 2.0, 959.0, 539.0));
         assert!(real.x >= 1.0 && real.x + real.w <= 501.0);
+    }
+
+    #[test]
+    fn only_fixed_phrases_skip_the_model() {
+        assert_eq!(quick_keys("New tab.").unwrap()[0]["text"], "primary+t");
+        assert!(quick_keys("press enter").is_none()); // could send something
+        assert!(quick_keys("scroll down").is_none()); // needs a place
+        assert!(quick_keys("open a new tab and search cats").is_none()); // more than the phrase
     }
 
     #[test]
