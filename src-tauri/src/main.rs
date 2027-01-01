@@ -210,6 +210,8 @@ mod skypresence; // what the tray menu offers (ported from Opensky)
 mod skywhisper; // runs a packaged speech server (ported from Opensky)
 mod skyminicpm; // the MiniCPM caption model (ported from Opensky)
 mod skyondevice; // the private model on this computer (ported from Opensky)
+#[allow(dead_code)] // wired to the engine when the port is complete
+mod skylocalvision; // the local model's rules (being ported from Opensky)
 mod fastpath;
 // Summarize what the PC is playing.
 mod listen;
