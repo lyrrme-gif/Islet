@@ -1,6 +1,6 @@
 // skynumbers.rs: "show numbers", "click 7", and which button keeps which number.
 // A Rust translation of Opensky's app/controls/numbers.js, MIT, licence notice in THIRD_PARTY.md. Not used by the engine yet.
-// Still to do: where the badges go (layout) and running a choice, which need map.js and the whole guard.
+// Still to do: running a choice, which needs the whole guard.
 
 use crate::skylanguages::spoken; // tidies the words
 use regex::Regex; // text patterns
@@ -165,6 +165,67 @@ pub fn assign(targets: &[Badge], last: &[Badge]) -> Vec<Badge> {
 }
 
 // Cases ported from Opensky's test/numbers.test.js.
+// ---- Where the badges go (layout()). ----
+use crate::skymap::{hit, pressable, Item}; // the controls on screen
+
+const HALF: f64 = 14.0; // half a badge
+
+// Each number goes beside its control when there is room, so the name stays readable; otherwise on its corner.
+// "width" and "height" are the screen in page pixels. Returns the badge places and their controls, in the same order.
+pub fn layout(items: &[Item], width: f64, height: f64, buttons_only: bool) -> (Vec<(i64, i64)>, Vec<Item>) {
+    let mut ordered: Vec<&Item> = items.iter().collect();
+    ordered.sort_by(|a, b| a.top.total_cmp(&b.top).then(a.left.total_cmp(&b.left))); // reading order
+    // Every control as left, top, right, bottom in pixels.
+    let boxes: Vec<[f64; 4]> = ordered.iter().map(|i| [i.left * width / 1000.0, i.top * height / 1000.0, (i.left + i.w) * width / 1000.0, (i.top + i.h) * height / 1000.0]).collect();
+    let (mut points, mut targets): (Vec<(i64, i64)>, Vec<Item>) = (Vec::new(), Vec::new());
+    for (i, item) in ordered.iter().enumerate() {
+        if (buttons_only && !pressable(item)) || hit(items, item.x as f64, item.y as f64) != Some(*item) {
+            continue; // not wanted, or covered by something else
+        }
+        let crowded = |x: f64, y: f64| points.iter().any(|&(px, py)| (px as f64 - x).abs() < 33.0 && (py as f64 - y).abs() < 32.0);
+        let free = |&(x, y): &(f64, f64)| {
+            x >= HALF + 2.0 && y >= HALF + 2.0 && x <= width - HALF - 2.0 && y <= height - HALF - 2.0 // on the screen
+                && !crowded(x, y) // not on another badge
+                && !boxes.iter().any(|b| x + HALF > b[0] && x - HALF < b[2] && y + HALF > b[1] && y - HALF < b[3]) // not on a control
+        };
+        let [left, top, right, bottom] = boxes[i];
+        let (middle, center) = ((top + bottom) / 2.0, (left + right) / 2.0);
+        // Left, right, below, above.
+        let beside = [(left - HALF - 5.0, middle), (right + HALF + 5.0, middle), (center, bottom + HALF + 3.0), (center, top - HALF - 3.0)].into_iter().find(free);
+        let (x, y) = beside.unwrap_or_else(|| (left.min(width - HALF - 2.0).max(HALF + 2.0), top.min(height - HALF - 2.0).max(HALF + 2.0))); // the corner
+        let (x, y) = (x.round(), y.round());
+        if beside.is_none() && crowded(x, y) {
+            continue; // no place at all
+        }
+        points.push((x as i64, y as i64));
+        targets.push((*item).clone());
+        if targets.len() == LIMIT {
+            break;
+        }
+    }
+    (points, targets)
+}
+
+#[cfg(test)]
+mod badge_tests {
+    use super::*; // the code above
+    use crate::skymap::{control_map, Frame}; // making items
+
+    // Two buttons in a row on a 1000 x 1000 screen.
+    fn two(names: [&str; 2]) -> Vec<Item> {
+        let control = |id: usize, x: i32| serde_json::json!({"id": id.to_string(), "role": "button", "name": names[id], "x": x, "y": 100, "width": 80, "height": 30});
+        control_map(&serde_json::json!({"window": "w", "controls": [control(0, 100), control(1, 300)]}), Frame { x: 0.0, y: 0.0, width: 1000.0, height: 1000.0 }, false)
+    }
+
+    #[test]
+    fn badges_sit_beside_their_buttons() {
+        let items = two(["Save", "Open"]);
+        let (points, targets) = layout(&items, 1000.0, 1000.0, false);
+        assert_eq!(points[0], (81, 115)); // left of the first button
+        assert_eq!(targets.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), vec!["Save", "Open"]);
+
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
