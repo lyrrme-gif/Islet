@@ -109,6 +109,16 @@ impl Server {
     }
 }
 
+impl Server {
+    // The next message that is not an answer: a kept one first, then a new one.
+    pub fn next_event(&mut self, patience: Duration) -> Result<Value, String> {
+        if !self.events.is_empty() {
+            return Ok(self.events.remove(0));
+        }
+        self.messages.recv_timeout(patience).map_err(|_| "Codex disconnected.".to_string())
+    }
+}
+
 impl Drop for Server {
     // Never leave Codex running.
     fn drop(&mut self) {

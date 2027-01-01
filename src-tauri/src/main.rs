@@ -226,6 +226,8 @@ mod skybrowser_window; // the private WebView2 window (being ported)
 mod skycodex; // the ChatGPT sign-in through Codex (being ported)
 #[allow(dead_code)] // wired to the engine when the port is complete
 mod skycodex_server; // starting and talking to Codex (being ported)
+#[allow(dead_code)] // wired to the engine when the port is complete
+mod skycodex_turn; // one request through Codex (being ported)
 mod fastpath;
 // Summarize what the PC is playing.
 mod listen;
