@@ -204,6 +204,9 @@ mod skyupdates; // which release is newer (ported from Opensky)
 mod skygemini_wire; // messages of the live voice connections (ported from Opensky)
 mod skyconnector; // fetching Codex for the ChatGPT sign-in (ported from Opensky)
 mod skyconnections; // checks a key or an own server (ported from Opensky)
+mod skygemini; // rules of a Gemini Live conversation (ported from Opensky)
+mod skylogin; // start at login (ported from Opensky)
+mod skypresence; // what the tray menu offers (ported from Opensky)
 mod fastpath;
 // Summarize what the PC is playing.
 mod listen;

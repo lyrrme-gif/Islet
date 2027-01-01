@@ -54,7 +54,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/examples.js | 85 | DONE (skyexamples.rs; not shown by the program yet) |
 | app/gateway-url.js | 66 | DONE (skygateway.rs, own test) |
 | app/gemini-wire.js | 230 | DONE (skygemini_wire.rs, own tests; no web socket yet; not used by the engine yet) |
-| app/gemini.js | 779 | TO PORT |
+| app/gemini.js | 779 | IN PROGRESS: space repair and failure words done (skygemini.rs); the socket, screen stream and turn loop left (need a web socket) |
 | app/gnome-portal.py | 888 | SKIP (not Windows) |
 | app/gnome.js | 477 | SKIP (not Windows) |
 | app/headless/approve.js | 124 | TO PORT |
@@ -78,7 +78,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/linux.js | 625 | SKIP (not Windows) |
 | app/local-services.js | 896 | TO PORT |
 | app/local-vision.js | 683 | TO PORT |
-| app/login.js | 217 | TO PORT |
+| app/login.js | 217 | DONE (skylogin.rs, own test; Linux and Mac parts left out; registry writing not tried; not used by the engine yet) |
 | app/mac-keys.js | 97 | SKIP (not Windows) |
 | app/main.js | 4887 | TO PORT |
 | app/menu-preload.js | 10 | SCREEN (Islet has its own: check it for behaviour, then tick) |
@@ -100,7 +100,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/pointer.js | 144 | IN PROGRESS: borrowing and grid points done (skypointer.rs); hiding our own window on Windows 10 (Unseen) left |
 | app/pointing.js | 263 | IN PROGRESS: label matching done (skypointing.rs); reading words off a picture left (label-worker, needs an OCR) |
 | app/preload.js | 45 | SCREEN (Islet has its own: check it for behaviour, then tick) |
-| app/presence.js | 336 | TO PORT |
+| app/presence.js | 336 | DONE (skypresence.rs, own tests; tray, taskbar button and menu window are Tauri's / Islet's; not used by the engine yet) |
 | app/providers.js | 362 | DONE (skyproviders.rs and skymodels.rs, own tests; setUpBefore is Linux only and left out; encrypting is the caller's; not used by the engine yet) |
 | app/proxy.js | 130 | IN PROGRESS: reading the answer and which addresses stay direct done (skyproxy.rs); asking Windows for the proxy left |
 | app/realtime.js | 463 | IN PROGRESS: instructions, failure words and session message done (skyrealtime.rs); the web socket and the live rounds left |
