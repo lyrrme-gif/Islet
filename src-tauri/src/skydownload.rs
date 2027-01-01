@@ -69,7 +69,7 @@ pub fn web(url: &str, from: u64) -> Result<Answer, Trouble> {
 }
 
 // Bytes free for us where the file will be. None = Windows would not say.
-fn free_space(folder: &Path) -> Option<u64> {
+pub fn free_space(folder: &Path) -> Option<u64> {
     let wide: Vec<u16> = folder.as_os_str().encode_wide().chain([0]).collect(); // ends with a zero
     let mut free = 0u64;
     // SAFETY: the text lives until the call ends and the number box is ours.

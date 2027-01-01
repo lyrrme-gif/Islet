@@ -13,6 +13,7 @@ use std::time::{Duration, Instant}; // time limits
 pub const MODEL: &str = "ggml-base-q5_1.bin"; // the pinned model
 pub const MODEL_SHA256: &str = "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"; // its checksum
 const ILLEGAL_INSTRUCTION: i32 = 0xc000001du32 as i32; // the processor cannot run this build
+const HIDDEN: u32 = 0x0800_0000; // no window
 const HIDDEN_ABOVE_NORMAL: u32 = 0x0800_0000 | 0x0000_8000; // no window; a little ahead of others
 
 /// The server programs, fastest first. ARM has only one.
@@ -64,32 +65,41 @@ impl Drop for Server {
     }
 }
 
-// Why one start failed.
-enum Fail {
+/// What to start and how.
+pub struct Launch<'a> {
+    pub program: PathBuf, // the program file
+    pub folder: &'a Path, // where it runs
+    pub limit: Duration,  // how long it may take to answer
+    pub speech: bool,     // true = Whisper: run a little ahead, transcribe silence first
+}
+
+/// Why one start failed.
+#[derive(Debug)]
+pub enum Fail {
     Timeout,            // it had a full minute
     Exit(Option<i32>),  // it ended by itself
     Other(String),      // anything else
 }
 
-// Start one build and wait until it answers.
-fn open(folder: &Path, program: &str, limit: Duration, stopped: &impl Fn() -> bool) -> Result<Server, Fail> {
+/// Start one program and wait until it answers. `arguments` gets the port and the secret path.
+pub fn open(launch: &Launch, arguments: impl Fn(u16, &str) -> Vec<String>, stopped: &impl Fn() -> bool) -> Result<Server, Fail> {
+    let limit = launch.limit;
     let other = |e: std::io::Error| Fail::Other(e.to_string());
     let port = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map_err(other)?.port(); // free right now
     let mut random = [0u8; 16];
     getrandom::fill(&mut random).map_err(|e| Fail::Other(e.to_string()))?;
     // Web pages can call a local port, so the path is a secret.
     let path: String = format!("/{}", random.iter().map(|b| format!("{b:02x}")).collect::<String>());
-    let processors = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let child = Command::new(folder.join(program))
-        .args(arguments(port, &path, processors))
-        .current_dir(folder)
-        .creation_flags(HIDDEN_ABOVE_NORMAL)
+    let child = Command::new(&launch.program)
+        .args(arguments(port, &path))
+        .current_dir(launch.folder)
+        .creation_flags(if launch.speech { HIDDEN_ABOVE_NORMAL } else { HIDDEN })
         .stdin(Stdio::piped()) // the server ends when this closes, even after a crash
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .map_err(other)?;
-    let mut server = Server { child, url: format!("http://127.0.0.1:{port}{path}"), program: folder.join(program), warm: Duration::ZERO };
+    let mut server = Server { child, url: format!("http://127.0.0.1:{port}{path}"), program: launch.program.clone(), warm: Duration::ZERO };
     // A local address: no certificates, no proxy, no redirects.
     let agent = ureq::AgentBuilder::new().redirects(0).timeout(limit).build();
     let started = Instant::now();
@@ -108,6 +118,9 @@ fn open(folder: &Path, program: &str, limit: Duration, stopped: &impl Fn() -> bo
             break;
         }
         std::thread::sleep(Duration::from_millis(50));
+    }
+    if !launch.speech {
+        return Ok(server);
     }
     // Transcribe silence once: an unsupported processor shows now, not when someone speaks.
     let boundary = "islet-silence";
@@ -133,7 +146,9 @@ pub fn start(folder: &Path, arch: &str, stopped: impl Fn() -> bool) -> Result<Se
         if stopped() {
             break;
         }
-        match open(folder, builds[0], Duration::from_secs(60), &stopped) {
+        let launch = Launch { program: folder.join(builds[0]), folder, limit: Duration::from_secs(60), speech: true };
+        let processors = std::thread::available_parallelism().map_or(1, |n| n.get());
+        match open(&launch, |port, path| arguments(port, path, processors), &stopped) {
             Ok(server) => return Ok(server),
             Err(Fail::Timeout) => return Err("The speech server did not answer.".into()),
             Err(Fail::Exit(code)) => {

@@ -209,6 +209,7 @@ mod skylogin; // start at login (ported from Opensky)
 mod skypresence; // what the tray menu offers (ported from Opensky)
 mod skywhisper; // runs a packaged speech server (ported from Opensky)
 mod skyminicpm; // the MiniCPM caption model (ported from Opensky)
+mod skyondevice; // the private model on this computer (ported from Opensky)
 mod fastpath;
 // Summarize what the PC is playing.
 mod listen;
