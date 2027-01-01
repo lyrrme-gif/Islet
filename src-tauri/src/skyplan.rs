@@ -15,9 +15,9 @@ pub const LONG_PAUSE: &str = "Paused · This is taking a while. Check the screen
 // Said about the other calls when several arrive at once.
 pub const ONE_AT_A_TIME: &str = "Not sent. Send one call at a time and inspect the new screen before the next one.";
 // Told to the model after an app that is not listed.
-const OPEN_HINT: &str = "Use open only for listed app and folder names. It cannot search. For an unlisted app, use a clearly identified icon on the current screen or explain the limitation. Never substitute a different app. For a website, open browser, press primary+l, type its address and press enter.";
+pub const OPEN_HINT: &str = "Use open only for listed app and folder names. It cannot search. For an unlisted app, use a clearly identified icon on the current screen or explain the limitation. Never substitute a different app. For a website, open browser, press primary+l, type its address and press enter.";
 // Told to the model after a key that does not exist.
-const SHORTCUT_HINT: &str = "Use press for one key or chord such as down, enter, primary+l or primary+c. Modifiers (primary for Cmd or Ctrl, ctrl, alt, shift, meta) cannot be pressed alone.";
+pub const SHORTCUT_HINT: &str = "Use press for one key or chord such as down, enter, primary+l or primary+c. Modifiers (primary for Cmd or Ctrl, ctrl, alt, shift, meta) cannot be pressed alone.";
 // Told to the model after a missing effect.
 const EFFECT_HINT: &str = "Give every step an effect from the list, also a label or a box. Use none if it causes nothing.";
 // Told to the model after a bad place.

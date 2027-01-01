@@ -6,7 +6,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 
 | File | Lines | Status |
 |---|---|---|
-| app/ai.js | 211 | TO PORT |
+| app/ai.js | 211 | DONE (skyai.rs, own tests; not used by the engine yet) |
 | app/audio.js | 21 | SKIP (browser microphone worklet; Islet records in Rust) |
 | app/bar-bounds.js | 164 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/bar.css | 179 | SCREEN (Islet has its own: check it for behaviour, then tick) |
@@ -103,7 +103,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/presence.js | 336 | TO PORT |
 | app/providers.js | 362 | DONE (skyproviders.rs and skymodels.rs, own tests; setUpBefore is Linux only and left out; encrypting is the caller's; not used by the engine yet) |
 | app/proxy.js | 130 | IN PROGRESS: reading the answer and which addresses stay direct done (skyproxy.rs); asking Windows for the proxy left |
-| app/realtime.js | 463 | TO PORT |
+| app/realtime.js | 463 | IN PROGRESS: instructions, failure words and session message done (skyrealtime.rs); the web socket and the live rounds left |
 | app/save-file.js | 48 | DONE (skysave.rs, own test; flush for large files left out until something needs it) |
 | app/screen-sample.js | 58 | DONE (size in skyframes.rs, detailRect in skysample.rs; the browser canvas drawing is Windows copying in skyframes.rs; not used by the engine yet) |
 | app/settings.js | 1174 | TO PORT |
