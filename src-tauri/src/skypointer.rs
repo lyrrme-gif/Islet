@@ -1,6 +1,6 @@
 // Borrowing the one real mouse pointer for a moment and giving it back where the hand would
 // have left it, ported from app/pointer.js (MIT). Not used by the engine yet.
-// Left out: Unseen (hiding our own pointer window from pictures on Windows 10).
+// Unseen (further down) hides our own pointer window from pictures on Windows 10.
 
 /// A place in the screen's own dots.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -92,6 +92,111 @@ pub fn grid_point(left: i32, top: i32, width: i32, height: i32, x: f64, y: f64) 
     // The tiny amount makes a dot's own place always lead back to it.
     let offset = |value: f64, extent: i32| (extent - 1).min((value * f64::from(extent) / 1000.0 + 1e-6).floor() as i32);
     Point { x: left + offset(x, width), y: top + offset(y, height) }
+}
+
+// ---- Unseen: keeping our own pointer window out of the pictures of the screen. ----
+
+/// How late a change reaches the pictures of the screen on Windows, in milliseconds.
+pub const PICTURE_LAG: u64 = 120;
+/// How long the window stays hidden after a picture, because the next one often follows soon.
+const STAY_AWAY: u64 = 300;
+
+/// Our own see-through window and the clock, as Unseen needs them.
+pub trait Overlay {
+    fn showing(&mut self) -> bool; // does it exist and is it on screen?
+    fn left_out(&mut self) -> bool; // does Windows already leave it out of pictures?
+    fn set_opacity(&mut self, opacity: f64); // 0 = invisible, 1 = solid
+    fn now(&mut self) -> u64; // a clock, in milliseconds
+    fn wait(&mut self, milliseconds: u64); // pause this long
+}
+
+/// What Unseen remembers between two pictures.
+#[derive(Default)]
+pub struct Unseen {
+    settled: u64,        // when pictures are free of what was drawn before
+    show_at: Option<u64>, // set while faded: the time to come back
+}
+
+impl Unseen {
+    /// Takes a picture that does not contain our window.
+    pub fn read<O: Overlay, T>(&mut self, overlay: &mut O, picture: impl FnOnce(&mut O) -> T) -> T {
+        if !overlay.showing() { // nothing on screen to hide
+            return picture(overlay); // just take it
+        }
+        if overlay.left_out() { // Windows hides it from pictures by itself
+            let left = self.settled.saturating_sub(overlay.now()); // time until older pictures are gone
+            overlay.wait(left); // zero if that time has passed
+            return picture(overlay); // now take it
+        }
+        if self.show_at.is_none() { // not faded yet (older Windows)
+            overlay.set_opacity(0.0); // make it invisible
+            overlay.wait(PICTURE_LAG); // until the pictures show that
+        }
+        let taken = picture(overlay); // the picture without our window
+        self.show_at = Some(overlay.now() + STAY_AWAY); // come back a bit later
+        taken // hand the picture back
+    }
+
+    /// From now on Windows leaves the window out. The latest picture can still have it.
+    pub fn leave(&mut self, overlay: &mut impl Overlay) {
+        self.settled = overlay.now() + PICTURE_LAG; // wait this out before the next picture
+    }
+
+    /// Call now and then: brings the window back when its time has come.
+    pub fn tick(&mut self, overlay: &mut impl Overlay) {
+        if self.show_at.is_some_and(|due| overlay.now() >= due) { // faded and due
+            self.show(overlay); // bring it back
+        }
+    }
+
+    /// Bring it back right away, such as when the pointer starts to move.
+    pub fn show(&mut self, overlay: &mut impl Overlay) {
+        if self.show_at.take().is_some() && overlay.showing() { // it was faded and still exists
+            overlay.set_opacity(1.0); // solid again
+        }
+    }
+}
+
+#[cfg(test)]
+mod unseen_tests {
+    use super::*; // the code above
+
+    // A pretend window with its own clock.
+    #[derive(Default)]
+    struct Pretend {
+        time: u64,    // the clock
+        opacity: f64, // last set value
+        old: bool,    // true = Windows 10, cannot leave it out
+    }
+
+    impl Overlay for Pretend {
+        fn showing(&mut self) -> bool { true } // always on screen
+        fn left_out(&mut self) -> bool { !self.old } // newer Windows leaves it out
+        fn set_opacity(&mut self, opacity: f64) { self.opacity = opacity } // remember it
+        fn now(&mut self) -> u64 { self.time } // read the clock
+        fn wait(&mut self, milliseconds: u64) { self.time += milliseconds } // move the clock
+    }
+
+    #[test]
+    fn fades_for_a_picture_and_returns_later() {
+        let mut window = Pretend { opacity: 1.0, old: true, ..Default::default() }; // an old Windows
+        let mut unseen = Unseen::default(); // nothing remembered yet
+        assert_eq!(unseen.read(&mut window, |w| w.opacity), 0.0); // invisible in the picture
+        unseen.tick(&mut window); // too early to come back
+        assert_eq!((window.opacity, window.time), (0.0, PICTURE_LAG)); // still faded
+        window.time += STAY_AWAY; // time passes
+        unseen.tick(&mut window); // due now
+        assert_eq!(window.opacity, 1.0); // back again
+    }
+
+    #[test]
+    fn waits_after_leaving_it_out() {
+        let mut window = Pretend { opacity: 1.0, ..Default::default() }; // a newer Windows
+        let mut unseen = Unseen::default(); // nothing remembered yet
+        unseen.leave(&mut window); // just asked Windows to leave it out
+        assert_eq!(unseen.read(&mut window, |w| w.time), PICTURE_LAG); // picture only after the lag
+        assert_eq!(window.opacity, 1.0); // never faded
+    }
 }
 
 #[cfg(test)]
