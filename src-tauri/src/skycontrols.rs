@@ -13,6 +13,9 @@ use windows::core::PWSTR; // a text buffer Windows writes into
 use windows::Win32::Foundation::{CloseHandle, HWND}; // handles
 use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION}; // a program's file name
 use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId}; // which window is in front
+use windows::Win32::UI::WindowsAndMessaging::{GetTopWindow, GetWindow, GetWindowLongW, GetWindowRect, IsIconic, IsWindowVisible, GWL_EXSTYLE, GW_HWNDNEXT, WS_EX_TRANSPARENT}; // walking the window pile
+use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED}; // is it really shown
+use windows::Win32::Foundation::RECT; // a window's place
 
 // How late a picture of the screen can be on Windows, in ms (measured by Opensky).
 pub const LAG: u64 = 120;
@@ -90,9 +93,10 @@ fn kind(role: &str) -> Option<&'static str> {
 }
 
 // Read the buttons of the window in front, on this thread. None = no other app's window can be read.
-unsafe fn collect(named: bool) -> Option<(Value, Vec<IUIAutomationElement>)> {
+unsafe fn collect(named: bool, at: Option<(i64, i64)>) -> Option<(Value, Vec<IUIAutomationElement>)> {
     let automation: IUIAutomation = screencontrols::start().ok()?;
-    let window = GetForegroundWindow();
+    let front = GetForegroundWindow(); // to notice a switch while reading
+    let window = match at { Some(dot) => window_at(dot)?, None => front }; // the one behind, or the one in front
     let mut owner = 0u32;
     GetWindowThreadProcessId(window, Some(&mut owner));
     if window.is_invalid() || owner == 0 || owner == std::process::id() {
@@ -114,14 +118,14 @@ unsafe fn collect(named: bool) -> Option<(Value, Vec<IUIAutomationElement>)> {
         elements.push(control.element);
     }
     // The person switched windows meanwhile: the list would be about the wrong one.
-    (GetForegroundWindow() == window).then(|| (json!({ "window": name, "controls": controls, "truncated": cut }), elements))
+    (GetForegroundWindow() == front).then(|| (json!({ "window": name, "controls": controls, "truncated": cut }), elements))
 }
 
 // The same on its own thread, because a program that hangs can block UI Automation.
-fn snapshot(named: bool) -> Option<Value> {
+fn snapshot(named: bool, at: Option<(i64, i64)>) -> Option<Value> {
     let (send, receive) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let _ = send.send(unsafe { collect(named) }.map(|(list, _)| list)); // the live controls stay on their thread
+        let _ = send.send(unsafe { collect(named, at) }.map(|(list, _)| list)); // the live controls stay on their thread
     });
     receive.recv_timeout(Duration::from_secs(if named { 4 } else { 2 })).ok().flatten()
 }
@@ -129,18 +133,43 @@ fn snapshot(named: bool) -> Option<Value> {
 // The controls on screen now. "named" = read all of them, for a search by name.
 pub fn list(screen: Rect, named: bool) -> Vec<Item> {
     let bounds = Frame { x: screen.x, y: screen.y, width: screen.w, height: screen.h };
-    snapshot(named).map(|s| control_map(&s, bounds, named)).unwrap_or_default()
+    snapshot(named, None).map(|s| control_map(&s, bounds, named)).unwrap_or_default()
+}
+
+// The topmost real window under this dot, without raising it. Our own windows and click-through layers are skipped.
+unsafe fn window_at(dot: (i64, i64)) -> Option<HWND> {
+    let mut next = GetTopWindow(None).ok(); // start at the top of the pile
+    while let Some(window) = next {
+        next = GetWindow(window, GW_HWNDNEXT).ok(); // the one below
+        let mut owner = 0u32;
+        GetWindowThreadProcessId(window, Some(&mut owner)); // whose it is
+        let mut area = RECT::default();
+        if owner == std::process::id() || !IsWindowVisible(window).as_bool() || IsIconic(window).as_bool() || GetWindowRect(window, &mut area).is_err() { continue }
+        let (x, y) = (dot.0 as i32, dot.1 as i32);
+        if x < area.left || x >= area.right || y < area.top || y >= area.bottom { continue } // not under the dot
+        if GetWindowLongW(window, GWL_EXSTYLE) as u32 & WS_EX_TRANSPARENT.0 != 0 { continue } // clicks pass through it
+        let mut hidden = 0u32; // Windows keeps some windows "visible" but not shown
+        let _ = DwmGetWindowAttribute(window, DWMWA_CLOAKED, &mut hidden as *mut u32 as *mut _, 4);
+        if hidden == 0 { return Some(window) }
+    }
+    None
+}
+
+// The controls of the window at this dot.
+pub fn list_at(screen: Rect, at: (i64, i64)) -> Vec<Item> {
+    let bounds = Frame { x: screen.x, y: screen.y, width: screen.w, height: screen.h };
+    snapshot(false, Some(at)).map(|s| control_map(&s, bounds, false)).unwrap_or_default()
 }
 
 // The name tag of the window the controls are in.
 pub fn window_now() -> Option<Value> {
-    snapshot(false).map(|s| s["window"].clone())
+    snapshot(false, None).map(|s| s["window"].clone())
 }
 
 // Is it still the very same control: same window, name, kind, place and state?
 // Opensky asks about one spot. We read the window again, which is slower but copes with Islet's own window lying on top.
 pub fn matches(item: &Item) -> bool {
-    snapshot(true).is_some_and(|s| same(&s, item))
+    snapshot(true, item.at).is_some_and(|s| same(&s, item))
 }
 
 // After "open": is the wanted program in front? None = nobody can tell.
@@ -150,12 +179,12 @@ pub fn at_app(expected: Option<&str>) -> Option<bool> {
 
 // Does the app still show the checkbox as it was? When it cannot be read, say yes: nothing is proven.
 pub fn still_as_was(item: &Item) -> bool {
-    snapshot(true).is_none_or(|s| same(&s, item))
+    snapshot(true, item.at).is_none_or(|s| same(&s, item))
 }
 
 // The control itself, on the caller's thread, for pressing it. None = it is gone or changed.
 pub(crate) unsafe fn find(item: &Item) -> Option<IUIAutomationElement> {
-    let (list, mut elements) = collect(true)?;
+    let (list, mut elements) = collect(true, item.at)?;
     let at = list["controls"].as_array()?.iter().position(|c| *c == item.control)?;
     (list["window"].as_str() == Some(item.window.as_str()) && at < elements.len()).then(|| elements.swap_remove(at))
 }
