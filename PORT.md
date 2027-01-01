@@ -93,16 +93,16 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/options.js | 36 | DONE (skyoptions.rs, own test) |
 | app/overlay.html | 25 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/overlay.js | 95 | SCREEN (Islet has its own: check it for behaviour, then tick) |
-| app/paste.js | 137 | IN PROGRESS: order of steps done (skypaste.rs, own test); the real Windows clipboard calls and time limit left; tests of test/paste.test.js not copied |
+| app/paste.js | 137 | DONE (skypaste.rs, skyclipboard.rs; not connected) |
 | app/permissions.js | 136 | DONE (Windows part in skycapture.rs; Mac and Linux parts left out; not used by the engine yet) |
 | app/phrases.json | 141 | DONE (skyphrases.json, copied as it is) |
 | app/pipewire.py | 357 | SKIP (not Windows) |
-| app/pointer.js | 144 | IN PROGRESS: borrowing and grid points done (skypointer.rs); hiding our own window on Windows 10 (Unseen) left |
+| app/pointer.js | 144 | DONE (skypointer.rs; not connected) |
 | app/pointing.js | 263 | IN PROGRESS: label matching done (skypointing.rs); reading words off a picture left (label-worker, needs an OCR) |
 | app/preload.js | 45 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/presence.js | 336 | DONE (skypresence.rs, own tests; tray, taskbar button and menu window are Tauri's / Islet's; not used by the engine yet) |
 | app/providers.js | 362 | DONE (skyproviders.rs and skymodels.rs, own tests; setUpBefore is Linux only and left out; encrypting is the caller's; not used by the engine yet) |
-| app/proxy.js | 130 | IN PROGRESS: reading the answer and which addresses stay direct done (skyproxy.rs); asking Windows for the proxy left |
+| app/proxy.js | 130 | DONE (skyproxy.rs; not connected, never asked live) |
 | app/realtime.js | 463 | IN PROGRESS: instructions, failure words and session message done (skyrealtime.rs); the web socket and the live rounds left |
 | app/save-file.js | 48 | DONE (skysave.rs, own test; flush for large files left out until something needs it) |
 | app/screen-sample.js | 58 | DONE (size in skyframes.rs, detailRect in skysample.rs; the browser canvas drawing is Windows copying in skyframes.rs; not used by the engine yet) |
@@ -134,7 +134,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/windows-capture.js | 51 | DONE (skycapture.rs, own tests; not used by the engine yet) |
 | app/windows-memory.js | 30 | DONE (skymemory.rs, own test; not used by the engine yet) |
 | app/workflow-learning.js | 127 | DONE (skylearning.rs, own tests; not used by the engine yet) |
-| app/workflows.js | 337 | IN PROGRESS: reading, saving, deleting, filling inputs done (skyworkflows.rs, own tests); replay on screen, file read / write and learning commands left |
+| app/workflows.js | 337 | DONE (skyworkflows.rs, skyreplay.rs, skylearning.rs; not connected) |
 | app/x11-focus.js | 47 | SKIP (not Windows) |
 | app/x11-idle.js | 28 | SKIP (not Windows) |
 | app/x11-keys.js | 140 | SKIP (not Windows) |
