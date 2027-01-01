@@ -47,6 +47,11 @@ pub fn trust_system() -> (RootCertStore, usize) {
 
 // A web caller that trusts both lists. Use it for connections to model services.
 pub fn agent() -> ureq::Agent {
+    builder().build() // the caller
+}
+
+// The same before it is finished, so a caller can add waiting limits.
+pub fn builder() -> ureq::AgentBuilder {
     let (store, _) = trust_system(); // both lists
     let provider = Arc::new(rustls::crypto::ring::default_provider()); // the maths library ureq already uses
     let config = rustls::ClientConfig::builder_with_provider(provider) // build the secure setup
@@ -54,7 +59,7 @@ pub fn agent() -> ureq::Agent {
         .expect("ring supports the default TLS versions") // cannot fail with ring
         .with_root_certificates(store) // who we trust
         .with_no_client_auth(); // we show no certificate of our own
-    ureq::AgentBuilder::new().tls_config(Arc::new(config)).build() // the caller
+    ureq::AgentBuilder::new().tls_config(Arc::new(config)) // not built yet
 }
 
 // Was a connection refused because of the certificate? Then the server answers and the network

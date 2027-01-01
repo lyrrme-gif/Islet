@@ -50,8 +50,8 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/conversation.js | 46 | DONE (skyconversation.rs; its test with a live model is left out until the engine uses it) |
 | app/deepseek.js | 35 | DONE (list filter in skymodels.rs; address, settings and refusals in skyservices.rs; the web call is the caller's; not used by the engine yet) |
 | app/diagnostics.js | 116 | TO PORT |
-| app/download.js | 150 | TO PORT |
-| app/examples.js | 85 | TO PORT |
+| app/download.js | 150 | DONE (skydownload.rs, own test; tests of test/download.test.js not copied; not used by the engine yet) |
+| app/examples.js | 85 | DONE (skyexamples.rs; not shown by the program yet) |
 | app/gateway-url.js | 66 | DONE (skygateway.rs, own test) |
 | app/gemini-wire.js | 230 | TO PORT |
 | app/gemini.js | 779 | TO PORT |
@@ -70,7 +70,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/i18n.js | 3354 | TO PORT |
 | app/idle.js | 38 | SKIP (X11 only, not Windows: header read) |
 | app/input-guard.js | 380 | PARTLY PORTED |
-| app/input-method.js | 60 | TO PORT |
+| app/input-method.js | 60 | LEFT OUT (Linux only: xdotool, Fcitx, IBus) |
 | app/label-worker.js | 140 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/label.css | 163 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/label.js | 55 | SCREEN (Islet has its own: check it for behaviour, then tick) |
@@ -102,7 +102,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/preload.js | 45 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/presence.js | 336 | TO PORT |
 | app/providers.js | 362 | TO PORT |
-| app/proxy.js | 130 | TO PORT |
+| app/proxy.js | 130 | IN PROGRESS: reading the answer and which addresses stay direct done (skyproxy.rs); asking Windows for the proxy left |
 | app/realtime.js | 463 | TO PORT |
 | app/save-file.js | 48 | DONE (skysave.rs, own test; flush for large files left out until something needs it) |
 | app/screen-sample.js | 58 | DONE (size in skyframes.rs, detailRect in skysample.rs; the browser canvas drawing is Windows copying in skyframes.rs; not used by the engine yet) |
