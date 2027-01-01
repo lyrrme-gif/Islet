@@ -97,8 +97,8 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/permissions.js | 136 | DONE (Windows part in skycapture.rs; Mac and Linux parts left out; not used by the engine yet) |
 | app/phrases.json | 141 | DONE (skyphrases.json, copied as it is) |
 | app/pipewire.py | 357 | SKIP (not Windows) |
-| app/pointer.js | 144 | TO PORT |
-| app/pointing.js | 263 | TO PORT |
+| app/pointer.js | 144 | IN PROGRESS: borrowing and grid points done (skypointer.rs); hiding our own window on Windows 10 (Unseen) left |
+| app/pointing.js | 263 | IN PROGRESS: label matching done (skypointing.rs); reading words off a picture left (label-worker, needs an OCR) |
 | app/preload.js | 45 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/presence.js | 336 | TO PORT |
 | app/providers.js | 362 | DONE (skyproviders.rs and skymodels.rs, own tests; setUpBefore is Linux only and left out; encrypting is the caller's; not used by the engine yet) |
