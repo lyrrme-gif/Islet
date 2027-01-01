@@ -36,7 +36,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/controls/map.js | 227 | DONE (skymap.rs, own tests; tests in test/ that need the Guard are left for it) |
 | app/controls/numbers.js | 237 | IN PROGRESS: command reading and kept numbers (skynumbers.rs); badge layout and running a choice left (need map.js and guard.js) |
 | app/controls/outcome.js | 319 | DONE (skyscroll.rs: compare) |
-| app/controls/platform.js | 226 | TO PORT |
+| app/controls/platform.js | 226 | COVERED (skycontrols.rs, skypress.rs) |
 | app/controls/question.js | 197 | DONE (skyquestion.rs; Mac and Linux wording and translations left out; not used by the engine yet) |
 | app/controls/review-preload.js | 75 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/controls/review.css | 71 | SCREEN (Islet has its own: check it for behaviour, then tick) |
