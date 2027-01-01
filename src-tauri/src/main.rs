@@ -170,6 +170,8 @@ mod skyreplay; // replays a saved workflow (ported from Opensky)
 mod skylocalask; // the loop for a model on this PC (ported from Opensky)
 #[allow(dead_code)] // not used yet
 mod skytranscribe; // speech to text with a local server (ported from Opensky)
+#[allow(dead_code)] // not used yet
+mod skyclipboard; // the Windows clipboard for pasting (ported from Opensky)
 mod skysave; // replaces a file safely (ported from Opensky)
 mod skylearning; // learns a workflow from actions (ported from Opensky)
 mod skysound; // sound levels and WAV (ported from Opensky)
