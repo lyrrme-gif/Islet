@@ -168,7 +168,8 @@ pub(crate) fn next_spare(spares: &mut Vec<(String, String)>, used: &str, has_key
 
 // The page asks a question (the words the user said). "fast_path" = run plain commands without the model. Returns the turn number at once; what happens comes later as events.
 #[tauri::command]
-pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String, fast_path: bool, off_tools: Vec<String>, memory: Vec<String>, spares: Vec<(String, String)>) -> Result<u64, String> {
+pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String, fast_path: bool, off_tools: Vec<String>, memory: Vec<String>, spares: Vec<(String, String)>, screen_instructions: String) -> Result<u64, String> {
+    crate::skyrun::set_instructions(&screen_instructions); // what the person wrote in Settings, for screen tasks
     // Clean the question and refuse nonsense.
     let text = text.trim().to_string();
     if text.is_empty() {
@@ -311,6 +312,8 @@ fn run_turn(app: &AppHandle, turn: u64, mut used: (String, String), mut spares: 
     // The screen task asks the same model the person is talking to.
     crate::skyrun::set_model(&used.0, &used.1);
     crate::skyrun::set_spares(&spares); // for when the screen task's own requests are refused
+    crate::skyglide::set_on(!off_tools.iter().any(|name| name == "screen_slow")); // the slower mouse setting
+    crate::skyrun::set_review(off_tools); // "Ask before"
     crate::skyrun::set_names(!off_tools.iter().any(|name| name == "screen_names")); // control names for the model
     // How many tool calls ran so far, and whether any ran.
     let mut calls_used = 0usize;

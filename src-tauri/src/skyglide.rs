@@ -1,0 +1,67 @@
+// skyglide.rs: Opensky's "Slower mouse": the pointer travels to its target so the person can follow it.
+use std::sync::atomic::{AtomicBool, Ordering}; // the on / off switch
+use std::time::Duration; // the pause between moves
+use windows::Win32::Foundation::POINT; // a spot on the screen
+use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetForegroundWindow, WindowFromPoint}; // pointer and windows
+
+const FRAMES: i32 = 16; // moves per glide, as Opensky does
+const TAKEN: &str = "Paused: you moved the mouse, or the screen changed. Nothing was clicked."; // why a glide gave up
+static ON: AtomicBool = AtomicBool::new(false); // off unless Settings says so
+
+// The engine passes the setting on.
+pub fn set_on(on: bool) {
+    ON.store(on, Ordering::Relaxed);
+}
+
+// Is the setting on?
+pub fn is_on() -> bool {
+    ON.load(Ordering::Relaxed)
+}
+
+// The spots from start to end; the last one is exactly the end.
+fn path(start: (i32, i32), end: (i32, i32)) -> Vec<(i32, i32)> {
+    let along = |a: i32, b: i32, i: i32| a + (b - a) * i / FRAMES; // part of the way
+    (1..=FRAMES).map(|i| (along(start.0, end.0, i), along(start.1, end.1, i))).collect()
+}
+
+// Where the pointer is now.
+fn pointer() -> Option<(i32, i32)> {
+    let mut at = POINT::default(); // filled by Windows
+    unsafe { GetCursorPos(&mut at) }.ok().map(|_| (at.x, at.y))
+}
+
+// Glide to the spot. Gives up when the person moves the mouse or another window takes the front or the spot.
+pub fn to(end: (i32, i32)) -> Result<(), &'static str> {
+    if !is_on() {
+        return Ok(()); // the usual single jump happens in the sender
+    }
+    let spot = POINT { x: end.0, y: end.1 };
+    let windows = || unsafe { (GetForegroundWindow(), WindowFromPoint(spot)) }; // what the click would reach
+    let before = windows(); // as it was when the step was checked
+    let mut last = pointer().ok_or(TAKEN)?;
+    for next in path(last, end) {
+        if pointer() != Some(last) {
+            return Err(TAKEN); // somebody else moved it
+        }
+        crate::skypress::put_back((next.0 as f64, next.1 as f64));
+        std::thread::sleep(Duration::from_millis(20)); // slow enough to see
+        last = pointer().ok_or(TAKEN)?; // Windows may stop it at a screen edge
+    }
+    if windows() != before {
+        return Err(TAKEN); // something popped up on the way
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_path_ends_on_the_target() {
+        let spots = path((0, 100), (160, -60));
+        assert_eq!(spots.len(), 16);
+        assert_eq!(spots[0], (10, 90));
+        assert_eq!(spots[15], (160, -60));
+    }
+}

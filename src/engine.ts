@@ -83,6 +83,9 @@ export function askEngine(text: string): Promise<number> {
   if (off("engineScreenType")) offTools.push("screen_type"); // typing into another app
   if (off("engineCheckedPress")) offTools.push("screen_press_checked"); // not a tool: the new checked way of pressing
   if (off("engineScreenTask")) offTools.push("screen_task");
+  if (off("skySlow")) offTools.push("screen_slow"); // not a tool: Opensky's slower mouse
+  if (getSetting("skyAsk") === "every") offTools.push("screen_ask_every"); // not a tool: ask before every step
+  if (getSetting("skyAsk") === "never") offTools.push("screen_ask_never"); // not a tool: never ask
   if (off("engineScreenNames")) offTools.push("screen_names"); // not a tool: share control names in screen tasks
   // Listening switched off: not offered.
   if (off("listenEnabled")) offTools.push("listen_summary");
@@ -97,7 +100,7 @@ export function askEngine(text: string): Promise<number> {
   // Spare providers for when the chosen one is busy (Rust skips those without a key). None when the setting is off.
   const spares = off("engineSpare") ? [] : ["openrouter", "gemini", "openai", "claude", "groq"].map((id) => [id, String(getSetting("engineModel_" + id))]);
   // The remembered facts travel with the question (none when memory is off).
-  return invoke<number>("engine_ask", { text, provider, model, fastPath, offTools, memory: memoryLines(), spares });
+  return invoke<number>("engine_ask", { text, provider, model, fastPath, offTools, memory: memoryLines(), spares, screenInstructions: String(getSetting("skyInstructions")) }); // the last one: the person's own wishes for screen tasks
 }
 
 // Stop the answer that is being written (what came so far stays).

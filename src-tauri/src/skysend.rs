@@ -29,9 +29,11 @@ impl Input for RealInput {
         crate::skyopen::open(name)
     }
     fn click(&mut self, at: (i32, i32), right: bool, count: u32) -> Result<(), &'static str> {
+        crate::skyglide::to(at)?; // slower mouse, when it is on
         skyinput::click(at, right, count)
     }
     fn point(&mut self, at: (i32, i32)) {
+        let _ = crate::skyglide::to(at); // only a hover: a broken-off glide does no harm
         skypress::put_back((at.0 as f64, at.1 as f64));
     }
     fn scroll(&mut self, dy: i32) -> Result<(), &'static str> {

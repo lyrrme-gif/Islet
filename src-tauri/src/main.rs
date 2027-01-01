@@ -139,6 +139,7 @@ mod skynumbers; // "show numbers" and "click 7" (being ported)
 mod skycomplete; // is this already a whole command? (ported from Opensky)
 mod skycost; // would a mistake cost something? (ported from Opensky)
 mod skyguardclass; // the safety check itself (being ported)
+mod skyglide; // Opensky's slower mouse
 mod skyguard; // small helpers of the safety check (ported from Opensky)
 #[allow(dead_code)] // wired to the engine when the port is complete
 mod skypatch; // compares two pictures of the screen (ported from Opensky)
