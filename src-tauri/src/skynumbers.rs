@@ -1,8 +1,10 @@
 // skynumbers.rs: "show numbers", "click 7", and which button keeps which number.
 // A Rust translation of Opensky's app/controls/numbers.js, MIT, licence notice in THIRD_PARTY.md. Not used by the engine yet.
-// Still to do: running a choice, which needs the whole guard.
+// Running a choice is at the bottom (Numbers).
 
 use crate::skylanguages::spoken; // tidies the words
+use crate::skyguardclass::{Controls, Guard, STOPPED}; // the safety check
+use serde_json::Value; // the step to send
 use regex::Regex; // text patterns
 use std::sync::LazyLock; // build once
 
@@ -322,5 +324,118 @@ mod tests {
         assert_eq!(next.iter().map(|b| b.number).collect::<Vec<_>>(), [3, 1, 2]);
         let other = assign(&[badge("A", 0.0), badge("B", 1.0), badge("Open", 100.0)], &first);
         assert_eq!(other.iter().map(|b| b.number).collect::<Vec<_>>(), [1, 2, 3]);
+    }
+}
+
+// ---- Showing the numbers and acting on a chosen one (the Numbers class of numbers.js). ----
+
+/// The badges disappear after this long, and their numbers stop working (milliseconds).
+const LIFETIME: u64 = 20000;
+
+/// The window that draws the badges, and the clock.
+pub trait Badges {
+    fn size(&mut self) -> (f64, f64);                  // the screen in page pixels
+    fn show(&mut self, places: &[(i64, i64, usize)]); // draw each number at its place
+    fn hide(&mut self);                                // remove them all
+    fn now(&mut self) -> u64;                          // the time in ms
+}
+
+/// What a command led to.
+#[derive(Debug, PartialEq)]
+pub enum Ran {
+    Said(&'static str), // just tell the person
+    Click(Value),       // send this step through the safety check, as any click
+}
+
+/// The numbers on the screen now.
+#[derive(Default)]
+pub struct Numbers {
+    targets: Vec<(usize, Item)>, // each number and its control; empty = none shown
+    last: Vec<Badge>,            // remembered, so a button keeps its number
+    expires: u64,                // when they stop working
+}
+
+impl Numbers {
+    /// Are badges on the screen?
+    pub fn active(&self) -> bool {
+        !self.targets.is_empty() // any control means yes
+    }
+
+    /// Takes the badges away.
+    pub fn clear(&mut self, badges: &mut impl Badges) {
+        if self.active() { // only if something is shown
+            self.targets.clear(); // forget the controls
+            badges.hide(); // and the drawing
+        }
+    }
+
+    /// Call now and then: old badges go away.
+    pub fn tick(&mut self, badges: &mut impl Badges) {
+        if badges.now() >= self.expires { // too old
+            self.clear(badges); // remove them
+        }
+    }
+
+    /// Carries out one command. "buttons_only" is for "One window only".
+    pub fn run(&mut self, command: Choice, buttons_only: bool, guard: &mut Guard, desk: &mut impl Controls, badges: &mut impl Badges) -> Result<Ran, &'static str> {
+        if command == Choice::Show { // number what is on the screen
+            self.clear(badges); // old ones first
+            let items = desk.list(false); // the controls now
+            if desk.stopped() { // Stop was pressed
+                return Err(STOPPED);
+            }
+            let (width, height) = badges.size(); // where they are drawn
+            let (points, targets) = layout(&items, width, height, buttons_only); // a place for each
+            if targets.is_empty() { // nothing usable
+                return Ok(Ran::Said("No supported controls found in the active window."));
+            }
+            let wanted: Vec<Badge> = targets.iter().map(|i| Badge { role: i.role.clone(), name: i.name.clone(), x: i.x as f64, y: i.y as f64, number: 0 }).collect(); // still unnumbered
+            self.last = assign(&wanted, &self.last); // give out numbers
+            let places: Vec<(i64, i64, usize)> = points.iter().zip(&self.last).map(|(&(x, y), badge)| (x, y, badge.number)).collect(); // place + number
+            self.targets = self.last.iter().map(|badge| badge.number).zip(targets).collect(); // number -> control
+            self.expires = badges.now() + LIFETIME; // start the timer
+            badges.show(&places); // draw
+            return Ok(Ran::Said("Say or type \u{201c}click 1\u{201d} or \u{201c}hide numbers\u{201d}."));
+        }
+        let picked = match command { // which control is meant?
+            Choice::Pick(number) if badges.now() < self.expires => self.targets.iter().find(|(n, _)| *n == number).map(|(_, item)| item.clone()),
+            _ => None, // hide, or too late
+        };
+        self.clear(badges); // a list is used once
+        let Some(item) = picked else { // nothing to click
+            let words = if command == Choice::Hide { "Numbers hidden." } else { "No matching number. Try \u{201c}show numbers\u{201d}." };
+            return Ok(Ran::Said(words));
+        };
+        guard.select(&item, desk)?; // bind the question to exactly this control
+        guard.numbered(); // a number is always asked about first
+        Ok(Ran::Click(serde_json::json!({ "action": "click", "x": item.x, "y": item.y }))) // the usual checks follow
+    }
+}
+
+#[cfg(test)]
+mod running_tests {
+    use super::*; // the code above
+
+    // Pretend badges that remember what was drawn.
+    #[derive(Default)]
+    struct Drawn {
+        shown: usize, // how many are visible
+        time: u64,    // the clock
+    }
+
+    impl Badges for Drawn {
+        fn size(&mut self) -> (f64, f64) { (1000.0, 1000.0) } // a square screen
+        fn show(&mut self, places: &[(i64, i64, usize)]) { self.shown = places.len() } // count them
+        fn hide(&mut self) { self.shown = 0 } // none left
+        fn now(&mut self) -> u64 { self.time } // read the clock
+    }
+
+    #[test]
+    fn old_numbers_disappear() {
+        let mut drawn = Drawn { shown: 1, time: LIFETIME }; // one badge, time is up
+        let item = Item { name: "Save".into(), role: "button".into(), left: 10.0, top: 10.0, w: 20.0, h: 10.0, x: 20, y: 15, unique: true, window: "w".into(), control: Value::Null, at: None }; // a control
+        let mut numbers = Numbers { targets: vec![(1, item)], last: vec![], expires: LIFETIME }; // shown before
+        numbers.tick(&mut drawn); // check the time
+        assert!(!numbers.active() && drawn.shown == 0); // gone
     }
 }

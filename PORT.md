@@ -30,11 +30,11 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/controls/detail.js | 73 | DONE (skyrun.rs: close-up of a changed part refused, task paused if the screen size changes. Left out: the Linux crop, moved or rotated second screens since only the main one is used, its own tests of one-use binding; not tried live) |
 | app/controls/forward-mac.js | 105 | SKIP (not Windows) |
 | app/controls/front.js | 251 | DONE (skyfront.rs, own tests; Mac parts left out; not used by the engine yet) |
-| app/controls/guard.js | 1899 | IN PROGRESS: Guard ported (skyguard.rs, skyguardclass.rs); left: numbered choices, reading a window behind (list_at in skyreal.rs), tests in test/ not all copied |
+| app/controls/guard.js | 1899 | IN PROGRESS: Guard ported (skyguard.rs, skyguardclass.rs); left: reading a window behind (list_at in skyreal.rs), tests in test/ not all copied |
 | app/controls/linux.js | 447 | SKIP (not Windows) |
 | app/controls/mac.js | 553 | SKIP (not Windows) |
 | app/controls/map.js | 227 | DONE (skymap.rs, own tests; tests in test/ that need the Guard are left for it) |
-| app/controls/numbers.js | 237 | IN PROGRESS: command reading and kept numbers (skynumbers.rs); badge layout and running a choice left (need map.js and guard.js) |
+| app/controls/numbers.js | 237 | DONE (skynumbers.rs; not connected: no badge drawing yet) |
 | app/controls/outcome.js | 319 | DONE (skyscroll.rs: compare) |
 | app/controls/platform.js | 226 | COVERED (skycontrols.rs, skypress.rs) |
 | app/controls/question.js | 197 | DONE (skyquestion.rs; Mac and Linux wording and translations left out; not used by the engine yet) |

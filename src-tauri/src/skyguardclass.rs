@@ -217,6 +217,7 @@ pub struct Guard {
     unfinished: bool,              // keys that were meant to follow are still missing
     looks: u32,                    // how often in a row the model had to look again
     held: Option<String>,          // the kind of keys being held back
+    numbered: bool,                // the control was chosen by its number: always ask
     goal: Option<Item>,            // the control the model chose by its short name, while that step runs
     background_window: Option<String>, // the one window behind that may be pressed in
     background_anchor: Option<(i64, i64)>, // a screen dot inside it, to read its controls again
@@ -278,6 +279,11 @@ impl Guard {
         }
     }
 
+    // The control just selected was chosen by its number: the next question must be asked.
+    pub fn numbered(&mut self) {
+        self.numbered = true; // used up by review()
+    }
+
     // "Point to Save": put a label on the control. It only needs the place, never presses anything. False if unsure.
     pub fn point(text: &str, language: &str, desk: &mut impl Controls) -> bool {
         let Some(target) = point_target(text, language, 96) else { return false }; // not such a request
@@ -297,6 +303,7 @@ impl Guard {
     // Call it off the main thread: it waits for the control reader. Nothing else can change the Guard meanwhile.
     pub fn observe(&mut self, frame: Option<u64>, share: bool, named: bool, desk: &mut impl Controls) -> String {
         self.capture = None;
+        self.numbered = false; // a new look forgets an unused number
         let Some(frame) = frame else {
             self.observation = None; // no picture: nothing to check against
             desk.close();
@@ -578,9 +585,9 @@ impl Guard {
             _ => Vec::new(),
         };
         let kind = if review { cost(step, item.map(|i| (i.role.as_str(), i.name.as_str())), &around, app.as_deref()) } else { None };
-        // Numbered choices are not ported yet, so no control carries a number here.
+        let numbered = std::mem::take(&mut self.numbered); // one question per chosen number
         let mut allowed = None;
-        if review && (require || Self::asks(mode, false, kind)) {
+        if review && (require || Self::asks(mode, numbered, kind)) {
             let typed = self.typed.as_ref().map(|t| t.window.clone());
             let now = desk.now();
             let words = self.written(app.as_deref(), now, |window| in_window(desk, window, item)).to_string();
