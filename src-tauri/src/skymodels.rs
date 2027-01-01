@@ -12,6 +12,18 @@ pub fn valid_model(service: &str, model: &str) -> bool {
         let count = model.chars().count();
         return !model.trim().is_empty() && count <= 256 && !model.chars().any(char::is_control);
     }
+    // A model on this computer through Studio can have spaces in its name.
+    if service == "studio" {
+        static STUDIO: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[\p{L}\p{N}][\p{L}\p{N} ._+:()/-]{0,159}$").unwrap());
+        return STUDIO.is_match(model);
+    }
+    // These two have exactly one model each.
+    if service == "minicpm" {
+        return model == "MiniCPM-o 4.5";
+    }
+    if service == "here" {
+        return model == "qwen3-vl-2b";
+    }
     static PLAIN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[~a-zA-Z0-9._:/-]{1,160}$").unwrap());
     PLAIN.is_match(model)
 }
@@ -87,6 +99,39 @@ pub fn quick_thinking(model: &str) -> bool {
     ["google/gemini-3.5-flash", "google/gemini-4-neon"].contains(&model) || model.starts_with("openai/gpt-6")
 }
 
+/// One of ChatGPT's (Codex) models.
+pub struct CodexModel {
+    pub id: String,                   // its name
+    pub audio: bool,                  // can it hear?
+    pub preferred: bool,              // the service's own choice
+    pub tiers: Vec<(String, String)>, // faster modes: name in code, name shown
+}
+
+/// Codex models that can see. Hearing ones come first, then the preferred one.
+pub fn codex_models(data: &[Value]) -> Vec<CodexModel> {
+    let mut list: Vec<CodexModel> = data
+        .iter()
+        .filter_map(|m| {
+            let id = m["model"].as_str().filter(|id| valid_model("chatgpt", id))?;
+            let hidden = m["hidden"].as_bool().unwrap_or(false);
+            if !has(&m["inputModalities"], "image") || hidden {
+                return None;
+            }
+            let tiers = m["serviceTiers"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|t| {
+                    let id = t["id"].as_str().filter(|id| ["priority", "ultrafast"].contains(id))?;
+                    Some((id.to_string(), t["name"].as_str().unwrap_or(id).to_string()))
+                })
+                .collect();
+            Some(CodexModel { id: id.to_string(), audio: has(&m["inputModalities"], "audio"), preferred: m["isDefault"] == true, tiers })
+        })
+        .collect();
+    list.sort_by_key(|m| (!m.audio, !m.preferred)); // false sorts first
+    list
+}
 #[cfg(test)] // only built when testing
 mod tests {
     use super::*; // everything above

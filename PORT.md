@@ -101,7 +101,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/pointing.js | 263 | TO PORT |
 | app/preload.js | 45 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/presence.js | 336 | TO PORT |
-| app/providers.js | 362 | TO PORT |
+| app/providers.js | 362 | DONE (skyproviders.rs and skymodels.rs, own tests; setUpBefore is Linux only and left out; encrypting is the caller's; not used by the engine yet) |
 | app/proxy.js | 130 | IN PROGRESS: reading the answer and which addresses stay direct done (skyproxy.rs); asking Windows for the proxy left |
 | app/realtime.js | 463 | TO PORT |
 | app/save-file.js | 48 | DONE (skysave.rs, own test; flush for large files left out until something needs it) |
@@ -140,4 +140,4 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/x11-keys.js | 140 | SKIP (not Windows) |
 | app/x11-pointer.js | 60 | SKIP (not Windows) |
 | app/x11.js | 150 | SKIP (not Windows) |
-| app/zoom.js | 303 | TO PORT |
+| app/zoom.js | 303 | DONE (skyview.rs; not used by the engine yet) |
