@@ -132,6 +132,7 @@ windows = { version = "0.61", features = [
   # winstart.rs: the list of running programs, to find the Start menu's one.
   "Win32_System_Diagnostics_ToolHelp",
   "Win32_System_Time",
+  "Win32_Networking_WinHttp", # which proxy Windows uses (skyproxy.rs)
   # Clipboard tab (clipboard.rs): the clipboard functions (open, read, write, change counter, who copied) and the memory blocks the clipboard hands over (lock, size, free).
   "Win32_System_DataExchange",
   "Win32_System_Memory",
