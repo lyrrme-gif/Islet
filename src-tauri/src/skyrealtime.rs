@@ -10,7 +10,7 @@ use serde_json::{json, Value}; // messages are JSON
 
 const LOOK: &str = "After any click, typing, key press, scroll or app launch, inspect the new screen before clicking again.";
 // Every look costs seconds. Models that plan well can fill in a field without one.
-const PACE: &str = "The result of a call shows the screen after its last step, already settled, so don't wait or move just to look again. Put steps that need no new look in one call: click a field, primary+a, type, tab, type. A click needs a picture from after the last change, so a call ends before its second click, and before a click that follows typing, a key, a scroll or an app launch. Use tab to reach the next field in the same call. Once the picture shows the result, answer without checking again.";
+pub const PACE: &str = "The result of a call shows the screen after its last step, already settled, so don't wait or move just to look again. Put steps that need no new look in one call: click a field, primary+a, type, tab, type. A click needs a picture from after the last change, so a call ends before its second click, and before a click that follows typing, a key, a scroll or an app launch. Use tab to reach the next field in the same call. Once the picture shows the result, answer without checking again.";
 // How to understand people. The words often come from a speech recognizer.
 const MANNER: &str = "
 Requests are often spoken, and the recognizer mishears words. When a word doesn't fit, find the similar-sounding one that fits the request and the screen, such as \"undo\" for \"undue\", and act on that. A new request can correct or continue the one before it. Keep the parts it leaves alone.

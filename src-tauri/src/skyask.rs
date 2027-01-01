@@ -7,6 +7,9 @@ use serde_json::{json, Value}; // the messages are already in the right shape
 
 // The request body: the loop's messages as they are, plus the one screen tool.
 pub fn body(model: &str, messages: &[Value], tool: &Value) -> Value {
+    if tool.is_null() {
+        return json!({ "model": model, "messages": messages, "max_tokens": 2000 }); // plain talk: no tool offered
+    }
     let mut function = tool.clone(); // name, description, parameters
     if let Some(map) = function.as_object_mut() {
         map.remove("type"); // this format puts "type" outside
@@ -53,6 +56,12 @@ mod tests {
         assert!(sent["tools"][0]["function"]["type"].is_null());
         assert_eq!(sent["messages"][0]["content"], "hi");
         assert_eq!(sent["max_tokens"], 2000); // never the model's biggest
+    }
+
+    #[test]
+    fn plain_talk_offers_no_tool() {
+        let sent = body("m", &[], &Value::Null); // nothing to offer
+        assert!(sent.get("tools").is_none()); // so the model can only answer in words
     }
 
     #[test]
