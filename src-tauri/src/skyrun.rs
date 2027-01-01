@@ -193,6 +193,7 @@ impl<D: Desk> Hands for Live<D> {
             let chosen;
             let step = if step["action"] == "click_control" {
                 let reference = step["ref"].as_str().unwrap_or("");
+                note(&format!("chose {:?}", self.guard.label_of(reference))); // which button the model picked
                 let Some(click) = self.guard.chosen(reference, &step["effect"], &mut self.desk) else {
                     words.push("That control is not there as listed any more. Nothing was sent.".to_string());
                     break;
@@ -274,6 +275,7 @@ fn job(app: AppHandle, request: &str, provider: String, model: String) -> Result
     let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN) as f64, GetSystemMetrics(SM_CYSCREEN) as f64) };
     let screen = Rect { x: 0.0, y: 0.0, w, h };
     let stop = Arc::new(AtomicBool::new(false));
+    let live_app = app.clone(); // the card below takes the other one
     let host = Host {
         ask: Box::new(move |words, danger| crate::guard::ask(&app, words, danger)),
         island: Box::new(|| Some(Rect { x: 300.0, y: 0.0, w: 400.0, h: 250.0 })), // where the Allow card sits
@@ -286,12 +288,17 @@ fn job(app: AppHandle, request: &str, provider: String, model: String) -> Result
     let base = with_wishes(&format!("{RULES} {}", crate::skyrealtime::PACE), &wishes); // Opensky's advice on when to look again, then the person's
     let rules = if live.names { format!("{base} click_control also works, as the control list says. A click_control step must be the ONLY step in its call, with only action, ref and effect: never batch it, never add x, y, text or a label. To press several buttons at once, use click steps with x and y instead.") } else { base.clone() };
     let mut history = HISTORY.lock().map(|h| h.clone()).unwrap_or_default(); // what was said before
+    // An open island covers what is under it, so the model could not see it: closed for the task, then reopened.
+    use tauri::Emitter; // to tell the page
+    let _ = live_app.emit("screen-task", true); // the task starts
+    std::thread::sleep(Duration::from_millis(500)); // the island finishes closing before the first look
     let mut result = crate::skyagent::run(&mut live, &rules, request, &mut history);
     // A badly made pick by reference ends the task. If nothing was sent yet, start once more without references.
     if live.names && !live.touched && matches!(&result, Err(why) if why == "Unsupported action") {
         live.names = false; // the model is not offered click_control at all
         result = crate::skyagent::run(&mut live, &base, request, &mut history);
     }
+    let _ = live_app.emit("screen-task", false); // over, however it ended
     if let Ok(mut kept) = HISTORY.lock() { *kept = history } // keep it for the next request
     match result? {
         Outcome::Answer(text) => Ok(text),

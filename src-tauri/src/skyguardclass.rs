@@ -403,6 +403,11 @@ impl Guard {
         Ok(item)
     }
 
+    // The real label behind a short name, for the test log. Looking does not use the name up.
+    pub fn label_of(&self, reference: &str) -> Option<String> {
+        Some(self.capture.as_ref()?.refs.get(reference)?.name.clone()) // None = no such name now
+    }
+
     // The model chose a control by its short name: one click in its middle. None = nothing may be sent.
     // The names work once, and only while the control is still the very same one.
     pub fn chosen(&mut self, reference: &str, effect: &Value, desk: &mut impl Controls) -> Option<Value> {

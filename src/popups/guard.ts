@@ -53,8 +53,17 @@ function show(id: number, text: string, danger: boolean): void {
   showActivity("guard", null);
 }
 
+let reopenAfterTask = false; // did a screen task close an open island? Then open it again after
+
+// A screen task looks at the whole screen, and an open island hides what is under it: close it until the task ends.
+function screenTask(busy: boolean): void {
+  if (busy && state.mode === "open") { reopenAfterTask = true; closeForDrop(); } // make room
+  else if (!busy && reopenAfterTask) { reopenAfterTask = false; openIsland(); } // the island as it was
+}
+
 // main.ts calls this once.
 export function initGuard(): void {
+  listen<boolean>("screen-task", (e) => screenTask(e.payload)).catch(() => {}); // a task starts or ends
   listen<{ id: number; text: string; danger: boolean }>("guard-ask", (e) => show(e.payload.id, e.payload.text, e.payload.danger)).catch(() => {}); // a question
   listen<{ id: number }>("guard-end", (e) => { if (e.payload.id === asked) { asked = 0; endActivity("guard"); back(); } }).catch(() => {}); // answered or too late
 }

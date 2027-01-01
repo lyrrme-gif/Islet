@@ -182,6 +182,8 @@ impl<D: Desk> Controls for RealControls<D> {
     }
 
     fn press(&mut self, item: &Item, watch: Option<&ClickWatch>, check: &mut dyn FnMut(bool) -> Result<(), &'static str>) -> Result<Press, &'static str> {
+        // A direct press moves no pointer, so with "Slower mouse" it travels there first, to be seen.
+        crate::skyglide::to(crate::skyglide::dots((self.screen.x, self.screen.y, self.screen.w, self.screen.h), item.x as f64, item.y as f64))?;
         let desk = &mut self.desk;
         skypress::press(item, &mut || {
             if desk.stopped() {
