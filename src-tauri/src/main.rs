@@ -153,6 +153,7 @@ mod skyframes; // pictures of the screen for the safety check
 mod skyscroll; // did the page really scroll?
 mod skypress; // presses a button for the safety check
 mod skyreal; // the real calls of the safety check, put together
+mod skyi18n; // Opensky's messages in Korean and Chinese (not used yet)
 mod skyinput; // sends real clicks and keys
 mod skysend; // the one sender: check, send, look
 mod skyconnect; // presses one button through the safety check

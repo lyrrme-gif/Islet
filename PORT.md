@@ -67,7 +67,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/helper.html | 29 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/helper.js | 38 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/hotkey.js | 170 | DONE (skyhotkey.rs, own tests; Mac parts left out; real Windows registration plugs in through a trait; not used by the engine yet) |
-| app/i18n.js | 3354 | TO PORT |
+| app/i18n.js | 3354 | DONE (skyi18n.rs + skyi18n_words.json; page translating left out, not connected) |
 | app/idle.js | 38 | SKIP (X11 only, not Windows: header read) |
 | app/input-guard.js | 380 | PARTLY PORTED |
 | app/input-method.js | 60 | LEFT OUT (Linux only: xdotool, Fcitx, IBus) |
