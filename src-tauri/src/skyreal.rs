@@ -97,6 +97,13 @@ impl<D: Desk> Desk for RealControls<D> {
 }
 
 impl<D: Desk> Controls for RealControls<D> {
+    fn bounds(&mut self) -> Option<Rect> {
+        Some(self.screen) // the shared screen, in dots
+    }
+    // Reading a window behind without raising it is not built yet, so presses there are refused.
+    fn list_at(&mut self, _at: (i64, i64)) -> Vec<Item> {
+        Vec::new() // nothing found = refused
+    }
     fn pressed(&mut self, since: u64) -> bool {
         skycontrols::pressed(since)
     }

@@ -3,9 +3,9 @@
 #![allow(dead_code)] // used once the engine calls the Guard
 
 use crate::skypatch::{left_text, small_change, patch_matches, Click, Movement, Picture, Watch}; // comparing pictures of the screen
-use crate::skyguard::{center_button, click_first, CHANGED, ELSEWHERE, NEARBY, UNCERTAIN, UNCERTAIN_CLICK, MOST_UNCLEAR, kind_of, elsewhere_now, expected_state, NEEDS_FOCUS, as_click, key_area, KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, same_window, signature, still, within, tiny, Focus, Rect, EVERYTHING, LATE, STALE};
+use crate::skyguard::{up_to_next_look, center_button, click_first, CHANGED, ELSEWHERE, NEARBY, UNCERTAIN, UNCERTAIN_CLICK, MOST_UNCLEAR, kind_of, elsewhere_now, expected_state, NEEDS_FOCUS, as_click, key_area, KeyArea, contains, keys, keys_at, mostly, needs_review, overlap, place, repeats, same_window, signature, still, within, tiny, Focus, Rect, EVERYTHING, LATE, STALE};
 use crate::skyguard::Signature; // a step's fingerprint
-use crate::skyplan::{mutates, uses_reference}; // what kind of step it is
+use crate::skyplan::{mutates, reference_step, uses_reference}; // what kind of step it is
 use crate::skymap::{find_label, hints, hit, point_target, pressable, Item}; // the controls on screen
 use crate::skycost::{cost, needs_number}; // what a step could cost
 use std::collections::HashMap; // short names for controls
@@ -15,6 +15,7 @@ use serde_json::Value; // a window's name arrives as JSON
 const WAITING: &str = "Paused - Waiting for a new screen.";
 const NO_EFFECT: &str = "Paused - That action had no visible effect.";
 pub(crate) const STOPPED: &str = "Stopped.";
+const ONE_WINDOW: &str = "Paused - This step is not possible in One window only."; // only the chosen window may be used
 const CANCELLED: &str = "Action cancelled";
 const UNCONFIRMED: &str = "Paused - Could not confirm this button. No second click was sent.";
 
@@ -84,6 +85,8 @@ pub trait Controls: Desk {
     fn show_label(&mut self, text: &str, at: (i64, i64), dot: (i64, i64)); // draw a label on the screen
     fn window_now(&mut self) -> Option<Value>;   // read the controls, then name the window they are in
     fn approve(&mut self, question: &Question) -> Option<Allowed>; // show the Allow card; None means no
+    fn bounds(&mut self) -> Option<Rect>;        // the shared screen, in dots
+    fn list_at(&mut self, at: (i64, i64)) -> Vec<Item>; // the controls of the window at this dot, without raising it
     fn longest(&self) -> Option<f64>;            // the longest side of the real screen, if known
     // Did the content scroll the way asked? None: it changed a lot, but nobody can tell how far.
     fn scroll_changed(&mut self, before: u64, after: u64, dy: f64) -> Option<bool>;
@@ -101,6 +104,12 @@ pub enum Press {
     Unsent,  // nothing was sent
     Pointer, // this button can only be clicked with the pointer
     Unknown, // no answer: it may or may not have been pressed
+}
+
+// What bind() hands to the sender.
+pub struct Bound {
+    pub steps: Vec<Value>,    // the steps to send now
+    pub note: Option<String>, // what to tell the model about steps left out
 }
 
 // How a step that passed every look goes on.
@@ -208,6 +217,9 @@ pub struct Guard {
     unfinished: bool,              // keys that were meant to follow are still missing
     looks: u32,                    // how often in a row the model had to look again
     held: Option<String>,          // the kind of keys being held back
+    goal: Option<Item>,            // the control the model chose by its short name, while that step runs
+    background_window: Option<String>, // the one window behind that may be pressed in
+    background_anchor: Option<(i64, i64)>, // a screen dot inside it, to read its controls again
 }
 
 impl Guard {
@@ -317,6 +329,71 @@ impl Guard {
         self.observation = Some(observation);
         self.capture = Some(capture);
         list
+    }
+
+    // Ties a model's answer to the picture it was given. The answer is used once.
+    // A short name becomes one click on exactly that control, remembered as the "goal" until end_goal().
+    pub fn bind(&mut self, frame: u64, steps: &Value, has_region: bool, desk: &mut impl Controls) -> Result<Bound, &'static str> {
+        let current = self.observation.as_ref().map(|o| o.frame); // the picture steps are checked against
+        let capture = self.capture.as_mut().filter(|c| c.frame == frame && !c.used && current == Some(frame)).ok_or(STALE)?; // same picture, not used yet
+        capture.used = true; // one answer per picture
+        let mut refs = std::mem::take(&mut capture.refs); // all the names die now
+        let Some(request) = reference_step(steps).map_err(|_| STALE)? else { // an ordinary plan
+            let (now, note) = up_to_next_look(steps.as_array().map_or(&[][..], Vec::as_slice)); // only up to the next picture
+            return Ok(Bound { steps: now.to_vec(), note }); // send these
+        };
+        if has_region { // a close-up cannot be combined with a name
+            return Err(STALE);
+        }
+        let item = refs.remove(request["ref"].as_str().unwrap_or("")).ok_or(STALE)?; // the named control
+        if !desk.matches(&item) { // it moved, changed or went away
+            return Err(STALE);
+        }
+        let (x, y) = crate::skymap::center(&item); // its middle
+        let step = serde_json::json!({ "action": "click", "effect": request["effect"], "x": x, "y": y }); // then the usual checks
+        self.goal = Some(item); // before() must find this very control
+        Ok(Bound { steps: vec![step], note: None }) // one click
+    }
+
+    // Call when the steps from bind() are over, however they ended.
+    pub fn end_goal(&mut self) {
+        self.goal = None; // the next step may be anything
+    }
+
+    // The person types in another window: the only safe click is a direct press on a visible button outside it.
+    // Never retarget a known control.
+    fn background_button(&mut self, step: &Value, item: Option<Item>, desk: &mut impl Controls) -> Result<Item, &'static str> {
+        let (Some(x), Some(y)) = (step["x"].as_f64(), step["y"].as_f64()) else { return Err(STALE) }; // needs a place
+        if self.observation.is_none() || step["action"] != "click" { // only a plain click on what was seen
+            return Err(STALE);
+        }
+        let frame = desk.ask().and_then(|seen| seen.focus.frame); // the window they are typing in
+        if desk.stopped() { // Stop was pressed
+            return Err(STOPPED);
+        }
+        // Unknown, or the click would land inside their window.
+        if frame.is_none_or(|f| x >= f.x && x < f.x + f.w && y >= f.y && y < f.y + f.h) {
+            return Err(STALE);
+        }
+        let mut item = item; // the control from the picture, if any
+        if item.is_none() && self.background_window.is_none() { // look into the window behind, once
+            let bounds = desk.bounds().ok_or(STALE)?; // where the screen is
+            let at = ((bounds.x + x * bounds.w / 1000.0).floor() as i64, (bounds.y + y * bounds.h / 1000.0).floor() as i64); // the dot clicked
+            let mut list = desk.list_at(at); // its controls
+            if desk.stopped() { // Stop was pressed
+                return Err(STOPPED);
+            }
+            list.iter_mut().for_each(|control| control.at = Some(at)); // remember they are behind
+            item = hit(&list, x, y).cloned(); // the one under the click
+        }
+        let mut item = item.filter(|i| center_button(step, pressable(i), i.x as f64, i.y as f64)).ok_or(NEEDS_FOCUS)?; // only a button, in its middle
+        if *self.background_window.get_or_insert_with(|| item.window.clone()) != item.window { // one window only
+            return Err(STALE);
+        }
+        let dot = |side: &str, size: &str| (item.control[side].as_f64().unwrap_or(0.0) + item.control[size].as_f64().unwrap_or(0.0) / 2.0).floor() as i64; // its middle, in dots
+        let middle = (dot("x", "width"), dot("y", "height")); // where to find it again
+        self.background_anchor = Some(*item.at.get_or_insert(middle)); // keep an earlier dot
+        Ok(item)
     }
 
     // The model chose a control by its short name: one click in its middle. None = nothing may be sent.
@@ -812,7 +889,7 @@ impl Guard {
             Some(w) => self.still_same(w, check, desk)?,
             None => check(false)?,
         }
-        let exact = passed.allowed.is_some() || background || self.observation.as_ref().is_some_and(|o| o.exact);
+        let exact = self.goal.is_some() || passed.allowed.is_some() || background || self.observation.as_ref().is_some_and(|o| o.exact);
         let click = step["action"].as_str().is_some_and(|a| a.contains("click"));
         let mut ready = Ready {
             frame: passed.frame,
@@ -842,6 +919,9 @@ impl Guard {
         }
         if desk.stopped() {
             return Err(STOPPED);
+        }
+        if self.goal.is_some() && matches!(answer, Press::Unsent | Press::Pointer) { // a chosen control is pressed directly or not at all
+            return Err(STALE);
         }
         match answer {
             Press::Done => Ok(Outcome::Pressed(hands)),
@@ -2114,7 +2194,7 @@ impl Guard {
     pub fn ask_again(&mut self, step: &Value, ran: &[Value], one_step: bool, desk: &mut impl Controls) -> Result<Option<String>, &'static str> {
         let Some(Redrawn { area, lively, pressed }) = self.redrawn.take() else { return Ok(None) };
         // Twice at most, and never after "Allow": they allowed exactly what they saw.
-        if self.observation.is_none() || self.looks >= 2 || self.answered || self.scoped {
+        if self.observation.is_none() || self.looks >= 2 || self.answered || self.scoped || self.goal.is_some() {
             return Ok(None);
         }
         if desk.stopped() {
@@ -2198,7 +2278,6 @@ pub enum Before {
 
 impl Guard {
     // All of "before" in one call: refuse, ask, look again, then press or hand over to the sender.
-    // Buttons in windows behind (background) are not ported yet, so those are refused.
     #[allow(clippy::too_many_arguments)] // the parts need all of these
     pub fn before(
         &mut self,
@@ -2215,9 +2294,6 @@ impl Guard {
             return Err(STOPPED);
         }
         self.may_send(step)?; // refuse what needs a fresh picture first
-        if background {
-            return Err(NEEDS_FOCUS); // not ported yet
-        }
         // The control under a click, if there is one.
         let mut item = None;
         if step["action"].as_str().is_some_and(|a| a.contains("click")) {
@@ -2230,6 +2306,21 @@ impl Guard {
         }
         if desk.stopped() {
             return Err(STOPPED);
+        }
+        // A chosen control must be the one that is under the click.
+        if let Some(goal) = &self.goal {
+            if !item.as_ref().is_some_and(|i| i.window == goal.window && i.control == goal.control) {
+                return Err(STALE);
+            }
+        }
+        let click = step["action"].as_str().is_some_and(|a| a.contains("click")); // any kind of click
+        if click && self.scoped && (background || !item.as_ref().is_some_and(|i| center_button(step, pressable(i), i.x as f64, i.y as f64))) {
+            return Err(ONE_WINDOW); // "One window only" presses buttons directly, nothing else
+        }
+        if background { // never the real pointer for a window behind
+            item = Some(self.background_button(step, item, desk)?);
+        } else if item.as_ref().is_some_and(|i| i.at.is_some()) { // a control of a window behind, but not asked so
+            return Err(STALE);
         }
         self.not_again(step, item.as_ref())?; // never repeat what did nothing
         if let Some(same) = self.hover_same(step, desk)? {
@@ -2328,6 +2419,8 @@ mod tests {
     // The control calls, faked: one "Save" button.
     impl Controls for Fake {
         fn longest(&self) -> Option<f64> { None }
+        fn bounds(&mut self) -> Option<Rect> { Some(Rect { x: 0.0, y: 0.0, w: 2000.0, h: 1000.0 }) } // a wide screen
+        fn list_at(&mut self, _: (i64, i64)) -> Vec<Item> { vec![save()] } // "Save" is in the window behind
         fn scroll_changed(&mut self, _: u64, _: u64, _: f64) -> Option<bool> { Some(false) }
         fn at_app(&mut self) -> Option<bool> { None }
         fn pressed(&mut self, _: u64) -> bool { false }
@@ -2441,12 +2534,32 @@ mod tests {
     }
     #[test]
     fn a_chosen_control_becomes_one_click() {
-        let (mut guard, mut desk) = (Guard::default(), fake(vec![], 0, 0));
+        let (mut guard, mut desk) = (Guard::default(), fake(vec![], 0, 0)); // fresh
         assert!(!guard.observe(Some(4), true, false, &mut desk).is_empty()); // the list has names
-        let name = guard.capture.as_ref().and_then(|c| c.refs.keys().next().cloned()).unwrap();
-        let click = guard.chosen(&name, &json!("none"), &mut desk).unwrap();
-        assert_eq!(click["action"], "click");
-        assert!(guard.chosen(&name, &json!("none"), &mut desk).is_none()); // a name works once
+        let name = guard.capture.as_ref().and_then(|c| c.refs.keys().next().cloned()).unwrap(); // one of them
+        let plan = json!([{"action": "click_control", "ref": name, "effect": "none"}]); // the model picks it
+        let bound = guard.bind(4, &plan, false, &mut desk).unwrap(); // tie it to the picture
+        assert_eq!(bound.steps[0]["action"], "click"); // now an ordinary click
+        assert!(guard.goal.is_some()); // remembered
+        assert!(guard.bind(4, &plan, false, &mut desk).is_err()); // one answer per picture
+        guard.end_goal(); // the step is over
+        assert!(guard.goal.is_none()); // forgotten
+    }
+
+    #[test]
+    fn a_window_behind_gets_only_a_button_outside_theirs() {
+        let item = save(); // the button
+        let click = json!({"action": "click", "x": item.x, "y": item.y}); // in its middle
+        let observed = || Some(Observation { frame: 3, map: vec![], listed: true, exact: false, focus: None, hands: None, app: None }); // something was seen
+        let mut guard = Guard { observation: observed(), ..Default::default() }; // fresh
+        let screen = Rect { x: 0.0, y: 0.0, w: 2000.0, h: 1000.0 }; // the shared screen
+        let away = Rect { x: 1000.0, y: 500.0, w: 900.0, h: 400.0 }; // their window, far from the button
+        let raw = Raw { window: Some("theirs".into()), frame: Some(away), ..Raw::default() }; // who has the keyboard
+        let mut desk = fake(vec![focused(Some(raw), Some(screen), None, hands(0))], 0, 0); // answered once
+        let found = guard.background_button(&click, None, &mut desk).unwrap(); // found in the window behind
+        assert!(found.at.is_some() && guard.background_window.as_deref() == Some("w")); // bound to it
+        let mut unknown = fake(vec![None], 0, 0); // nobody knows their window
+        assert!(matches!(guard.background_button(&click, None, &mut unknown), Err(STALE))); // refused
     }
 
     #[test]

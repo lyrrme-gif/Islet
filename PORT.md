@@ -30,7 +30,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/controls/detail.js | 73 | DONE (skyrun.rs: close-up of a changed part refused, task paused if the screen size changes. Left out: the Linux crop, moved or rotated second screens since only the main one is used, its own tests of one-use binding; not tried live) |
 | app/controls/forward-mac.js | 105 | SKIP (not Windows) |
 | app/controls/front.js | 251 | DONE (skyfront.rs, own tests; Mac parts left out; not used by the engine yet) |
-| app/controls/guard.js | 1899 | IN PROGRESS: lines 1-196, the helpers (skyguard.rs, own tests); Guard class started (skyguardclass.rs: asks, wrote, written, moved, hands); the rest from line 374 left, and its tests in test/ |
+| app/controls/guard.js | 1899 | IN PROGRESS: Guard ported (skyguard.rs, skyguardclass.rs); left: numbered choices, reading a window behind (list_at in skyreal.rs), tests in test/ not all copied |
 | app/controls/linux.js | 447 | SKIP (not Windows) |
 | app/controls/mac.js | 553 | SKIP (not Windows) |
 | app/controls/map.js | 227 | DONE (skymap.rs, own tests; tests in test/ that need the Guard are left for it) |
