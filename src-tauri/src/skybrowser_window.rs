@@ -1,15 +1,18 @@
 // The private browser window for skybrowser.rs, built on WebView2.
-// NOT run yet. Left to do: the site's extra content rules (headers) and the WebRTC setting.
+// NOT run yet.
 
 use std::sync::mpsc; // hands the answer back from the window's thread
 use std::time::Duration; // how long to wait
-use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder}; // making a window
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder}; // making a window
 use serde_json::{json, Value}; // DevTools messages
-use webview2_com::{take_pwstr, CallDevToolsProtocolMethodCompletedHandler}; // Windows text, and a DevTools answer
+use webview2_com::{take_pwstr, CallDevToolsProtocolMethodCompletedHandler, DevToolsProtocolEventReceivedEventHandler}; // Windows text, and a DevTools answer
 use webview2_com::{BasicAuthenticationRequestedEventHandler, ClientCertificateRequestedEventHandler, NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler, WebResourceRequestedEventHandler}; // the blocks
 use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2, ICoreWebView2Environment, ICoreWebView2_10, ICoreWebView2_5, COREWEBVIEW2_PERMISSION_STATE_DENY, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL}; // WebView2 itself
 use wv2_core::{Interface, PWSTR}; // asking for newer features, and Windows text
 use wv2_core::HSTRING; // Windows text
+
+// The first part is what Tauri passes by itself; the last one is Opensky's WebRTC rule.
+const BROWSER_SWITCHES: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --force-webrtc-ip-handling-policy=disable_non_proxied_udp";
 
 // Opens a hidden window that keeps nothing and stays on one site.
 pub fn open(app: &AppHandle, address: &str) -> Result<WebviewWindow, String> {
@@ -19,8 +22,11 @@ pub fn open(app: &AppHandle, address: &str) -> Result<WebviewWindow, String> {
     let title = origin.clone(); // the page cannot choose the title
     let blank = tauri::Url::parse("about:blank").map_err(|_| "load")?; // start empty, so the blocks are in place before the site
     let site = origin.clone(); // for the request blocks
+    let data = app.path().app_local_data_dir().map_err(|_| "load")?.join("sky-browser"); // its own folder: other browser switches need one
     let window = WebviewWindowBuilder::new(app, "sky-browser", WebviewUrl::External(blank))
         .title(title)
+        .data_directory(data) // kept apart from the island's own web view
+        .additional_browser_args(BROWSER_SWITCHES) // WebRTC may not go around the proxy
         .visible(false) // shown only after the page loaded
         .incognito(true) // no cookies or history are kept
         .devtools(false) // no developer tools
@@ -29,7 +35,7 @@ pub fn open(app: &AppHandle, address: &str) -> Result<WebviewWindow, String> {
         .build()
         .map_err(|_| "load".to_string())?;
     // No blocks, no page.
-    if harden(&window, site).and_then(|()| window.navigate(url).map_err(|_| "load".to_string())).is_err() {
+    if harden(&window, site).and_then(|()| devtools(&window, "Fetch.enable", HOLD)).and_then(|_| window.navigate(url).map_err(|_| "load".to_string())).is_err() {
         let _ = window.destroy();
         return Err("load".to_string());
     }
@@ -92,6 +98,7 @@ unsafe fn block(core: &ICoreWebView2, environment: ICoreWebView2Environment, ori
         }
         Ok(())
     })), &mut token)?;
+    watch_pages(core)?; // holds each page back until our content rules are added
     Ok(())
 }
 
@@ -188,4 +195,89 @@ pub fn perform(window: &WebviewWindow, origin: &str, action: &str, name: &str, t
     })();
     let _ = call(window, &handle, "function () { this.release(); }", &[]); // always tidy up
     result
+}
+// ---- Extra content rules: added to the site's own page headers, as Opensky does. ----
+
+// No embedded pages, background workers or plug-ins; forms and live connections stay on the site.
+const LIMITS: &str = "frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src 'self'";
+// Which answers WebView2 must hold back for us: only whole pages, once the headers have arrived.
+const HOLD: &str = r#"{"patterns":[{"urlPattern":"*","resourceType":"Document","requestStage":"Response"}]}"#;
+
+// Must this held answer be given our rules? Redirects and failed loads carry no page.
+fn has_page(paused: &Value) -> bool {
+    let status = paused["responseStatusCode"].as_u64().unwrap_or(0); // 0 = there is no answer
+    status != 0 && !(300..400).contains(&status) // a real page
+}
+
+// The answer handed to the page: the same status and headers, plus our rules, plus the body.
+fn with_limits(paused: &Value, body: &Value) -> Option<Value> {
+    use base64::Engine; // turns bytes into text
+    let text = body["body"].as_str()?; // the page itself
+    let coded = if body["base64Encoded"] == true { text.to_string() } else { base64::engine::general_purpose::STANDARD.encode(text) }; // DevTools wants base64
+    let mut headers: Vec<Value> = paused["responseHeaders"].as_array().cloned().unwrap_or_default(); // the site's headers
+    headers.retain(|header| { // the body is already unpacked, so these would be wrong
+        let name = header["name"].as_str().unwrap_or("").to_ascii_lowercase(); // headers ignore capitals
+        !["content-encoding", "content-length", "transfer-encoding"].contains(&name.as_str()) // keep the others
+    }); // end of the filter
+    headers.push(json!({"name": "Content-Security-Policy", "value": LIMITS})); // a second policy only ever tightens
+    Some(json!({"requestId": paused["requestId"], "responseCode": paused["responseStatusCode"], "responseHeaders": headers, "body": coded}))
+}
+
+// Sends a DevTools command from the window's own thread, without waiting here.
+unsafe fn tell(core: &ICoreWebView2, method: &str, params: &Value, then: impl FnOnce(bool, String) + 'static) {
+    let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |result, answer| {
+        then(result.is_ok(), answer); // pass the outcome on
+        Ok(()) // nothing to report to Windows
+    })); // end of the answer handler
+    let _ = core.CallDevToolsProtocolMethod(&HSTRING::from(method), &HSTRING::from(params.to_string()), &handler); // unanswered pages stay held
+}
+
+// Deals with one held page: adds the rules, or refuses the page if that cannot be done.
+unsafe fn release(core: ICoreWebView2, paused: Value) {
+    let id = json!({"requestId": paused["requestId"]}); // names the held request
+    if !has_page(&paused) { // a redirect or a failure
+        return tell(&core, "Fetch.continueRequest", &id, |_, _| {}); // let it go on
+    }
+    let again = core.clone(); // for the second command
+    tell(&core, "Fetch.getResponseBody", &id.clone(), move |worked, answer| { // fetch the page text
+        let changed = serde_json::from_str(&answer).ok().filter(|_| worked).and_then(|body| with_limits(&paused, &body)); // add the rules
+        // Safety: this runs on the same thread that owns the web view.
+        unsafe {
+            match changed {
+                Some(page) => tell(&again, "Fetch.fulfillRequest", &page, |_, _| {}), // hand over the stricter page
+                None => tell(&again, "Fetch.failRequest", &json!({"requestId": id["requestId"], "errorReason": "BlockedByClient"}), |_, _| {}), // no rules, no page
+            }
+        }
+    }); // end of the body request
+}
+
+// Listens for held pages.
+unsafe fn watch_pages(core: &ICoreWebView2) -> wv2_core::Result<()> {
+    let mut token = 0i64; // Windows' receipt; we never unregister
+    let receiver = core.GetDevToolsProtocolEventReceiver(&HSTRING::from("Fetch.requestPaused"))?; // the event we want
+    receiver.add_DevToolsProtocolEventReceived(&DevToolsProtocolEventReceivedEventHandler::create(Box::new(|core, args| {
+        let (Some(core), Some(args)) = (core, args) else { return Ok(()) }; // nothing to work with
+        let mut text = PWSTR::null(); // the event as JSON text
+        args.ParameterObjectAsJson(&mut text)?; // Windows fills it in
+        if let Ok(paused) = serde_json::from_str(&take_pwstr(text)) { // readable
+            release(core, paused); // deal with it
+        }
+        Ok(()) // done
+    })), &mut token)?; // registered
+    Ok(()) // listening
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*; // the code above
+
+    #[test]
+    fn adds_the_rules_to_a_page() {
+        let paused = json!({"requestId": "1", "responseStatusCode": 200, "responseHeaders": [{"name": "Content-Length", "value": "2"}, {"name": "content-security-policy", "value": "a"}]}); // a held page
+        let page = with_limits(&paused, &json!({"body": "hi", "base64Encoded": false})).unwrap(); // add the rules
+        assert_eq!(page["body"], "aGk="); // "hi" in base64
+        assert_eq!(page["responseHeaders"].as_array().unwrap().len(), 2); // length dropped, ours added
+        assert_eq!(page["responseHeaders"][0]["value"], "a"); // the site's rules stay
+        assert!(has_page(&paused) && !has_page(&json!({"responseStatusCode": 302}))); // redirects pass
+    }
 }
