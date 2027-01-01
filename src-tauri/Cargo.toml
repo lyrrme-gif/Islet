@@ -59,6 +59,8 @@ rustls-native-certs = "0.7"
 webpki-roots = "0.26"
 # url reads web addresses the way browsers do (skybrowser_commands.rs).
 url = "2"
+# skysocket.rs: the web socket for live voice conversations, locked with the same rustls as above.
+tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
 
 # Windows-only libraries (this project is Windows only, but "cfg(windows)" keeps the build honest).
 [target.'cfg(windows)'.dependencies]
