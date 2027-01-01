@@ -103,7 +103,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/presence.js | 336 | DONE (skypresence.rs, own tests; tray, taskbar button and menu window are Tauri's / Islet's; not used by the engine yet) |
 | app/providers.js | 362 | DONE (skyproviders.rs and skymodels.rs, own tests; setUpBefore is Linux only and left out; encrypting is the caller's; not used by the engine yet) |
 | app/proxy.js | 130 | DONE (skyproxy.rs; not connected, never asked live) |
-| app/realtime.js | 463 | IN PROGRESS: instructions, failure words and session message done (skyrealtime.rs); the web socket and the live rounds left |
+| app/realtime.js | 463 | IN PROGRESS: instructions, failure words and session message done (skyrealtime.rs); live rounds done (skyrealtime_turn.rs, not connected); the web socket left |
 | app/save-file.js | 48 | DONE (skysave.rs, own test; flush for large files left out until something needs it) |
 | app/screen-sample.js | 58 | DONE (size in skyframes.rs, detailRect in skysample.rs; the browser canvas drawing is Windows copying in skyframes.rs; not used by the engine yet) |
 | app/settings.js | 1174 | DONE (voice matching; screen is Islet's own) |
