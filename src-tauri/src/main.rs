@@ -218,6 +218,8 @@ mod skylocalservices; // which local server and model may be used (being ported)
 mod skytranscript; // checks on sound clips and transcripts (ported from Opensky)
 #[allow(dead_code)] // wired to the engine when the port is complete
 mod skyframe_trim; // cuts a window's invisible border (ported from Opensky)
+#[allow(dead_code)] // wired to the engine when the port is complete
+mod skybrowser; // rules of the private browser (being ported from Opensky)
 mod fastpath;
 // Summarize what the PC is playing.
 mod listen;

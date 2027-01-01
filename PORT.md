@@ -13,8 +13,8 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/bar.html | 77 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/bar.js | 1109 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/browser-commands.js | 95 | DONE (skybrowser_commands.rs, with browserURL of browser/index.js; own tests from its test file. The wake name is Islet. The approval wording tests (need translations) left out; not used by the engine yet) |
-| app/browser/control.js | 420 | TO PORT |
-| app/browser/index.js | 457 | TO PORT |
+| app/browser/control.js | 420 | DONE (copied script, not run yet) |
+| app/browser/index.js | 457 | IN PROGRESS |
 | app/certificates.js | 45 | DONE (skycerts.rs, own tests + one live web check; its test that makes certificates needs openssl and the download / connections files; not used by the engine yet) |
 | app/chat-completions.js | 409 | IN PROGRESS: loop in skyagent.rs / skyloop.rs, request and failure words in skychat.rs; left: spoken audio, dialogue, streaming in the loop, wiring the shortcuts |
 | app/chat-stream.js | 379 | DONE (skystream.rs, own tests; the web connection and Stop are the caller's; tests of test/chat-stream.test.js not copied; not used by the engine yet) |
