@@ -230,6 +230,8 @@ mod skycodex_server; // starting and talking to Codex (being ported)
 mod skycodex_turn; // one request through Codex (being ported)
 #[allow(dead_code)] // wired to the engine when the port is complete
 mod skycodex_session; // setting up a Codex thread (being ported)
+#[allow(dead_code)] // wired to the engine when the port is complete
+mod skyvoicematch; // naming a button by voice (ported from Opensky)
 mod fastpath;
 // Summarize what the PC is playing.
 mod listen;

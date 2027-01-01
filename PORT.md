@@ -106,7 +106,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/realtime.js | 463 | IN PROGRESS: instructions, failure words and session message done (skyrealtime.rs); the web socket and the live rounds left |
 | app/save-file.js | 48 | DONE (skysave.rs, own test; flush for large files left out until something needs it) |
 | app/screen-sample.js | 58 | DONE (size in skyframes.rs, detailRect in skysample.rs; the browser canvas drawing is Windows copying in skyframes.rs; not used by the engine yet) |
-| app/settings.js | 1174 | TO PORT |
+| app/settings.js | 1174 | DONE (voice matching; screen is Islet's own) |
 | app/setup-preload.js | 42 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/setup-window.js | 409 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/setup.css | 667 | SCREEN (Islet has its own: check it for behaviour, then tick) |
