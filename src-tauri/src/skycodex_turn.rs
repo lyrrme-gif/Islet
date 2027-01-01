@@ -34,7 +34,7 @@ pub fn run(
     image: &str,
     asked: &str,
     most_rounds: usize,
-    mut act: impl FnMut(&Value) -> Result<Done, String>,
+    mut act: impl FnMut(&Value) -> Result<Done, (String, bool)>,
     stopped: impl Fn() -> bool,
 ) -> Result<String, String> {
     let started = server.request("turn/start", json!({
@@ -44,6 +44,7 @@ pub fn run(
     let turn = started["turn"]["id"].clone();
     let (mut reply, mut rounds, mut last) = (String::new(), 0, image.to_string());
     let mut seen: Vec<Value> = Vec::new(); // calls already answered
+    let mut replanned = false; // one correction until a plan runs again
     loop {
         if stopped() {
             let _ = server.request("turn/interrupt", json!({"threadId": thread, "turnId": turn}));
@@ -68,7 +69,18 @@ pub fn run(
                 if p["tool"] != "desktop" || rounds > most_rounds {
                     return Err("Paused. Ask to continue.".to_string());
                 }
-                let done = act(&p["arguments"]["steps"])?;
+                let done = match act(&p["arguments"]["steps"]) {
+                    Ok(done) => done,
+                    Err((fix, true)) if !replanned => {
+                        replanned = true;
+                        reply.clear();
+                        let words = format!("Nothing ran in this call. Do not repeat earlier actions. {fix}");
+                        server.send(&json!({"id": id, "result": {"success": false, "contentItems": [{"type": "inputText", "text": words}]}}))?;
+                        continue;
+                    }
+                    Err((words, _)) => return Err(words),
+                };
+                replanned = false; // this plan ran
                 server.send(&json!({"id": id, "result": {"success": true, "contentItems": content(&done, &last)}}))?;
                 last = done.image;
             }
