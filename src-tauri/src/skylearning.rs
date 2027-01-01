@@ -130,6 +130,141 @@ impl Lesson {
     }
 }
 
+// ---- Typing the learning commands, ported from manageLearning() in app/main.js. ----
+
+/// A forgotten lesson is thrown away after this long (milliseconds).
+const FORGET_AFTER: u64 = 5 * 60 * 1000;
+
+/// What to tell the person after they typed something.
+#[derive(Debug, PartialEq)]
+pub enum Said {
+    NotMine,                      // not about learning: handle it as usual
+    Ignored,                      // swallow it, say nothing
+    Note(String),                 // a short notice
+    Reply(String),                // an answer to show
+    Done(String),                 // the workflow was saved
+    Draft(String, u32, String),   // the command to edit, its editor number, the answer to show
+}
+
+// Where we are in learning.
+#[derive(Default)]
+enum State {
+    #[default]
+    Idle,              // not learning
+    Recording(Lesson), // writing actions down
+    Editing(u32),      // the draft is being edited, under this number
+}
+
+/// Remembers the lesson between two typed lines.
+#[derive(Default)]
+pub struct Learner {
+    state: State,   // see above
+    editors: u32,   // gives each draft a new number
+    used: u64,      // when the lesson was last used
+}
+
+impl Learner {
+    /// Takes one typed line. `editor` is the draft it came from, if any.
+    pub fn manage(&mut self, directory: &std::path::Path, input: &str, editor: Option<u32>, busy: bool, now: u64) -> Said {
+        let current = match self.state { State::Editing(number) => Some(number), _ => None }; // the open draft
+        if editor != current { // an old draft must never become a new task
+            return Said::Ignored; // drop it
+        }
+        let command = learning_command(input); // is it a learning command?
+        let idle = matches!(self.state, State::Idle); // no lesson running
+        if command.is_none() && idle { // nothing to do with learning
+            return Said::NotMine; // leave it alone
+        }
+        if command == Some(Learning::Cancel) { // throw the lesson away
+            self.state = State::Idle; // forgotten
+            return Said::Note("Workflow draft discarded.".into()); // say so
+        }
+        if busy { // wait for the running task
+            return Said::Ignored; // drop it
+        }
+        if current.is_some() { // the edited draft was sent: save it
+            return match crate::skyworkflows::workflow_file(directory, input, false, true) {
+                Ok(crate::skyworkflows::Outcome::Changed(saved)) => { // written
+                    self.state = State::Idle; // lesson over
+                    Said::Done(saved) // say what was saved
+                }
+                Err(error) if error == "This workflow already exists." => Said::Reply("That name is taken. Change it or press Escape to discard the draft.".into()),
+                Err(error) if error == crate::skyworkflows::CANNOT_SAVE => Said::Reply(error), // disk trouble
+                _ => Said::Reply("Check the name and steps. Use {{text}} for typing. Escape discards the draft.".into()),
+            }; // the draft stays open after a failure
+        }
+        if command.is_none() && !crate::skyworkflows::is_workflow(input) { // an ordinary request while recording
+            return Said::NotMine; // let it run, it gets recorded
+        }
+        match (&self.state, command) {
+            (State::Idle, Some(Learning::Learn(name))) => { // start a lesson
+                self.state = State::Recording(Lesson::new(&name)); // empty so far
+                self.used = now; // start the timer
+                Said::Reply("Type commands, then \u{201c}review workflow\u{201d}. Text and clicks become placeholders. Escape discards the draft.".into())
+            }
+            (State::Recording(lesson), Some(Learning::Review)) => { // show what was learned
+                let Some(draft) = lesson.draft() else { // nothing useful yet
+                    return Said::Reply("Try a command like \u{201c}scroll down\u{201d} first.".into()); // hint
+                };
+                let list: Vec<String> = lesson.lines.iter().map(|line| format!("- {line}")).collect(); // one per row
+                self.editors += 1; // a new draft number
+                self.state = State::Editing(self.editors); // now editing
+                let reply = format!("Edit the command above. Enter saves it. Escape discards it.\n{}", list.join("\n"));
+                Said::Draft(draft, self.editors, reply) // hand the draft over
+            }
+            (State::Idle, _) => Said::Reply("Type \u{201c}learn workflow\u{201d} followed by a short name.".into()),
+            _ => Said::Reply("Type \u{201c}review workflow\u{201d} or \u{201c}cancel workflow\u{201d} first.".into()),
+        }
+    }
+
+    /// Call after actions were carried out, so a running lesson writes them down.
+    pub fn learned(&mut self, steps: &[Value], now: u64) {
+        if let State::Recording(lesson) = &mut self.state { // only while recording
+            lesson.add(steps); // write them down
+            self.used = now; // restart the timer
+            if lesson.failed { // something could not be written down
+                self.state = State::Idle; // give the lesson up
+            }
+        }
+    }
+
+    /// Call now and then. Says so when an unused lesson was thrown away.
+    pub fn tick(&mut self, busy: bool, now: u64) -> Option<Said> {
+        let stale = matches!(self.state, State::Recording(_)) && now.saturating_sub(self.used) >= FORGET_AFTER; // too old
+        (stale && !busy).then(|| { // never in the middle of a task
+            self.state = State::Idle; // forgotten
+            Said::Note("Workflow draft discarded.".into()) // say so
+        })
+    }
+}
+
+#[cfg(test)]
+mod learner_tests {
+    use super::*; // the code above
+
+    #[test]
+    fn learn_review_save() {
+        let directory = std::env::temp_dir().join(format!("islet-lesson-{}", std::process::id())); // a test folder
+        std::fs::create_dir_all(&directory).unwrap(); // make it
+        let mut learner = Learner::default(); // nothing learned
+        assert_eq!(learner.manage(&directory, "what time is it", None, false, 0), Said::NotMine); // ordinary
+        assert!(matches!(learner.manage(&directory, "learn workflow down", None, false, 0), Said::Reply(_))); // starts
+        learner.learned(&[json!({"action": "scroll", "dy": 300})], 1); // one action
+        let Said::Draft(draft, editor, _) = learner.manage(&directory, "review workflow", None, false, 2) else { panic!() };
+        assert_eq!(learner.manage(&directory, &draft, None, false, 3), Said::Ignored); // not from the draft box
+        assert!(matches!(learner.manage(&directory, &draft, Some(editor), false, 4), Said::Done(_))); // saved
+        std::fs::remove_dir_all(&directory).unwrap(); // tidy up
+    }
+
+    #[test]
+    fn an_unused_lesson_is_forgotten() {
+        let mut learner = Learner::default(); // nothing learned
+        learner.manage(std::path::Path::new("."), "learn workflow x", None, false, 0); // starts
+        assert_eq!(learner.tick(false, FORGET_AFTER - 1), None); // still fresh
+        assert!(learner.tick(false, FORGET_AFTER).is_some()); // gone
+    }
+}
+
 #[cfg(test)] // only built when testing
 mod tests {
     use super::*; // everything above

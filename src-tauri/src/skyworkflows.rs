@@ -1,6 +1,5 @@
 // Saved workflows ("save workflow", "run workflow"), ported from Opensky's app/workflows.js (MIT).
-// Left out: replaying the steps on the screen (needs the whole safety check), reading and
-// writing the file (the caller does it) and the "learn a workflow" commands.
+// Replaying the steps is in skyreplay.rs, the learning commands are in skylearning.rs.
 // Not used by the engine yet.
 
 use crate::skycommands::{clean_transcript, local, Step}; // local command reading
@@ -260,6 +259,43 @@ pub fn workflow(text: &str, voice: bool, draft: bool, saved: &mut Map<String, Va
     let kept = &saved[&name];
     let template = if kept["version"] == 2 { compile(&kept["steps"], true)? } else { compile(kept, false)? };
     Ok(Outcome::Run(bind(template, argument, single)?))
+}
+
+// ---- The workflow file (workflows.json in the app's data folder). ----
+
+/// The message when the file could not be written.
+pub const CANNOT_SAVE: &str = "Couldn\u{2019}t save the workflow. Check that Islet can write to its data folder.";
+
+/// Carries out a workflow command on the saved file: reads it, and writes it again after a change.
+pub fn workflow_file(directory: &std::path::Path, text: &str, voice: bool, draft: bool) -> Result<Outcome, String> {
+    let file = directory.join("workflows.json"); // where the workflows live
+    let mut saved: Map<String, Value> = match std::fs::read_to_string(&file) {
+        Ok(content) => serde_json::from_str(&content).map_err(|_| "Check the saved workflows.")?, // must be a JSON object
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Map::new(), // nothing saved yet
+        Err(_) => return Err("Check the saved workflows.".into()), // there, but unreadable: never overwrite it
+    };
+    let outcome = workflow(text, voice, draft, &mut saved)?; // do what was asked
+    if matches!(outcome, Outcome::Changed(_)) { // only a save or delete changes the file
+        crate::skysave::save_file(&file, Value::Object(saved).to_string().as_bytes()).map_err(|_| CANNOT_SAVE)?; // safe replace
+    }
+    Ok(outcome) // what to show or run
+}
+
+#[cfg(test)]
+mod file_tests {
+    use super::*; // the code above
+
+    #[test]
+    fn saves_and_reads_back() {
+        let directory = std::env::temp_dir().join(format!("islet-workflows-{}", std::process::id())); // a test folder
+        std::fs::create_dir_all(&directory).unwrap(); // make it
+        workflow_file(&directory, r#"save workflow go ["press ctrl+f"]"#, false, false).unwrap(); // first save
+        let listed = workflow_file(&directory, "list workflows", false, false); // read it again
+        assert!(matches!(listed, Ok(Outcome::Listed(names)) if names == "go")); // it is there
+        std::fs::write(directory.join("workflows.json"), "broken").unwrap(); // spoil the file
+        assert!(workflow_file(&directory, "list workflows", false, false).is_err()); // refused
+        std::fs::remove_dir_all(&directory).unwrap(); // tidy up
+    }
 }
 
 #[cfg(test)] // only built when testing
