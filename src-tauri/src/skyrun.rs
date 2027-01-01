@@ -1,7 +1,7 @@
 // The loop on the real screen: take a picture, ask the model, send its steps through the safety check.
 // Used by the tool screen_task, only when Settings > Engine > "Screen tasks" is On.
 // Named controls (click_control) only when Settings > Engine > "Screen tasks: share button names" is On.
-// Not ported yet: labels, trying again after "new screen".
+// Not ported yet: labels.
 
 use std::sync::atomic::{AtomicBool, Ordering}; // the Stop flag
 use std::sync::{Arc, Mutex}; // shared with the desk
@@ -210,7 +210,17 @@ impl<D: Desk> Hands for Live<D> {
                 Ok(())
             };
             // Review::All = the person allows every step, for this first version.
-            let said = crate::skysend::step(&mut self.guard, &mut self.desk, &mut RealInput, self.screen, step, list.get(i + 1), Review::All, &mut check).map_err(str::to_string)?;
+            let said = match crate::skysend::step(&mut self.guard, &mut self.desk, &mut RealInput, self.screen, step, list.get(i + 1), Review::All, &mut check) {
+                Ok(said) => said,
+                // The screen was redrawn while the model thought: nothing was sent, so it may decide again.
+                Err(error) => match self.guard.ask_again(step, &list[..i], false, &mut self.desk) {
+                    Ok(Some(again)) => {
+                        words.push(again); // what it is told, then the rest is skipped
+                        break;
+                    }
+                    _ => return Err(error.to_string()), // pause, as for any other reason
+                },
+            };
             sent = true;
             self.touched = true;
             if !said.is_empty() {
