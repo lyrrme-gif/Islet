@@ -54,7 +54,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/examples.js | 85 | DONE (skyexamples.rs; not shown by the program yet) |
 | app/gateway-url.js | 66 | DONE (skygateway.rs, own test) |
 | app/gemini-wire.js | 230 | DONE (skygemini_wire.rs, own tests; no web socket yet; not used by the engine yet) |
-| app/gemini.js | 779 | IN PROGRESS: space repair and failure words done (skygemini.rs); the socket, screen stream and turn loop left (need a web socket) |
+| app/gemini.js | 779 | IN PROGRESS: space repair and failure words done (skygemini.rs); screen stream and turn loop done (skygemini_turn.rs, not connected); the web socket left |
 | app/gnome-portal.py | 888 | SKIP (not Windows) |
 | app/gnome.js | 477 | SKIP (not Windows) |
 | app/headless/approve.js | 124 | SKIPPED (terminal-only version) |
