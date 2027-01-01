@@ -85,7 +85,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/menu.css | 82 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/menu.html | 18 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/menu.js | 53 | SCREEN (Islet has its own: check it for behaviour, then tick) |
-| app/minicpm.js | 178 | TO PORT |
+| app/minicpm.js | 178 | DONE (skyminicpm.rs, own tests; the web socket and load time limit left for the live connection; not used by the engine yet) |
 | app/native.js | 606 | TO PORT |
 | app/on-device.js | 197 | TO PORT |
 | app/openai.js | 169 | DONE (skyopenai.rs, Google class in skyservices.rs; the web call is the caller's; not used by the engine yet) |
