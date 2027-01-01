@@ -117,7 +117,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/sky.js | 178 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/speech.js | 434 | DONE (skysound.rs: Room, wave, isLoud; skyspeech.rs: the Speech class, own tests. Left out: cancel signals and remembering the language (the caller does them), noTranscript (needs the bar), original tests that need the whole app; not used by the engine yet) |
 | app/tokens.css | 68 | SCREEN (Islet has its own: check it for behaviour, then tick) |
-| app/trouble.js | 350 | TO PORT |
+| app/trouble.js | 343 | DONE (skytrouble.rs, own tests; translation left out; not used by the engine yet) |
 | app/trustedrouter.js | 36 | IN PROGRESS: model list filter done (skymodels.rs); requests left (need chat-completions.js) |
 | app/ui.css | 564 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/ui.js | 182 | SCREEN (Islet has its own: check it for behaviour, then tick) |
