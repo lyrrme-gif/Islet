@@ -56,7 +56,7 @@ static LIMIT_CODE: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 // Only the code says what went wrong after a request was accepted.
-fn failure_status(error: &Value) -> Option<u16> {
+pub fn failure_status(error: &Value) -> Option<u16> {
     match &error["code"] {
         Value::Number(n) => n.as_u64().and_then(|n| u16::try_from(n).ok()),
         Value::String(code) if LIMIT_CODE.is_match(code) => Some(429),

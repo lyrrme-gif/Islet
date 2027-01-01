@@ -202,6 +202,8 @@ mod skyvisibility; // when the bar hides and comes back (ported from Opensky)
 mod skyshare; // which screen is looked at (ported from Opensky)
 mod skyupdates; // which release is newer (ported from Opensky)
 mod skygemini_wire; // messages of the live voice connections (ported from Opensky)
+mod skyconnector; // fetching Codex for the ChatGPT sign-in (ported from Opensky)
+mod skyconnections; // checks a key or an own server (ported from Opensky)
 mod fastpath;
 // Summarize what the PC is playing.
 mod listen;

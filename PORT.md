@@ -23,8 +23,8 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/codex.js | 759 | TO PORT |
 | app/commands.js | 641 | DONE (skycommands.rs + skyplan.rs; not used by the engine yet; client reference support is a true / false input) |
 | app/complete.js | 20 | DONE (skycomplete.rs, with its test; not used by the engine yet) |
-| app/connections.js | 335 | TO PORT |
-| app/connector.js | 200 | TO PORT |
+| app/connections.js | 335 | DONE (skyconnections.rs, own tests; tests of test/connections.test.js not copied; not tried live; not used by the engine yet) |
+| app/connector.js | 200 | DONE (skyconnector.rs, own tests; Mac and Linux builds left out; one shared install is the caller's job; download not tried live; not used by the engine yet) |
 | app/controls/answer.js | 145 | IN PROGRESS: reading the words done (skyanswer.rs, own tests); the listening part left (needs speech.js, wave.js) |
 | app/controls/cost.js | 518 | DONE (skycost.rs + skycost.json, answers compared with the original on 984 names and 364 steps; Mac branches left out; not used by the engine yet) |
 | app/controls/detail.js | 73 | DONE (skyrun.rs: close-up of a changed part refused, task paused if the screen size changes. Left out: the Linux crop, moved or rotated second screens since only the main one is used, its own tests of one-use binding; not tried live) |
