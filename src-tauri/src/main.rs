@@ -215,6 +215,7 @@ mod skygemini_turn; // one Gemini Live conversation without the socket (not used
 mod skyrealtime_turn; // the rounds of an OpenAI live conversation (not used yet)
 mod skysession; // drives one live voice conversation (not used yet)
 mod skybrowser_picture; // the control's picture for the approval card (not used yet)
+mod skybrowser_gate; // one browser job at a time, time limit, stop (not used yet)
 mod skysocket; // the web socket of the live conversations (not used yet)
 mod skyconnector; // fetching Codex for the ChatGPT sign-in (ported from Opensky)
 mod skyconnections; // checks a key or an own server (ported from Opensky)
