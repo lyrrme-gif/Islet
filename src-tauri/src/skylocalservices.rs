@@ -1,5 +1,5 @@
 // The checks of Opensky's app/local-services.js: which local address and which model may be used.
-// Left to port: the network calls, the packaged speech server and transcribing.
+// Left to port: the packaged speech server and transcribing.
 
 use serde_json::Value; // a server's JSON answer
 
@@ -73,6 +73,91 @@ pub fn check_ollama(info: &Value) -> Result<(), &'static str> {
     Ok(())
 }
 
+// ---- Asking the local servers (get, verifyOllama, ready, discover). ----
+
+const WHISPER_GONE: &str = "Cannot reach whisper-server. Start it on this computer. You can still type.";
+
+// One question to a server on this PC: GET, or POST when there is data. 3 seconds at most, never redirected.
+pub fn fetch(url: &str, data: Option<Value>) -> Result<Value, String> {
+    let agent = ureq::AgentBuilder::new().redirects(0).timeout(std::time::Duration::from_secs(3)).build();
+    let reply = match data {
+        Some(data) => agent.post(url).set("Content-Type", "application/json").send_string(&data.to_string()),
+        None => agent.get(url).call(),
+    };
+    let reply = reply.map_err(|e| e.to_string())?; // no answer, or an error status
+    if reply.status() >= 300 {
+        return Err(format!("returned {}", reply.status())); // a redirect is refused
+    }
+    serde_json::from_str(&reply.into_string().map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+}
+
+// How a question is asked ("fetch", or a stand-in in the tests).
+pub type Ask<'a> = &'a dyn Fn(&str, Option<Value>) -> Result<Value, String>;
+
+// May this Ollama model be used? Asks Ollama about it.
+pub fn verify_ollama(model: &str, port: Option<&str>, ask: Ask) -> Result<(), String> {
+    if !local_model(model) {
+        return Err("Choose a locally installed Ollama model.".into());
+    }
+    let url = format!("{}/api/show", endpoint("ollama", port)?);
+    let info = ask(&url, Some(serde_json::json!({ "model": model }))).map_err(|_| format!("Start Ollama and install {model} before sending a screenshot."))?;
+    check_ollama(&info).map_err(str::to_string)
+}
+
+// Is this server up? (The speech server packaged with Opensky is not ported.)
+pub fn ready(name: &str, port: Option<&str>, ask: Ask) -> Result<(), String> {
+    let address = endpoint(name, port)?;
+    let health = ask(&format!("{address}/health"), None).ok();
+    let ok = health.as_ref().is_some_and(|h| h["status"] == "ok" && (name != "minicpm" || (h["engine"] == "comni" && h["opensky_local"] == true)));
+    match (ok, name) {
+        (true, _) => Ok(()),
+        (false, "whisper") => Err(WHISPER_GONE.into()),
+        (false, _) => Err(format!("Start Studio's loopback-only MiniCPM server on {address} first. See the local setup guide.")),
+    }
+}
+
+// The models a local service offers. The error words say what to do.
+pub fn discover(provider: &str, port: Option<&str>, ask: Ask) -> Result<Vec<String>, String> {
+    match provider {
+        "studio" => {
+            let address = endpoint("studio", port)?;
+            let data = ask(&format!("{address}/v1/models"), None).unwrap_or(Value::Null); // silence reads as "nothing loaded"
+            studio_model(&data, &address).map(|id| vec![id])
+        }
+        "ollama" => {
+            let url = format!("{}/api/tags", endpoint("ollama", port)?);
+            let list = ask(&url, None).map_err(|_| "Start Ollama to list installed models.".to_string())?;
+            let installed = |m: &&Value| m["remote_host"].as_str().unwrap_or("").is_empty() && m["remote_model"].as_str().unwrap_or("").is_empty();
+            let models: Vec<String> = list["models"].as_array().into_iter().flatten().filter(installed)
+                .filter_map(|m| m["name"].as_str().filter(|name| local_model(name)).map(str::to_string)).collect();
+            if models.is_empty() {
+                return Err("Install a local vision model in Ollama.".into());
+            }
+            Ok(models)
+        }
+        "minicpm" => ready("minicpm", port, ask).map(|()| Vec::new()),
+        _ => Err("Unknown local provider.".into()),
+    }
+}
+
+#[cfg(test)]
+mod network_tests {
+    use super::*; // the code above
+    use serde_json::json; // stand-in answers
+
+    #[test]
+    fn only_installed_models_are_listed() {
+        let answer = |_: &str, _: Option<Value>| Ok(json!({"models": [{"name": "qwen3-vl:2b"}, {"name": "big-cloud"}, {"name": "far", "remote_host": "x"}]}));
+        assert_eq!(discover("ollama", None, &answer), Ok(vec!["qwen3-vl:2b".to_string()]));
+    }
+
+    #[test]
+    fn a_silent_server_says_what_to_do() {
+        let silent = |_: &str, _: Option<Value>| Err("refused".to_string());
+        assert_eq!(ready("whisper", None, &silent), Err(WHISPER_GONE.to_string()));
+        assert!(discover("studio", None, &silent).is_err_and(|e| e.starts_with("Load a vision model")));
+    }
+}
 #[cfg(test)] // only built for tests
 mod tests {
     use super::*; // the functions above
