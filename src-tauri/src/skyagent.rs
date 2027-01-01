@@ -2,6 +2,7 @@
 // Ported from ask() in Opensky's app/chat-completions.js (MIT). Spoken audio is left out.
 #![allow(dead_code)] // the engine does not use it yet
 
+use crate::skyconversation::conversation; // talk-only follow-ups
 use crate::skyloop::{self, BadCalls, INTERRUPTED, UNSURE}; // the loop's rules
 use crate::skyplan::{LONG_PAUSE, MAX_ROUNDS, MAX_STEPS}; // plan limits
 use crate::skyview::{Next, Refusal, Region, View}; // full screen or close-up
@@ -29,6 +30,8 @@ pub trait Hands {
     fn look(&mut self, part: Option<Region>) -> Result<Shot, String>;
     fn ask(&mut self, messages: &[Value]) -> Result<Value, String>; // the model's message
     fn act(&mut self, steps: &Value) -> Result<Acted, String>; // checked and sent elsewhere
+    // A reply from the conversation only. The real one should offer the model no tool.
+    fn talk(&mut self, messages: &[Value]) -> Result<Value, String> { self.ask(messages) }
 }
 
 // How a request ended.
@@ -41,6 +44,18 @@ pub enum Outcome {
 
 // Run one request. `history` holds earlier requests and answers.
 pub fn run(hands: &mut impl Hands, system: &str, request: &str, history: &mut Vec<Value>) -> Result<Outcome, String> {
+    // A follow-up about what was just said needs no look at the screen.
+    let cut_off = history.last().is_some_and(|m| m["content"] == INTERRUPTED); // the last request was broken off
+    if let Some(messages) = conversation(request, history, "").filter(|_| !cut_off) {
+        let message = hands.talk(&messages)?;
+        if hands.stopped() { return Ok(Outcome::Stopped) }
+        let answer = message["content"].as_str().unwrap_or("").trim();
+        if message["tool_calls"].as_array().is_some_and(|c| !c.is_empty()) || answer.is_empty() {
+            return Err("The model's reply could not be used.".to_string()); // no tools in plain talk
+        }
+        skyloop::remember(history, request, answer);
+        return Ok(Outcome::Answer(answer.to_string()));
+    }
     let mut messages = vec![json!({ "role": "system", "content": system })];
     messages.extend(history.iter().cloned());
     let mut view = View::default();
@@ -206,6 +221,15 @@ mod tests {
         let mut fake = Fake { replies, acts: 0, looks: 0 };
         let outcome = run(&mut fake, "rules", "open it", &mut Vec::new());
         (outcome, fake)
+    }
+
+    #[test]
+    fn a_follow_up_needs_no_picture() {
+        let mut fake = Fake { replies: vec![json!({ "content": "You asked to open it." })], acts: 0, looks: 0 };
+        let mut history = vec![json!({ "role": "user", "content": "open it" }), json!({ "role": "assistant", "content": "Done" })];
+        let outcome = run(&mut fake, "rules", "What did I just ask?", &mut history);
+        assert_eq!(outcome, Ok(Outcome::Answer("You asked to open it.".into())));
+        assert_eq!(fake.looks, 0);
     }
 
     #[test]
