@@ -1,11 +1,14 @@
 // The private browser window for skybrowser.rs, built on WebView2.
-// NOT run yet. Left to do: permission, certificate and sign-in blocks, frame blocking, running a step.
+// NOT run yet. Left to do: the site's extra content rules (headers) and the WebRTC setting.
 
 use std::sync::mpsc; // hands the answer back from the window's thread
 use std::time::Duration; // how long to wait
 use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder}; // making a window
 use serde_json::{json, Value}; // DevTools messages
-use webview2_com::CallDevToolsProtocolMethodCompletedHandler; // receives a DevTools answer
+use webview2_com::{take_pwstr, CallDevToolsProtocolMethodCompletedHandler}; // Windows text, and a DevTools answer
+use webview2_com::{BasicAuthenticationRequestedEventHandler, ClientCertificateRequestedEventHandler, NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler, WebResourceRequestedEventHandler}; // the blocks
+use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2, ICoreWebView2Environment, ICoreWebView2_10, ICoreWebView2_5, COREWEBVIEW2_PERMISSION_STATE_DENY, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL}; // WebView2 itself
+use wv2_core::{Interface, PWSTR}; // asking for newer features, and Windows text
 use wv2_core::HSTRING; // Windows text
 
 // Opens a hidden window that keeps nothing and stays on one site.
@@ -14,15 +17,82 @@ pub fn open(app: &AppHandle, address: &str) -> Result<WebviewWindow, String> {
     let url = tauri::Url::parse(&safe).map_err(|_| "refused")?;
     let origin = url.origin().ascii_serialization(); // the one allowed site
     let title = origin.clone(); // the page cannot choose the title
-    WebviewWindowBuilder::new(app, "sky-browser", WebviewUrl::External(url))
+    let blank = tauri::Url::parse("about:blank").map_err(|_| "load")?; // start empty, so the blocks are in place before the site
+    let site = origin.clone(); // for the request blocks
+    let window = WebviewWindowBuilder::new(app, "sky-browser", WebviewUrl::External(blank))
         .title(title)
         .visible(false) // shown only after the page loaded
         .incognito(true) // no cookies or history are kept
         .devtools(false) // no developer tools
-        .on_navigation(move |next| crate::skybrowser::same_origin(next.as_str(), &origin)) // never leave the site
+        .on_navigation(move |next| next.as_str() == "about:blank" || crate::skybrowser::same_origin(next.as_str(), &origin)) // never leave the site
         .on_download(|_, _| false) // no downloads
         .build()
-        .map_err(|_| "load".to_string())
+        .map_err(|_| "load".to_string())?;
+    // No blocks, no page.
+    if harden(&window, site).and_then(|()| window.navigate(url).map_err(|_| "load".to_string())).is_err() {
+        let _ = window.destroy();
+        return Err("load".to_string());
+    }
+    Ok(window)
+}
+
+// The safety blocks of Opensky's browser/index.js: no permissions, pop-ups, sign-in boxes, certificates,
+// embedded pages or requests to other sites. Must not be called on the main thread.
+fn harden(window: &WebviewWindow, origin: String) -> Result<(), String> {
+    let (send, receive) = mpsc::channel(); // did it work?
+    window
+        .with_webview(move |webview| {
+            let environment = webview.environment(); // makes the "refused" answers
+            // Safety: runs on the thread that owns the web view, with live objects.
+            let done = unsafe { webview.controller().CoreWebView2().and_then(|core| block(&core, environment, origin)) };
+            let _ = send.send(done.is_ok());
+        })
+        .map_err(|_| "load".to_string())?;
+    match receive.recv_timeout(Duration::from_secs(10)) {
+        Ok(true) => Ok(()),
+        _ => Err("load".to_string()),
+    }
+}
+
+// Registers each block. Any failure stops the whole window.
+unsafe fn block(core: &ICoreWebView2, environment: ICoreWebView2Environment, origin: String) -> wv2_core::Result<()> {
+    let mut token = 0i64; // Windows' receipt for a registration; we never unregister
+    // Camera, microphone, location, notifications, clipboard ...: all refused.
+    core.add_PermissionRequested(&PermissionRequestedEventHandler::create(Box::new(|_, args| {
+        args.map_or(Ok(()), |a| a.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY))
+    })), &mut token)?;
+    // No pop-up windows.
+    core.add_NewWindowRequested(&NewWindowRequestedEventHandler::create(Box::new(|_, args| {
+        args.map_or(Ok(()), |a| a.SetHandled(true))
+    })), &mut token)?;
+    // No embedded pages.
+    core.add_FrameNavigationStarting(&NavigationStartingEventHandler::create(Box::new(|_, args| {
+        args.map_or(Ok(()), |a| a.SetCancel(true))
+    })), &mut token)?;
+    // No sign-in box of the server.
+    core.cast::<ICoreWebView2_10>()?.add_BasicAuthenticationRequested(&BasicAuthenticationRequestedEventHandler::create(Box::new(|_, args| {
+        args.map_or(Ok(()), |a| a.SetCancel(true))
+    })), &mut token)?;
+    // Never offer a personal certificate.
+    core.cast::<ICoreWebView2_5>()?.add_ClientCertificateRequested(&ClientCertificateRequestedEventHandler::create(Box::new(|_, args| {
+        args.map_or(Ok(()), |a| {
+            a.SetCancel(true)?;
+            a.SetHandled(true)
+        })
+    })), &mut token)?;
+    // Requests to any other site get "403 refused" instead of leaving the PC.
+    core.AddWebResourceRequestedFilter(&HSTRING::from("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)?;
+    core.add_WebResourceRequested(&WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
+        let Some(args) = args else { return Ok(()) };
+        let mut address = PWSTR::null(); // where it wants to go
+        args.Request()?.Uri(&mut address)?;
+        if !crate::skybrowser::same_origin(&take_pwstr(address), &origin) {
+            let refused = environment.CreateWebResourceResponse(None, 403, &HSTRING::from("Blocked"), &HSTRING::new())?;
+            args.SetResponse(&refused)?;
+        }
+        Ok(())
+    })), &mut token)?;
+    Ok(())
 }
 
 // Sends one DevTools command to the window. Must not be called on the main thread.
