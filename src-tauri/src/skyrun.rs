@@ -334,8 +334,8 @@ impl<D: Desk> Live<D> {
             if !crate::engine::is_busy(&error) {
                 return Err(error); // not the kind another provider helps with
             }
-            // Claude cannot do this yet and Groq's usual models read no pictures: skip both.
-            let usable = |id: &str| id != "claude" && id != "groq" && crate::enginekeys::get_key(id).is_some();
+            // Groq's usual models read no pictures: skip it.
+            let usable = |id: &str| id != "groq" && crate::enginekeys::get_key(id).is_some();
             match crate::engine::next_spare(&mut spares, &self.provider, usable) {
                 Some((provider, model)) => (self.provider, self.model) = (provider, model), // and stay with it
                 None => return Err(error),
