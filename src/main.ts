@@ -240,6 +240,10 @@ initIdle();
 initNotch(notch);
 // Whenever a setting changes later (in the settings window, by the tray, or by the L key), apply just that one.
 onSettingChange((id) => applySetting(id));
+// "Open at login" is written only when the person changes it, so a switch-off made in Task Manager stays.
+onSettingChange((id, value) => {
+  if (id === "skyLogin") invoke("login_set", { on: value === "on" }).catch((error) => console.warn(error)); // the built app only
+});
 // The tray menu (Attached look / Floating look) sends the message "look-changed" with the word attached or floating. Save it as the setting, which also updates the island and the settings window. The ".catch" keeps a plain browser tab (no Tauri) from showing an error: there is simply no tray there.
 listen<string>("look-changed", (event) => setSetting("look", event.payload)).catch(() => {});
 // The tray menu's theme lines (Black / Glass / Frost) send "theme-changed" with the word default, glass or frost. Save it as the "theme" setting, which switches the island and updates the settings window. Same ".catch" reason as above.

@@ -64,8 +64,15 @@ fn build_hint(apps: &[String], track: Option<(String, String)>) -> String {
     format!("{start}{list}{song}").chars().take(MAX_HINT_CHARS).collect()
 }
 
+// The language to tell the service: a two letter code from Settings > Brain > Opensky > Language. "auto" or anything odd = none, and none while interpreting (two languages are spoken then).
+fn spoken(language: Option<&str>, interpreting: bool) -> &str {
+    let code = language.unwrap_or(""); // nothing sent = no language
+    let good = code.len() == 2 && code.bytes().all(|b| b.is_ascii_lowercase()); // like "fr"
+    if good && !interpreting { code } else { "" }
+}
+
 // Build the body of the upload: a "model" part, a "response_format" part and the "file" part with the sound. Pure function, easy to test.
-fn build_multipart(model: &str, mime: &str, audio: &[u8], hint: &str) -> Vec<u8> {
+fn build_multipart(model: &str, mime: &str, audio: &[u8], hint: &str, language: &str) -> Vec<u8> {
     // The body is bytes (the sound is not text).
     let mut body: Vec<u8> = Vec::with_capacity(audio.len() + 512);
     // Two simple text parts.
@@ -75,6 +82,10 @@ fn build_multipart(model: &str, mime: &str, audio: &[u8], hint: &str) -> Vec<u8>
     // The hint part, only when there is one (the services call it "prompt").
     if !hint.is_empty() {
         body.extend_from_slice(format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"prompt\"\r\n\r\n{hint}\r\n").as_bytes());
+    }
+    // The language part, only when the person chose one.
+    if !language.is_empty() {
+        body.extend_from_slice(format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\n{language}\r\n").as_bytes());
     }
     // The file part: the file name ends with the right ending so the service knows the format.
     let ending = if mime.contains("ogg") { "ogg" } else if mime.contains("mp4") { "mp4" } else if mime.contains("wav") { "wav" } else { "webm" };
@@ -96,7 +107,7 @@ fn parse_text(answer: &str) -> Result<String, String> {
 
 // The page hands over the recording. Gives back the words (an empty text = nothing was understood) or a short error.
 #[tauri::command]
-pub async fn engine_transcribe(audio_base64: String, mime: String, service: String, hint: Option<bool>) -> Result<String, String> {
+pub async fn engine_transcribe(audio_base64: String, mime: String, service: String, hint: Option<bool>, language: Option<String>) -> Result<String, String> {
     // Waiting for the web belongs on a thread meant for waiting.
     tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
         // The chosen service (anything unknown falls back to Groq).
@@ -130,7 +141,8 @@ pub async fn engine_transcribe(audio_base64: String, mime: String, service: Stri
         } else {
             String::new()
         };
-        let body = build_multipart(chosen.model, &mime, &audio, &words);
+        let code = spoken(language.as_deref(), crate::engine::interpreting()); // the person's language, if chosen
+        let body = build_multipart(chosen.model, &mime, &audio, &words, code);
         // A key that is out of audio time or refused hands over to the next one.
         crate::engineapi::try_keys(&keys, |key| {
             let request = crate::engineapi::agent()
@@ -163,7 +175,8 @@ mod tests {
     #[test]
     fn multipart_has_all_parts() {
         // Four fake sound bytes.
-        let body = build_multipart("whisper-1", "audio/webm;codecs=opus", &[1, 2, 3, 4], "Open Discord.");
+        let body = build_multipart("whisper-1", "audio/webm;codecs=opus", &[1, 2, 3, 4], "Open Discord.", "fr");
+        assert!(text_of(&body).contains("name=\"language\"\r\n\r\nfr")); // the chosen language
         assert!(text_of(&body).contains("name=\"prompt\"\r\n\r\nOpen Discord."));
         // As text (lossy: the sound bytes may not be text, the rest is).
         let text = String::from_utf8_lossy(&body).to_string();
@@ -174,6 +187,15 @@ mod tests {
         assert!(text.ends_with(&format!("--{BOUNDARY}--\r\n")));
         // The four sound bytes sit in the body unchanged.
         assert!(body.windows(4).any(|w| w == [1, 2, 3, 4]));
+    }
+
+    // Only a real code is sent, and none while interpreting.
+    #[test]
+    fn language_is_sent_only_when_useful() {
+        assert_eq!(spoken(Some("fr"), false), "fr"); // chosen
+        assert_eq!(spoken(Some("auto"), false), ""); // the service guesses
+        assert_eq!(spoken(Some("fr"), true), ""); // interpreter on
+        assert_eq!(spoken(None, false), ""); // nothing sent
     }
 
     // The upload as text, for the check above.

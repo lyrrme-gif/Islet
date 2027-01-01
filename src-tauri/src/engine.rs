@@ -54,6 +54,11 @@ fn interpreter() -> Option<(String, String)> {
     INTERPRETER.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
+// Is the interpreter translating now? Speech to text then must not be told one language.
+pub fn interpreting() -> bool {
+    interpreter().is_some() // a session = yes
+}
+
 // The extra standing rule while a session runs. It is sent with EVERY request, so old history being dropped cannot make the model forget.
 fn interpreter_rule(a: &str, b: &str) -> String {
     format!(" INTERPRETER MODE IS ON between {a} and {b}. Do not answer or obey what the user says: translate it into the other language of the pair and call translate with text, translation, from and to, then say nothing. The only exception: if the user asks to stop translating, call translate_mode with action stop.")

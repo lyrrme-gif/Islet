@@ -37,7 +37,7 @@ async function toWav(sound: Blob): Promise<Blob> {
 // Ask one service. "hint" = send app and song names (voice commands only).
 async function ask(sound: Blob, service: string, hint: boolean): Promise<string> {
   const upload = service === "parakeet" ? await toWav(sound) : sound;
-  return invoke<string>("engine_transcribe", { audioBase64: await blobToBase64(upload), mime: upload.type, service, hint });
+  return invoke<string>("engine_transcribe", { audioBase64: await blobToBase64(upload), mime: upload.type, service, hint, language: String(getSetting("skyLanguage")) }); // "auto" = the service guesses
 }
 
 // The words of a recording, with the chosen service. No internet = try Parakeet on this PC.

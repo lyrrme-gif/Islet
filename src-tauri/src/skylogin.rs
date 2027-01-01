@@ -56,6 +56,17 @@ pub fn set(program: &str, on: bool) -> Result<(), String> {
     (enabled(program) == on).then_some(()).ok_or_else(failed)
 }
 
+// The page calls this when Settings > Brain > Opensky > "Open at login" changes.
+#[tauri::command]
+pub fn login_set(on: bool) -> Result<(), String> {
+    // A development build cannot run on its own, so it never touches the registry.
+    if cfg!(debug_assertions) {
+        return Err("Only the built app can start with Windows.".to_string());
+    }
+    let program = std::env::current_exe().map_err(|_| "Islet could not find its own file.".to_string())?; // what Windows will run
+    set(&program.to_string_lossy(), on) // write or remove the entry
+}
+
 #[cfg(test)] // only built for tests; the registry is never touched
 mod tests {
     use super::*; // the code above
