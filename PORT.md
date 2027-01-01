@@ -45,8 +45,8 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/controls/wave-view.js | 8 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/controls/window-mac.js | 139 | SKIP (not Windows) |
 | app/controls/windows-helper.cs | 437 | PARTLY PORTED |
-| app/controls/windows.js | 445 | TO PORT |
-| app/controls/worker.js | 25 | TO PORT |
+| app/controls/windows.js | 445 | DONE (border rule; helper replaced by skycontrols.rs) |
+| app/controls/worker.js | 25 | NOT NEEDED (Mac only) |
 | app/conversation.js | 46 | DONE (skyconversation.rs; its test with a live model is left out until the engine uses it) |
 | app/deepseek.js | 35 | DONE (list filter in skymodels.rs; address, settings and refusals in skyservices.rs; the web call is the caller's; not used by the engine yet) |
 | app/diagnostics.js | 116 | DONE (skydiag.rs, own tests; the real tests plug in through a trait; not used by the engine yet) |
@@ -57,13 +57,13 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/gemini.js | 779 | IN PROGRESS: space repair and failure words done (skygemini.rs); the socket, screen stream and turn loop left (need a web socket) |
 | app/gnome-portal.py | 888 | SKIP (not Windows) |
 | app/gnome.js | 477 | SKIP (not Windows) |
-| app/headless/approve.js | 124 | TO PORT |
-| app/headless/capture.js | 450 | TO PORT |
-| app/headless/cli.js | 514 | TO PORT |
-| app/headless/open.js | 144 | TO PORT |
-| app/headless/remote.js | 104 | TO PORT |
-| app/headless/runner.js | 246 | TO PORT |
-| app/headless/target.js | 160 | TO PORT |
+| app/headless/approve.js | 124 | SKIPPED (terminal-only version) |
+| app/headless/capture.js | 450 | SKIPPED (terminal-only version) |
+| app/headless/cli.js | 514 | SKIPPED (terminal-only version) |
+| app/headless/open.js | 144 | SKIPPED (terminal-only version) |
+| app/headless/remote.js | 104 | SKIPPED (terminal-only version) |
+| app/headless/runner.js | 246 | SKIPPED (terminal-only version) |
+| app/headless/target.js | 160 | SKIPPED (terminal-only version) |
 | app/helper.html | 29 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/helper.js | 38 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/hotkey.js | 170 | DONE (skyhotkey.rs, own tests; Mac parts left out; real Windows registration plugs in through a trait; not used by the engine yet) |
