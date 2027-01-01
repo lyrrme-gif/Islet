@@ -55,6 +55,11 @@ fn review_from(switches: &[String]) -> Review {
     if has("screen_ask_every") { Review::All } else if has("screen_ask_never") { Review::Never } else { Review::Matters }
 }
 
+// The mode the switches stand for, for other screen commands.
+pub fn review_of(switches: &[String]) -> Review {
+    review_from(switches)
+}
+
 pub fn set_review(switches: &[String]) {
     *REVIEW.lock().unwrap_or_else(|e| e.into_inner()) = review_from(switches);
 }

@@ -1,0 +1,17 @@
+/* A number of "show numbers": a black dot with a white ring, never in the way of the mouse. */
+.number-badge {
+  position: fixed; /* placed on the screen */
+  transform: translate(-50%, -50%); /* the given point is its middle */
+  min-width: 28px; /* round for one digit */
+  height: 28px; /* the size Rust leaves room for */
+  padding: 0 4px; /* a little room for two digits */
+  box-sizing: border-box; /* padding stays inside */
+  border-radius: 14px; /* soft round edge */
+  background: #000; /* island black */
+  border: 1px solid rgba(255, 255, 255, 0.7); /* visible on dark apps too */
+  color: #fff; /* the digits */
+  font: 600 13px/26px "Segoe UI", sans-serif; /* centred top to bottom */
+  text-align: center; /* centred left to right */
+  pointer-events: none; /* clicks pass through */
+  z-index: 50; /* above the island */
+}

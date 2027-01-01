@@ -185,6 +185,12 @@ pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String,
     }
     // Remember the app, so the tools that live in the page can reach it (enginepage.rs).
     crate::enginepage::set_app(&app);
+    // "show numbers" / "click 7": no model. Only with screen tasks on, and never while interpreting.
+    if !off_tools.iter().any(|name| name == "screen_task") && interpreter().is_none() {
+        if let Some(choice) = crate::skynumbersrun::command(&text) {
+            return run_numbers(app, choice, &off_tools);
+        }
+    }
     // A plain command: do it now, no model.
     if let Some(fast) = fast_command(&text, fast_path, interpreter().is_some()) {
         return Ok(run_fast(app, fast));
@@ -211,6 +217,25 @@ pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String,
         run_turn(&app, turn, (provider, model), spares, &off_tools, &memory);
     });
     // The page can already show "thinking" for this turn number.
+    Ok(turn)
+}
+
+// A numbers command, on its own thread. It holds "busy" so Stop works and nothing else runs at the same time.
+fn run_numbers(app: AppHandle, choice: crate::skynumbers::Choice, off_tools: &[String]) -> Result<u64, String> {
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return Err("Still answering the last question.".to_string());
+    }
+    CANCEL.store(false, Ordering::SeqCst); // nobody pressed stop yet
+    let turn = TURN.fetch_add(1, Ordering::SeqCst) + 1;
+    crate::skyglide::set_on(!off_tools.iter().any(|name| name == "screen_slow")); // the slower mouse setting
+    let review = crate::skyrun::review_of(off_tools); // "Ask before"
+    std::thread::spawn(move || {
+        let _guard = BusyGuard; // frees "busy" at the end
+        match crate::skynumbersrun::perform(&app, choice, review) {
+            Ok(text) => { let _ = app.emit("engine-done", json!({ "turn": turn, "text": text, "cancelled": false })); }
+            Err(message) => { let _ = app.emit("engine-error", json!({ "turn": turn, "message": message })); }
+        }
+    });
     Ok(turn)
 }
 
