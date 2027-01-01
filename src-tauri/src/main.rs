@@ -214,6 +214,8 @@ mod skyondevice; // the private model on this computer (ported from Opensky)
 mod skylocalvision; // the local model's rules (being ported from Opensky)
 #[allow(dead_code)] // wired to the engine when the port is complete
 mod skylocalservices; // which local server and model may be used (being ported)
+#[allow(dead_code)] // wired to the engine when the port is complete
+mod skytranscript; // checks on sound clips and transcripts (ported from Opensky)
 mod fastpath;
 // Summarize what the PC is playing.
 mod listen;
