@@ -164,6 +164,8 @@ mod skyrun; // the loop on the real screen (screen_task)
 mod skyopen; // "open" in a screen task
 mod skyanswer; // reads a spoken answer to a question (ported from Opensky)
 mod skyworkflows; // saved workflows (ported from Opensky)
+#[allow(dead_code)] // not used yet
+mod skyreplay; // replays a saved workflow (ported from Opensky)
 mod skysave; // replaces a file safely (ported from Opensky)
 mod skylearning; // learns a workflow from actions (ported from Opensky)
 mod skysound; // sound levels and WAV (ported from Opensky)
