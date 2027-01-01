@@ -48,7 +48,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/controls/windows.js | 445 | TO PORT |
 | app/controls/worker.js | 25 | TO PORT |
 | app/conversation.js | 46 | DONE (skyconversation.rs; its test with a live model is left out until the engine uses it) |
-| app/deepseek.js | 35 | IN PROGRESS: model list filter done (skymodels.rs); requests left (need chat-completions.js) |
+| app/deepseek.js | 35 | DONE (list filter in skymodels.rs; address, settings and refusals in skyservices.rs; the web call is the caller's; not used by the engine yet) |
 | app/diagnostics.js | 116 | TO PORT |
 | app/download.js | 150 | TO PORT |
 | app/examples.js | 85 | TO PORT |
@@ -88,8 +88,8 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/minicpm.js | 178 | TO PORT |
 | app/native.js | 606 | TO PORT |
 | app/on-device.js | 197 | TO PORT |
-| app/openai.js | 169 | IN PROGRESS: OpenAI translation and reply reading done (skyopenai.rs, own tests); the web call and the Google class left (need vercel.js, chat-stream.js, trouble.js) |
-| app/openrouter.js | 59 | IN PROGRESS: model list filter done (skymodels.rs); requests left (need chat-completions.js) |
+| app/openai.js | 169 | DONE (skyopenai.rs, Google class in skyservices.rs; the web call is the caller's; not used by the engine yet) |
+| app/openrouter.js | 59 | DONE (list filter in skymodels.rs; address, settings and refusals in skyservices.rs; the web call is the caller's; not used by the engine yet) |
 | app/options.js | 36 | DONE (skyoptions.rs, own test) |
 | app/overlay.html | 25 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/overlay.js | 95 | SCREEN (Islet has its own: check it for behaviour, then tick) |
@@ -118,11 +118,11 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/speech.js | 434 | DONE (skysound.rs: Room, wave, isLoud; skyspeech.rs: the Speech class, own tests. Left out: cancel signals and remembering the language (the caller does them), noTranscript (needs the bar), original tests that need the whole app; not used by the engine yet) |
 | app/tokens.css | 68 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/trouble.js | 343 | DONE (skytrouble.rs, own tests; translation left out; not used by the engine yet) |
-| app/trustedrouter.js | 36 | IN PROGRESS: model list filter done (skymodels.rs); requests left (need chat-completions.js) |
+| app/trustedrouter.js | 36 | DONE (list filter in skymodels.rs; address, settings and refusals in skyservices.rs; the web call is the caller's; not used by the engine yet) |
 | app/ui.css | 564 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/ui.js | 182 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/updates.js | 364 | TO PORT |
-| app/vercel.js | 77 | IN PROGRESS: model list filter done (skymodels.rs); requests left (need chat-completions.js) |
+| app/vercel.js | 77 | DONE (list filter in skymodels.rs; address, settings and refusals in skyservices.rs; the web call is the caller's; not used by the engine yet) |
 | app/visibility.js | 310 | TO PORT |
 | app/voiced.js | 48 | DONE (skyvoiced.rs, own test) |
 | app/wake.js | 149 | DONE (skywake.rs, own tests; tests of test/wake.test.js not copied) |
