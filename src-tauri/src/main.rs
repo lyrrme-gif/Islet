@@ -196,6 +196,10 @@ mod skyrealtime; // model instructions and live-connection words (ported from Op
 mod skycerts; // trusting this computer's certificates (ported from Opensky)
 mod skymemory; // keeping a program in memory (ported from Opensky)
 mod skyquestion; // the words of an approval question (ported from Opensky)
+mod skydiag; // "check my computer" (ported from Opensky)
+mod skywindowonly; // "one window only" (ported from Opensky)
+mod skyvisibility; // when the bar hides and comes back (ported from Opensky)
+mod skyshare; // which screen is looked at (ported from Opensky)
 mod fastpath;
 // Summarize what the PC is playing.
 mod listen;

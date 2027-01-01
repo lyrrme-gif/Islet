@@ -49,7 +49,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/controls/worker.js | 25 | TO PORT |
 | app/conversation.js | 46 | DONE (skyconversation.rs; its test with a live model is left out until the engine uses it) |
 | app/deepseek.js | 35 | DONE (list filter in skymodels.rs; address, settings and refusals in skyservices.rs; the web call is the caller's; not used by the engine yet) |
-| app/diagnostics.js | 116 | TO PORT |
+| app/diagnostics.js | 116 | DONE (skydiag.rs, own tests; the real tests plug in through a trait; not used by the engine yet) |
 | app/download.js | 150 | DONE (skydownload.rs, own test; tests of test/download.test.js not copied; not used by the engine yet) |
 | app/examples.js | 85 | DONE (skyexamples.rs; not shown by the program yet) |
 | app/gateway-url.js | 66 | DONE (skygateway.rs, own test) |
@@ -112,7 +112,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/setup.css | 667 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/setup.html | 34 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/setup.js | 1556 | SCREEN (Islet has its own: check it for behaviour, then tick) |
-| app/share.js | 213 | TO PORT |
+| app/share.js | 213 | DONE (skyshare.rs, own tests; X11 parts left out; not used by the engine yet) |
 | app/shortcuts.js | 82 | DONE (skyshortcuts.rs; Mac keys left out) |
 | app/sky.js | 178 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/speech.js | 434 | DONE (skysound.rs: Room, wave, isLoud; skyspeech.rs: the Speech class, own tests. Left out: cancel signals and remembering the language (the caller does them), noTranscript (needs the bar), original tests that need the whole app; not used by the engine yet) |
@@ -123,13 +123,13 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/ui.js | 182 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/updates.js | 364 | TO PORT |
 | app/vercel.js | 77 | DONE (list filter in skymodels.rs; address, settings and refusals in skyservices.rs; the web call is the caller's; not used by the engine yet) |
-| app/visibility.js | 310 | TO PORT |
+| app/visibility.js | 310 | DONE (skyvisibility.rs, own tests; Hyprland and Mac parts left out; always-on-top and page messages are Tauri's; the front-window timer is the caller's; not used by the engine yet) |
 | app/voiced.js | 48 | DONE (skyvoiced.rs, own test) |
 | app/wake.js | 149 | DONE (skywake.rs, own tests; tests of test/wake.test.js not copied) |
 | app/wave.js | 104 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/wayland.js | 130 | SKIP (not Windows) |
 | app/whisper.js | 273 | TO PORT |
-| app/window-only.js | 177 | TO PORT |
+| app/window-only.js | 177 | DONE (skywindowonly.rs, own tests; Mac parts left out; real window calls plug in through a trait; not used by the engine yet) |
 | app/windows-apps.js | 114 | DONE (skyapps.rs, own tests; the tests about command words belong to commands.js; not used by the engine yet) |
 | app/windows-capture.js | 51 | DONE (skycapture.rs, own tests; not used by the engine yet) |
 | app/windows-memory.js | 30 | DONE (skymemory.rs, own test; not used by the engine yet) |
