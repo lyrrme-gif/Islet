@@ -308,7 +308,7 @@ fn job(app: AppHandle, request: &str, provider: String, model: String) -> Result
     std::thread::sleep(Duration::from_millis(500)); // the island finishes closing before the first look
     let mut result = match quick_keys(request) {
         // Look once so the safety check knows the screen, then press through it.
-        Some(steps) => live.look(None).and_then(|_| live.act(&steps)).map(|done| Outcome::Answer(if done.said.is_empty() { "Done.".to_string() } else { done.said })),
+        Some(steps) => live.look(None).and_then(|_| live.act(&steps)).map(|_| Outcome::Answer("Done.".to_string())), // the step's note is for a model: not passed on
         None => crate::skyagent::run(&mut live, &rules, request, &mut history),
     };
     // A badly made pick by reference ends the task. If nothing was sent yet, start once more without references.

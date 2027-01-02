@@ -101,8 +101,9 @@ fn run<D: Desk>(choice: Choice, review: Review, screen: Rect, numbers: &mut Numb
                 return Err(STOPPED);
             }
             let mut check = |_: bool| if crate::engine::stopped() { Err(STOPPED) } else { Ok(()) };
-            let said = crate::skysend::step(guard, desk, &mut crate::skysend::RealInput, screen, &step, None, review, &mut check)?;
-            Ok(if said.is_empty() { "Done.".to_string() } else { said })
+            // What comes back is a note for a model ("inspect the new image"), so the person gets a plain word.
+            crate::skysend::step(guard, desk, &mut crate::skysend::RealInput, screen, &step, None, review, &mut check)?;
+            Ok("Clicked.".to_string())
         }
     }
 }
