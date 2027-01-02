@@ -224,16 +224,19 @@ pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String,
     Ok(turn)
 }
 
-// The steps of a workflow this version can run: open, type, press and wait. Anything that needs a control by name or
-// a place on the screen refuses the whole workflow, before anything is sent.
-fn plain_steps(lines: Vec<crate::skyworkflows::Line>) -> Result<Vec<serde_json::Value>, String> {
-    let plain = |action: &str| matches!(action, "open" | "type" | "press" | "wait" | "label");
-    if lines.iter().any(|l| l.condition.is_some() || !plain(l.step["action"].as_str().unwrap_or(""))) {
-        return Err("This workflow clicks or waits for something on screen. Islet cannot run that yet.".to_string());
+// May this version run the workflow? A click must name its control; scrolling and the other clicks need a place on the
+// screen, which a saved line does not have. One such line refuses the whole workflow, before anything is sent.
+fn runnable(lines: Vec<crate::skyworkflows::Line>) -> Result<Vec<crate::skyworkflows::Line>, String> {
+    let fine = |l: &crate::skyworkflows::Line| match l.step["action"].as_str().unwrap_or("") {
+        "open" | "type" | "press" | "wait" | "wait for" | "expect" | "label" => true,
+        "click" => l.step["text"].is_string(),
+        _ => false,
+    };
+    if !lines.iter().all(fine) {
+        return Err("This workflow has a step that needs a place on the screen. Islet cannot run that yet.".to_string());
     }
-    Ok(lines.into_iter().map(|l| l.step).filter(|s| s["action"] != "label").collect()) // labels only draw
+    Ok(lines)
 }
-
 // A workflow command, on its own thread, holding "busy" like any other turn.
 fn run_workflow(app: AppHandle, text: String, spoken: bool, off_tools: &[String]) -> Result<u64, String> {
     use tauri::Manager; // the data folder
@@ -252,7 +255,7 @@ fn run_workflow(app: AppHandle, text: String, spoken: bool, off_tools: &[String]
         let said = workflow_file(&directory, &text, spoken, false).and_then(|outcome| match outcome {
             Outcome::Listed(words) | Outcome::Changed(words) => Ok(words),
             Outcome::Run(_) if !may_act => Err("Turn on Settings > Brain > Screen tasks to run workflows.".to_string()),
-            Outcome::Run(lines) => crate::skyrun::play(&app, plain_steps(lines)?),
+            Outcome::Run(lines) => crate::skyrun::play(&app, runnable(lines)?),
         });
         match said {
             Ok(text) => { let _ = app.emit("engine-done", json!({ "turn": turn, "text": text, "cancelled": false })); }
@@ -565,10 +568,9 @@ mod tests {
 mod workflow_tests {
     // A workflow that needs something on screen is refused whole.
     #[test]
-    fn only_plain_workflows_run() {
+    fn steps_without_a_name_are_refused() {
         let read = |lines| crate::skyworkflows::compile(&lines, true).unwrap().lines;
-        let steps = super::plain_steps(read(serde_json::json!(["open notepad", "wait", "press ctrl+a"]))).unwrap();
-        assert_eq!(steps.len(), 3);
-        assert!(super::plain_steps(read(serde_json::json!(["open notepad", "click File"]))).is_err());
+        assert!(super::runnable(read(serde_json::json!(["open calculator", "wait for Seven", "click Seven"]))).is_ok());
+        assert!(super::runnable(read(serde_json::json!(["open calculator", "scroll down"]))).is_err());
     }
 }

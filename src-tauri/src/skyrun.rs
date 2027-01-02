@@ -3,6 +3,11 @@
 // Named controls (click_control) only when Settings > Engine > "Screen tasks: share button names" is On.
 // Not ported yet: labels.
 
+use std::cell::RefCell; // shared with the check below
+use std::rc::Rc; // same thread only
+use crate::skymap::Item; // a control on screen
+use crate::skyreplay::{Replay, World}; // replaying a saved workflow
+use crate::skyworkflows::Line; // one saved step
 use std::sync::atomic::{AtomicBool, Ordering}; // the Stop flag
 use std::sync::{Arc, Mutex}; // shared with the desk
 use std::time::{Duration, Instant}; // the time limit
@@ -137,6 +142,34 @@ struct Live<D: Desk> {
     provider: String,
     model: String,
     names: bool, // the person shares control names
+    held: Option<Rc<RefCell<Replay>>>, // a workflow's targets, checked again after an Allow card
+}
+
+// How a saved workflow reads the screen: fresh every time, nothing kept.
+struct Eyes {
+    screen: Rect,
+    started: Instant,
+}
+
+impl World for Eyes {
+    fn check(&mut self) -> Result<(), String> {
+        if crate::engine::stopped() { Err(STOPPED.to_string()) } else { Ok(()) }
+    }
+    fn now(&self) -> u64 {
+        self.started.elapsed().as_millis() as u64
+    }
+    fn wait(&mut self, ms: u64) {
+        std::thread::sleep(Duration::from_millis(ms));
+    }
+    fn map(&mut self) -> Vec<Item> {
+        crate::skycontrols::list(self.screen, true) // every control, so a name is never guessed
+    }
+    fn window(&mut self) -> Option<String> {
+        crate::skycontrols::in_front()
+    }
+    fn matches(&mut self, item: &Item) -> bool {
+        crate::skycontrols::matches(item)
+    }
 }
 
 impl<D: Desk> Hands for Live<D> {
@@ -240,7 +273,12 @@ impl<D: Desk> Hands for Live<D> {
                 }
             }
             let (stop, started) = (self.stop.clone(), self.started);
-            let mut check = move |_: bool| {
+            let (held, mut eyes) = (self.held.clone(), Eyes { screen: self.screen, started });
+            let mut check = move |asked: bool| {
+                // The person took a while over the card: the workflow's target must still be there.
+                if asked && held.as_ref().is_some_and(|replay| replay.borrow().recheck(&mut eyes).is_err()) {
+                    return Err("The workflow target changed.");
+                }
                 if crate::engine::stopped() || started.elapsed() > LIMIT {
                     stop.store(true, Ordering::Relaxed);
                     return Err(STOPPED);
@@ -284,7 +322,7 @@ fn note(line: &str) {
 }
 
 // The whole task, on this thread.
-fn job(app: AppHandle, request: &str, provider: String, model: String, saved: Option<Vec<Value>>) -> Result<String, String> {
+fn job(app: AppHandle, request: &str, provider: String, model: String, saved: Option<Vec<Line>>) -> Result<String, String> {
     let _automation = unsafe { crate::screencontrols::start() }.map_err(|_| "Windows could not read the screen.".to_string())?; // also true dots
     let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN) as f64, GetSystemMetrics(SM_CYSCREEN) as f64) };
     let screen = Rect { x: 0.0, y: 0.0, w, h };
@@ -296,7 +334,7 @@ fn job(app: AppHandle, request: &str, provider: String, model: String, saved: Op
         secret: Box::new(crate::skyreal::may_be_password),
     };
     let desk = RealControls::new(crate::skydesk::real(screen, stop.clone()), screen, host);
-    let mut live = Live { seen: None, touched: false, desk, guard: Guard::default(), screen, stop, started: Instant::now(), provider, model, names: NAMES.load(Ordering::Relaxed) };
+    let mut live = Live { seen: None, touched: false, desk, guard: Guard::default(), screen, stop, started: Instant::now(), provider, model, names: NAMES.load(Ordering::Relaxed), held: None };
     // The rules name the actions, so the extra one is added only when it exists.
     let wishes = WISHES.lock().map(|w| w.clone()).unwrap_or_default(); // from Settings
     let base = with_wishes(&format!("{RULES} {}", crate::skyrealtime::PACE), &wishes); // Opensky's advice on when to look again, then the person's
@@ -308,7 +346,7 @@ fn job(app: AppHandle, request: &str, provider: String, model: String, saved: Op
     std::thread::sleep(Duration::from_millis(500)); // the island finishes closing before the first look
     let mut result = match saved.map(Err).unwrap_or_else(|| Ok(quick_keys(request))) {
         // A saved workflow: its own steps, no model.
-        Err(list) => play_steps(&mut live, &list).map(Outcome::Answer),
+        Err(list) => play_lines(&mut live, &list).map(Outcome::Answer),
         // Look once so the safety check knows the screen, then press through it.
         Ok(Some(steps)) => live.look(None).and_then(|_| live.act(&steps)).map(|_| Outcome::Answer("Done.".to_string())), // the step's note is for a model: not passed on
         Ok(None) => crate::skyagent::run(&mut live, &rules, request, &mut history),
@@ -327,22 +365,21 @@ fn job(app: AppHandle, request: &str, provider: String, model: String, saved: Op
     }
 }
 
-// The steps of a saved workflow, one at a time: look, then send through the same safety check. Stops at the first
-// step that was not sent.
-fn play_steps(hands: &mut impl crate::skyagent::Hands, list: &[Value]) -> Result<String, String> {
-    for (number, step) in list.iter().enumerate() {
-        if crate::engine::stopped() {
-            return Err("Stopped.".to_string());
-        }
-        // A wait sends nothing, so it is done here: the check below would read it as a failed step.
-        if step["action"] == "wait" {
-            std::thread::sleep(Duration::from_secs(1));
-            continue;
-        }
-        hands.look(None)?; // the safety check must know the screen
-        let done = hands.act(&json!([step]))?;
+// A saved workflow, one line at a time: skyreplay finds the target, then the step goes through the same safety check
+// as any other. Stops at the first step that cannot be done.
+fn play_lines<D: Desk>(live: &mut Live<D>, lines: &[Line]) -> Result<String, String> {
+    let replay = Rc::new(RefCell::new(Replay::default()));
+    live.held = Some(replay.clone());
+    let mut eyes = Eyes { screen: live.screen, started: Instant::now() };
+    for (number, line) in lines.iter().enumerate() {
+        let stopped_here = |why: String| format!("The workflow stopped at step {}. {why}", number + 1);
+        // Waits and checks happen inside and give nothing to send.
+        let found = replay.borrow_mut().resolve(line, &mut eyes).map_err(stopped_here)?;
+        let Some(step) = found.filter(|step| step["action"] != "label") else { continue };
+        live.look(None)?; // the safety check must know the screen
+        let done = live.act(&json!([step]))?;
         if done.unsent {
-            return Err(format!("The workflow stopped at step {}. {}", number + 1, done.said));
+            return Err(stopped_here(done.said));
         }
         std::thread::sleep(Duration::from_millis(400)); // let the app react
     }
@@ -350,10 +387,9 @@ fn play_steps(hands: &mut impl crate::skyagent::Hands, list: &[Value]) -> Result
 }
 
 // Run a saved workflow on the screen. Blocks until it ends.
-pub fn play(app: &AppHandle, steps: Vec<Value>) -> Result<String, String> {
-    job(app.clone(), "", String::new(), String::new(), Some(steps))
+pub fn play(app: &AppHandle, lines: Vec<Line>) -> Result<String, String> {
+    job(app.clone(), "", String::new(), String::new(), Some(lines))
 }
-
 // What the engine tool calls. Its own thread, so a hung app cannot freeze the engine.
 pub fn task(app: &AppHandle, request: &str) -> Result<String, String> {
     if request.trim().is_empty() {
