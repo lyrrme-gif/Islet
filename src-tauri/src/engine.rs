@@ -173,7 +173,7 @@ pub(crate) fn next_spare(spares: &mut Vec<(String, String)>, used: &str, has_key
 
 // The page asks a question (the words the user said). "fast_path" = run plain commands without the model. Returns the turn number at once; what happens comes later as events.
 #[tauri::command]
-pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String, fast_path: bool, off_tools: Vec<String>, memory: Vec<String>, spares: Vec<(String, String)>, screen_instructions: String, spoken: Option<bool>) -> Result<u64, String> {
+pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String, fast_path: bool, off_tools: Vec<String>, memory: Vec<String>, spares: Vec<(String, String)>, screen_instructions: String, spoken: Option<bool>, editor: Option<u32>) -> Result<u64, String> {
     crate::skyrun::set_instructions(&screen_instructions); // what the person wrote in Settings, for screen tasks
     // Clean the question and refuse nonsense.
     let text = text.trim().to_string();
@@ -185,6 +185,19 @@ pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String,
     }
     // Remember the app, so the tools that live in the page can reach it (enginepage.rs).
     crate::enginepage::set_app(&app);
+    // "learn / review / cancel workflow", and the draft coming back from Chat.
+    {
+        use tauri::Manager; // the data folder
+        let directory = app.path().app_data_dir().map_err(|_| crate::skyworkflows::CANNOT_SAVE.to_string())?;
+        if let Some(words) = crate::skylearnrun::manage(&app, &directory, &text, editor, spoken.unwrap_or(false), BUSY.load(Ordering::SeqCst)) {
+            let turn = TURN.fetch_add(1, Ordering::SeqCst) + 1;
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(50)); // the page learns the turn number first
+                let _ = app.emit("engine-done", json!({ "turn": turn, "text": words, "cancelled": false }));
+            });
+            return Ok(turn);
+        }
+    }
     // "save / list / run / delete workflow": handled here, never sent to a model.
     if crate::skyworkflows::is_workflow(&text) {
         return run_workflow(app, text, spoken.unwrap_or(false), &off_tools);
@@ -197,6 +210,10 @@ pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String,
     }
     // A plain command: do it now, no model.
     if let Some(fast) = fast_command(&text, fast_path, interpreter().is_some()) {
+        // Opening an app skips the screen steps, so a running lesson is told here.
+        if let Some(crate::skycommands::Step::Open(name)) = crate::skycommands::local(&text, "auto") {
+            crate::skylearnrun::learned(&[json!({ "action": "open", "text": name })]);
+        }
         return Ok(run_fast(app, fast));
     }
     // Only one question at a time ("swap" sets it to true and tells us what it was before).

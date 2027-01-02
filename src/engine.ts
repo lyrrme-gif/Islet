@@ -63,7 +63,7 @@ export function onEngine(listener: (event: EngineEvent) => void): () => void {
 }
 
 // Ask a question with the provider and model chosen in Settings > Engine. Gives back the question's number; the answer comes as events. Fails (rejects) with a short text, for example when the last question is still being answered.
-export function askEngine(text: string, spoken = false): Promise<number> { // spoken: heard, not typed
+export function askEngine(text: string, spoken = false, editor: number | null = null): Promise<number> { // editor: the workflow draft it came from // spoken: heard, not typed
   // Make sure we will hear the answer.
   startListening();
   // The chosen provider, and the model name that goes with it.
@@ -100,7 +100,7 @@ export function askEngine(text: string, spoken = false): Promise<number> { // sp
   // Spare providers for when the chosen one is busy (Rust skips those without a key). None when the setting is off.
   const spares = off("engineSpare") ? [] : ["openrouter", "gemini", "openai", "claude", "groq"].map((id) => [id, String(getSetting("engineModel_" + id))]);
   // The remembered facts travel with the question (none when memory is off).
-  return invoke<number>("engine_ask", { text, provider, model, fastPath, offTools, memory: memoryLines(), spares, screenInstructions: String(getSetting("skyInstructions")), spoken }); // the last one: the person's own wishes for screen tasks
+  return invoke<number>("engine_ask", { text, provider, model, fastPath, offTools, memory: memoryLines(), spares, screenInstructions: String(getSetting("skyInstructions")), spoken, editor }); // the last one: the person's own wishes for screen tasks
 }
 
 // Stop the answer that is being written (what came so far stays).

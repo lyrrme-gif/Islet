@@ -103,6 +103,7 @@ fn run<D: Desk>(choice: Choice, review: Review, screen: Rect, numbers: &mut Numb
             let mut check = |_: bool| if crate::engine::stopped() { Err(STOPPED) } else { Ok(()) };
             // What comes back is a note for a model ("inspect the new image"), so the person gets a plain word.
             crate::skysend::step(guard, desk, &mut crate::skysend::RealInput, screen, &step, None, review, &mut check)?;
+            crate::skylearnrun::learned(std::slice::from_ref(&step)); // for a running lesson
             Ok("Clicked.".to_string())
         }
     }

@@ -2,10 +2,12 @@
 
 import type { Tab } from "./tabs"; // what a tab must have
 import { invoke } from "@tauri-apps/api/core"; // call Rust
+import { listen } from "@tauri-apps/api/event"; // messages from Rust
 import { askEngine, cancelEngine, onEngine } from "../engine"; // the same door the voice uses
 
 let log: HTMLElement; // the list of lines
 let input: HTMLInputElement; // the typing field
+let editor: number | null = null; // the workflow draft in the field (null = none)
 let answer: HTMLElement | null = null; // the answer line being written (null = none)
 
 let started = 0; // when the typed request was sent (0 = not timing)
@@ -39,7 +41,7 @@ async function send(): Promise<void> {
   add("me", text); // show it
   await invoke("focus_last_app").catch(() => {}); // give the app you were in the keyboard back, so "press 5" finds it
   await new Promise((done) => setTimeout(done, 250)); // let it take it
-  askEngine(text).catch((error) => { add("bad", String(error)); started = before; }); // for example: still busy, so the running one keeps its clock
+  askEngine(text, false, editor).catch((error) => { add("bad", String(error)); started = before; }); // for example: still busy, so the running one keeps its clock
 }
 
 // Build the page (once).
@@ -52,8 +54,18 @@ function build(): HTMLElement {
   input.addEventListener("keydown", (event) => {
     event.stopPropagation(); // the keys are for the field only
     if (event.key === "Enter") void send(); // Enter sends
+    if (event.key === "Escape" && editor !== null) { // throw the workflow draft away
+      input.value = "cancel workflow";
+      void send();
+    }
   });
   page.querySelector(".chat-stop")!.addEventListener("click", () => cancelEngine().catch(() => {})); // Stop ends the answer
+  // "review workflow" puts the save command here to be edited; a null number closes it.
+  listen<{ text: string; editor: number | null }>("workflow-draft", (event) => {
+    editor = event.payload.editor;
+    input.value = event.payload.text;
+    if (editor !== null) input.focus();
+  }).catch(() => {});
   // Everything the engine does, typed or spoken.
   onEngine((event) => {
     if (event.kind === "token") { // a piece of the answer

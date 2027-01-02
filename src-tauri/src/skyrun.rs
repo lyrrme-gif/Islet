@@ -300,6 +300,7 @@ impl<D: Desk> Hands for Live<D> {
             };
             sent = true;
             self.touched = true;
+            crate::skylearnrun::learned(std::slice::from_ref(step)); // a running lesson writes it down
             if !said.is_empty() {
                 words.push(said);
             }
