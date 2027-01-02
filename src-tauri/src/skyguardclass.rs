@@ -2054,6 +2054,7 @@ fn touched(before: &Hands, now: &Hands) -> bool {
 
 // The system calls focused_in needs. The engine will supply the real ones; tests supply fake ones.
 pub trait Desk {
+    fn follow(&mut self, _screen: Rect) {} // the work went to another monitor
     fn ask(&mut self) -> Option<Seen>;   // read the focus now
     fn warm(&mut self) -> Option<bool>;  // None: the reader was not starting. Some: it was, true once ready
     fn wait(&mut self, ms: u64);         // pause

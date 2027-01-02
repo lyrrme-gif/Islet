@@ -31,6 +31,9 @@ impl<R: FnMut(i32) -> i16, F: FnMut() -> Option<Raw>> RealDesk<R, F> {
 }
 
 impl<R: FnMut(i32) -> i16, F: FnMut() -> Option<Raw>> Desk for RealDesk<R, F> {
+    fn follow(&mut self, screen: Rect) {
+        self.screen = screen; // later looks use this monitor
+    }
     fn ask(&mut self) -> Option<Seen> {
         let hands = self.hands(); // counted before the read, so anything done during it shows later
         focused((self.read)(), Some(self.screen), None, hands)

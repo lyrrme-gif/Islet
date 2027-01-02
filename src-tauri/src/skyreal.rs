@@ -76,6 +76,11 @@ impl<D: Desk> RealControls<D> {
 
 // The keyboard and clock part is the desk's job.
 impl<D: Desk> Desk for RealControls<D> {
+    fn follow(&mut self, screen: Rect) {
+        self.screen = screen; // pictures and places are about this monitor now
+        self.bar = None; // the old card place means nothing here
+        self.desk.follow(screen);
+    }
     fn ask(&mut self) -> Option<Seen> {
         self.desk.ask()
     }

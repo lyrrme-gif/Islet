@@ -86,6 +86,12 @@ pub fn guard_answer(window: tauri::Window, id: u64, allow: bool) {
 // The last window in front that was not one of Islet's (for the Chat tab: typing there takes the keyboard away from it).
 static LAST_APP: AtomicIsize = AtomicIsize::new(0);
 
+// The last app in front that was not Islet, if one was seen.
+pub fn last_app() -> Option<HWND> {
+    let window = LAST_APP.load(Ordering::SeqCst);
+    (window != 0).then(|| HWND(window as _))
+}
+
 // main.rs calls this once: look a few times a second which other app is in front.
 pub fn watch_front() {
     std::thread::spawn(|| loop {

@@ -13,9 +13,9 @@ use std::sync::{Arc, Mutex}; // shared with the desk
 use std::time::{Duration, Instant}; // the time limit
 use base64::Engine as _; // picture to text
 use serde_json::{json, Value}; // steps and messages
+use tauri::Manager; // to find the island window
 use tauri::AppHandle; // to reach the Allow card
 use windows::Win32::Foundation::HWND; // a window
-use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN}; // screen size
 
 use crate::skyagent::{Acted, Hands, Outcome, Shot}; // the loop
 use crate::skyguard::Rect; // a place on the screen
@@ -44,7 +44,7 @@ pub fn set_one_window(on: bool) {
 fn inside_only(list: &[Value], window: Rect, screen: Rect) -> Result<(), &'static str> {
     crate::skywindowonly::scoped_batch(list)?;
     let inside = |step: &Value| {
-        let (x, y) = (step["x"].as_f64().unwrap_or(-1.0) * screen.w / 1000.0, step["y"].as_f64().unwrap_or(-1.0) * screen.h / 1000.0);
+        let (x, y) = (screen.x + step["x"].as_f64().unwrap_or(-1.0) * screen.w / 1000.0, screen.y + step["y"].as_f64().unwrap_or(-1.0) * screen.h / 1000.0);
         x >= window.x && y >= window.y && x < window.x + window.w && y < window.y + window.h
     };
     if list.iter().any(|step| step["action"] == "click" && !inside(step)) {
@@ -137,8 +137,7 @@ fn moved_on(seen: Option<&crate::skypatch::Picture>, now: &crate::skypatch::Pict
 
 // Has the screen's size changed since the task began? Then every place the model knows is wrong.
 fn resized(screen: Rect) -> bool {
-    let now = unsafe { (GetSystemMetrics(SM_CXSCREEN) as f64, GetSystemMetrics(SM_CYSCREEN) as f64) };
-    now != (screen.w, screen.h)
+    !crate::skyscreens::still_there(screen) // resized, moved or unplugged
 }
 const CHANGED: &str = "Paused - The target changed. Ask again."; // Opensky's words
 
@@ -157,7 +156,8 @@ struct Live<D: Desk> {
     touched: bool, // has any step been sent?
     desk: RealControls<D>,
     guard: Guard,
-    screen: Rect,
+    screen: Rect, // the monitor being worked on
+    home: Rect,   // the monitor Islet itself is on
     stop: Arc<AtomicBool>,
     started: Instant,
     provider: String,
@@ -201,6 +201,15 @@ impl<D: Desk> Hands for Live<D> {
 
     fn look(&mut self, part: Option<Region>) -> Result<Shot, String> {
         let failed = "The screen could not be looked at.";
+        // The app went to another monitor: look there from now on. Never between a picture and its close-up.
+        if part.is_none() && self.only.is_none() {
+            if let Some(now) = crate::skyscreens::work().filter(|now| !crate::skyscreens::same(*now, self.screen)) {
+                self.screen = now;
+                self.desk.follow(now);
+                self.guard.moved(); // words typed on the other screen are dropped
+                note("followed the work to another monitor");
+            }
+        }
         if resized(self.screen) {
             return Err(CHANGED.to_string());
         }
@@ -308,7 +317,7 @@ impl<D: Desk> Hands for Live<D> {
                 words.push(format!("\"{action}\" is not possible yet. The steps from there did not run."));
                 break;
             }
-            if on_island(step) {
+            if crate::skyscreens::same(self.screen, self.home) && on_island(step) {
                 words.push("That point is Islet itself. Nothing was sent there.".to_string());
                 break;
             }
@@ -373,17 +382,18 @@ fn note(line: &str) {
 // The whole task, on this thread.
 fn job(app: AppHandle, request: &str, provider: String, model: String, saved: Option<Vec<Line>>) -> Result<String, String> {
     let _automation = unsafe { crate::screencontrols::start() }.map_err(|_| "Windows could not read the screen.".to_string())?; // also true dots
-    let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN) as f64, GetSystemMetrics(SM_CYSCREEN) as f64) };
-    let screen = Rect { x: 0.0, y: 0.0, w, h };
+    let screen = crate::skyscreens::work().ok_or_else(|| "Windows could not read the screen.".to_string())?;
+    // The monitor Islet is on: its island and Allow card are there.
+    let home = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).and_then(|h| crate::skyscreens::of_window(HWND(h.0 as _))).unwrap_or(screen);
     let stop = Arc::new(AtomicBool::new(false));
     let live_app = app.clone(); // the card below takes the other one
     let host = Host {
         ask: Box::new(move |words, danger| crate::guard::ask(&app, words, danger)),
-        island: Box::new(|| Some(Rect { x: 300.0, y: 0.0, w: 400.0, h: 250.0 })), // where the Allow card sits
+        island: Box::new(move || Some(Rect { x: home.x + 300.0, y: home.y, w: 400.0, h: 250.0 })), // where the Allow card sits
         secret: Box::new(crate::skyreal::may_be_password),
     };
     let desk = RealControls::new(crate::skydesk::real(screen, stop.clone()), screen, host);
-    let mut live = Live { seen: None, touched: false, desk, guard: Guard::default(), screen, stop, started: Instant::now(), provider, model, names: NAMES.load(Ordering::Relaxed), held: None, only: None };
+    let mut live = Live { seen: None, touched: false, desk, guard: Guard::default(), screen, home, stop, started: Instant::now(), provider, model, names: NAMES.load(Ordering::Relaxed), held: None, only: None };
     // The rules name the actions, so the extra one is added only when it exists.
     let wishes = WISHES.lock().map(|w| w.clone()).unwrap_or_default(); // from Settings
     let base = with_wishes(&format!("{RULES} {}", crate::skyrealtime::PACE), &wishes); // Opensky's advice on when to look again, then the person's
