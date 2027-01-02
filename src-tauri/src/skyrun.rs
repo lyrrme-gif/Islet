@@ -334,6 +334,11 @@ fn play_steps(hands: &mut impl crate::skyagent::Hands, list: &[Value]) -> Result
         if crate::engine::stopped() {
             return Err("Stopped.".to_string());
         }
+        // A wait sends nothing, so it is done here: the check below would read it as a failed step.
+        if step["action"] == "wait" {
+            std::thread::sleep(Duration::from_secs(1));
+            continue;
+        }
         hands.look(None)?; // the safety check must know the screen
         let done = hands.act(&json!([step]))?;
         if done.unsent {
