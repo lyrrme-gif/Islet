@@ -399,14 +399,14 @@ fn job(app: AppHandle, request: &str, provider: String, model: String, saved: Op
         // Look once so the safety check knows the screen, then press through it.
         Ok(Some(steps)) => live.look(None).and_then(|_| live.act(&steps)).map(|_| Outcome::Answer("Done.".to_string())), // the step's note is for a model: not passed on
         Ok(None) => match pin(&mut live) {
-            Ok(extra) => crate::skyagent::run(&mut live, &format!("{rules}{extra}"), request, &mut history),
+            Ok(extra) => crate::skyagent::run(&mut live, &format!("{rules}{extra}"), request, &wishes, &mut history),
             Err(why) => Err(why),
         },
     };
     // A badly made pick by reference ends the task. If nothing was sent yet, start once more without references.
     if live.names && !live.touched && matches!(&result, Err(why) if why == "Unsupported action") {
         live.names = false; // the model is not offered click_control at all
-        result = crate::skyagent::run(&mut live, &base, request, &mut history);
+        result = crate::skyagent::run(&mut live, &base, request, &wishes, &mut history);
     }
     let _ = live_app.emit("screen-task", false); // over, however it ended
     if let Ok(mut kept) = HISTORY.lock() { *kept = history } // keep it for the next request

@@ -16,7 +16,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/browser/control.js | 420 | DONE (copied script, not run yet) |
 | app/browser/index.js | 457 | IN PROGRESS: rules, window, safety blocks, picture, time limit and stop done (skybrowser*.rs), never run; left: notice the person clicking or typing in the window during the question |
 | app/certificates.js | 45 | DONE (skycerts.rs, own tests + one live web check; its test that makes certificates needs openssl and the download / connections files; not used by the engine yet) |
-| app/chat-completions.js | 409 | IN PROGRESS: loop in skyagent.rs / skyloop.rs, request and failure words in skychat.rs; left: spoken audio, dialogue, streaming in the loop, wiring the shortcuts |
+| app/chat-completions.js | 409 | PORTED: loop with dialogue, preferences and text-steps hint (skyagent.rs, skyloop.rs, skychat.rs); spoken audio, streaming and shortcuts are connect work |
 | app/chat-stream.js | 379 | DONE (skystream.rs, own tests; the web connection and Stop are the caller's; tests of test/chat-stream.test.js not copied; not used by the engine yet) |
 | app/coach.html | 23 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/coach.js | 54 | SCREEN (Islet has its own: check it for behaviour, then tick) |

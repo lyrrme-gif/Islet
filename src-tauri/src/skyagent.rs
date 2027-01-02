@@ -2,6 +2,7 @@
 // Ported from ask() in Opensky's app/chat-completions.js (MIT). Spoken audio is left out.
 #![allow(dead_code)] // the engine does not use it yet
 
+use crate::skychat::{desktop_as_text, AS_TEXT_HINT}; // steps written as text
 use crate::skyconversation::conversation; // talk-only follow-ups
 use crate::skyloop::{self, BadCalls, INTERRUPTED, UNSURE}; // the loop's rules
 use crate::skyplan::{LONG_PAUSE, MAX_ROUNDS, MAX_STEPS}; // plan limits
@@ -43,10 +44,10 @@ pub enum Outcome {
 }
 
 // Run one request. `history` holds earlier requests and answers.
-pub fn run(hands: &mut impl Hands, system: &str, request: &str, history: &mut Vec<Value>) -> Result<Outcome, String> {
+pub fn run(hands: &mut impl Hands, system: &str, request: &str, preferences: &str, history: &mut Vec<Value>) -> Result<Outcome, String> {
     // A follow-up about what was just said needs no look at the screen.
     let cut_off = history.last().is_some_and(|m| m["content"] == INTERRUPTED); // the last request was broken off
-    if let Some(messages) = conversation(request, history, "").filter(|_| !cut_off) {
+    if let Some(messages) = conversation(request, history, preferences).filter(|_| !cut_off) {
         let message = hands.talk(&messages)?;
         if hands.stopped() { return Ok(Outcome::Stopped) }
         let answer = message["content"].as_str().unwrap_or("").trim();
@@ -100,7 +101,11 @@ pub fn run(hands: &mut impl Hands, system: &str, request: &str, history: &mut Ve
                 let answer = message["content"].as_str().unwrap_or("").trim();
                 if !answer.is_empty() {
                     skyloop::remember(history, request, answer);
-                    return Ok(Outcome::Answer(answer.to_string()));
+                    let mut answer = answer.to_string();
+                    if desktop_as_text(&answer) {
+                        answer = format!("{answer}\n\n{AS_TEXT_HINT}"); // the steps did not run: say why
+                    }
+                    return Ok(Outcome::Answer(answer));
                 }
                 if acted && retry {
                     skyloop::remember(history, request, UNSURE);
@@ -219,7 +224,7 @@ mod tests {
 
     fn start(replies: Vec<Value>) -> (Result<Outcome, String>, Fake) {
         let mut fake = Fake { replies, acts: 0, looks: 0 };
-        let outcome = run(&mut fake, "rules", "open it", &mut Vec::new());
+        let outcome = run(&mut fake, "rules", "open it", "", &mut Vec::new());
         (outcome, fake)
     }
 
@@ -227,7 +232,7 @@ mod tests {
     fn a_follow_up_needs_no_picture() {
         let mut fake = Fake { replies: vec![json!({ "content": "You asked to open it." })], acts: 0, looks: 0 };
         let mut history = vec![json!({ "role": "user", "content": "open it" }), json!({ "role": "assistant", "content": "Done" })];
-        let outcome = run(&mut fake, "rules", "What did I just ask?", &mut history);
+        let outcome = run(&mut fake, "rules", "What did I just ask?", "", &mut history);
         assert_eq!(outcome, Ok(Outcome::Answer("You asked to open it.".into())));
         assert_eq!(fake.looks, 0);
     }
