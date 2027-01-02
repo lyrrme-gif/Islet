@@ -150,6 +150,7 @@ mod skyfocus; // which box gets the keys (ported from Opensky)
 mod skyhands; // counts clicks and key presses (ported from Opensky)
 mod skytakeover; // notices the person taking over (ported from Opensky)
 mod skylocalsend; // sends a request to the local model (ported from Opensky)
+mod skystatus; // status words and opened-app check (ported from Opensky)
 mod skydesk; // the real system calls for the safety check
 mod skycontrols; // look-only calls for the safety check (being ported)
 mod skyframes; // pictures of the screen for the safety check
