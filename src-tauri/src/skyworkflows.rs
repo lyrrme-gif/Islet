@@ -276,9 +276,23 @@ pub fn workflow_file(directory: &std::path::Path, text: &str, voice: bool, draft
     };
     let outcome = workflow(text, voice, draft, &mut saved)?; // do what was asked
     if matches!(outcome, Outcome::Changed(_)) { // only a save or delete changes the file
+        std::fs::create_dir_all(directory).map_err(|_| CANNOT_SAVE)?; // the folder is not there on a new PC
         crate::skysave::save_file(&file, Value::Object(saved).to_string().as_bytes()).map_err(|_| CANNOT_SAVE)?; // safe replace
     }
     Ok(outcome) // what to show or run
+}
+
+#[cfg(test)]
+mod folder_tests {
+    // The first save makes the data folder.
+    #[test]
+    fn saves_into_a_missing_folder() {
+        let base = std::env::temp_dir().join(format!("islet-wf-{}", std::process::id()));
+        let directory = base.join("new");
+        super::workflow_file(&directory, r#"save workflow go ["press ctrl+f"]"#, false, false).unwrap();
+        assert!(directory.join("workflows.json").exists());
+        let _ = std::fs::remove_dir_all(base);
+    }
 }
 
 #[cfg(test)]
