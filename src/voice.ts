@@ -204,7 +204,7 @@ async function onUp(): Promise<void> {
       if (getSetting("voiceShowHeard") !== "off" && !showVoiceWords(words, true)) showSubtitle("\u201C" + words.trim() + "\u201D", true);
       // Free the voice before asking, so a new press during a long answer works.
       phase = "idle";
-      await askEngine(words);
+      await askEngine(words, true); // heard
     }
   } catch (error) {
     // Any failure (no key, no internet, a refused question) becomes a subtitle.

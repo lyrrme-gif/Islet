@@ -173,7 +173,7 @@ pub(crate) fn next_spare(spares: &mut Vec<(String, String)>, used: &str, has_key
 
 // The page asks a question (the words the user said). "fast_path" = run plain commands without the model. Returns the turn number at once; what happens comes later as events.
 #[tauri::command]
-pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String, fast_path: bool, off_tools: Vec<String>, memory: Vec<String>, spares: Vec<(String, String)>, screen_instructions: String) -> Result<u64, String> {
+pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String, fast_path: bool, off_tools: Vec<String>, memory: Vec<String>, spares: Vec<(String, String)>, screen_instructions: String, spoken: Option<bool>) -> Result<u64, String> {
     crate::skyrun::set_instructions(&screen_instructions); // what the person wrote in Settings, for screen tasks
     // Clean the question and refuse nonsense.
     let text = text.trim().to_string();
@@ -185,6 +185,10 @@ pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String,
     }
     // Remember the app, so the tools that live in the page can reach it (enginepage.rs).
     crate::enginepage::set_app(&app);
+    // "save / list / run / delete workflow": handled here, never sent to a model.
+    if crate::skyworkflows::is_workflow(&text) {
+        return run_workflow(app, text, spoken.unwrap_or(false), &off_tools);
+    }
     // "show numbers" / "click 7": no model. Only with screen tasks on, and never while interpreting.
     if !off_tools.iter().any(|name| name == "screen_task") && interpreter().is_none() {
         if let Some(choice) = crate::skynumbersrun::command(&text) {
@@ -217,6 +221,44 @@ pub fn engine_ask(app: AppHandle, text: String, provider: String, model: String,
         run_turn(&app, turn, (provider, model), spares, &off_tools, &memory);
     });
     // The page can already show "thinking" for this turn number.
+    Ok(turn)
+}
+
+// The steps of a workflow this version can run: open, type, press and wait. Anything that needs a control by name or
+// a place on the screen refuses the whole workflow, before anything is sent.
+fn plain_steps(lines: Vec<crate::skyworkflows::Line>) -> Result<Vec<serde_json::Value>, String> {
+    let plain = |action: &str| matches!(action, "open" | "type" | "press" | "wait" | "label");
+    if lines.iter().any(|l| l.condition.is_some() || !plain(l.step["action"].as_str().unwrap_or(""))) {
+        return Err("This workflow clicks or waits for something on screen. Islet cannot run that yet.".to_string());
+    }
+    Ok(lines.into_iter().map(|l| l.step).filter(|s| s["action"] != "label").collect()) // labels only draw
+}
+
+// A workflow command, on its own thread, holding "busy" like any other turn.
+fn run_workflow(app: AppHandle, text: String, spoken: bool, off_tools: &[String]) -> Result<u64, String> {
+    use tauri::Manager; // the data folder
+    let directory = app.path().app_data_dir().map_err(|_| crate::skyworkflows::CANNOT_SAVE.to_string())?;
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return Err("Still answering the last question.".to_string());
+    }
+    CANCEL.store(false, Ordering::SeqCst); // nobody pressed stop yet
+    let turn = TURN.fetch_add(1, Ordering::SeqCst) + 1;
+    let may_act = !off_tools.iter().any(|name| name == "screen_task") && interpreter().is_none();
+    crate::skyglide::set_on(!off_tools.iter().any(|name| name == "screen_slow"));
+    crate::skyrun::set_review(off_tools); // "Ask before"
+    std::thread::spawn(move || {
+        let _guard = BusyGuard;
+        use crate::skyworkflows::{workflow_file, Outcome};
+        let said = workflow_file(&directory, &text, spoken, false).and_then(|outcome| match outcome {
+            Outcome::Listed(words) | Outcome::Changed(words) => Ok(words),
+            Outcome::Run(_) if !may_act => Err("Turn on Settings > Brain > Screen tasks to run workflows.".to_string()),
+            Outcome::Run(lines) => crate::skyrun::play(&app, plain_steps(lines)?),
+        });
+        match said {
+            Ok(text) => { let _ = app.emit("engine-done", json!({ "turn": turn, "text": text, "cancelled": false })); }
+            Err(message) => { let _ = app.emit("engine-error", json!({ "turn": turn, "message": message })); }
+        }
+    });
     Ok(turn)
 }
 
@@ -517,5 +559,16 @@ mod tests {
         let prompt = system_prompt();
         assert!(prompt.contains("Now: "));
         assert!(prompt.ends_with("(local time)."));
+    }
+}
+#[cfg(test)]
+mod workflow_tests {
+    // A workflow that needs something on screen is refused whole.
+    #[test]
+    fn only_plain_workflows_run() {
+        let read = |lines| crate::skyworkflows::compile(&lines, true).unwrap().lines;
+        let steps = super::plain_steps(read(serde_json::json!(["open notepad", "wait", "press ctrl+a"]))).unwrap();
+        assert_eq!(steps.len(), 3);
+        assert!(super::plain_steps(read(serde_json::json!(["open notepad", "click File"]))).is_err());
     }
 }

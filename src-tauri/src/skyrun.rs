@@ -284,7 +284,7 @@ fn note(line: &str) {
 }
 
 // The whole task, on this thread.
-fn job(app: AppHandle, request: &str, provider: String, model: String) -> Result<String, String> {
+fn job(app: AppHandle, request: &str, provider: String, model: String, saved: Option<Vec<Value>>) -> Result<String, String> {
     let _automation = unsafe { crate::screencontrols::start() }.map_err(|_| "Windows could not read the screen.".to_string())?; // also true dots
     let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN) as f64, GetSystemMetrics(SM_CYSCREEN) as f64) };
     let screen = Rect { x: 0.0, y: 0.0, w, h };
@@ -306,10 +306,12 @@ fn job(app: AppHandle, request: &str, provider: String, model: String) -> Result
     use tauri::Emitter; // to tell the page
     let _ = live_app.emit("screen-task", true); // the task starts
     std::thread::sleep(Duration::from_millis(500)); // the island finishes closing before the first look
-    let mut result = match quick_keys(request) {
+    let mut result = match saved.map(Err).unwrap_or_else(|| Ok(quick_keys(request))) {
+        // A saved workflow: its own steps, no model.
+        Err(list) => play_steps(&mut live, &list).map(Outcome::Answer),
         // Look once so the safety check knows the screen, then press through it.
-        Some(steps) => live.look(None).and_then(|_| live.act(&steps)).map(|_| Outcome::Answer("Done.".to_string())), // the step's note is for a model: not passed on
-        None => crate::skyagent::run(&mut live, &rules, request, &mut history),
+        Ok(Some(steps)) => live.look(None).and_then(|_| live.act(&steps)).map(|_| Outcome::Answer("Done.".to_string())), // the step's note is for a model: not passed on
+        Ok(None) => crate::skyagent::run(&mut live, &rules, request, &mut history),
     };
     // A badly made pick by reference ends the task. If nothing was sent yet, start once more without references.
     if live.names && !live.touched && matches!(&result, Err(why) if why == "Unsupported action") {
@@ -325,6 +327,28 @@ fn job(app: AppHandle, request: &str, provider: String, model: String) -> Result
     }
 }
 
+// The steps of a saved workflow, one at a time: look, then send through the same safety check. Stops at the first
+// step that was not sent.
+fn play_steps(hands: &mut impl crate::skyagent::Hands, list: &[Value]) -> Result<String, String> {
+    for (number, step) in list.iter().enumerate() {
+        if crate::engine::stopped() {
+            return Err("Stopped.".to_string());
+        }
+        hands.look(None)?; // the safety check must know the screen
+        let done = hands.act(&json!([step]))?;
+        if done.unsent {
+            return Err(format!("The workflow stopped at step {}. {}", number + 1, done.said));
+        }
+        std::thread::sleep(Duration::from_millis(400)); // let the app react
+    }
+    Ok("Done.".to_string())
+}
+
+// Run a saved workflow on the screen. Blocks until it ends.
+pub fn play(app: &AppHandle, steps: Vec<Value>) -> Result<String, String> {
+    job(app.clone(), "", String::new(), String::new(), Some(steps))
+}
+
 // What the engine tool calls. Its own thread, so a hung app cannot freeze the engine.
 pub fn task(app: &AppHandle, request: &str) -> Result<String, String> {
     if request.trim().is_empty() {
@@ -334,7 +358,7 @@ pub fn task(app: &AppHandle, request: &str) -> Result<String, String> {
     let (send, receive) = std::sync::mpsc::channel();
     let (app, request) = (app.clone(), json!(request).as_str().unwrap_or_default().to_string());
     std::thread::spawn(move || {
-        let _ = send.send(job(app, &request, provider, model));
+        let _ = send.send(job(app, &request, provider, model, None));
     });
     receive.recv_timeout(LIMIT + Duration::from_secs(60)).unwrap_or_else(|_| Err("The screen task did not finish in time.".to_string()))
 }
