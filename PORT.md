@@ -44,7 +44,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/controls/review.js | 518 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/controls/wave-view.js | 8 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/controls/window-mac.js | 139 | SKIP (not Windows) |
-| app/controls/windows-helper.cs | 437 | PARTLY PORTED |
+| app/controls/windows-helper.cs | 437 | PORTED: walk (screencontrols.rs), focus (skyfocus.rs), press (skypress.rs), spot read replaced by reading the window there (skycontrols::list_at); helper process loop not needed |
 | app/controls/windows.js | 445 | DONE (border rule; helper replaced by skycontrols.rs) |
 | app/controls/worker.js | 25 | NOT NEEDED (Mac only) |
 | app/conversation.js | 46 | DONE (skyconversation.rs; its test with a live model is left out until the engine uses it) |
@@ -69,7 +69,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/hotkey.js | 170 | DONE (skyhotkey.rs, own tests; Mac parts left out; real Windows registration plugs in through a trait; not used by the engine yet) |
 | app/i18n.js | 3354 | DONE (skyi18n.rs + skyi18n_words.json; page translating left out, not connected) |
 | app/idle.js | 38 | SKIP (X11 only, not Windows: header read) |
-| app/input-guard.js | 380 | PARTLY PORTED |
+| app/input-guard.js | 380 | PORTED: counting (skyhands.rs), click (skyinput.rs), typing (screentype.rs), pointer and key release (skytakeover.rs, not connected); Mac parts skipped |
 | app/input-method.js | 60 | LEFT OUT (Linux only: xdotool, Fcitx, IBus) |
 | app/label-worker.js | 140 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/label.css | 163 | SCREEN (Islet has its own: check it for behaviour, then tick) |

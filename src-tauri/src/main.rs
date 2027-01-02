@@ -148,6 +148,7 @@ mod screentype; // types into a field of the window in front (engine tool screen
 mod screencontrols; // reads the names of the buttons of the window in front (engine tool screen_controls)
 mod skyfocus; // which box gets the keys (ported from Opensky)
 mod skyhands; // counts clicks and key presses (ported from Opensky)
+mod skytakeover; // notices the person taking over (ported from Opensky)
 mod skydesk; // the real system calls for the safety check
 mod skycontrols; // look-only calls for the safety check (being ported)
 mod skyframes; // pictures of the screen for the safety check
