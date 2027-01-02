@@ -80,7 +80,7 @@ Order: how it understands a request (commands, complete, conversation, its instr
 | app/local-vision.js | 683 | PORTED: rules (skylocalvision.rs), loop (skylocalask.rs), sending (skylocalsend.rs), speech parts (skylisten.rs, skytranscribe.rs); not connected |
 | app/login.js | 217 | DONE (skylogin.rs, own test; Linux and Mac parts left out; registry writing not tried; not used by the engine yet) |
 | app/mac-keys.js | 97 | SKIP (not Windows) |
-| app/main.js | 4887 | IN PROGRESS: run loop, guard hookup, open, workflows, numbers, learning done in other sky* files; status words + opened-app check (skystatus.rs); left: check follow screen, spoken approval, computerCommand, runBrowser, execute leftovers |
+| app/main.js | 4887 | IN PROGRESS: run loop and execute() compared; left in execute: copy_region, record, label / box / line drawing, clicks in windows behind |
 | app/menu-preload.js | 10 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/menu.css | 82 | SCREEN (Islet has its own: check it for behaviour, then tick) |
 | app/menu.html | 18 | SCREEN (Islet has its own: check it for behaviour, then tick) |

@@ -308,6 +308,25 @@ impl<D: Desk> Hands for Live<D> {
                 step
             };
             note(&format!("step {step}")); // what the model asked for
+            // A click or scroll may come without a place: Opensky then uses the pointer or the window.
+            let placed;
+            let step = if matches!(step["action"].as_str(), Some("click" | "double_click" | "right_click" | "scroll")) && step["x"].is_null() {
+                let scroll = step["action"] == "scroll";
+                let mut dot = windows::Win32::Foundation::POINT::default();
+                let _ = unsafe { windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut dot) };
+                let window = crate::skyoneview::place(unsafe { crate::screenpress::front() }.0);
+                let Some((x, y)) = crate::skyscreens::aim(scroll, (dot.x as f64, dot.y as f64), crate::skyscreens::bare((dot.x, dot.y)), window, self.screen) else {
+                    words.push("The pointer is not on the shared screen. Nothing was sent.".to_string());
+                    break;
+                };
+                let mut filled = step.clone();
+                filled["x"] = x.into();
+                filled["y"] = y.into();
+                placed = filled;
+                &placed
+            } else {
+                step
+            };
             let action = step["action"].as_str().unwrap_or("");
             if action == "wait" {
                 std::thread::sleep(Duration::from_secs(1));
@@ -360,6 +379,12 @@ impl<D: Desk> Hands for Live<D> {
             crate::skylearnrun::learned(std::slice::from_ref(step)); // a running lesson writes it down
             if !said.is_empty() {
                 words.push(said);
+            }
+            if self.only.is_none() && i + 1 < list.len() && matches!(step["action"].as_str(), Some("open" | "press" | "click" | "double_click" | "right_click"))
+                && crate::skyscreens::work().is_some_and(|now| !crate::skyscreens::same(now, self.screen))
+            {
+                words.push("The window is on another display now, and the next image shows that display. Remaining actions were skipped.".to_string());
+                break;
             }
         }
         note(&format!("answer (sent: {sent}) {}", words.join(" "))); // what the model is told
