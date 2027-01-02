@@ -1,6 +1,7 @@
 // The private browser window for skybrowser.rs, built on WebView2.
 // NOT run yet.
 
+use crate::skybrowser_picture::{looks_same, take, Shot}; // the picture for the question
 use std::sync::mpsc; // hands the answer back from the window's thread
 use std::time::Duration; // how long to wait
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder}; // making a window
@@ -166,26 +167,49 @@ pub fn call(window: &WebviewWindow, handle: &str, function: &str, values: &[Valu
 }
 
 // Runs one step: find, wait until steady, ask the person, check again, then act once.
-// `approve` gets the control's place and role and returns true only for a yes.
-// Left from Opensky: the picture in the card and comparing it after the answer.
-pub fn perform(window: &WebviewWindow, origin: &str, action: &str, name: &str, text: Option<&str>, scope: Option<&str>, approve: impl FnOnce(&Value) -> bool) -> Result<(), String> {
+// `job` holds the 30 second limit and the stop switch. `approve` gets the control's place and role,
+// plus a small picture for a click, and returns true only for a yes.
+// Left from Opensky: noticing the person's own clicks and keys inside this window while asking.
+pub fn perform(window: &WebviewWindow, job: &crate::skybrowser_gate::Job<'_>, origin: &str, action: &str, name: &str, text: Option<&str>, scope: Option<&str>, approve: impl FnOnce(&Value, Option<&Shot>) -> bool) -> Result<(), String> {
     let named = |value: &str| !value.trim().is_empty() && value.chars().count() <= 200 && !value.chars().any(char::is_control);
     if !crate::skybrowser::step_allowed(action, name, text, scope, named) {
         return Err("refused".to_string());
     }
+    let started = window.url().map_err(|_| "changed")?; // the page the person will be asked about
+    // Still the same visible page, not stopped and not out of time?
+    let checkpoint = || -> Result<(), String> {
+        job.check("changed")?;
+        let same = window.url().is_ok_and(|now| now == started) && crate::skybrowser::same_origin(started.as_str(), origin);
+        let seen = window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(true);
+        if same && seen { Ok(()) } else { Err("changed".to_string()) }
+    };
+    checkpoint()?;
     let choice = if action == "select" { text } else { None }; // typed words stay here until approved
     let handle = find(window, action, name, origin, scope, choice)?;
     let result = (|| {
         let info = call(window, &handle, "function () { return this.ready(); }", &[])?;
+        checkpoint()?;
         if info.is_null() {
             return Err("ambiguous".to_string());
         }
-        if !approve(&info) {
+        // Only a click shows a picture.
+        let shot = if action == "click" { Some(picture_of(window, &info)?) } else { None };
+        if call(window, &handle, "function () { return this.current(); }", &[])? != true {
+            return Err("changed".to_string());
+        }
+        checkpoint()?;
+        let yes = approve(&info, shot.as_ref());
+        job.check("changed")?; // stopped or too late while asking
+        if !yes {
             return Err("cancelled".to_string());
         }
-        if call(window, &handle, "function () { return this.current(); }", &[])? != true {
-            return Err("changed".to_string()); // not what the person saw
+        checkpoint()?;
+        if let Some(old) = &shot {
+            if !looks_same(old, &picture_of(window, &info)?) {
+                return Err("changed".to_string()); // not what the person saw
+            }
         }
+        checkpoint()?; // the last look before acting
         let until = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|_| "changed")?.as_millis() as u64 + 500; // act within half a second
         match call(window, &handle, "function (words, until) { return this.commit(words, until); }", &[json!(text), json!(until)]) {
             Ok(Value::Bool(true)) => Ok(()),
@@ -196,6 +220,14 @@ pub fn perform(window: &WebviewWindow, origin: &str, action: &str, name: &str, t
     let _ = call(window, &handle, "function () { this.release(); }", &[]); // always tidy up
     result
 }
+
+// The small picture around the control that `ready` described.
+fn picture_of(window: &WebviewWindow, info: &Value) -> Result<Shot, String> {
+    let number = |key: &str| info[key].as_f64().ok_or_else(|| "changed".to_string());
+    let control = (number("x")?, number("y")?, number("width")?, number("height")?);
+    take(window, control, (number("viewportWidth")?, number("viewportHeight")?))
+}
+
 // ---- Extra content rules: added to the site's own page headers, as Opensky does. ----
 
 // No embedded pages, background workers or plug-ins; forms and live connections stay on the site.
