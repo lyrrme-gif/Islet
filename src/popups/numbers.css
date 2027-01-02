@@ -13,5 +13,5 @@
   font: 600 13px/26px "Segoe UI", sans-serif; /* centred top to bottom */
   text-align: center; /* centred left to right */
   pointer-events: none; /* clicks pass through */
-  z-index: 50; /* above the island */
+  z-index: 0; /* under the open island and the captions */
 }
