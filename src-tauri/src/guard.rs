@@ -92,7 +92,8 @@ pub fn watch_front() {
         let window = unsafe { GetForegroundWindow() }; // in front now
         let mut owner = 0u32;
         unsafe { GetWindowThreadProcessId(window, Some(&mut owner)) }; // whose it is
-        if !window.is_invalid() && owner != std::process::id() {
+        // The taskbar and the tray's overflow are only passed through: never "your last app".
+        if crate::skycontrols::in_front().is_some() && owner != std::process::id() {
             LAST_APP.store(window.0 as isize, Ordering::SeqCst); // remember it
         }
         std::thread::sleep(Duration::from_millis(300));

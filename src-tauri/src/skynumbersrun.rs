@@ -78,6 +78,12 @@ fn serve(app: AppHandle, jobs: std::sync::mpsc::Receiver<Job>) {
         // The open island would cover the app: closed while we look or press.
         let _ = app.emit("screen-task", true);
         std::thread::sleep(Duration::from_millis(500)); // time to close
+        // If the keyboard is still on Islet or the taskbar, give it back to the app now that the island is closed.
+        let own = std::env::current_exe().ok().and_then(|path| path.file_name().map(|name| name.to_string_lossy().into_owned()));
+        if crate::skycontrols::in_front().is_none() || crate::skycontrols::front_app() == own {
+            crate::guard::focus_last_app();
+            std::thread::sleep(Duration::from_millis(200)); // let it take it
+        }
         let said = run(choice, review, screen, &mut numbers, &mut guard, &mut desk, &mut page);
         let _ = app.emit("screen-task", false);
         let _ = answer.send(said.map_err(str::to_string));
@@ -87,6 +93,8 @@ fn serve(app: AppHandle, jobs: std::sync::mpsc::Receiver<Job>) {
 // One command, and the click it may lead to.
 fn run<D: Desk>(choice: Choice, review: Review, screen: Rect, numbers: &mut Numbers, guard: &mut Guard, desk: &mut RealControls<D>, page: &mut Page) -> Result<String, &'static str> {
     match numbers.run(choice, false, guard, desk, page)? {
+        // Nothing found: say which program was read, so a wrong window shows at once.
+        Ran::Said(words) if words.starts_with("No supported controls") => Ok(format!("{words} (Looked at: {})", crate::skycontrols::front_app().unwrap_or_else(|| "no window".to_string()))),
         Ran::Said(words) => Ok(words.to_string()),
         Ran::Click(step) => {
             if desk.stopped() {
