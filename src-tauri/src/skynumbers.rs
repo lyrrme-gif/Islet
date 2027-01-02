@@ -194,6 +194,9 @@ pub fn layout(items: &[Item], width: f64, height: f64, buttons_only: bool) -> (V
         let (middle, center) = ((top + bottom) / 2.0, (left + right) / 2.0);
         // Left, right, below, above.
         let beside = [(left - HALF - 5.0, middle), (right + HALF + 5.0, middle), (center, bottom + HALF + 3.0), (center, top - HALF - 3.0)].into_iter().find(free);
+        // A large button has room inside its top left corner, away from its label: there it is clearly its own.
+        let inside = Some((left + HALF + 4.0, top + HALF + 4.0)).filter(|&(x, y)| right - left >= 100.0 && bottom - top >= 56.0 && !crowded(x, y) && x <= width - HALF - 2.0 && y <= height - HALF - 2.0);
+        let beside = inside.or(beside);
         let (x, y) = beside.unwrap_or_else(|| (left.min(width - HALF - 2.0).max(HALF + 2.0), top.min(height - HALF - 2.0).max(HALF + 2.0))); // the corner
         let (x, y) = (x.round(), y.round());
         if beside.is_none() && crowded(x, y) {
@@ -217,6 +220,13 @@ mod badge_tests {
     fn two(names: [&str; 2]) -> Vec<Item> {
         let control = |id: usize, x: i32| serde_json::json!({"id": id.to_string(), "role": "button", "name": names[id], "x": x, "y": 100, "width": 80, "height": 30});
         control_map(&serde_json::json!({"window": "w", "controls": [control(0, 100), control(1, 300)]}), Frame { x: 0.0, y: 0.0, width: 1000.0, height: 1000.0 }, false)
+    }
+
+    #[test]
+    fn a_large_button_holds_its_number() {
+        let control = serde_json::json!({"id": "1", "role": "button", "name": "7", "x": 200, "y": 300, "width": 170, "height": 80});
+        let items = control_map(&serde_json::json!({"window": "w", "controls": [control]}), Frame { x: 0.0, y: 0.0, width: 1000.0, height: 1000.0 }, false);
+        assert_eq!(layout(&items, 1000.0, 1000.0, false).0, [(218, 318)]);
     }
 
     #[test]
