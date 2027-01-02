@@ -124,6 +124,12 @@ fn inward(screen: Rect, part: Region) -> (Rect, Region) {
     (Rect { x: screen.x + x, y: screen.y + y, w, h }, real)
 }
 
+// A label, box or line in page pixels: [kind, x, y, width, height, words]. A step is in thousandths of the screen.
+fn mark_of(step: &Value, screen: Rect, scale: f64) -> Value {
+    let along = |name: &str, length: f64| (step[name].as_f64().unwrap_or(0.0) * length / 1000.0 / scale).round() as i64; // one number of the step
+    json!([step["action"], along("x", screen.w), along("y", screen.h), along("w", screen.w), along("h", screen.h), step["text"].as_str().unwrap_or("")])
+}
+
 // Is this point on the closed island (top middle)? A model must never press Islet itself.
 fn on_island(step: &Value) -> bool {
     let (Some(x), Some(y)) = (step["x"].as_f64(), step["y"].as_f64()) else { return false };
@@ -165,6 +171,7 @@ struct Live<D: Desk> {
     names: bool, // the person shares control names
     only: Option<isize>, // "One window only": the window this task may see and touch
     held: Option<Rc<RefCell<Replay>>>, // a workflow's targets, checked again after an Allow card
+    draw: Box<dyn FnMut(&Value)>, // shows a label, box or line over the screen
 }
 
 // How a saved workflow reads the screen: fresh every time, nothing kept.
@@ -328,15 +335,25 @@ impl<D: Desk> Hands for Live<D> {
                 step
             };
             let action = step["action"].as_str().unwrap_or("");
+            // A label, box or line only shows something: nothing is sent to any app.
+            if matches!(action, "label" | "box" | "line") {
+                if !crate::skyscreens::same(self.screen, self.home) {
+                    words.push("Drawing works on the main screen only.".to_string());
+                    break;
+                }
+                (self.draw)(step);
+                sent = true;
+                continue;
+            }
             if action == "wait" {
                 std::thread::sleep(Duration::from_secs(1));
                 continue;
             }
-            if !matches!(action, "click" | "double_click" | "right_click" | "move" | "scroll" | "press" | "type" | "open") {
+            if !matches!(action, "click" | "double_click" | "right_click" | "move" | "scroll" | "press" | "type" | "open" | "copy_region") {
                 words.push(format!("\"{action}\" is not possible yet. The steps from there did not run."));
                 break;
             }
-            if crate::skyscreens::same(self.screen, self.home) && on_island(step) {
+            if action != "copy_region" && crate::skyscreens::same(self.screen, self.home) && on_island(step) {
                 words.push("That point is Islet itself. Nothing was sent there.".to_string());
                 break;
             }
@@ -418,7 +435,13 @@ fn job(app: AppHandle, request: &str, provider: String, model: String, saved: Op
         secret: Box::new(crate::skyreal::may_be_password),
     };
     let desk = RealControls::new(crate::skydesk::real(screen, stop.clone()), screen, host);
-    let mut live = Live { seen: None, touched: false, desk, guard: Guard::default(), screen, home, stop, started: Instant::now(), provider, model, names: NAMES.load(Ordering::Relaxed), held: None, only: None };
+    let page = live_app.clone(); // for drawing on the screen
+    let draw = Box::new(move |step: &Value| {
+        use tauri::{Emitter, Manager}; // events and the window's scale
+        let scale = page.get_webview_window("main").and_then(|w| w.scale_factor().ok()).unwrap_or(1.0); // the Windows scale
+        let _ = page.emit("screen-mark", mark_of(step, home, scale)); // the page draws it
+    });
+    let mut live = Live { draw, seen: None, touched: false, desk, guard: Guard::default(), screen, home, stop, started: Instant::now(), provider, model, names: NAMES.load(Ordering::Relaxed), held: None, only: None };
     // The rules name the actions, so the extra one is added only when it exists.
     let wishes = WISHES.lock().map(|w| w.clone()).unwrap_or_default(); // from Settings
     let base = with_wishes(&format!("{RULES} {}", crate::skyrealtime::PACE), &wishes); // Opensky's advice on when to look again, then the person's
@@ -555,6 +578,10 @@ mod tests {
 
     #[test]
     fn only_fixed_phrases_skip_the_model() {
+        let screen = Rect { x: 0.0, y: 0.0, w: 2000.0, h: 1000.0 }; // a wide screen
+        let mark = mark_of(&json!({ "action": "box", "x": 500, "y": 100, "w": 250, "h": 200 }), screen, 2.0); // 200 percent scale
+        assert_eq!(mark, json!(["box", 500, 50, 250, 100, ""])); // dots halved into page pixels
+
         assert_eq!(quick_keys("New tab.").unwrap()[0]["text"], "primary+t");
         assert!(quick_keys("press enter").is_none()); // could send something
         assert!(quick_keys("scroll down").is_none()); // needs a place

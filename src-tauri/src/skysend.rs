@@ -19,6 +19,18 @@ pub trait Input {
     fn keys(&mut self, text: &str) -> Result<(), &'static str>;
     fn text(&mut self, text: &str, check: &mut dyn FnMut() -> Result<(), &'static str>) -> Result<(), &'static str>;
     fn open(&mut self, name: &str) -> Result<Option<String>, &'static str>; // gives the program expected in front
+    fn copy(&mut self, part: Rect) -> Result<(), &'static str>; // a picture of that part goes on the clipboard
+}
+
+// The part of the screen a step names (x, y, w, h in thousandths), in real screen dots. None = not all four given.
+fn part(step: &Value, screen: Rect) -> Option<Rect> {
+    let get = |name: &str| step[name].as_f64().filter(|v| (0.0..=1000.0).contains(v)); // one number of the step
+    let (x, y, w, h) = (get("x")?, get("y")?, get("w")?, get("h")?); // all four are needed
+    let left = (screen.w * x / 1000.0).floor().min(screen.w - 1.0); // never past the right edge
+    let top = (screen.h * y / 1000.0).floor().min(screen.h - 1.0); // never past the bottom edge
+    let width = (screen.w * w / 1000.0).floor().max(1.0).min(screen.w - left); // at least one dot, inside the screen
+    let height = (screen.h * h / 1000.0).floor().max(1.0).min(screen.h - top); // the same for the height
+    Some(Rect { x: screen.x + left, y: screen.y + top, w: width, h: height }) // placed on the shared screen
 }
 
 // The real one.
@@ -27,6 +39,14 @@ pub struct RealInput;
 impl Input for RealInput {
     fn open(&mut self, name: &str) -> Result<Option<String>, &'static str> {
         crate::skyopen::open(name)
+    }
+    fn copy(&mut self, part: Rect) -> Result<(), &'static str> {
+        let failed = "The screenshot could not be copied."; // one message for every way it can fail
+        std::thread::sleep(std::time::Duration::from_millis(55)); // let the card leave the screen first
+        let mut frames = crate::skyframes::Frames::default(); // a fresh camera, full sharpness
+        let number = frames.read(part).ok_or(failed)?; // take the picture
+        let picture = frames.picture(number).ok_or(failed)?; // its dots
+        crate::skyclipboard::copy_picture(picture).map_err(|_| failed) // put it on the clipboard
     }
     fn click(&mut self, at: (i32, i32), right: bool, count: u32) -> Result<(), &'static str> {
         crate::skyglide::to(at)?; // slower mouse, when it is on
@@ -93,11 +113,17 @@ pub fn step<D: Desk>(
     check: &mut dyn FnMut(bool) -> Result<(), &'static str>, // is the step still wanted?
 ) -> Result<String, &'static str> {
     let action = step["action"].as_str().unwrap_or("").to_string();
-    if !matches!(action.as_str(), "click" | "click_control" | "double_click" | "right_click" | "move" | "scroll" | "press" | "type" | "open") {
+    if !matches!(action.as_str(), "click" | "click_control" | "double_click" | "right_click" | "move" | "scroll" | "press" | "type" | "open" | "copy_region") {
         return Err(UNSUPPORTED); // refuse before anyone is asked
     }
     let keys = more.and_then(|m| m["action"].as_str()).filter(|a| matches!(*a, "type" | "press")).map(str::to_string);
     let before = guard.before(step, mode, false, false, check, None, desk)?;
+    // A screenshot for the person presses nothing, so there is no change to wait for afterwards.
+    if action == "copy_region" {
+        check(false)?; // still wanted after the card?
+        input.copy(part(step, screen).ok_or(UNSUPPORTED)?)?; // take it and copy it
+        return Ok("Screenshot copied".to_string()); // what the model is told
+    }
     // The scroll check needs to know where the wheel is turned.
     desk.wheel = None;
     if action == "scroll" {
@@ -166,6 +192,14 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    #[test]
+    fn a_part_stays_on_its_screen() {
+        let screen = Rect { x: 100.0, y: 0.0, w: 2000.0, h: 1000.0 }; // a second monitor
+        let found = part(&json!({ "x": 500, "y": 500, "w": 1000, "h": 0 }), screen).unwrap(); // too wide, no height
+        assert_eq!((found.x, found.y, found.w, found.h), (1100.0, 500.0, 1000.0, 1.0)); // cut at the edge, one dot high
+        assert!(part(&json!({ "x": 1, "y": 1 }), screen).is_none()); // no size, no picture
+    }
+
     // Writes down what it was asked to send.
     #[derive(Default)]
     struct Fake(Vec<String>);
@@ -174,6 +208,10 @@ mod tests {
         fn open(&mut self, name: &str) -> Result<Option<String>, &'static str> {
             self.0.push(format!("open {name}"));
             Ok(None)
+        }
+        fn copy(&mut self, part: Rect) -> Result<(), &'static str> {
+            self.0.push(format!("copy {} {} {} {}", part.x, part.y, part.w, part.h)); // only written down
+            Ok(())
         }
         fn click(&mut self, at: (i32, i32), right: bool, count: u32) -> Result<(), &'static str> {
             self.0.push(format!("click {at:?} {right} {count}"));

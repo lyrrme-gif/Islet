@@ -1,0 +1,30 @@
+/* Labels, boxes and lines of a screen task: black with a soft white edge, never in the way of the mouse. */
+.screen-mark {
+  position: fixed; /* placed on the screen */
+  pointer-events: none; /* clicks pass through */
+  z-index: 0; /* under the open island and the captions */
+  color: #fff; /* the words */
+  font: 600 13px/18px "Segoe UI", sans-serif; /* readable */
+  white-space: nowrap; /* words stay on one line */
+}
+.screen-mark span,
+.screen-mark-label span {
+  display: inline-block; /* a small plate behind the words */
+  padding: 2px 8px; /* room around them */
+  border-radius: 8px; /* soft corners */
+  background: #000; /* island black */
+  border: 1px solid rgba(255, 255, 255, 0.7); /* visible on dark apps too */
+}
+.screen-mark-box {
+  box-sizing: border-box; /* the edge stays inside the asked size */
+  border: 3px solid #fff; /* the frame */
+  border-radius: 8px; /* soft corners */
+  box-shadow: 0 0 2px 1px rgba(0, 0, 0, 0.7), inset 0 0 2px 1px rgba(0, 0, 0, 0.7); /* seen on white too */
+}
+.screen-mark-line {
+  height: 3px; /* its thickness */
+  border-radius: 2px; /* round ends */
+  background: #fff; /* the line */
+  box-shadow: 0 0 2px 1px rgba(0, 0, 0, 0.7); /* seen on white too, and soft */
+  transform-origin: 0 50%; /* turns around its start point */
+}

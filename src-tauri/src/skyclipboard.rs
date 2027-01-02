@@ -79,6 +79,34 @@ fn put(format: u32, bytes: &[u8]) -> Result<(), ()> {
     }
 }
 
+// A picture in the clipboard's own bitmap shape (DIB): a 40 byte label, then the rows from the bottom up.
+fn dib(width: u32, height: u32, pixels: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(40 + pixels.len()); // label plus dots
+    for number in [40, width, height] {
+        out.extend(number.to_le_bytes()); // label size, width, height
+    }
+    out.extend([1u16, 32].into_iter().flat_map(u16::to_le_bytes)); // one layer, 32 bits per dot
+    out.resize(40, 0); // the rest of the label stays empty (not compressed)
+    for row in pixels.chunks_exact(width.max(1) as usize * 4).rev() {
+        out.extend_from_slice(row); // last row first
+    }
+    out
+}
+
+// Put a picture on the clipboard, as PNG and as a plain bitmap, so any app can paste it.
+pub fn copy_picture(picture: &crate::skypatch::Picture) -> Result<(), ()> {
+    let rgb: Vec<u8> = picture.pixels.chunks_exact(4).flat_map(|p| [p[2], p[1], p[0]]).collect(); // Windows gives blue first
+    let mut file = Vec::new(); // the PNG bytes
+    let mut encoder = png::Encoder::new(&mut file, picture.width, picture.height); // a PNG of that size
+    encoder.set_color(png::ColorType::Rgb); // three colours, no see-through
+    encoder.set_depth(png::BitDepth::Eight); // one byte each
+    encoder.write_header().map_err(|_| ())?.write_image_data(&rgb).map_err(|_| ())?; // written and closed
+    let _open = Open::new()?; // take the clipboard
+    unsafe { EmptyClipboard() }.map_err(|_| ())?; // clear what was there
+    put(8, &dib(picture.width, picture.height, &picture.pixels))?; // 8 = the bitmap format
+    put(format("PNG"), &file) // and the PNG beside it
+}
+
 // The real clipboard.
 pub struct WindowsClipboard;
 
@@ -139,6 +167,13 @@ impl Clipboard for WindowsClipboard {
 #[cfg(test)]
 mod tests {
     use super::*; // the code above
+
+    #[test]
+    fn a_bitmap_starts_with_the_bottom_row() {
+        let made = dib(1, 2, &[1, 1, 1, 1, 2, 2, 2, 2]); // two rows of one dot
+        assert_eq!(made.len(), 48); // label plus eight bytes
+        assert_eq!(&made[40..44], &[2, 2, 2, 2]); // the lower row comes first
+    }
 
     #[test]
     fn pictures_as_handles_are_known() {

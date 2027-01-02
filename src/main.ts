@@ -11,6 +11,7 @@ import { initNotch, setSize, setIdleDelay, setAutoClose, setClickCloses, setLook
 import { SETTINGS } from "./settings";
 // Bring in the settings store: load the saved values, read one, change one, and hear about changes (also the ones made in the settings window).
 import "./popups/numbers"; // the numbers of "show numbers"
+import "./popups/marks"; // labels, boxes and lines a screen task draws
 import { loadSettings, getSetting, setSetting, resetSetting, onSettingChange } from "./settingsStore";
 // Bring in "listen" from Tauri: it lets this page hear the messages (events) that the Rust side sends, for example from the tray menu.
 import { listen } from "@tauri-apps/api/event";

@@ -130,6 +130,9 @@ mod tests {
         fn open(&mut self, _: &str) -> Result<Option<String>, &'static str> {
             Ok(None) // nothing is started
         }
+        fn copy(&mut self, _: crate::skyguard::Rect) -> Result<(), &'static str> {
+            Ok(()) // no picture is taken
+        }
         fn click(&mut self, at: (i32, i32), _: bool, _: u32) -> Result<(), &'static str> {
             self.0.push(format!("click {at:?}"));
             Ok(())
