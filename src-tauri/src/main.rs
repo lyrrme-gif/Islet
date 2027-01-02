@@ -163,6 +163,7 @@ mod skyview; // whole screen or close-up for the model (ported from Opensky)
 mod skyagent; // the look, ask, act loop (ported from Opensky)
 mod skyask; // asks the model for its next step, with pictures
 mod skyrun; // the loop on the real screen (screen_task)
+mod skyoneview; // "One window only": the picture of one window
 mod skylearnrun; // "learn workflow": writes down what Islet does
 mod skynumbersrun; // "show numbers" and "click 7" on the real screen
 mod skyopen; // "open" in a screen task

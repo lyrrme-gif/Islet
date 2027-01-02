@@ -83,6 +83,7 @@ export function askEngine(text: string, spoken = false, editor: number | null = 
   if (off("engineScreenType")) offTools.push("screen_type"); // typing into another app
   if (off("engineCheckedPress")) offTools.push("screen_press_checked"); // not a tool: the new checked way of pressing
   if (off("engineScreenTask")) offTools.push("screen_task");
+  if (getSetting("skyOneWindow") === "on") offTools.push("screen_one_window"); // not a tool: screen tasks see one window
   if (off("skySlow")) offTools.push("screen_slow"); // not a tool: Opensky's slower mouse
   if (getSetting("skyAsk") === "every") offTools.push("screen_ask_every"); // not a tool: ask before every step
   if (getSetting("skyAsk") === "never") offTools.push("screen_ask_never"); // not a tool: never ask

@@ -407,6 +407,7 @@ fn run_turn(app: &AppHandle, turn: u64, mut used: (String, String), mut spares: 
     crate::skyglide::set_on(!off_tools.iter().any(|name| name == "screen_slow")); // the slower mouse setting
     crate::skyrun::set_review(off_tools); // "Ask before"
     crate::skyrun::set_names(!off_tools.iter().any(|name| name == "screen_names")); // control names for the model
+    crate::skyrun::set_one_window(off_tools.iter().any(|name| name == "screen_one_window"));
     // How many tool calls ran so far, and whether any ran.
     let mut calls_used = 0usize;
     let mut used_tools = false;
